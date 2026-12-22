@@ -1,0 +1,960 @@
+{
+  "cases": {
+    "constants": {
+      "calls": [],
+      "opens": [],
+      "result": {
+        "chunk_overlap_default": 50,
+        "chunk_size_default": 500,
+        "diff_join": " ... ",
+        "diff_line_chars": 120,
+        "diff_lines": 4,
+        "harvest_id_chars": 10,
+        "harvest_id_prefix": "c",
+        "index_doc_id_prefix": "self:",
+        "index_on_harvest_key": "index_on_harvest",
+        "index_title_prefix": "修复案例: ",
+        "index_url_scheme": "session://",
+        "noise_commands": [
+          "ls",
+          "cat",
+          "head",
+          "tail",
+          "wc",
+          "grep",
+          "which",
+          "pwd",
+          "ps",
+          "ss",
+          "free",
+          "uptime",
+          "env",
+          "whoami",
+          "curl",
+          "wget",
+          "echo"
+        ],
+        "patch_prefix": "修改 ",
+        "patch_unknown_path": "?",
+        "root_cause_chars": 300,
+        "status": "candidate",
+        "step_chars": 200,
+        "symptom_chars": 400,
+        "verification": "会话验证通过（verify_probe OK）"
+      }
+    },
+    "index_basic": {
+      "calls": [
+        {
+          "params": [
+            "self:c1234567890:0"
+          ],
+          "sql": "DELETE FROM kb_fts WHERE doc_id=?",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "self:c1234567890:0",
+            "docker compose up 起不来：端口被占\n根因: 宿主机 8080 已被别的进程占用\n修复步骤: 1. docker compose down\n2. 修改 docker-compose.yml: -8080:80 ... +8081:80\n3. docker compose up -d"
+          ],
+          "sql": "INSERT OR REPLACE INTO kb_chunks (doc_id, text) VALUES (?,?)",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "docker compose up 起不来：端口被占\n根因: 宿主机 8080 已被别的进程占用\n修复步骤: 1. docker compose down\n2. 修改 docker-compose.yml: -8080:80 ... +8081:80\n3. docker compose up -d",
+            "修复案例: c1234567890 (node)",
+            "session://s1",
+            "self:c1234567890:0"
+          ],
+          "sql": "INSERT INTO kb_fts (text, title, url, doc_id) VALUES (?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "count": 1
+      }
+    },
+    "index_minimal": {
+      "calls": [
+        {
+          "params": [
+            "self:c3333333333:0"
+          ],
+          "sql": "DELETE FROM kb_fts WHERE doc_id=?",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "self:c3333333333:0",
+            "根因: \n修复步骤:"
+          ],
+          "sql": "INSERT OR REPLACE INTO kb_chunks (doc_id, text) VALUES (?,?)",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "根因: \n修复步骤:",
+            "修复案例: c3333333333 ()",
+            "session://",
+            "self:c3333333333:0"
+          ],
+          "sql": "INSERT INTO kb_fts (text, title, url, doc_id) VALUES (?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "count": 1
+      }
+    },
+    "index_multi_chunks": {
+      "calls": [
+        {
+          "params": [
+            "self:c2222222222:0"
+          ],
+          "sql": "DELETE FROM kb_fts WHERE doc_id=?",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "self:c2222222222:0",
+            "T0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678"
+          ],
+          "sql": "INSERT OR REPLACE INTO kb_chunks (doc_id, text) VALUES (?,?)",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "T0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678",
+            "修复案例: c2222222222 (python)",
+            "session://s2",
+            "self:c2222222222:0"
+          ],
+          "sql": "INSERT INTO kb_fts (text, title, url, doc_id) VALUES (?,?,?,?)",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "self:c2222222222:1"
+          ],
+          "sql": "DELETE FROM kb_fts WHERE doc_id=?",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "self:c2222222222:1",
+            "90123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890E\n根因: 根因很长很长\n修复步骤: 1. step one\n2. step two"
+          ],
+          "sql": "INSERT OR REPLACE INTO kb_chunks (doc_id, text) VALUES (?,?)",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "90123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890E\n根因: 根因很长很长\n修复步骤: 1. step one\n2. step two",
+            "修复案例: c2222222222 (python)",
+            "session://s2",
+            "self:c2222222222:1"
+          ],
+          "sql": "INSERT INTO kb_fts (text, title, url, doc_id) VALUES (?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "count": 2
+      }
+    },
+    "index_on_harvest_absent": {
+      "calls": [
+        {
+          "params": [
+            "self:c4444444444:0"
+          ],
+          "sql": "DELETE FROM kb_fts WHERE doc_id=?",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "self:c4444444444:0",
+            "缺 index_on_harvest ⇒ 缺省 True\n根因: \n修复步骤: 1. a"
+          ],
+          "sql": "INSERT OR REPLACE INTO kb_chunks (doc_id, text) VALUES (?,?)",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "缺 index_on_harvest ⇒ 缺省 True\n根因: \n修复步骤: 1. a",
+            "修复案例: c4444444444 ()",
+            "session://",
+            "self:c4444444444:0"
+          ],
+          "sql": "INSERT INTO kb_fts (text, title, url, doc_id) VALUES (?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "count": 1
+      }
+    },
+    "index_on_harvest_empty_string": {
+      "calls": [],
+      "opens": [],
+      "result": {
+        "count": 0
+      }
+    },
+    "index_on_harvest_false": {
+      "calls": [],
+      "opens": [],
+      "result": {
+        "count": 0
+      }
+    },
+    "index_on_harvest_zero": {
+      "calls": [],
+      "opens": [],
+      "result": {
+        "count": 0
+      }
+    },
+    "session_argv_json_text": {
+      "calls": [
+        {
+          "params": [
+            "c1111111111",
+            "f048c838f8",
+            "text",
+            "java",
+            "compose",
+            "BUILD FAILURE",
+            "构建失败后重跑成功",
+            "[\"[ \\\" d o c k e r \\\" ,   \\\" u p \\\" ]\", \"[ \\\" m v n \\\" , \\\" p a c k a g e \\\" ]\"]",
+            "会话验证通过（verify_probe OK）",
+            "s2",
+            "{}",
+            "candidate",
+            0,
+            "2026-09-21T21:33:01+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-21T21:33:01+00:00",
+        "deploy_method": "compose",
+        "env_snapshot": {},
+        "id": "c1111111111",
+        "kind": "text",
+        "root_cause": "构建失败后重跑成功",
+        "session_id": "s2",
+        "sig_hash": "f048c838f8",
+        "stack": "java",
+        "status": "candidate",
+        "steps": [
+          "[ \" d o c k e r \" ,   \" u p \" ]",
+          "[ \" m v n \" , \" p a c k a g e \" ]"
+        ],
+        "symptom": "BUILD FAILURE",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    },
+    "session_argv_list_number_error": {
+      "calls": [],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "session_argv_number_error": {
+      "calls": [],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "session_basic": {
+      "calls": [
+        {
+          "params": [
+            "c0123456789",
+            "34d67a9299",
+            "text",
+            "node",
+            "compose",
+            "Error response from daemon: driver failed programming external connectivity",
+            "compose 起不来：端口被占，改端口后恢复",
+            "[\"docker compose up -d\", \"修改 docker-compose.yml: -old port ... +new port ... +extra\", \"修改 ?\"]",
+            "会话验证通过（verify_probe OK）",
+            "s1",
+            "{\"hostname\": \"box\", \"cpu_count\": 8}",
+            "candidate",
+            0,
+            "2026-09-21T21:33:00+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-21T21:33:00+00:00",
+        "deploy_method": "compose",
+        "env_snapshot": {
+          "cpu_count": 8,
+          "hostname": "box"
+        },
+        "id": "c0123456789",
+        "kind": "text",
+        "root_cause": "compose 起不来：端口被占，改端口后恢复",
+        "session_id": "s1",
+        "sig_hash": "34d67a9299",
+        "stack": "node",
+        "status": "candidate",
+        "steps": [
+          "docker compose up -d",
+          "修改 docker-compose.yml: -old port ... +new port ... +extra",
+          "修改 ?"
+        ],
+        "symptom": "Error response from daemon: driver failed programming external connectivity",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    },
+    "session_default_path": {
+      "calls": [
+        {
+          "params": [
+            "cddddeeeeff",
+            "18aa241d1b",
+            "text",
+            "node",
+            "compose",
+            "port is already allocated",
+            "没有配 [kb].path 时用默认目录",
+            "[]",
+            "会话验证通过（verify_probe OK）",
+            "s14",
+            "{}",
+            "candidate",
+            0,
+            "2026-09-21T21:33:13+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-21T21:33:13+00:00",
+        "deploy_method": "compose",
+        "env_snapshot": {},
+        "id": "cddddeeeeff",
+        "kind": "text",
+        "root_cause": "没有配 [kb].path 时用默认目录",
+        "session_id": "s14",
+        "sig_hash": "18aa241d1b",
+        "stack": "node",
+        "status": "candidate",
+        "steps": [],
+        "symptom": "port is already allocated",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    },
+    "session_empty_lists": {
+      "calls": [
+        {
+          "params": [
+            "cccccddddee",
+            "9afb083334",
+            "text",
+            "go",
+            "local",
+            "no such file or directory",
+            "一条命令与补丁都没有 → steps 是空表",
+            "[]",
+            "会话验证通过（verify_probe OK）",
+            "s13",
+            "{}",
+            "candidate",
+            0,
+            "2026-09-21T21:33:12+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-21T21:33:12+00:00",
+        "deploy_method": "local",
+        "env_snapshot": {},
+        "id": "cccccddddee",
+        "kind": "text",
+        "root_cause": "一条命令与补丁都没有 → steps 是空表",
+        "session_id": "s13",
+        "sig_hash": "9afb083334",
+        "stack": "go",
+        "status": "candidate",
+        "steps": [],
+        "symptom": "no such file or directory",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    },
+    "session_empty_summary": {
+      "calls": [
+        {
+          "params": [
+            "c8888888888",
+            "53aba51dbd",
+            "structured",
+            "go",
+            "local",
+            "panic: runtime error: invalid memory address or nil pointer dereference",
+            "panic: runtime error: invalid memory address or nil pointer dereference",
+            "[]",
+            "会话验证通过（verify_probe OK）",
+            "s9",
+            "{}",
+            "candidate",
+            0,
+            "2026-09-21T21:33:08+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-21T21:33:08+00:00",
+        "deploy_method": "local",
+        "env_snapshot": {},
+        "id": "c8888888888",
+        "kind": "structured",
+        "root_cause": "panic: runtime error: invalid memory address or nil pointer dereference",
+        "session_id": "s9",
+        "sig_hash": "53aba51dbd",
+        "stack": "go",
+        "status": "candidate",
+        "steps": [],
+        "symptom": "panic: runtime error: invalid memory address or nil pointer dereference",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    },
+    "session_env_snapshot_null": {
+      "calls": [
+        {
+          "params": [
+            "cbbbbccccdd",
+            "b7c6d686d9",
+            "text",
+            "go",
+            "local",
+            "connection refused",
+            "env_snapshot 是 None 时折成空对象",
+            "[]",
+            "会话验证通过（verify_probe OK）",
+            "s12",
+            "{}",
+            "candidate",
+            0,
+            "2026-09-21T21:33:11+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-21T21:33:11+00:00",
+        "deploy_method": "local",
+        "env_snapshot": {},
+        "id": "cbbbbccccdd",
+        "kind": "text",
+        "root_cause": "env_snapshot 是 None 时折成空对象",
+        "session_id": "s12",
+        "sig_hash": "b7c6d686d9",
+        "stack": "go",
+        "status": "candidate",
+        "steps": [],
+        "symptom": "connection refused",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    },
+    "session_exit_code_shapes": {
+      "calls": [
+        {
+          "params": [
+            "c3333333333",
+            "1749222118",
+            "text",
+            "go",
+            "local",
+            "exit status 1",
+            "exit_code 的 `== 0` 是严格比较（\"0\" 不算）",
+            "[\"z1\", \"z2\", \"z3\", \"z7\"]",
+            "会话验证通过（verify_probe OK）",
+            "s4",
+            "{}",
+            "candidate",
+            0,
+            "2026-09-21T21:33:03+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-21T21:33:03+00:00",
+        "deploy_method": "local",
+        "env_snapshot": {},
+        "id": "c3333333333",
+        "kind": "text",
+        "root_cause": "exit_code 的 `== 0` 是严格比较（\"0\" 不算）",
+        "session_id": "s4",
+        "sig_hash": "1749222118",
+        "stack": "go",
+        "status": "candidate",
+        "steps": [
+          "z1",
+          "z2",
+          "z3",
+          "z7"
+        ],
+        "symptom": "exit status 1",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    },
+    "session_long_command_truncated": {
+      "calls": [
+        {
+          "params": [
+            "c4444444444",
+            "c1bed9db20",
+            "text",
+            "node",
+            "compose",
+            "command too long",
+            "超长命令只留前 200 码点",
+            "[\"sh -c AAAAAAAAAABBBBBBBBBBCCCCCCCCCCDDDDDDDDDDEEEEEEEEEEFFFFFFFFFFGGGGGGGGGGHHHHHHHHHHIIIIIIIIIIJJJJJJJJJJKKKKKKKKKKLLLLLLLLLLMMMMMMMMMMNNNNNNNNNNOOOOOOOOOOPPPPPPPPPPQQQQQQQQQQRRRRRRRRRRSSSSSSSSSSTTTT\"]",
+            "会话验证通过（verify_probe OK）",
+            "s5",
+            "{}",
+            "candidate",
+            0,
+            "2026-09-21T21:33:04+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-21T21:33:04+00:00",
+        "deploy_method": "compose",
+        "env_snapshot": {},
+        "id": "c4444444444",
+        "kind": "text",
+        "root_cause": "超长命令只留前 200 码点",
+        "session_id": "s5",
+        "sig_hash": "c1bed9db20",
+        "stack": "node",
+        "status": "candidate",
+        "steps": [
+          "sh -c AAAAAAAAAABBBBBBBBBBCCCCCCCCCCDDDDDDDDDDEEEEEEEEEEFFFFFFFFFFGGGGGGGGGGHHHHHHHHHHIIIIIIIIIIJJJJJJJJJJKKKKKKKKKKLLLLLLLLLLMMMMMMMMMMNNNNNNNNNNOOOOOOOOOOPPPPPPPPPPQQQQQQQQQQRRRRRRRRRRSSSSSSSSSSTTTT"
+        ],
+        "symptom": "command too long",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    },
+    "session_long_summary": {
+      "calls": [
+        {
+          "params": [
+            "c9999999999",
+            "4981324412",
+            "text",
+            "node",
+            "compose",
+            "F012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678",
+            "S01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678",
+            "[]",
+            "会话验证通过（verify_probe OK）",
+            "s10",
+            "{}",
+            "candidate",
+            0,
+            "2026-09-21T21:33:09+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-21T21:33:09+00:00",
+        "deploy_method": "compose",
+        "env_snapshot": {},
+        "id": "c9999999999",
+        "kind": "text",
+        "root_cause": "S01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678",
+        "session_id": "s10",
+        "sig_hash": "4981324412",
+        "stack": "node",
+        "status": "candidate",
+        "steps": [],
+        "symptom": "F012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    },
+    "session_mask_secrets": {
+      "calls": [
+        {
+          "params": [
+            "caaaabbbbcc",
+            "d03b1e0476",
+            "structured",
+            "node",
+            "compose",
+            "Error: password=•••• 连接被拒（host=box）",
+            "token=•••• 失效，换掉之后恢复",
+            "[\"docker login -p password=••••\"]",
+            "会话验证通过（verify_probe OK）",
+            "s11",
+            "{\"hostname\": \"box\", \"password\": \"password=••••\", \"cpu_count\": 8}",
+            "candidate",
+            0,
+            "2026-09-21T21:33:10+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-21T21:33:10+00:00",
+        "deploy_method": "compose",
+        "env_snapshot": {
+          "cpu_count": 8,
+          "hostname": "box",
+          "password": "password=hunter2secret"
+        },
+        "id": "caaaabbbbcc",
+        "kind": "structured",
+        "root_cause": "token=abcdef123456 失效，换掉之后恢复",
+        "session_id": "s11",
+        "sig_hash": "d03b1e0476",
+        "stack": "node",
+        "status": "candidate",
+        "steps": [
+          "docker login -p password=hunter2secret"
+        ],
+        "symptom": "Error: password=hunter2secret 连接被拒（host=box）",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    },
+    "session_no_failing_output": {
+      "calls": [
+        {
+          "params": [
+            "c7777777777",
+            "5a44ab0ebd",
+            "text",
+            "node",
+            "compose",
+            "没有首个失败输出时，签名与 symptom 都取摘要",
+            "没有首个失败输出时，签名与 symptom 都取摘要",
+            "[\"修改 a.txt: +added line\"]",
+            "会话验证通过（verify_probe OK）",
+            "s8",
+            "{}",
+            "candidate",
+            0,
+            "2026-09-21T21:33:07+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-21T21:33:07+00:00",
+        "deploy_method": "compose",
+        "env_snapshot": {},
+        "id": "c7777777777",
+        "kind": "text",
+        "root_cause": "没有首个失败输出时，签名与 symptom 都取摘要",
+        "session_id": "s8",
+        "sig_hash": "5a44ab0ebd",
+        "stack": "node",
+        "status": "candidate",
+        "steps": [
+          "修改 a.txt: +added line"
+        ],
+        "symptom": "没有首个失败输出时，签名与 symptom 都取摘要",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    },
+    "session_patch_crlf": {
+      "calls": [
+        {
+          "params": [
+            "c6666666666",
+            "660051d15a",
+            "structured",
+            "node",
+            "dockerfile",
+            "npm ERR! code ELIFECYCLE",
+            "CRLF 的补丁也要按行切开",
+            "[\"修改 Dockerfile: -RUN npm ci --production ... +RUN npm ci\", \"修改 package.json\"]",
+            "会话验证通过（verify_probe OK）",
+            "s7",
+            "{}",
+            "candidate",
+            0,
+            "2026-09-21T21:33:06+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-21T21:33:06+00:00",
+        "deploy_method": "dockerfile",
+        "env_snapshot": {},
+        "id": "c6666666666",
+        "kind": "structured",
+        "root_cause": "CRLF 的补丁也要按行切开",
+        "session_id": "s7",
+        "sig_hash": "660051d15a",
+        "stack": "node",
+        "status": "candidate",
+        "steps": [
+          "修改 Dockerfile: -RUN npm ci --production ... +RUN npm ci",
+          "修改 package.json"
+        ],
+        "symptom": "npm ERR! code ELIFECYCLE",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    },
+    "session_patch_truncation": {
+      "calls": [
+        {
+          "params": [
+            "c5555555555",
+            "df248865bf",
+            "structured",
+            "python",
+            "local",
+            "SyntaxError: invalid syntax",
+            "补丁摘要只留前 4 行、每行 120 码点",
+            "[\"修改 app/settings.py: -11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111 ... +22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222 ... -33333333333333333333 ... +44444444444444444444\"]",
+            "会话验证通过（verify_probe OK）",
+            "s6",
+            "{}",
+            "candidate",
+            0,
+            "2026-09-21T21:33:05+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-21T21:33:05+00:00",
+        "deploy_method": "local",
+        "env_snapshot": {},
+        "id": "c5555555555",
+        "kind": "structured",
+        "root_cause": "补丁摘要只留前 4 行、每行 120 码点",
+        "session_id": "s6",
+        "sig_hash": "df248865bf",
+        "stack": "python",
+        "status": "candidate",
+        "steps": [
+          "修改 app/settings.py: -11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111 ... +22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222 ... -33333333333333333333 ... +44444444444444444444"
+        ],
+        "symptom": "SyntaxError: invalid syntax",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    },
+    "session_tier_bad_string_error": {
+      "calls": [],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "session_tier_shapes": {
+      "calls": [
+        {
+          "params": [
+            "c2222222222",
+            "ee16b2433a",
+            "text",
+            "python",
+            "local",
+            "module not found",
+            "三个 tier 档位都要算写级命令",
+            "[\"a\", \"b\", \"c\"]",
+            "会话验证通过（verify_probe OK）",
+            "s3",
+            "{}",
+            "candidate",
+            0,
+            "2026-09-21T21:33:02+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-21T21:33:02+00:00",
+        "deploy_method": "local",
+        "env_snapshot": {},
+        "id": "c2222222222",
+        "kind": "text",
+        "root_cause": "三个 tier 档位都要算写级命令",
+        "session_id": "s3",
+        "sig_hash": "ee16b2433a",
+        "stack": "python",
+        "status": "candidate",
+        "steps": [
+          "a",
+          "b",
+          "c"
+        ],
+        "symptom": "module not found",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    }
+  },
+  "note": "由 regen.py 跑参考实现（`kb/harvest.py::harvest_session` 78 行 + `kb/search.py::harvest_index_case` 10 行 + `kb/db.py::upsert_case` + `rag/bm25.py::add` + `rag/chunker.py::chunk_text` 的**真实现**）生成；注入面：假**可写**连接（connect 的 DSN 进 opens、DML 的 SQL+参数进 calls）/ 假 uuid / 假时钟 / 假 get_kb（只借 `index_case` 真实现）。**一次真连接、一次真写盘、一次真子进程都没有**。建表与 `commit()` 是写面形态（Go 侧同一个 Execute 原语）→ 不进 calls；`deployfix.secrets_store.mask_patterns` 是**真实现**（落库那一份必须打码）。异常分支只冻类名（`<EXC>`）。敏感值已掩码，**不要手改**"
+}

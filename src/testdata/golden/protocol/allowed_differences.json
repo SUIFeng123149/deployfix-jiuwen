@@ -1,0 +1,10 @@
+{
+  "decode_nan": {
+    "go_result": "error",
+    "reason": "Python 的 json.loads 默认允许 NaN/Infinity（非标 JSON），Go 的 encoding/json 拒绝。契约上 Go 更严格：真实帧永远不会含 NaN（Python 的 json.dumps 会把它写成非法的 NaN 字面量，属于参考实现的既有限制，不是我们要复制的能力）。"
+  },
+  "decode_infinity": {
+    "go_result": "error",
+    "reason": "同 decode_nan：Infinity 是 Python json 的宽容解析，不是协议语义。"
+  }
+}

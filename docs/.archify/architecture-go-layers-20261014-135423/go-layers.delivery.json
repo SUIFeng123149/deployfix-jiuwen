@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "97b89944-f7df-4fd3-84c6-dedb59786ecf",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\.new_project\\deployfix\\docs\\.archify\\architecture-go-layers-20261014-135423\\candidate.json",
+  "output": "D:\\.new_project\\deployfix\\docs\\.archify\\architecture-go-layers-20261014-135423\\go-layers.html",
+  "specification": {
+    "sha256": "5189dadcb16c592d8c3cb599e60234ed50915fc5960fc4db814423198803b866",
+    "bytes": 6724
+  },
+  "artifact": {
+    "sha256": "a14d53c7fd950f998cdabe04bc94456e16c4ae35cc5839ccb94da5a873e44c37",
+    "bytes": 791345
+  }
+}

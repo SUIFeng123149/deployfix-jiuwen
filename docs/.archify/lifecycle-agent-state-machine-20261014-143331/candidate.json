@@ -1,0 +1,73 @@
+{
+  "schema_version": 2,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "妙手（DeployFix）Agent 状态机（11 态）",
+    "subtitle": "只允许显式声明的边；非法转移只发 state_warning，状态原地不动",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": ".archify/lifecycle-agent-state-machine-20261014-143331/agent-state-machine.html"
+  },
+  "lanes": [
+    { "id": "main", "label": "接入 · 诊断 · 计划 · 审批" },
+    { "id": "execution", "label": "执行 · 观测 · 验证" },
+    { "id": "terminal", "label": "固化与人工介入" }
+  ],
+  "states": [
+    { "id": "intake", "type": "start", "label": "INTAKE", "sublabel": "接入识别", "lane": "main", "col": 0, "step": "01", "tag": "入口" },
+    { "id": "fingerprint", "type": "active", "label": "FINGERPRINT", "sublabel": "环境指纹", "lane": "main", "col": 1, "step": "02", "tag": "只读" },
+    { "id": "diagnose", "type": "active", "label": "DIAGNOSE", "sublabel": "故障诊断", "lane": "main", "col": 2, "step": "03", "tag": "循环中轴" },
+    { "id": "plan", "type": "active", "label": "PLAN", "sublabel": "方案规划", "lane": "main", "col": 3, "step": "04", "tag": "可修订" },
+    { "id": "approve", "type": "decision", "label": "APPROVE", "sublabel": "风险审批", "lane": "main", "col": 4, "step": "05", "tag": "四层分级" },
+    { "id": "execute", "type": "active", "label": "EXECUTE", "sublabel": "安全执行", "lane": "execution", "col": 4, "step": "06", "tag": "写前快照" },
+    { "id": "observe", "type": "active", "label": "OBSERVE", "sublabel": "结果观测", "lane": "execution", "col": 3, "step": "07", "tag": "流式与审计" },
+    { "id": "verify", "type": "decision", "label": "VERIFY", "sublabel": "验证判定", "lane": "execution", "col": 2, "step": "08", "tag": "8 种策略" },
+    { "id": "success", "type": "success", "label": "SUCCESS", "sublabel": "部署完成", "lane": "terminal", "col": 2, "step": "09", "tag": "mark_done" },
+    { "id": "harvest", "type": "success", "label": "HARVEST", "sublabel": "案例沉淀", "lane": "terminal", "col": 1, "step": "10", "tag": "唯一终态" },
+    { "id": "escalate", "type": "waiting", "label": "ESCALATE", "sublabel": "转人工", "lane": "terminal", "col": 0, "step": "11", "tag": "可续诊" }
+  ],
+  "transitions": [
+    { "from": "intake", "to": "fingerprint" },
+    { "from": "fingerprint", "to": "diagnose" },
+    { "from": "diagnose", "to": "plan" },
+    { "from": "plan", "to": "approve" },
+    { "from": "approve", "to": "execute" },
+    { "from": "execute", "to": "observe" },
+    { "from": "observe", "to": "verify" },
+    { "from": "verify", "to": "success", "label": "验证通过" },
+    { "from": "success", "to": "harvest", "label": "写回知识库" },
+    { "from": "verify", "to": "diagnose", "label": "未通过 · 修复 ≤3 次", "variant": "emphasis" },
+    { "from": "verify", "to": "escalate", "label": "超限转人工", "variant": "security" },
+    { "from": "escalate", "to": "diagnose", "label": "resume 续诊", "variant": "dashed" },
+    { "from": "approve", "to": "plan", "label": "计划被拒", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "状态机契约",
+      "items": [
+        "声明序 11 态：INTAKE 到 HARVEST，再加 ESCALATE",
+        "HARVEST 是唯一终止态；其余状态都有出边",
+        "非法转移只发 state_warning，状态原地不动"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "四道护栏 + 一道预算闸门",
+      "items": [
+        "探索 6 提醒 / 10 转人工；停滞 3 提醒 / 6 转人工",
+        "写偏航 6 只提示；确认性修改后连续失败 3 次收口",
+        "预算 60% 只发事件、85% 才询问，护栏必须早于预算检查"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "按代码写，不凑数",
+      "items": [
+        "现行实现是四道护栏，不是旧文档写的五道",
+        "ESCALATE 是人工介入而非终点，可 resume 回 DIAGNOSE",
+        "新增一条边要同时加测试，并由金标冻住"
+      ]
+    }
+  ]
+}

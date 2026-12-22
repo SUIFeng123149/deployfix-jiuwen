@@ -1,0 +1,6 @@
+{
+  "fetch_transport_error": {
+    "go_result": "ok",
+    "reason": "传输层失败时参考实现记的是 `f\"{repo} ({type(exc).__name__})\"` —— 那个类名来自 httpx 的异常体系（`ConnectError` / `ReadTimeout` / `ProxyError` / …，本用例注入的是 `httpx.ConnectError`）。Go 侧没有 httpx 的异常类名：生产出网原语交回的是 `*url.Error` / `*net.OpError` / `context.DeadlineExceeded` 这一族，全都**对不上** httpx 的命名（硬凑一个映射表 = 凭空造一份假的类名口径）。所以 Go 侧把这一档统一记成 `NetworkError`（常量 `kb.NetworkFailureKind`）。**用户可见的能力没有损失**：真正需要区分的那一档是 HTTP 状态码（`f\"{repo} (HTTP {status})\"`），它在两侧逐字相同、由 `fetch_http_status_failed` 那条用例冻着；传输层失败无论如何都是同一句提示（'同步失败，检查网络/代理'）加 sleep 后继续。金标里这条用例的其余部分（请求 URL、请求头、超时、**每条子句后 sleep 一次**、`failed` 只有一条、`items` 为空）两侧完全一致。"
+  }
+}

@@ -1,0 +1,3296 @@
+{
+  "approve_cases": {
+    "budget_close_uppercase_spaces": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[yellow]预算检查点：\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[yellow]预算检查点：\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]"
+        },
+        {
+          "input": "  [c]继续（同会话续期，证据保留） / [e]收口出结论 / [s]停止 > "
+        }
+      ],
+      "result": "close"
+    },
+    "budget_continue_empty": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[yellow]预算检查点：\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[yellow]预算检查点：\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]"
+        },
+        {
+          "input": "  [c]继续（同会话续期，证据保留） / [e]收口出结论 / [s]停止 > "
+        }
+      ],
+      "result": "continue"
+    },
+    "budget_continue_letter": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[yellow]预算检查点：\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[yellow]预算检查点：\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]"
+        },
+        {
+          "input": "  [c]继续（同会话续期，证据保留） / [e]收口出结论 / [s]停止 > "
+        }
+      ],
+      "result": "continue"
+    },
+    "budget_eof_raises": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[yellow]预算检查点：\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[yellow]预算检查点：\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]"
+        },
+        {
+          "input": "  [c]继续（同会话续期，证据保留） / [e]收口出结论 / [s]停止 > "
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "budget_invalid_then_stop": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[yellow]预算检查点：\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[yellow]预算检查点：\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]"
+        },
+        {
+          "input": "  [c]继续（同会话续期，证据保留） / [e]收口出结论 / [s]停止 > "
+        },
+        {
+          "input": "  [c]继续（同会话续期，证据保留） / [e]收口出结论 / [s]停止 > "
+        }
+      ],
+      "result": "stop"
+    },
+    "budget_line_defaults": {
+      "calls": [],
+      "result": "预算检查点：\n  tokens 0 · 轮次 None/None · 已续期 None/None · 探索段"
+    },
+    "budget_line_explore_stage": {
+      "calls": [],
+      "result": "预算检查点：m\n  tokens 0 · 轮次 None/None · 已续期 None/None · 探索段"
+    },
+    "budget_line_full": {
+      "calls": [],
+      "result": "预算检查点：预算快用完了\n  tokens 82000 / 100000（82%） · 轮次 5/12 · 已续期 1/3 · 收口段（已定位根因：verify_probe）"
+    },
+    "budget_line_located_without_by": {
+      "calls": [],
+      "result": "预算检查点：\n  tokens 0 · 轮次 None/None · 已续期 None/None · 探索段（已定位根因：None）"
+    },
+    "budget_line_no_limit": {
+      "calls": [],
+      "result": "预算检查点：\n  tokens 500 · 轮次 1/2 · 已续期 0/1 · 探索段"
+    },
+    "budget_line_zero_not_truthy": {
+      "calls": [],
+      "result": "预算检查点：\n  tokens 0 · 轮次 0/0 · 已续期 0/0 · 探索段"
+    },
+    "budget_prompt_cp936": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "[yellow]预算检查点：✓ 预算\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "✓",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "·",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "[yellow]预算检查点：OK 预算\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]",
+            "cp936"
+          ]
+        },
+        {
+          "print": "[yellow]预算检查点：OK 预算\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]"
+        },
+        {
+          "input": "  [c]继续（同会话续期，证据保留） / [e]收口出结论 / [s]停止 > "
+        }
+      ],
+      "result": "close"
+    },
+    "budget_stop_word": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[yellow]预算检查点：\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[yellow]预算检查点：\n  tokens 10 · 轮次 None/None · 已续期 None/None · 探索段[/yellow]"
+        },
+        {
+          "input": "  [c]继续（同会话续期，证据保留） / [e]收口出结论 / [s]停止 > "
+        }
+      ],
+      "result": "stop"
+    },
+    "command_detail_falls_back_to_description": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T1 项目内\n说明: 只有说明",
+            "border_style": "yellow",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n",
+              "d"
+            ],
+            "default": "y",
+            "prompt": "允许执行？[y/n]"
+          }
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "只有说明",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "只有说明"
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n",
+              "d"
+            ],
+            "default": "y",
+            "prompt": "允许执行？[y/n]"
+          }
+        }
+      ],
+      "result": false
+    },
+    "command_detail_falls_back_to_diff": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T1 项目内\n说明: \n\n--- a\n+++ b\n",
+            "border_style": "yellow",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n",
+              "d"
+            ],
+            "default": "y",
+            "prompt": "允许执行？[y/n]"
+          }
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "--- a\n+++ b\n",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "--- a\n+++ b\n"
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n",
+              "d"
+            ],
+            "default": "y",
+            "prompt": "允许执行？[y/n]"
+          }
+        }
+      ],
+      "result": false
+    },
+    "command_detail_then_approved": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T1 项目内\n说明: 说明\n\n[bold]命令:[/bold] ls -la",
+            "border_style": "yellow",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n",
+              "d"
+            ],
+            "default": "y",
+            "prompt": "允许执行？[y/n]"
+          }
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "ls -la",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "ls -la"
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n",
+              "d"
+            ],
+            "default": "y",
+            "prompt": "允许执行？[y/n]"
+          }
+        }
+      ],
+      "result": true
+    },
+    "command_eof_rejects": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T1 项目内\n说明: d\n\n[bold]命令:[/bold] c",
+            "border_style": "yellow",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n",
+              "d"
+            ],
+            "default": "y",
+            "prompt": "允许执行？[y/n]"
+          }
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]输入流已关闭，按拒绝处理[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]输入流已关闭，按拒绝处理[/dim]"
+        }
+      ],
+      "result": false
+    },
+    "command_invalid_choice_reasks": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T1 项目内\n说明: d\n\n[bold]命令:[/bold] c",
+            "border_style": "yellow",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n",
+              "d"
+            ],
+            "default": "y",
+            "prompt": "允许执行？[y/n]"
+          }
+        },
+        {
+          "invalid_choice": "q"
+        }
+      ],
+      "result": true
+    },
+    "command_markup_error_retry": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T1 项目内\n说明: d\n\n[bold]命令:[/bold] c",
+            "border_style": "yellow",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n",
+              "d"
+            ],
+            "default": "y",
+            "prompt": "允许执行？[y/n]"
+          }
+        }
+      ],
+      "result": true
+    },
+    "command_panel_with_diff_and_danger": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T3 危险  [bold red]⚠ 危险操作[/bold red]\n说明: 删库\n\n[bold]命令:[/bold] rm -rf /\n\n--- a\n+++ b\n",
+            "border_style": "red",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": null,
+            "default": null,
+            "prompt": "允许执行？[y/n]（危险命令需输入 danger）"
+          }
+        }
+      ],
+      "result": true
+    },
+    "command_rejected": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T2 系统级\n说明: 改系统配置\n\n[bold]命令:[/bold] sysctl -w x=1",
+            "border_style": "yellow",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n",
+              "d"
+            ],
+            "default": "y",
+            "prompt": "允许执行？[y/n]"
+          }
+        }
+      ],
+      "result": false
+    },
+    "command_tier1_approved": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T1 项目内\n说明: 装依赖\n\n[bold]命令:[/bold] npm install",
+            "border_style": "yellow",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n",
+              "d"
+            ],
+            "default": "y",
+            "prompt": "允许执行？[y/n]"
+          }
+        }
+      ],
+      "result": true
+    },
+    "command_unknown_tier_badge": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T7\n说明: d\n\n[bold]命令:[/bold] c",
+            "border_style": "yellow",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n",
+              "d"
+            ],
+            "default": "y",
+            "prompt": "允许执行？[y/n]"
+          }
+        }
+      ],
+      "result": true
+    },
+    "danger_d_is_rejected_with_warning": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T3 危险  [bold red]⚠ 危险操作[/bold red]\n说明: 危险\n\n[bold]命令:[/bold] rm -rf /",
+            "border_style": "red",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": null,
+            "default": null,
+            "prompt": "允许执行？[y/n]（危险命令需输入 danger）"
+          }
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "危险命令必须输入完整单词 danger 才可放行",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "危险命令必须输入完整单词 danger 才可放行"
+        },
+        {
+          "ask": {
+            "choices": null,
+            "default": null,
+            "prompt": "允许执行？[y/n]（危险命令需输入 danger）"
+          }
+        }
+      ],
+      "result": false
+    },
+    "danger_eof_rejects": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T3 危险  [bold red]⚠ 危险操作[/bold red]\n说明: 危险\n\n[bold]命令:[/bold] rm -rf /",
+            "border_style": "red",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": null,
+            "default": null,
+            "prompt": "允许执行？[y/n]（危险命令需输入 danger）"
+          }
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]输入流已关闭，按拒绝处理[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]输入流已关闭，按拒绝处理[/dim]"
+        }
+      ],
+      "result": false
+    },
+    "danger_n_rejects": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T3 危险  [bold red]⚠ 危险操作[/bold red]\n说明: 危险\n\n[bold]命令:[/bold] rm -rf /",
+            "border_style": "red",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": null,
+            "default": null,
+            "prompt": "允许执行？[y/n]（危险命令需输入 danger）"
+          }
+        }
+      ],
+      "result": false
+    },
+    "danger_other_answer_reasks": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T3 危险  [bold red]⚠ 危险操作[/bold red]\n说明: 危险\n\n[bold]命令:[/bold] rm -rf /",
+            "border_style": "red",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": null,
+            "default": null,
+            "prompt": "允许执行？[y/n]（危险命令需输入 danger）"
+          }
+        },
+        {
+          "ask": {
+            "choices": null,
+            "default": null,
+            "prompt": "允许执行？[y/n]（危险命令需输入 danger）"
+          }
+        }
+      ],
+      "result": false
+    },
+    "danger_panel_cp936": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T3 危险  [bold red]⚠ 危险操作[/bold red]\n说明: 危险操作\n\n[bold]命令:[/bold] rm -rf /",
+            "border_style": "red",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": null,
+            "default": null,
+            "prompt": "允许执行？[y/n]（危险命令需输入 danger）"
+          }
+        }
+      ],
+      "result": false
+    },
+    "danger_requires_full_word": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T3 危险  [bold red]⚠ 危险操作[/bold red]\n说明: 危险\n\n[bold]命令:[/bold] rm -rf /",
+            "border_style": "red",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": null,
+            "default": null,
+            "prompt": "允许执行？[y/n]（危险命令需输入 danger）"
+          }
+        }
+      ],
+      "result": true
+    },
+    "danger_spaces_are_stripped": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T3 危险  [bold red]⚠ 危险操作[/bold red]\n说明: 危险\n\n[bold]命令:[/bold] rm -rf /",
+            "border_style": "red",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": null,
+            "default": null,
+            "prompt": "允许执行？[y/n]（危险命令需输入 danger）"
+          }
+        }
+      ],
+      "result": true
+    },
+    "danger_uppercase_is_not_the_word": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T3 危险  [bold red]⚠ 危险操作[/bold red]\n说明: 危险\n\n[bold]命令:[/bold] rm -rf /",
+            "border_style": "red",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": null,
+            "default": null,
+            "prompt": "允许执行？[y/n]（危险命令需输入 danger）"
+          }
+        },
+        {
+          "ask": {
+            "choices": null,
+            "default": null,
+            "prompt": "允许执行？[y/n]（危险命令需输入 danger）"
+          }
+        }
+      ],
+      "result": false
+    },
+    "danger_y_is_rejected_with_warning": {
+      "calls": [
+        {
+          "panel": {
+            "body": "级别: T3 危险  [bold red]⚠ 危险操作[/bold red]\n说明: 危险\n\n[bold]命令:[/bold] rm -rf /",
+            "border_style": "red",
+            "title": "操作审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": null,
+            "default": null,
+            "prompt": "允许执行？[y/n]（危险命令需输入 danger）"
+          }
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "危险命令必须输入完整单词 danger 才可放行",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "危险命令必须输入完整单词 danger 才可放行"
+        },
+        {
+          "ask": {
+            "choices": null,
+            "default": null,
+            "prompt": "允许执行？[y/n]（危险命令需输入 danger）"
+          }
+        }
+      ],
+      "result": true
+    },
+    "diff_block_empty": {
+      "calls": [],
+      "result": ""
+    },
+    "diff_block_passthrough": {
+      "calls": [],
+      "result": "--- a\n+++ b\n@@ -1 +1 @@\n"
+    },
+    "plan_approved": {
+      "calls": [
+        {
+          "panel": {
+            "body": "  1. 第一步\n  2. 第二步",
+            "border_style": "cyan",
+            "title": "修复计划审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n"
+            ],
+            "default": "y",
+            "prompt": "批准该计划？[y/n]"
+          }
+        }
+      ],
+      "result": true
+    },
+    "plan_default_yes_on_empty": {
+      "calls": [
+        {
+          "panel": {
+            "body": "  1. 只有一步",
+            "border_style": "cyan",
+            "title": "修复计划审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n"
+            ],
+            "default": "y",
+            "prompt": "批准该计划？[y/n]"
+          }
+        }
+      ],
+      "result": true
+    },
+    "plan_empty_steps": {
+      "calls": [
+        {
+          "panel": {
+            "body": "（空计划）",
+            "border_style": "cyan",
+            "title": "修复计划审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n"
+            ],
+            "default": "y",
+            "prompt": "批准该计划？[y/n]"
+          }
+        }
+      ],
+      "result": true
+    },
+    "plan_eof_raises": {
+      "calls": [
+        {
+          "panel": {
+            "body": "  1. x",
+            "border_style": "cyan",
+            "title": "修复计划审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n"
+            ],
+            "default": "y",
+            "prompt": "批准该计划？[y/n]"
+          }
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "plan_rejected": {
+      "calls": [
+        {
+          "panel": {
+            "body": "  1. x",
+            "border_style": "cyan",
+            "title": "修复计划审批"
+          }
+        },
+        {
+          "ask": {
+            "choices": [
+              "y",
+              "n"
+            ],
+            "default": "y",
+            "prompt": "批准该计划？[y/n]"
+          }
+        }
+      ],
+      "result": false
+    },
+    "yes_approver_danger_cp936": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "[yellow]--yes 不自动放行危险操作（T3）: 删库跑路[/yellow]",
+            "cp936"
+          ]
+        },
+        {
+          "print": "[yellow]--yes 不自动放行危险操作（T3）: 删库跑路[/yellow]"
+        }
+      ],
+      "result": false
+    },
+    "yes_approver_danger_rejects_with_command": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[yellow]--yes 不自动放行危险操作（T3）: rm -rf /[/yellow]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[yellow]--yes 不自动放行危险操作（T3）: rm -rf /[/yellow]"
+        }
+      ],
+      "result": false
+    },
+    "yes_approver_danger_rejects_with_description": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[yellow]--yes 不自动放行危险操作（T3）: 只有说明[/yellow]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[yellow]--yes 不自动放行危险操作（T3）: 只有说明[/yellow]"
+        }
+      ],
+      "result": false
+    },
+    "yes_approver_normal_allows": {
+      "calls": [],
+      "result": true
+    },
+    "yes_budget_defaults": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]预算检查点：\n  tokens 0 · 轮次 None/None · 已续期 None/None · 探索段 → --yes 自动继续[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]预算检查点：\n  tokens 0 · 轮次 None/None · 已续期 None/None · 探索段 → --yes 自动继续[/dim]"
+        }
+      ],
+      "result": "continue"
+    },
+    "yes_budget_full": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]预算检查点：m\n  tokens 10 / 100（0%） · 轮次 None/None · 已续期 None/None · 探索段 → --yes 自动继续[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]预算检查点：m\n  tokens 10 / 100（0%） · 轮次 None/None · 已续期 None/None · 探索段 → --yes 自动继续[/dim]"
+        }
+      ],
+      "result": "continue"
+    }
+  },
+  "console_cases": {
+    "can_encode_ascii_cjk": {
+      "calls": [
+        {
+          "can_encode": [
+            "状态",
+            "ascii"
+          ]
+        }
+      ],
+      "result": false
+    },
+    "can_encode_cp1252_ellipsis": {
+      "calls": [
+        {
+          "can_encode": [
+            "…",
+            "cp1252"
+          ]
+        }
+      ],
+      "result": true
+    },
+    "can_encode_cp936_arrow": {
+      "calls": [
+        {
+          "can_encode": [
+            "→",
+            "cp936"
+          ]
+        }
+      ],
+      "result": true
+    },
+    "can_encode_cp936_check_mark": {
+      "calls": [
+        {
+          "can_encode": [
+            "✓",
+            "cp936"
+          ]
+        }
+      ],
+      "result": false
+    },
+    "can_encode_cp936_cjk": {
+      "calls": [
+        {
+          "can_encode": [
+            "状态",
+            "cp936"
+          ]
+        }
+      ],
+      "result": true
+    },
+    "can_encode_default_from_stdout": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "✓",
+            "cp936"
+          ]
+        }
+      ],
+      "result": false
+    },
+    "can_encode_empty_text_unknown_codec": {
+      "calls": [
+        {
+          "can_encode": [
+            "",
+            "x-no-such-codec"
+          ]
+        }
+      ],
+      "result": false
+    },
+    "can_encode_latin1_ellipsis": {
+      "calls": [
+        {
+          "can_encode": [
+            "…",
+            "latin-1"
+          ]
+        }
+      ],
+      "result": false
+    },
+    "can_encode_latin1_middle_dot": {
+      "calls": [
+        {
+          "can_encode": [
+            "·",
+            "latin-1"
+          ]
+        }
+      ],
+      "result": true
+    },
+    "can_encode_unknown_codec_ascii": {
+      "calls": [
+        {
+          "can_encode": [
+            "abc",
+            "x-no-such-codec"
+          ]
+        }
+      ],
+      "result": false
+    },
+    "can_encode_utf8_cjk_symbol": {
+      "calls": [
+        {
+          "can_encode": [
+            "状态 ✓",
+            "utf-8"
+          ]
+        }
+      ],
+      "result": true
+    },
+    "console_print_degrades_gbk": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "[green]✓[/green] 状态",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "✓",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "[green]OK[/green] 状态",
+            "cp936"
+          ]
+        },
+        {
+          "print": "[green]OK[/green] 状态"
+        }
+      ],
+      "result": null
+    },
+    "console_print_json_degrades": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "{\"msg\": \"✓ ok\"}",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "✓",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "{\"msg\": \"OK ok\"}",
+            "cp936"
+          ]
+        },
+        {
+          "print_json": "{\"msg\": \"OK ok\"}"
+        }
+      ],
+      "result": null
+    },
+    "console_print_json_empty": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "",
+            "utf-8"
+          ]
+        },
+        {
+          "print_json": ""
+        }
+      ],
+      "result": null
+    },
+    "console_print_markup_error_retry": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "Circular view path [/templates/default/pc/message]",
+            "utf-8"
+          ]
+        },
+        {
+          "print_no_markup": "Circular view path [/templates/default/pc/message]"
+        }
+      ],
+      "result": null
+    },
+    "console_print_mixed_objects": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "a",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "a 5 True"
+        }
+      ],
+      "result": null
+    },
+    "console_print_non_markup_failure_raises": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "x",
+            "utf-8"
+          ]
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "console_print_non_string_object": {
+      "calls": [
+        {
+          "print": "5"
+        }
+      ],
+      "result": null
+    },
+    "console_print_panel_not_degraded": {
+      "calls": [
+        {
+          "panel": {
+            "body": "✓ 状态",
+            "border_style": "green",
+            "title": "✅ 修复完成并验证通过"
+          }
+        }
+      ],
+      "result": null
+    },
+    "console_print_utf8_unchanged": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[green]✓[/green] 状态",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[green]✓[/green] 状态"
+        }
+      ],
+      "result": null
+    },
+    "constants": {
+      "calls": [],
+      "result": {
+        "danger_confirm_text": "danger",
+        "symbol_fallback": [
+          [
+            "✓",
+            "OK"
+          ],
+          [
+            "✔",
+            "OK"
+          ],
+          [
+            "✗",
+            "x"
+          ],
+          [
+            "✘",
+            "x"
+          ],
+          [
+            "⚠",
+            "!"
+          ],
+          [
+            "→",
+            "->"
+          ],
+          [
+            "←",
+            "<-"
+          ],
+          [
+            "·",
+            "-"
+          ],
+          [
+            "…",
+            "..."
+          ],
+          [
+            "—",
+            "-"
+          ],
+          [
+            "≈",
+            "~"
+          ],
+          [
+            "≤",
+            "<="
+          ],
+          [
+            "≥",
+            ">="
+          ],
+          [
+            "🩺",
+            "[*]"
+          ],
+          [
+            "📦",
+            "[T]"
+          ],
+          [
+            "🖧",
+            "[R]"
+          ],
+          [
+            "✦",
+            "*"
+          ],
+          [
+            "•",
+            "*"
+          ]
+        ],
+        "tier_badges": {
+          "0": "T0 只读",
+          "1": "T1 项目内",
+          "2": "T2 系统级",
+          "3": "T3 危险"
+        },
+        "unrepro_keywords": [
+          "无法复现",
+          "无法部署",
+          "无法验证",
+          "无法创建",
+          "无集群",
+          "缺少集群",
+          "缺少 k8s"
+        ],
+        "verdict_titles": [
+          [
+            "健康无异常",
+            "✅ 仓库健康 — 无需修复"
+          ],
+          [
+            "无法复现",
+            "⚠ 无法复现 — 需要补充环境/信息"
+          ],
+          [
+            "有故障未修复",
+            "✗ 有故障未修复 — 需人工排查"
+          ],
+          [
+            "有进展未完成",
+            "⚠ 有进展未完成 — 可 resume 续诊"
+          ]
+        ]
+      }
+    },
+    "make_console_degrades_gbk": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "[green]✓[/green] 状态",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "✓",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "[green]OK[/green] 状态",
+            "cp936"
+          ]
+        },
+        {
+          "print": "[green]OK[/green] 状态"
+        }
+      ],
+      "result": null
+    },
+    "safe_print_empty": {
+      "calls": [
+        {
+          "write": "\n"
+        }
+      ],
+      "result": null
+    },
+    "safe_print_gbk_symbol": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "✓ 引擎已就绪",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "✓",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "OK 引擎已就绪",
+            "cp936"
+          ]
+        },
+        {
+          "write": "OK 引擎已就绪"
+        },
+        {
+          "write": "\n"
+        }
+      ],
+      "result": null
+    },
+    "safe_print_non_string_bypasses_safe_text": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "✓",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "✓",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "OK",
+            "cp936"
+          ]
+        },
+        {
+          "write": "OK"
+        },
+        {
+          "write": " "
+        },
+        {
+          "write": "1"
+        },
+        {
+          "write": " "
+        },
+        {
+          "write": "True"
+        },
+        {
+          "write": " "
+        },
+        {
+          "write": "None"
+        },
+        {
+          "write": " "
+        },
+        {
+          "write": "1.5"
+        },
+        {
+          "write": "\n"
+        }
+      ],
+      "result": null
+    },
+    "safe_print_real_home_masked": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "审计见 <HOME>/.deployfix/sessions/s1/",
+            "utf-8"
+          ]
+        },
+        {
+          "write": "审计见 <HOME>/.deployfix/sessions/s1/"
+        },
+        {
+          "write": "\n"
+        }
+      ],
+      "result": null
+    },
+    "safe_print_stdout_missing_attr": {
+      "calls": [
+        {
+          "can_encode": [
+            "✓",
+            "utf-8"
+          ]
+        },
+        {
+          "write": "✓"
+        },
+        {
+          "write": "\n"
+        }
+      ],
+      "result": null
+    },
+    "safe_print_two_strings_sep": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "a",
+            "utf-8"
+          ]
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "b",
+            "utf-8"
+          ]
+        },
+        {
+          "write": "a"
+        },
+        {
+          "write": " "
+        },
+        {
+          "write": "b"
+        },
+        {
+          "write": "\n"
+        }
+      ],
+      "result": null
+    },
+    "safe_text_ascii_symbols_cjk": {
+      "calls": [
+        {
+          "can_encode": [
+            "✓ 状态",
+            "ascii"
+          ]
+        },
+        {
+          "can_encode": [
+            "✓",
+            "ascii"
+          ]
+        },
+        {
+          "can_encode": [
+            "OK 状态",
+            "ascii"
+          ]
+        },
+        {
+          "can_encode": [
+            "O",
+            "ascii"
+          ]
+        },
+        {
+          "can_encode": [
+            "K",
+            "ascii"
+          ]
+        },
+        {
+          "can_encode": [
+            " ",
+            "ascii"
+          ]
+        },
+        {
+          "can_encode": [
+            "状",
+            "ascii"
+          ]
+        },
+        {
+          "can_encode": [
+            "态",
+            "ascii"
+          ]
+        }
+      ],
+      "result": "OK ??"
+    },
+    "safe_text_cp1252_mixed": {
+      "calls": [
+        {
+          "can_encode": [
+            "✓ … — · ≤ ≥ ⚠",
+            "cp1252"
+          ]
+        },
+        {
+          "can_encode": [
+            "✓",
+            "cp1252"
+          ]
+        },
+        {
+          "can_encode": [
+            "⚠",
+            "cp1252"
+          ]
+        },
+        {
+          "can_encode": [
+            "·",
+            "cp1252"
+          ]
+        },
+        {
+          "can_encode": [
+            "…",
+            "cp1252"
+          ]
+        },
+        {
+          "can_encode": [
+            "—",
+            "cp1252"
+          ]
+        },
+        {
+          "can_encode": [
+            "≤",
+            "cp1252"
+          ]
+        },
+        {
+          "can_encode": [
+            "≥",
+            "cp1252"
+          ]
+        },
+        {
+          "can_encode": [
+            "OK … — · <= >= !",
+            "cp1252"
+          ]
+        }
+      ],
+      "result": "OK … — · <= >= !"
+    },
+    "safe_text_cp936_already_ascii": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "plain ascii only",
+            "cp936"
+          ]
+        }
+      ],
+      "result": "plain ascii only"
+    },
+    "safe_text_cp936_cjk_only": {
+      "calls": [
+        {
+          "can_encode": [
+            "状态正常，无需修复",
+            "cp936"
+          ]
+        }
+      ],
+      "result": "状态正常，无需修复"
+    },
+    "safe_text_cp936_emoji": {
+      "calls": [
+        {
+          "can_encode": [
+            "📦 已沉淀 🩺 🖧",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "🩺",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "📦",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "🖧",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "[T] 已沉淀 [*] [R]",
+            "cp936"
+          ]
+        }
+      ],
+      "result": "[T] 已沉淀 [*] [R]"
+    },
+    "safe_text_cp936_symbols": {
+      "calls": [
+        {
+          "can_encode": [
+            "✓ 状态 ⚠ → … — · ✔ ✗ ✘ ← ≤ ≥ ≈ ✦ •",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "✓",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "✔",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "✗",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "✘",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "⚠",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "→",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "←",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "·",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "…",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "—",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "≈",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "≤",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "≥",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "✦",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "•",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "OK 状态 ! → … — · OK x x ← ≤ ≥ ≈ * *",
+            "cp936"
+          ]
+        }
+      ],
+      "result": "OK 状态 ! → … — · OK x x ← ≤ ≥ ≈ * *"
+    },
+    "safe_text_empty_string_unknown_codec": {
+      "calls": [
+        {
+          "can_encode": [
+            "",
+            "x-no-such-codec"
+          ]
+        },
+        {
+          "can_encode": [
+            "",
+            "x-no-such-codec"
+          ]
+        }
+      ],
+      "result": ""
+    },
+    "safe_text_latin1_mixed": {
+      "calls": [
+        {
+          "can_encode": [
+            "· … ✓ ≈ ≤",
+            "latin-1"
+          ]
+        },
+        {
+          "can_encode": [
+            "✓",
+            "latin-1"
+          ]
+        },
+        {
+          "can_encode": [
+            "·",
+            "latin-1"
+          ]
+        },
+        {
+          "can_encode": [
+            "…",
+            "latin-1"
+          ]
+        },
+        {
+          "can_encode": [
+            "≈",
+            "latin-1"
+          ]
+        },
+        {
+          "can_encode": [
+            "≤",
+            "latin-1"
+          ]
+        },
+        {
+          "can_encode": [
+            "· ... OK ~ <=",
+            "latin-1"
+          ]
+        }
+      ],
+      "result": "· ... OK ~ <="
+    },
+    "safe_text_stdout_gbk_default": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "✓ 引擎已就绪",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "✓",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "OK 引擎已就绪",
+            "cp936"
+          ]
+        }
+      ],
+      "result": "OK 引擎已就绪"
+    },
+    "safe_text_stdout_missing_attr": {
+      "calls": [
+        {
+          "can_encode": [
+            "✓ 状态",
+            "utf-8"
+          ]
+        }
+      ],
+      "result": "✓ 状态"
+    },
+    "safe_text_unknown_codec_all_question": {
+      "calls": [
+        {
+          "can_encode": [
+            "abc ✓",
+            "x-no-such-codec"
+          ]
+        },
+        {
+          "can_encode": [
+            "✓",
+            "x-no-such-codec"
+          ]
+        },
+        {
+          "can_encode": [
+            "abc OK",
+            "x-no-such-codec"
+          ]
+        },
+        {
+          "can_encode": [
+            "a",
+            "x-no-such-codec"
+          ]
+        },
+        {
+          "can_encode": [
+            "b",
+            "x-no-such-codec"
+          ]
+        },
+        {
+          "can_encode": [
+            "c",
+            "x-no-such-codec"
+          ]
+        },
+        {
+          "can_encode": [
+            " ",
+            "x-no-such-codec"
+          ]
+        },
+        {
+          "can_encode": [
+            "O",
+            "x-no-such-codec"
+          ]
+        },
+        {
+          "can_encode": [
+            "K",
+            "x-no-such-codec"
+          ]
+        }
+      ],
+      "result": "??????"
+    },
+    "safe_text_utf8_unchanged": {
+      "calls": [
+        {
+          "can_encode": [
+            "✓ 状态 ⚠ → … — ·",
+            "utf-8"
+          ]
+        }
+      ],
+      "result": "✓ 状态 ⚠ → … — ·"
+    },
+    "target_encoding_declared_gbk": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        }
+      ],
+      "result": "cp936"
+    },
+    "target_encoding_declared_utf8": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        }
+      ],
+      "result": "utf-8"
+    },
+    "target_encoding_declared_windows1252": {
+      "calls": [
+        {
+          "stream_encoding": "cp1252"
+        }
+      ],
+      "result": "cp1252"
+    },
+    "target_encoding_empty_attr": {
+      "calls": [
+        {
+          "stream_encoding": ""
+        }
+      ],
+      "result": "utf-8"
+    },
+    "target_encoding_missing_attr": {
+      "calls": [],
+      "result": "utf-8"
+    },
+    "target_encoding_none_attr": {
+      "calls": [
+        {
+          "stream_encoding": null
+        }
+      ],
+      "result": "utf-8"
+    }
+  },
+  "note": "由 regen.py 跑参考实现（逐文件：`ui/console_safe.py` 167 行 / `ui/render.py` 152 行 / `ui/approve.py` 129 行 + `ui/__init__.py` 7 行）生成。多组域：console_cases / render_cases / approve_cases。注入面：假 stdout（读 `encoding` / 记 `write`）、用例声明的 codec 表（逐问与 CPython 对账）、假 `rich.prompt.Prompt`、假 Console、假 `pathlib.Path`、假 `time.sleep`。**一次真子进程、一次真连接、一次真写盘、一次真 sleep 都没有**。异常分支只冻类名（掩码成 `<EXC>`）。敏感值已掩码，**不要手改**",
+  "render_cases": {
+    "render_report_cp936": {
+      "calls": [
+        {
+          "panel": {
+            "body": "✓ 修复完成\n\n工具调用: 0 次 | 迭代: 0 | 会话: s-7\ntokens: 1.8k\n会话审计见 ~/.deployfix/sessions/s-7/；修复案例已自动沉淀（deployfix kb case 查看，kb review/vote 人工管理）。",
+            "border_style": "green",
+            "title": "✅ 修复完成并验证通过"
+          }
+        }
+      ],
+      "result": null
+    },
+    "render_report_escalate_bad_usage": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "render_report_escalate_default_title": {
+      "calls": [
+        {
+          "panel": {
+            "body": "什么都没说清\n\n会话: s-4（状态 ESCALATE）| tokens: —\n可运行 deployfix resume <会话ID> 续诊，或 deployfix status 查看会话。",
+            "border_style": "yellow",
+            "title": "⚠ 需要人工介入"
+          }
+        }
+      ],
+      "result": null
+    },
+    "render_report_escalate_empty_summary": {
+      "calls": [
+        {
+          "panel": {
+            "body": "\n\n会话: s-5（状态 ESCALATE）| tokens: —\n可运行 deployfix resume <会话ID> 续诊，或 deployfix status 查看会话。",
+            "border_style": "yellow",
+            "title": "⚠ 需要人工介入"
+          }
+        }
+      ],
+      "result": null
+    },
+    "render_report_escalate_tag": {
+      "calls": [
+        {
+          "panel": {
+            "body": "结论：有故障未修复，需人工排查\n\n会话: s-2（状态 ESCALATE）| tokens: 15\n可运行 deployfix resume <会话ID> 续诊，或 deployfix status 查看会话。",
+            "border_style": "yellow",
+            "title": "✗ 有故障未修复 — 需人工排查"
+          }
+        }
+      ],
+      "result": null
+    },
+    "render_report_escalate_unrepro_keyword": {
+      "calls": [
+        {
+          "panel": {
+            "body": "mark_stuck：本机缺少集群，无法验证\n\n会话: s-3（状态 ESCALATE）| tokens: 12\n可运行 deployfix resume <会话ID> 续诊，或 deployfix status 查看会话。",
+            "border_style": "yellow",
+            "title": "⚠ 无法复现 — 需要补充环境/信息"
+          }
+        }
+      ],
+      "result": null
+    },
+    "render_report_harvest": {
+      "calls": [
+        {
+          "panel": {
+            "body": "已修复并验证\n\n工具调用: 2 次 | 迭代: 3 | 会话: s-abc\ntokens: 2.0k\n会话审计见 ~/.deployfix/sessions/s-abc/；修复案例已自动沉淀（deployfix kb case 查看，kb review/vote 人工管理）。",
+            "border_style": "green",
+            "title": "✅ 修复完成并验证通过"
+          }
+        }
+      ],
+      "result": null
+    },
+    "render_report_harvest_1000k": {
+      "calls": [
+        {
+          "panel": {
+            "body": "x\n\n工具调用: 0 次 | 迭代: 0 | 会话: s-1\ntokens: 1.0k\n会话审计见 ~/.deployfix/sessions/s-1/；修复案例已自动沉淀（deployfix kb case 查看，kb review/vote 人工管理）。",
+            "border_style": "green",
+            "title": "✅ 修复完成并验证通过"
+          }
+        }
+      ],
+      "result": null
+    },
+    "render_report_harvest_escapes_summary": {
+      "calls": [
+        {
+          "panel": {
+            "body": "模型说 \\[/templates] 这里有问题\n\n工具调用: 0 次 | 迭代: 0 | 会话: s-1\ntokens: 999\n会话审计见 ~/.deployfix/sessions/s-1/；修复案例已自动沉淀（deployfix kb case 查看，kb review/vote 人工管理）。",
+            "border_style": "green",
+            "title": "✅ 修复完成并验证通过"
+          }
+        }
+      ],
+      "result": null
+    },
+    "render_report_harvest_no_usage": {
+      "calls": [
+        {
+          "panel": {
+            "body": "\n\n工具调用: 0 次 | 迭代: 0 | 会话: s-1\ntokens: —\n会话审计见 ~/.deployfix/sessions/s-1/；修复案例已自动沉淀（deployfix kb case 查看，kb review/vote 人工管理）。",
+            "border_style": "green",
+            "title": "✅ 修复完成并验证通过"
+          }
+        }
+      ],
+      "result": null
+    },
+    "renderer_case_harvested": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [dim]📦 已沉淀案例 c1234（签名 ab12cd）[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [dim]📦 已沉淀案例 c1234（签名 ab12cd）[/dim]"
+        }
+      ],
+      "result": null
+    },
+    "renderer_case_harvested_gbk_emoji": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "  [dim]📦 已沉淀案例 c1（签名 h）[/dim]",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "📦",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "  [dim][T] 已沉淀案例 c1（签名 h）[/dim]",
+            "cp936"
+          ]
+        },
+        {
+          "print": "  [dim][T] 已沉淀案例 c1（签名 h）[/dim]"
+        }
+      ],
+      "result": null
+    },
+    "renderer_log_line_box_char_cp936": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "      [dim]┃ ┃ 证据行 ⏎[/dim]",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "      [dim]┃ ┃ 证据行 ⏎[/dim]",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            " ",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            " ",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            " ",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            " ",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            " ",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            " ",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "[",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "d",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "i",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "m",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "]",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "┃",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            " ",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "┃",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            " ",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "证",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "据",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "行",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            " ",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "⏎",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "[",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "/",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "d",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "i",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "m",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "]",
+            "cp936"
+          ]
+        },
+        {
+          "print": "      [dim]┃ ┃ 证据行 ?[/dim]"
+        }
+      ],
+      "result": null
+    },
+    "renderer_log_line_empty": {
+      "calls": [],
+      "result": null
+    },
+    "renderer_log_line_escape_tiers": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "      [dim]┃ [PLAN] \\[bad] [Red] [1] \\[@x] \\[/] [  ] tail \\\\[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "      [dim]┃ [PLAN] \\[bad] [Red] [1] \\[@x] \\[/] [  ] tail \\\\[/dim]"
+        }
+      ],
+      "result": null
+    },
+    "renderer_log_line_escapes": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "      [dim]┃ Circular view path \\[/templates/default/pc/message][/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "      [dim]┃ Circular view path \\[/templates/default/pc/message][/dim]"
+        }
+      ],
+      "result": null
+    },
+    "renderer_log_line_missing": {
+      "calls": [],
+      "result": null
+    },
+    "renderer_log_line_plain": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "      [dim]┃ hello[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "      [dim]┃ hello[/dim]"
+        }
+      ],
+      "result": null
+    },
+    "renderer_log_line_tail_500_cjk_boundary": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "      [dim]┃ 字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字:TAIL[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "      [dim]┃ 字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字:TAIL[/dim]"
+        }
+      ],
+      "result": null
+    },
+    "renderer_log_line_whitespace_only": {
+      "calls": [],
+      "result": null
+    },
+    "renderer_state_changed": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]状态 →[/dim] PLAN",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]状态 →[/dim] PLAN"
+        }
+      ],
+      "result": null
+    },
+    "renderer_state_changed_cp936_arrow": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "[dim]状态 →[/dim] VERIFY",
+            "cp936"
+          ]
+        },
+        {
+          "print": "[dim]状态 →[/dim] VERIFY"
+        }
+      ],
+      "result": null
+    },
+    "renderer_state_changed_missing_state": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]状态 →[/dim] None",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]状态 →[/dim] None"
+        }
+      ],
+      "result": null
+    },
+    "renderer_state_changed_null_state": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]状态 →[/dim] None",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]状态 →[/dim] None"
+        }
+      ],
+      "result": null
+    },
+    "renderer_state_warning_cp936_emoji": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "[yellow]状态机告警: ⚠ 状态机告警 📦[/yellow]",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "⚠",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "📦",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "[yellow]状态机告警: ! 状态机告警 [T][/yellow]",
+            "cp936"
+          ]
+        },
+        {
+          "print": "[yellow]状态机告警: ! 状态机告警 [T][/yellow]"
+        }
+      ],
+      "result": null
+    },
+    "renderer_state_warning_escapes": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[yellow]状态机告警: 非法转移 [PLAN] → \\[bad] 状态[/yellow]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[yellow]状态机告警: 非法转移 [PLAN] → \\[bad] 状态[/yellow]"
+        }
+      ],
+      "result": null
+    },
+    "renderer_state_warning_none": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[yellow]状态机告警: [/yellow]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[yellow]状态机告警: [/yellow]"
+        }
+      ],
+      "result": null
+    },
+    "renderer_state_warning_zero": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[yellow]状态机告警: [/yellow]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[yellow]状态机告警: [/yellow]"
+        }
+      ],
+      "result": null
+    },
+    "renderer_tool_call_escapes": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [green]✓[/green] [bold]x[/bold] \\[/templates/default] ok",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [green]✓[/green] [bold]x[/bold] \\[/templates/default] ok"
+        }
+      ],
+      "result": null
+    },
+    "renderer_tool_call_fail_missing_name": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [red]✗[/red] [bold]None[/bold] ",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [red]✗[/red] [bold]None[/bold] "
+        }
+      ],
+      "result": null
+    },
+    "renderer_tool_call_gbk": {
+      "calls": [
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "  [green]✓[/green] [bold]verify_probe[/bold] ✓ 通过 ⚠ 注意",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "✓",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "⚠",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "  [green]OK[/green] [bold]verify_probe[/bold] OK 通过 ! 注意",
+            "cp936"
+          ]
+        },
+        {
+          "print": "  [green]OK[/green] [bold]verify_probe[/bold] OK 通过 ! 注意"
+        }
+      ],
+      "result": null
+    },
+    "renderer_tool_call_newline_collapse": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [green]✓[/green] [bold]x[/bold] a ⏎ b ⏎ c",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [green]✓[/green] [bold]x[/bold] a ⏎ b ⏎ c"
+        }
+      ],
+      "result": null
+    },
+    "renderer_tool_call_ok": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [green]✓[/green] [bold]run_shell[/bold] done",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [green]✓[/green] [bold]run_shell[/bold] done"
+        }
+      ],
+      "result": null
+    },
+    "renderer_tool_call_tail_220_cjk_boundary": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [green]✓[/green] [bold]verify_probe[/bold] 字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字:TAIL",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [green]✓[/green] [bold]verify_probe[/bold] 字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字:TAIL"
+        }
+      ],
+      "result": null
+    },
+    "renderer_verify_false": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [red]✗ 验证未通过[/red]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [red]✗ 验证未通过[/red]"
+        }
+      ],
+      "result": null
+    },
+    "renderer_verify_missing": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [red]✗ 验证未通过[/red]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [red]✗ 验证未通过[/red]"
+        }
+      ],
+      "result": null
+    },
+    "renderer_verify_true": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [green]✓ 验证通过[/green]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [green]✓ 验证通过[/green]"
+        }
+      ],
+      "result": null
+    },
+    "replay_bad_json_lines_skipped": {
+      "calls": [
+        {
+          "read_text": "<HOME>/sessions/s-bad/transcript.jsonl"
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]── 会话 s1 · 项目 demo ──[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]── 会话 s1 · 项目 demo ──[/dim]"
+        },
+        {
+          "sleep": 0.15
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [green]✓[/green] [default]x[/default] tail",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [green]✓[/green] [default]x[/default] tail"
+        },
+        {
+          "sleep": 0.15
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]── 共 2 条记录回放完毕 ──[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]── 共 2 条记录回放完毕 ──[/dim]"
+        }
+      ],
+      "result": 2
+    },
+    "replay_blank_lines_only": {
+      "calls": [
+        {
+          "read_text": "<HOME>/sessions/s-blank/transcript.jsonl"
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[yellow]无回放轨迹（会话没有 transcript.jsonl）[/yellow]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[yellow]无回放轨迹（会话没有 transcript.jsonl）[/yellow]"
+        }
+      ],
+      "result": 0
+    },
+    "replay_fast_no_sleep": {
+      "calls": [
+        {
+          "read_text": "<HOME>/sessions/s-full/transcript.jsonl"
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]── 会话 s1 · 项目 demo ──[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]── 会话 s1 · 项目 demo ──[/dim]"
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [green]✓[/green] [default]x[/default] t",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [green]✓[/green] [default]x[/default] t"
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]── 共 2 条记录回放完毕 ──[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]── 共 2 条记录回放完毕 ──[/dim]"
+        }
+      ],
+      "result": 2
+    },
+    "replay_full_sequence": {
+      "calls": [
+        {
+          "read_text": "<HOME>/sessions/s-full/transcript.jsonl"
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]── 会话 s1 · 项目 demo ──[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]── 会话 s1 · 项目 demo ──[/dim]"
+        },
+        {
+          "sleep": 0.15
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[cyan]LLM[/cyan] 我先看看 日志",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[cyan]LLM[/cyan] 我先看看 日志"
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "      [yellow]→ read_file[/yellow] {'path': '/a/b'}",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "      [yellow]→ read_file[/yellow] {'path': '/a/b'}"
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "      [yellow]→ search[/yellow] git",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "      [yellow]→ search[/yellow] git"
+        },
+        {
+          "sleep": 0.15
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [green]✓[/green] [default]read_file[/default] line1 ⏎ line2",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [green]✓[/green] [default]read_file[/default] line1 ⏎ line2"
+        },
+        {
+          "sleep": 0.15
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [red]✗[/red] [default]broken[/default] boom",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [red]✗[/red] [default]broken[/default] boom"
+        },
+        {
+          "sleep": 0.15
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]── 共 4 条记录回放完毕 ──[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]── 共 4 条记录回放完毕 ──[/dim]"
+        }
+      ],
+      "result": 4
+    },
+    "replay_gbk_degrades": {
+      "calls": [
+        {
+          "read_text": "<HOME>/sessions/s-gbk/transcript.jsonl"
+        },
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "  [green]✓[/green] [default]x[/default] ✓ 通过 📦",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "✓",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "📦",
+            "cp936"
+          ]
+        },
+        {
+          "can_encode": [
+            "  [green]OK[/green] [default]x[/default] OK 通过 [T]",
+            "cp936"
+          ]
+        },
+        {
+          "print": "  [green]OK[/green] [default]x[/default] OK 通过 [T]"
+        },
+        {
+          "sleep": 0.15
+        },
+        {
+          "stream_encoding": "cp936"
+        },
+        {
+          "can_encode": [
+            "[dim]── 共 1 条记录回放完毕 ──[/dim]",
+            "cp936"
+          ]
+        },
+        {
+          "print": "[dim]── 共 1 条记录回放完毕 ──[/dim]"
+        }
+      ],
+      "result": 1
+    },
+    "replay_missing_file": {
+      "calls": [
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[yellow]无回放轨迹（会话没有 transcript.jsonl）[/yellow]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[yellow]无回放轨迹（会话没有 transcript.jsonl）[/yellow]"
+        }
+      ],
+      "result": 0
+    },
+    "replay_missing_kind_key": {
+      "calls": [
+        {
+          "read_text": "<HOME>/sessions/s-nokind/transcript.jsonl"
+        },
+        {
+          "sleep": 0.15
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [red]✗[/red] [default]t[/default] ",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [red]✗[/red] [default]t[/default] "
+        },
+        {
+          "sleep": 0.15
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]── 共 2 条记录回放完毕 ──[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]── 共 2 条记录回放完毕 ──[/dim]"
+        }
+      ],
+      "result": 2
+    },
+    "replay_non_dict_line_raises": {
+      "calls": [
+        {
+          "read_text": "<HOME>/sessions/s-nondict/transcript.jsonl"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "replay_null_defaults_are_none": {
+      "calls": [
+        {
+          "read_text": "<HOME>/sessions/s-null/transcript.jsonl"
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]── 会话 None · 项目 None ──[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]── 会话 None · 项目 None ──[/dim]"
+        },
+        {
+          "sleep": 0.15
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]── 共 1 条记录回放完毕 ──[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]── 共 1 条记录回放完毕 ──[/dim]"
+        }
+      ],
+      "result": 1
+    },
+    "replay_tool_calls_not_a_list_raises": {
+      "calls": [
+        {
+          "read_text": "<HOME>/sessions/s-argtype/transcript.jsonl"
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[cyan]LLM[/cyan] x",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[cyan]LLM[/cyan] x"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "replay_tool_tail_120_cjk_boundary": {
+      "calls": [
+        {
+          "read_text": "<HOME>/sessions/s-tail/transcript.jsonl"
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "  [green]✓[/green] [default]x[/default] 汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字:END",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "  [green]✓[/green] [default]x[/default] 汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字汉字:END"
+        },
+        {
+          "sleep": 0.15
+        },
+        {
+          "stream_encoding": "utf-8"
+        },
+        {
+          "can_encode": [
+            "[dim]── 共 1 条记录回放完毕 ──[/dim]",
+            "utf-8"
+          ]
+        },
+        {
+          "print": "[dim]── 共 1 条记录回放完毕 ──[/dim]"
+        }
+      ],
+      "result": 1
+    },
+    "usage_text_banker_rounding_down": {
+      "calls": [],
+      "result": "1.2k"
+    },
+    "usage_text_banker_rounding_up": {
+      "calls": [],
+      "result": "1.8k"
+    },
+    "usage_text_bool_is_one": {
+      "calls": [],
+      "result": "1"
+    },
+    "usage_text_empty_object": {
+      "calls": [],
+      "result": "—"
+    },
+    "usage_text_exactly_1000": {
+      "calls": [],
+      "result": "1.0k"
+    },
+    "usage_text_float_truncates": {
+      "calls": [],
+      "result": "12"
+    },
+    "usage_text_large": {
+      "calls": [],
+      "result": "1000.0k"
+    },
+    "usage_text_missing": {
+      "calls": [],
+      "result": "—"
+    },
+    "usage_text_negative": {
+      "calls": [],
+      "result": "-5"
+    },
+    "usage_text_rounds_from_exact_binary": {
+      "calls": [],
+      "result": "1.4k"
+    },
+    "usage_text_string_numbers": {
+      "calls": [],
+      "result": "12"
+    },
+    "usage_text_under_1000": {
+      "calls": [],
+      "result": "999"
+    },
+    "usage_text_zeros": {
+      "calls": [],
+      "result": "—"
+    },
+    "verdict_title_empty": {
+      "calls": [],
+      "result": null
+    },
+    "verdict_title_healthy": {
+      "calls": [],
+      "result": "✅ 仓库健康 — 无需修复"
+    },
+    "verdict_title_in_progress": {
+      "calls": [],
+      "result": "⚠ 有进展未完成 — 可 resume 续诊"
+    },
+    "verdict_title_keyword_only": {
+      "calls": [],
+      "result": "⚠ 无法复现 — 需要补充环境/信息"
+    },
+    "verdict_title_not_fixed": {
+      "calls": [],
+      "result": "✗ 有故障未修复 — 需人工排查"
+    },
+    "verdict_title_tag_wins_over_keyword": {
+      "calls": [],
+      "result": "✗ 有故障未修复 — 需人工排查"
+    },
+    "verdict_title_unknown": {
+      "calls": [],
+      "result": null
+    },
+    "verdict_title_unreproducible": {
+      "calls": [],
+      "result": "⚠ 无法复现 — 需要补充环境/信息"
+    }
+  }
+}

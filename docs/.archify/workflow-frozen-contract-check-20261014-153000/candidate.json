@@ -1,0 +1,94 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "冻结契约（金标快照）如何守住行为",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-frozen-contract-check-20261014-153000/frozen-contract-check.html"
+  },
+  "lanes": [
+    { "id": "change", "label": "变更入口 · Go 唯一实现" },
+    { "id": "contract", "label": "冻结契约数据 · 唯一刷新入口" },
+    { "id": "guard", "label": "Go 守卫（两道）" },
+    { "id": "verdict", "label": "判据与提交纪律" },
+    { "id": "retired", "label": "已退役：跨语言对账（不再运行）", "variant": "exception" }
+  ],
+  "mainPath": ["edit_go", "baseline", "make_snapshots", "snapshot", "test_snapshots", "green"],
+  "semanticChecks": {
+    "allowedRoots": ["edit_go"],
+    "allowedTerminals": ["impl_red", "data_red", "green", "py_ref"],
+    "requiredEdges": [
+      { "from": "edit_go", "to": "baseline" },
+      { "from": "make_snapshots", "to": "snapshot" },
+      { "from": "snapshot", "to": "test_snapshots" }
+    ]
+  },
+  "nodes": [
+    { "id": "edit_go", "lane": "change", "col": 0, "type": "backend", "label": "改 Go 行为", "sublabel": "src/internal/ 下", "width": 168 },
+    { "id": "baseline", "lane": "contract", "col": 1, "type": "database", "label": "cases + expected", "sublabel": "冻结基线 · 唯一准据", "width": 168 },
+    { "id": "make_snapshots", "lane": "contract", "col": 2, "type": "backend", "label": "make_snapshots.py", "sublabel": "唯一刷新入口 · 只算 sha256", "width": 176 },
+    { "id": "snapshot", "lane": "contract", "col": 3, "type": "database", "label": "snapshot.json", "sublabel": "76 域逐文件 sha256", "width": 160 },
+    { "id": "replay", "lane": "guard", "col": 1, "type": "security", "label": "各域 Go 重放", "sublabel": "golden_test.go 共 61 个", "width": 160 },
+    { "id": "test_snapshots", "lane": "guard", "col": 4, "type": "security", "label": "TestGoldenSnapshots", "sublabel": "internal/golden/snapshot_test.go", "width": 184 },
+    { "id": "impl_red", "lane": "verdict", "col": 1, "type": "backend", "label": "红：实现漂移", "sublabel": "修 Go 实现 或 更新基线", "icon": "failure", "width": 168 },
+    { "id": "data_red", "lane": "verdict", "col": 4, "type": "backend", "label": "红：契约数据被改", "sublabel": "新增 / 删除 / 改动 非空", "icon": "failure", "width": 172 },
+    { "id": "green", "lane": "verdict", "col": 5, "type": "backend", "label": "绿：契约未变", "sublabel": "数据没被偷偷改", "icon": "success", "width": 160 },
+    { "id": "test_go_golden", "lane": "retired", "col": 2, "type": "external", "label": "test_go_golden.py", "sublabel": "tests/ 已删除", "width": 168 },
+    { "id": "regen_check", "lane": "retired", "col": 3, "type": "external", "label": "regen.py --check", "sublabel": "逐域对账 · 需参考实现", "width": 168 },
+    { "id": "py_ref", "lane": "retired", "col": 4, "type": "external", "label": "Python 参考实现", "sublabel": "已归档 python-reference/", "width": 160 }
+  ],
+  "edges": [
+    { "id": "e_edit_base", "from": "edit_go", "to": "baseline", "label": "有意变更契约", "variant": "emphasis", "role": "main" },
+    { "id": "e_base_tool", "from": "baseline", "to": "make_snapshots", "label": "读取并重算", "variant": "default", "role": "main" },
+    { "id": "e_tool_snap", "from": "make_snapshots", "to": "snapshot", "label": "写入指纹", "variant": "emphasis", "role": "main" },
+    { "id": "e_snap_guard", "from": "snapshot", "to": "test_snapshots", "label": "逐域比对指纹", "variant": "emphasis", "role": "main" },
+    { "id": "e_base_replay", "from": "baseline", "to": "replay", "label": "逐域重放", "variant": "default", "role": "branch" },
+    { "id": "e_replay_red", "from": "replay", "to": "impl_red", "label": "字节不一致", "variant": "security", "role": "error" },
+    { "id": "e_guard_red", "from": "test_snapshots", "to": "data_red", "label": "指纹不一致", "variant": "security", "role": "error" },
+    { "id": "e_guard_green", "from": "test_snapshots", "to": "green", "label": "全部一致", "variant": "emphasis", "role": "main" },
+    { "id": "e_replaced", "from": "make_snapshots", "to": "test_go_golden", "label": "取代", "variant": "dashed", "role": "branch" },
+    { "id": "e_old_gate", "from": "test_go_golden", "to": "regen_check", "label": "逐域调用", "variant": "dashed", "role": "branch" },
+    { "id": "e_needs_ref", "from": "regen_check", "to": "py_ref", "label": "需参考实现", "variant": "dashed", "role": "branch" }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "红 = 一次契约变更提醒",
+      "items": [
+        "任一类非空即红：新增 / 删除 / 改动；缺 snapshot.json 或 files 为空也直接红",
+        "要么回退数据，要么有意变更时重算指纹，并把 git diff 写进提交",
+        "不许为了让测试变绿而重算却不说清为什么：提交信息写明哪一域、为什么变、变更前后的关键差异"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "两道守卫各管一半",
+      "items": [
+        "TestGoldenSnapshots 守的是「数据没被偷偷改」，不是「Go 的实现对不对」",
+        "各域 internal/<包>/golden_test.go 读 expected.json 逐字节比才管实现，61 个照旧全量跑",
+        "失败信息里的路径是模块根 src/ 视角，这就是 Go 命令一律在 src/ 里跑的由来"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "退役「同一行为写两遍」",
+      "items": [
+        "迁移期每条提交都要证明 Go == Python：逐域 regen.py --check + tests/test_go_golden.py",
+        "用户 2026-10-07：每加一个功能都要用 Python 再写一遍 regen.py，最讨厌这一点",
+        "76 个 regen.py 累计 41915 行，只回答「expected.json 是否还等于 Python 的输出」",
+        "判据层数 3 → 2（Go 重放 + 真机验收）；冻结数据的指纹层数 0 → 1"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "指纹口径与实测域数",
+      "items": [
+        "进指纹：域目录下除 snapshot.json 与 *.py / *.pyc 之外的一切，语料与资源副本都算",
+        "__pycache__/ 整个跳过；路径用域内相对路径、正斜杠",
+        "本轮实测域数 76：ls src/testdata/golden | wc -l 得 77，其中 __pycache__ 不是域",
+        "刷新入口只有一个：python3 _scratch/round_src/make_snapshots.py，--check 只校验"
+      ]
+    }
+  ]
+}

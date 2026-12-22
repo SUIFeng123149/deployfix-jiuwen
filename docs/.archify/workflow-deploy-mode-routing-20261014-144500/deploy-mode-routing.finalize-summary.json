@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\.new_project\\deployfix\\docs\\.archify\\workflow-deploy-mode-routing-20261014-144500\\candidate.json",
+    "sha256": "5ef57019d3b513fb0730f6614df1beedd25f8482d3b3d49907e7d6f17716a759",
+    "bytes": 5985
+  },
+  "artifact": {
+    "path": "D:\\.new_project\\deployfix\\docs\\.archify\\workflow-deploy-mode-routing-20261014-144500\\deploy-mode-routing.html",
+    "sha256": "53556c49be7380ddfca2ec3745bb2713ef5ae821e5d9169bf66021eb82194bce",
+    "bytes": 761990
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\.new_project\\deployfix\\docs\\.archify\\workflow-deploy-mode-routing-20261014-144500\\deploy-mode-routing.finalize.json",
+    "summaryReceipt": "D:\\.new_project\\deployfix\\docs\\.archify\\workflow-deploy-mode-routing-20261014-144500\\deploy-mode-routing.finalize-summary.json",
+    "browserCheckReceipt": "D:\\.new_project\\deployfix\\docs\\.archify\\workflow-deploy-mode-routing-20261014-144500\\deploy-mode-routing.browser-check.json"
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.0.1",
+    "availableVersion": "3.1.0",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.1.0",
+    "severity": "normal",
+    "checkedAt": "2026-10-14T05:39:12.643Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.0.1 → 3.1.0. A previous check at 2026-10-14T05:39:12.643Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.1.0. The installed Skill has not changed; ask to snooze or ignore this reminder.",
+    "eventKey": "archify@sha256:ffedc53390c9da6e859f41e432c5d2d0615a23cf00a503181f07efbba88a7ce8"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 8265
+}

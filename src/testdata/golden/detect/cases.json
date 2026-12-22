@@ -1,0 +1,3944 @@
+{
+  "note": "形态识别面金标（python: src/deployfix/intake/locations.py + stack_detect.py + deploy_detect.py + discover.py 本机面 + k8s_parse.py）。做法：用假文件系统 / 假 shutil.which / 假 sys.platform / 假 YAML / 假 subprocess.run（`runner` 或按 argv 回答的 `runner_by_argv`）/ 假 netproxy.clone 跑**真参考实现**，逐条记录『结果 + 读了哪些机器（calls）』。枚举顺序不是契约（假件按声明序返回，参考实现自己 sorted 的地方才排序）。P2 第十八块起 `prepare_project(dest_dir=…)` 的复用判定走真 `intake/reuse.py`（`runner_by_argv` 就是为它加的）。**不要手改 expected.json**。",
+  "cases": [
+    {
+      "id": "looks_like_git_url_https",
+      "fn": "looks_like_git_url",
+      "location": "https://github.com/a/b"
+    },
+    {
+      "id": "looks_like_git_url_http",
+      "fn": "looks_like_git_url",
+      "location": "http://gitlab.local/x/y"
+    },
+    {
+      "id": "looks_like_git_url_git_at",
+      "fn": "looks_like_git_url",
+      "location": "git@github.com:a/b.git"
+    },
+    {
+      "id": "looks_like_git_url_ssh",
+      "fn": "looks_like_git_url",
+      "location": "ssh://root@box/opt/repo.git"
+    },
+    {
+      "id": "looks_like_git_url_file",
+      "fn": "looks_like_git_url",
+      "location": "file:///srv/bare.git"
+    },
+    {
+      "id": "looks_like_git_url_local_dot_git",
+      "fn": "looks_like_git_url",
+      "location": "/mnt/d/work/repo.git"
+    },
+    {
+      "id": "looks_like_git_url_local_dir",
+      "fn": "looks_like_git_url",
+      "location": "/mnt/d/my app"
+    },
+    {
+      "id": "looks_like_git_url_empty",
+      "fn": "looks_like_git_url",
+      "location": ""
+    },
+    {
+      "id": "looks_like_git_url_ftp",
+      "fn": "looks_like_git_url",
+      "location": "ftp://x/y"
+    },
+    {
+      "id": "strip_url_cjk_tail",
+      "fn": "strip_url_tail",
+      "text": "https://github.com/YunaiV/ruoyi-vue-pro 帮我给这个项目部署下来"
+    },
+    {
+      "id": "strip_url_trailing_cjk_punct",
+      "fn": "strip_url_tail",
+      "text": "https://github.com/a/b。"
+    },
+    {
+      "id": "strip_url_trailing_ascii_punct",
+      "fn": "strip_url_tail",
+      "text": "https://github.com/a/b)."
+    },
+    {
+      "id": "strip_url_local_path_with_space",
+      "fn": "strip_url_tail",
+      "text": "/mnt/d/my app"
+    },
+    {
+      "id": "strip_url_prefix_only",
+      "fn": "strip_url_tail",
+      "text": "https://"
+    },
+    {
+      "id": "strip_url_only_stopchars",
+      "fn": "strip_url_tail",
+      "text": "https://。"
+    },
+    {
+      "id": "strip_url_no_prefix_text",
+      "fn": "strip_url_tail",
+      "text": "看 https://a/b 这个项目"
+    },
+    {
+      "id": "strip_url_keeps_query_semicolon",
+      "fn": "strip_url_tail",
+      "text": "https://h/x?a=1,b=2;c=3 说明"
+    },
+    {
+      "id": "normalize_url_with_tail",
+      "fn": "normalize_location",
+      "location": "  https://github.com/a/b 帮我部署 "
+    },
+    {
+      "id": "normalize_strip_quotes",
+      "fn": "normalize_location",
+      "location": "`\"https://x/y\"`"
+    },
+    {
+      "id": "normalize_local_with_space",
+      "fn": "normalize_location",
+      "location": "/mnt/d/my app"
+    },
+    {
+      "id": "normalize_none",
+      "fn": "normalize_location",
+      "location": null
+    },
+    {
+      "id": "normalize_non_string",
+      "fn": "normalize_location",
+      "location": 42
+    },
+    {
+      "id": "normalize_empty",
+      "fn": "normalize_location",
+      "location": ""
+    },
+    {
+      "id": "normalize_blank",
+      "fn": "normalize_location",
+      "location": "   "
+    },
+    {
+      "id": "normalize_only_quotes",
+      "fn": "normalize_location",
+      "location": "``"
+    },
+    {
+      "id": "normalize_prefix_only",
+      "fn": "normalize_location",
+      "location": " https:// "
+    },
+    {
+      "id": "normalize_url_trailing_punct",
+      "fn": "normalize_location",
+      "location": "https://github.com/a/b。"
+    },
+    {
+      "id": "normalize_git_at_with_tail",
+      "fn": "normalize_location",
+      "location": "git@github.com:a/b.git 拉下来"
+    },
+    {
+      "id": "extract_url_from_text",
+      "fn": "extract_url",
+      "text": "帮我部署 https://github.com/a/b 谢谢"
+    },
+    {
+      "id": "extract_url_first_of_two",
+      "fn": "extract_url",
+      "text": "看看 https://a/b 和 https://c/d"
+    },
+    {
+      "id": "extract_url_none",
+      "fn": "extract_url",
+      "text": "没有链接"
+    },
+    {
+      "id": "extract_url_strip_trailing",
+      "fn": "extract_url",
+      "text": "见 https://a/b。"
+    },
+    {
+      "id": "extract_url_cjk_brackets",
+      "fn": "extract_url",
+      "text": "（https://a/b）"
+    },
+    {
+      "id": "extract_url_git_at",
+      "fn": "extract_url",
+      "text": "clone git@github.com:a/b.git 到本地"
+    },
+    {
+      "id": "extract_url_ideographic_space",
+      "fn": "extract_url",
+      "text": "看看　https://a/b　谢谢"
+    },
+    {
+      "id": "extract_url_nbsp",
+      "fn": "extract_url",
+      "text": "https://a/b c"
+    },
+    {
+      "id": "extract_url_keeps_ascii_comma",
+      "fn": "extract_url",
+      "text": "https://a/b?x=1,y=2 next"
+    },
+    {
+      "id": "stacks_empty_dir",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "stacks_node_package_json",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/package.json"
+        ]
+      }
+    },
+    {
+      "id": "stacks_python_requirements",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/requirements.txt"
+        ]
+      }
+    },
+    {
+      "id": "stacks_go_mod",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/go.mod"
+        ]
+      }
+    },
+    {
+      "id": "stacks_java_pom",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/pom.xml"
+        ]
+      }
+    },
+    {
+      "id": "stacks_ruby_php_rust",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Gemfile",
+          "/proj/composer.json",
+          "/proj/Cargo.toml"
+        ]
+      }
+    },
+    {
+      "id": "stacks_order_follows_table",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/pom.xml",
+          "/proj/go.mod",
+          "/proj/package.json",
+          "/proj/requirements.txt"
+        ]
+      }
+    },
+    {
+      "id": "stacks_all_markers",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/package.json",
+          "/proj/pyproject.toml",
+          "/proj/go.mod",
+          "/proj/build.gradle",
+          "/proj/Gemfile",
+          "/proj/composer.json",
+          "/proj/Cargo.toml",
+          "/proj/App.csproj"
+        ]
+      }
+    },
+    {
+      "id": "stacks_subdir_backend",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/backend"
+        ],
+        "files": [
+          "/proj/backend/pom.xml"
+        ]
+      }
+    },
+    {
+      "id": "stacks_subdir_uncommon",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/svc"
+        ],
+        "files": [
+          "/proj/svc/package.json"
+        ]
+      }
+    },
+    {
+      "id": "stacks_dotnet_root_glob",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/App.csproj"
+        ]
+      }
+    },
+    {
+      "id": "stacks_dotnet_nested_rglob",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/src"
+        ],
+        "files": [
+          "/proj/src/App.csproj"
+        ]
+      }
+    },
+    {
+      "id": "stacks_exists_not_file",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "exists": [
+          "/proj/go.mod"
+        ]
+      }
+    },
+    {
+      "id": "stacks_lock_files_node",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/yarn.lock"
+        ]
+      }
+    },
+    {
+      "id": "stacks_lock_files_python",
+      "fn": "detect_stacks",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/poetry.lock"
+        ]
+      }
+    },
+    {
+      "id": "primary_node_wins",
+      "fn": "primary_stack",
+      "stacks": [
+        "java",
+        "node"
+      ]
+    },
+    {
+      "id": "primary_python_over_go",
+      "fn": "primary_stack",
+      "stacks": [
+        "go",
+        "python"
+      ]
+    },
+    {
+      "id": "primary_ruby_lowest",
+      "fn": "primary_stack",
+      "stacks": [
+        "php",
+        "ruby"
+      ]
+    },
+    {
+      "id": "primary_unknown_empty",
+      "fn": "primary_stack",
+      "stacks": []
+    },
+    {
+      "id": "primary_unknown_name",
+      "fn": "primary_stack",
+      "stacks": [
+        "cobol"
+      ]
+    },
+    {
+      "id": "primary_full_order",
+      "fn": "primary_stack",
+      "stacks": [
+        "php",
+        "ruby",
+        "dotnet",
+        "rust",
+        "java",
+        "go",
+        "python",
+        "node"
+      ]
+    },
+    {
+      "id": "compose_root",
+      "fn": "find_compose",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/docker-compose.yml"
+        ]
+      }
+    },
+    {
+      "id": "compose_name_priority",
+      "fn": "find_compose",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/compose.yaml",
+          "/proj/docker-compose.yml"
+        ]
+      }
+    },
+    {
+      "id": "compose_root_over_subdir",
+      "fn": "find_compose",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/deploy"
+        ],
+        "files": [
+          "/proj/compose.yaml",
+          "/proj/deploy/docker-compose.yml"
+        ]
+      }
+    },
+    {
+      "id": "compose_subdir",
+      "fn": "find_compose",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/deploy"
+        ],
+        "files": [
+          "/proj/deploy/compose.yml"
+        ]
+      }
+    },
+    {
+      "id": "compose_dir_order",
+      "fn": "find_compose",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/api",
+          "/proj/deploy"
+        ],
+        "files": [
+          "/proj/api/compose.yml",
+          "/proj/deploy/compose.yml"
+        ]
+      }
+    },
+    {
+      "id": "compose_missing",
+      "fn": "find_compose",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "dockerfile_root",
+      "fn": "find_dockerfile",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Dockerfile"
+        ]
+      }
+    },
+    {
+      "id": "dockerfile_beats_containerfile",
+      "fn": "find_dockerfile",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Dockerfile",
+          "/proj/Containerfile"
+        ]
+      }
+    },
+    {
+      "id": "dockerfile_variant",
+      "fn": "find_dockerfile",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Dockerfile.dev"
+        ]
+      }
+    },
+    {
+      "id": "dockerfile_variant_priority",
+      "fn": "find_dockerfile",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Dockerfile.prod",
+          "/proj/Dockerfile.dev"
+        ]
+      }
+    },
+    {
+      "id": "dockerfile_subdir",
+      "fn": "find_dockerfile",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/backend"
+        ],
+        "files": [
+          "/proj/backend/Dockerfile"
+        ]
+      }
+    },
+    {
+      "id": "dockerfile_missing",
+      "fn": "find_dockerfile",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "script_linux_sh",
+      "fn": "find_script",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.sh"
+        ]
+      },
+      "platform_name": "linux"
+    },
+    {
+      "id": "script_windows_ps1_first",
+      "fn": "find_script",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.sh",
+          "/proj/deploy.ps1"
+        ]
+      },
+      "platform_name": "win32"
+    },
+    {
+      "id": "script_linux_sh_first",
+      "fn": "find_script",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.sh",
+          "/proj/deploy.ps1"
+        ]
+      },
+      "platform_name": "linux"
+    },
+    {
+      "id": "script_subdir_scripts",
+      "fn": "find_script",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/scripts"
+        ],
+        "files": [
+          "/proj/scripts/start.sh"
+        ]
+      },
+      "platform_name": "linux"
+    },
+    {
+      "id": "script_root_before_subdir",
+      "fn": "find_script",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/scripts"
+        ],
+        "files": [
+          "/proj/install.sh",
+          "/proj/scripts/deploy.sh"
+        ]
+      },
+      "platform_name": "linux"
+    },
+    {
+      "id": "script_extensionless_install",
+      "fn": "find_script",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/install"
+        ]
+      },
+      "platform_name": "linux"
+    },
+    {
+      "id": "script_windows_bat",
+      "fn": "find_script",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/serve.bat"
+        ]
+      },
+      "platform_name": "win32"
+    },
+    {
+      "id": "script_missing",
+      "fn": "find_script",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      },
+      "platform_name": "linux"
+    },
+    {
+      "id": "systemd_root_sorted",
+      "fn": "find_systemd_units",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/b.service",
+          "/proj/a.service"
+        ]
+      }
+    },
+    {
+      "id": "systemd_nested_dirs",
+      "fn": "find_systemd_units",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/deploy",
+          "/proj/deploy/nested"
+        ],
+        "files": [
+          "/proj/a.service",
+          "/proj/deploy/nested/b.service"
+        ]
+      }
+    },
+    {
+      "id": "systemd_missing",
+      "fn": "find_systemd_units",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "run_script_named_in_deploy",
+      "fn": "find_run_script",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/deploy"
+        ],
+        "files": [
+          "/proj/deploy/aaa.sh",
+          "/proj/deploy/start.sh"
+        ]
+      }
+    },
+    {
+      "id": "run_script_glob_fallback",
+      "fn": "find_run_script",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/deploy"
+        ],
+        "files": [
+          "/proj/deploy/runme.sh"
+        ]
+      }
+    },
+    {
+      "id": "run_script_sh_before_ps1",
+      "fn": "find_run_script",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/deploy"
+        ],
+        "files": [
+          "/proj/deploy/x.ps1",
+          "/proj/deploy/y.sh"
+        ]
+      }
+    },
+    {
+      "id": "run_script_missing",
+      "fn": "find_run_script",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "helm_root",
+      "fn": "find_helm_chart",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Chart.yaml",
+          "/proj/values.yaml"
+        ]
+      }
+    },
+    {
+      "id": "helm_templates_dir",
+      "fn": "find_helm_chart",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/templates"
+        ],
+        "files": [
+          "/proj/Chart.yaml"
+        ]
+      }
+    },
+    {
+      "id": "helm_needs_values_or_templates",
+      "fn": "find_helm_chart",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Chart.yaml"
+        ]
+      }
+    },
+    {
+      "id": "helm_manifest_dir",
+      "fn": "find_helm_chart",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/deploy",
+          "/proj/deploy/helm"
+        ],
+        "files": [
+          "/proj/deploy/helm/Chart.yaml",
+          "/proj/deploy/helm/values.yaml"
+        ]
+      }
+    },
+    {
+      "id": "helm_root_preferred",
+      "fn": "find_helm_chart",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/deploy",
+          "/proj/deploy/helm"
+        ],
+        "files": [
+          "/proj/Chart.yaml",
+          "/proj/values.yaml",
+          "/proj/deploy/helm/Chart.yaml",
+          "/proj/deploy/helm/values.yaml"
+        ]
+      }
+    },
+    {
+      "id": "helm_missing",
+      "fn": "find_helm_chart",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "k8s_manifest_hit",
+      "fn": "find_k8s_manifests",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/k8s"
+        ],
+        "read": {
+          "/proj/k8s/app.yaml": "apiVersion: apps/v1\nkind: Deployment\n",
+          "/proj/k8s/svc.yaml": "kind: Service\n"
+        }
+      }
+    },
+    {
+      "id": "k8s_yaml_before_yml",
+      "fn": "find_k8s_manifests",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/k8s"
+        ],
+        "read": {
+          "/proj/k8s/b.yaml": "kind: Deployment\n",
+          "/proj/k8s/a.yml": "kind: StatefulSet\n"
+        }
+      }
+    },
+    {
+      "id": "k8s_hidden_skipped",
+      "fn": "find_k8s_manifests",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/k8s"
+        ],
+        "read": {
+          "/proj/k8s/.hidden.yaml": "kind: Pod\n",
+          "/proj/k8s/ok.yaml": "kind: DaemonSet\n"
+        }
+      }
+    },
+    {
+      "id": "k8s_substring_marker",
+      "fn": "find_k8s_manifests",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/k8s"
+        ],
+        "read": {
+          "/proj/k8s/dc.yaml": "kind: DeploymentConfig\n"
+        }
+      }
+    },
+    {
+      "id": "k8s_read_failure_skipped",
+      "fn": "find_k8s_manifests",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/k8s"
+        ],
+        "files": [
+          "/proj/k8s/broken.yaml"
+        ],
+        "read": {
+          "/proj/k8s/ok.yaml": "kind: Pod\n"
+        }
+      }
+    },
+    {
+      "id": "k8s_missing",
+      "fn": "find_k8s_manifests",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "method_compose_with_dockerfile",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/docker-compose.yml",
+          "/proj/Dockerfile"
+        ]
+      }
+    },
+    {
+      "id": "method_dockerfile",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Dockerfile"
+        ]
+      }
+    },
+    {
+      "id": "method_script",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.sh"
+        ]
+      }
+    },
+    {
+      "id": "method_systemd",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/app.service"
+        ]
+      }
+    },
+    {
+      "id": "method_helm",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Chart.yaml",
+          "/proj/values.yaml"
+        ]
+      }
+    },
+    {
+      "id": "method_k8s",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/k8s"
+        ],
+        "read": {
+          "/proj/k8s/app.yaml": "kind: Deployment\n"
+        }
+      }
+    },
+    {
+      "id": "method_local_maven",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/pom.xml"
+        ]
+      }
+    },
+    {
+      "id": "method_local_make",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Makefile"
+        ]
+      }
+    },
+    {
+      "id": "method_unknown",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "method_priority_compose_over_script",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/compose.yml",
+          "/proj/deploy.sh"
+        ]
+      }
+    },
+    {
+      "id": "method_priority_dockerfile_over_script",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Dockerfile",
+          "/proj/deploy.sh"
+        ]
+      }
+    },
+    {
+      "id": "method_priority_script_over_systemd",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.sh",
+          "/proj/app.service"
+        ]
+      }
+    },
+    {
+      "id": "method_priority_systemd_over_helm",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/app.service",
+          "/proj/Chart.yaml",
+          "/proj/values.yaml"
+        ]
+      }
+    },
+    {
+      "id": "method_priority_helm_over_k8s",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/k8s"
+        ],
+        "files": [
+          "/proj/Chart.yaml",
+          "/proj/values.yaml"
+        ],
+        "read": {
+          "/proj/k8s/app.yaml": "kind: Deployment\n"
+        }
+      }
+    },
+    {
+      "id": "method_priority_k8s_over_local",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/k8s"
+        ],
+        "files": [
+          "/proj/pom.xml"
+        ],
+        "read": {
+          "/proj/k8s/app.yaml": "kind: Deployment\n"
+        }
+      }
+    },
+    {
+      "id": "method_script_windows_platform",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.ps1"
+        ]
+      },
+      "host_platform": "win32"
+    },
+    {
+      "id": "method_script_linux_sees_ps1",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.ps1"
+        ]
+      },
+      "host_platform": "linux"
+    },
+    {
+      "id": "method_compose_subdir_with_root_dockerfile",
+      "fn": "detect_deploy_method",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/deploy"
+        ],
+        "files": [
+          "/proj/deploy/compose.yml",
+          "/proj/Dockerfile"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_maven",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/pom.xml"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_gradle",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/build.gradle"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_gradle_kts",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/build.gradle.kts"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_node",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/package.json"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_python_entry",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/app.py"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_python_pyproject",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/pyproject.toml"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_go",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/go.mod"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_rust",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Cargo.toml"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_dotnet",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/App.csproj"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_php_dual",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/artisan",
+          "/proj/composer.json"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_php_artisan_only",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/artisan"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_php_composer_only",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/composer.json"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_make",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Makefile"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_priority_maven_over_node",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/pom.xml",
+          "/proj/package.json"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_subdir",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/backend"
+        ],
+        "files": [
+          "/proj/backend/pom.xml"
+        ]
+      }
+    },
+    {
+      "id": "local_kind_unknown",
+      "fn": "detect_local_kind",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "local_kinds_monorepo",
+      "fn": "detect_local_kinds",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/backend",
+          "/proj/frontend"
+        ],
+        "files": [
+          "/proj/package.json",
+          "/proj/backend/pom.xml",
+          "/proj/frontend/package.json"
+        ]
+      }
+    },
+    {
+      "id": "local_kinds_subdir_becomes_primary",
+      "fn": "detect_local_kinds",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/backend"
+        ],
+        "files": [
+          "/proj/backend/go.mod"
+        ]
+      }
+    },
+    {
+      "id": "local_kinds_two_subdirs",
+      "fn": "detect_local_kinds",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/backend",
+          "/proj/frontend"
+        ],
+        "files": [
+          "/proj/pom.xml",
+          "/proj/backend/go.mod",
+          "/proj/frontend/package.json"
+        ]
+      }
+    },
+    {
+      "id": "local_kinds_same_kind_skipped",
+      "fn": "detect_local_kinds",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/backend",
+          "/proj/frontend"
+        ],
+        "files": [
+          "/proj/package.json",
+          "/proj/backend/package.json",
+          "/proj/frontend/package.json"
+        ]
+      }
+    },
+    {
+      "id": "local_kinds_unknown_only",
+      "fn": "detect_local_kinds",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "script_port_flag",
+      "fn": "derive_script_port",
+      "script": "/proj/deploy.sh",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/deploy.sh": "python app.py --port 5088\n"
+        }
+      }
+    },
+    {
+      "id": "script_port_env",
+      "fn": "derive_script_port",
+      "script": "/proj/deploy.sh",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/deploy.sh": "PORT=3000\n"
+        }
+      }
+    },
+    {
+      "id": "script_port_localhost",
+      "fn": "derive_script_port",
+      "script": "/proj/deploy.sh",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/deploy.sh": "curl http://127.0.0.1:8081/\n"
+        }
+      }
+    },
+    {
+      "id": "script_port_none",
+      "fn": "derive_script_port",
+      "script": "/proj/deploy.sh",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/deploy.sh": "echo hi\n"
+        }
+      }
+    },
+    {
+      "id": "script_port_unreadable",
+      "fn": "derive_script_port",
+      "script": "/proj/deploy.sh",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.sh"
+        ]
+      }
+    },
+    {
+      "id": "script_port_lower_port_word",
+      "fn": "derive_script_port",
+      "script": "/proj/deploy.sh",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/deploy.sh": "port = 9000\n"
+        }
+      }
+    },
+    {
+      "id": "script_port_one_digit_ignored",
+      "fn": "derive_script_port",
+      "script": "/proj/deploy.sh",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/deploy.sh": "PORT=8\n"
+        }
+      }
+    },
+    {
+      "id": "script_port_first_pattern_wins",
+      "fn": "derive_script_port",
+      "script": "/proj/deploy.sh",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/deploy.sh": "port=1234 and localhost:5678\n"
+        }
+      }
+    },
+    {
+      "id": "script_port_pattern2_only",
+      "fn": "derive_script_port",
+      "script": "/proj/deploy.sh",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/deploy.sh": "localhost:5173\n"
+        }
+      }
+    },
+    {
+      "id": "steps_sh_linux",
+      "fn": "derive_script_steps",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.sh"
+        ]
+      },
+      "platform_name": "linux",
+      "which": {
+        "sh": "/bin/sh"
+      }
+    },
+    {
+      "id": "steps_sh_subdir",
+      "fn": "derive_script_steps",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/deploy"
+        ],
+        "files": [
+          "/proj/deploy/deploy.sh"
+        ]
+      },
+      "platform_name": "linux",
+      "which": {
+        "sh": "/bin/sh"
+      }
+    },
+    {
+      "id": "steps_sh_with_port",
+      "fn": "derive_script_steps",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/deploy.sh": "PORT=8080\nexec ./run\n"
+        }
+      },
+      "platform_name": "linux",
+      "which": {
+        "sh": "/bin/sh"
+      }
+    },
+    {
+      "id": "steps_sh_windows_bash",
+      "fn": "derive_script_steps",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.sh"
+        ]
+      },
+      "platform_name": "win32",
+      "which": {
+        "bash": "C:\\Program Files\\Git\\bin\\bash.exe"
+      }
+    },
+    {
+      "id": "steps_sh_windows_no_bash",
+      "fn": "derive_script_steps",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.sh"
+        ]
+      },
+      "platform_name": "win32",
+      "which": {}
+    },
+    {
+      "id": "steps_sh_windows_sh_exe_accepted",
+      "fn": "derive_script_steps",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.sh"
+        ]
+      },
+      "platform_name": "win32",
+      "which": {
+        "sh": "C:\\Windows\\System32\\sh.exe"
+      }
+    },
+    {
+      "id": "steps_ps1_windows",
+      "fn": "derive_script_steps",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.ps1"
+        ]
+      },
+      "platform_name": "win32",
+      "which": {
+        "powershell": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+      }
+    },
+    {
+      "id": "steps_ps1_no_powershell",
+      "fn": "derive_script_steps",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.ps1"
+        ]
+      },
+      "platform_name": "win32",
+      "which": {}
+    },
+    {
+      "id": "steps_bat_windows",
+      "fn": "derive_script_steps",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.bat"
+        ]
+      },
+      "platform_name": "win32",
+      "which": {
+        "cmd": "C:\\Windows\\System32\\cmd.exe"
+      }
+    },
+    {
+      "id": "steps_bat_linux",
+      "fn": "derive_script_steps",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/deploy.bat"
+        ]
+      },
+      "platform_name": "linux",
+      "which": {}
+    },
+    {
+      "id": "steps_none",
+      "fn": "derive_script_steps",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      },
+      "platform_name": "linux",
+      "which": {
+        "sh": "/bin/sh"
+      }
+    },
+    {
+      "id": "local_steps_maven_wrapper",
+      "fn": "derive_local_steps",
+      "kind": "maven",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/src"
+        ],
+        "files": [
+          "/proj/pom.xml",
+          "/proj/mvnw"
+        ],
+        "read": {
+          "/proj/src/application.yml": "server:\n  port: 9090\n"
+        }
+      }
+    },
+    {
+      "id": "local_steps_maven_plain",
+      "fn": "derive_local_steps",
+      "kind": "maven",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/pom.xml"
+        ]
+      }
+    },
+    {
+      "id": "local_steps_gradle_wrapper",
+      "fn": "derive_local_steps",
+      "kind": "gradle",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/build.gradle",
+          "/proj/gradlew"
+        ]
+      }
+    },
+    {
+      "id": "local_steps_node_npm",
+      "fn": "derive_local_steps",
+      "kind": "node",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/package.json": "{\"scripts\": {\"start\": \"node server.js --port 3010\"}}"
+        }
+      }
+    },
+    {
+      "id": "local_steps_node_pnpm",
+      "fn": "derive_local_steps",
+      "kind": "node",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/pnpm-lock.yaml",
+          "/proj/package.json"
+        ]
+      }
+    },
+    {
+      "id": "local_steps_node_yarn",
+      "fn": "derive_local_steps",
+      "kind": "node",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/yarn.lock",
+          "/proj/package.json"
+        ]
+      }
+    },
+    {
+      "id": "local_steps_python_pip",
+      "fn": "derive_local_steps",
+      "kind": "python",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/requirements.txt"
+        ]
+      }
+    },
+    {
+      "id": "local_steps_python_uv_entry",
+      "fn": "derive_local_steps",
+      "kind": "python",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/uv.lock": "",
+          "/proj/app.py": "app.run(port=5088)\n"
+        }
+      }
+    },
+    {
+      "id": "local_steps_python_poetry",
+      "fn": "derive_local_steps",
+      "kind": "python",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/poetry.lock",
+          "/proj/main.py"
+        ]
+      }
+    },
+    {
+      "id": "local_steps_go",
+      "fn": "derive_local_steps",
+      "kind": "go",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/go.mod"
+        ]
+      }
+    },
+    {
+      "id": "local_steps_rust",
+      "fn": "derive_local_steps",
+      "kind": "rust",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Cargo.toml"
+        ]
+      }
+    },
+    {
+      "id": "local_steps_dotnet",
+      "fn": "derive_local_steps",
+      "kind": "dotnet",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/App.csproj"
+        ]
+      }
+    },
+    {
+      "id": "local_steps_php",
+      "fn": "derive_local_steps",
+      "kind": "php",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/artisan",
+          "/proj/composer.json"
+        ]
+      }
+    },
+    {
+      "id": "local_steps_make_run",
+      "fn": "derive_local_steps",
+      "kind": "make",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/Makefile": "run:\n\techo run\n"
+        }
+      }
+    },
+    {
+      "id": "local_steps_make_start_only",
+      "fn": "derive_local_steps",
+      "kind": "make",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/Makefile": "start:\n\techo start\n"
+        }
+      }
+    },
+    {
+      "id": "local_steps_make_unreadable",
+      "fn": "derive_local_steps",
+      "kind": "make",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Makefile"
+        ]
+      }
+    },
+    {
+      "id": "local_steps_make_targets_parsing",
+      "fn": "derive_local_steps",
+      "kind": "make",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/Makefile": "CC=gcc\n.PHONY: all\nstart:\n\techo start\nrun:\n\techo run\n"
+        }
+      }
+    },
+    {
+      "id": "local_steps_unknown_kind",
+      "fn": "derive_local_steps",
+      "kind": "weird",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "maven_port_properties_colon_form",
+      "fn": "maven_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/application.properties": "server.port: 7001\n"
+        }
+      }
+    },
+    {
+      "id": "maven_port_properties_equals_ignored",
+      "fn": "maven_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/application.properties": "server.port=7001\n"
+        }
+      }
+    },
+    {
+      "id": "maven_port_yml_nested",
+      "fn": "maven_port",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/src"
+        ],
+        "read": {
+          "/proj/src/application.yml": "server:\n  port: 7002\n"
+        }
+      }
+    },
+    {
+      "id": "maven_port_yml_comment",
+      "fn": "maven_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/application.yml": "server:\n  port: 7003 # 反代端口\n"
+        }
+      }
+    },
+    {
+      "id": "maven_port_yml_section_left",
+      "fn": "maven_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/application.yml": "server:\n  address: 1.2.3.4\n  port: 7005\n"
+        }
+      }
+    },
+    {
+      "id": "maven_port_yml_before_properties",
+      "fn": "maven_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/application.yml": "server:\n  port: 7010\n",
+          "/proj/application.properties": "server.port=7011\n"
+        }
+      }
+    },
+    {
+      "id": "maven_port_java_inline",
+      "fn": "maven_port",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/src"
+        ],
+        "read": {
+          "/proj/src/Main.java": "new InetSocketAddress(5089);\n"
+        }
+      }
+    },
+    {
+      "id": "maven_port_default",
+      "fn": "maven_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "maven_port_properties_invalid",
+      "fn": "maven_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/application.properties": "server.port=abc\n"
+        }
+      }
+    },
+    {
+      "id": "python_port_app_entry",
+      "fn": "python_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/app.py": "app.run(port=5088)\n"
+        }
+      }
+    },
+    {
+      "id": "python_port_entry_order",
+      "fn": "python_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/app.py": "port = 7000\n",
+          "/proj/main.py": "port = 6000\n"
+        }
+      }
+    },
+    {
+      "id": "python_port_none",
+      "fn": "python_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/app.py": "print('hi')\n"
+        }
+      }
+    },
+    {
+      "id": "python_port_ignore_subdir",
+      "fn": "python_port",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/svc"
+        ],
+        "read": {
+          "/proj/svc/app.py": "port=9999\n"
+        }
+      }
+    },
+    {
+      "id": "python_port_unreadable",
+      "fn": "python_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/app.py"
+        ]
+      }
+    },
+    {
+      "id": "node_port_scripts_flag",
+      "fn": "node_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/package.json": "{\"scripts\": {\"start\": \"http-server --port 8080\"}}"
+        }
+      }
+    },
+    {
+      "id": "node_port_scripts_env",
+      "fn": "node_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/package.json": "{\"scripts\": {\"dev\": \"PORT=4300 node app.js\"}}"
+        }
+      }
+    },
+    {
+      "id": "node_port_scripts_braces",
+      "fn": "node_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/package.json": "{\"scripts\": {\"dev\": \"cross-env PORT=${PORT:-5200} vite\"}}"
+        }
+      }
+    },
+    {
+      "id": "node_port_dotenv",
+      "fn": "node_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/.env": "PORT=4321\n"
+        }
+      }
+    },
+    {
+      "id": "node_port_dotenv_example",
+      "fn": "node_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/.env.example": "PORT = '4400'\n"
+        }
+      }
+    },
+    {
+      "id": "node_port_listen",
+      "fn": "node_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/server.js": "app.listen(3000)\n"
+        }
+      }
+    },
+    {
+      "id": "node_port_listen_env_fallback",
+      "fn": "node_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/server.js": "const p = process.env.PORT || 4000\n"
+        }
+      }
+    },
+    {
+      "id": "node_port_frontend_vite_config",
+      "fn": "node_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/vite.config.js": "export default { server: { port: 5199 } }\n"
+        }
+      }
+    },
+    {
+      "id": "node_port_vite_config_no_port",
+      "fn": "node_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/vite.config.ts": "export default {}\n"
+        }
+      }
+    },
+    {
+      "id": "node_port_frontend_default_next",
+      "fn": "node_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/package.json": "{\"dependencies\": {\"next\": \"14.0.0\"}}"
+        }
+      }
+    },
+    {
+      "id": "node_port_frontend_scripts_text",
+      "fn": "node_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/package.json": "{\"scripts\": {\"dev\": \"vite --host\"}}"
+        }
+      }
+    },
+    {
+      "id": "node_port_frontend_config_file",
+      "fn": "node_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/angular.json"
+        ]
+      }
+    },
+    {
+      "id": "node_port_bad_package_json",
+      "fn": "node_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/package.json": "{不是 JSON"
+        }
+      }
+    },
+    {
+      "id": "node_port_plain_node_none",
+      "fn": "node_port",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/package.json": "{\"scripts\": {\"start\": \"node server.js\"}}"
+        }
+      }
+    },
+    {
+      "id": "parse_port_host_container",
+      "fn": "parse_port",
+      "spec": "8080:80"
+    },
+    {
+      "id": "parse_port_ip_host_container",
+      "fn": "parse_port",
+      "spec": "127.0.0.1:3000:3000"
+    },
+    {
+      "id": "parse_port_single",
+      "fn": "parse_port",
+      "spec": "5432"
+    },
+    {
+      "id": "parse_port_int",
+      "fn": "parse_port",
+      "spec": 8080
+    },
+    {
+      "id": "parse_port_udp_suffix",
+      "fn": "parse_port",
+      "spec": "80:80/udp"
+    },
+    {
+      "id": "parse_port_bad_head",
+      "fn": "parse_port",
+      "spec": "abc:8080"
+    },
+    {
+      "id": "parse_port_quoted",
+      "fn": "parse_port",
+      "spec": "\"3000:3000\""
+    },
+    {
+      "id": "parse_port_empty",
+      "fn": "parse_port",
+      "spec": ""
+    },
+    {
+      "id": "parse_port_long_form_udp",
+      "fn": "parse_port",
+      "spec": "0.0.0.0:9000:9000/tcp"
+    },
+    {
+      "id": "health_targets_none",
+      "fn": "derive_health_targets",
+      "compose": null
+    },
+    {
+      "id": "health_targets_two_services",
+      "fn": "derive_health_targets",
+      "compose": "/proj/docker-compose.yml",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/docker-compose.yml": "services:\n  web:\n    ports: [\"8080:80\"]\n    healthcheck: {test: [CMD, x]}\n  db:\n    expose: [\"5432\"]\n"
+        }
+      },
+      "yaml": {
+        "services": {
+          "web": {
+            "ports": [
+              "8080:80"
+            ],
+            "healthcheck": {
+              "test": [
+                "CMD",
+                "x"
+              ]
+            }
+          },
+          "db": {
+            "expose": [
+              "5432"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "health_targets_ports_priority_over_expose",
+      "fn": "derive_health_targets",
+      "compose": "/proj/compose.yml",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/compose.yml": "services:\n  a:\n    expose: [\"1111\"]\n    ports: [\"2222\"]\n"
+        }
+      },
+      "yaml": {
+        "services": {
+          "a": {
+            "expose": [
+              "1111"
+            ],
+            "ports": [
+              "2222"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "health_targets_bad_port_skipped",
+      "fn": "derive_health_targets",
+      "compose": "/proj/compose.yml",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/compose.yml": "services:\n  a:\n    ports: [\"80:80/udp\", \"9090:90\"]\n"
+        }
+      },
+      "yaml": {
+        "services": {
+          "a": {
+            "ports": [
+              "80:80/udp",
+              "9090:90"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "health_targets_non_dict_service",
+      "fn": "derive_health_targets",
+      "compose": "/proj/compose.yml",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/compose.yml": "x\n"
+        }
+      },
+      "yaml": {
+        "services": {
+          "a": "x",
+          "b": {
+            "ports": [
+              "3000"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "health_targets_services_not_dict",
+      "fn": "derive_health_targets",
+      "compose": "/proj/compose.yml",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/compose.yml": "x\n"
+        }
+      },
+      "yaml": {
+        "services": [
+          "a"
+        ]
+      }
+    },
+    {
+      "id": "health_targets_yaml_none",
+      "fn": "derive_health_targets",
+      "compose": "/proj/compose.yml",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/compose.yml": "x\n"
+        }
+      },
+      "yaml": null
+    },
+    {
+      "id": "health_targets_yaml_error",
+      "fn": "derive_health_targets",
+      "compose": "/proj/compose.yml",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/compose.yml": "x\n"
+        }
+      },
+      "yaml_raise": true
+    },
+    {
+      "id": "health_targets_open_failure",
+      "fn": "derive_health_targets",
+      "compose": "/proj/nope.yml",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "llp_https",
+      "fn": "looks_like_project",
+      "location": "https://github.com/a/b"
+    },
+    {
+      "id": "llp_git_at",
+      "fn": "looks_like_project",
+      "location": "git@github.com:a/b.git"
+    },
+    {
+      "id": "llp_local_exists",
+      "fn": "looks_like_project",
+      "location": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "llp_local_missing",
+      "fn": "looks_like_project",
+      "location": "/nope"
+    },
+    {
+      "id": "llp_tilde_exists",
+      "fn": "looks_like_project",
+      "location": "~/p",
+      "home": "/home/tester",
+      "fs": {
+        "dirs": [
+          "/home/tester/p"
+        ]
+      }
+    },
+    {
+      "id": "llp_empty",
+      "fn": "looks_like_project",
+      "location": ""
+    },
+    {
+      "id": "llp_url_with_tail",
+      "fn": "looks_like_project",
+      "location": "  https://github.com/a/b 帮我部署 "
+    },
+    {
+      "id": "repo_name_git_suffix",
+      "fn": "repo_name",
+      "url": "https://github.com/a/my-repo.git"
+    },
+    {
+      "id": "repo_name_underscore",
+      "fn": "repo_name",
+      "url": "https://github.com/a/my_repo"
+    },
+    {
+      "id": "repo_name_git_at",
+      "fn": "repo_name",
+      "url": "git@github.com:a/b.git"
+    },
+    {
+      "id": "repo_name_trailing_slash",
+      "fn": "repo_name",
+      "url": "https://github.com/a/b/"
+    },
+    {
+      "id": "repo_name_host_only",
+      "fn": "repo_name",
+      "url": "https://github.com/"
+    },
+    {
+      "id": "repo_name_dots_only",
+      "fn": "repo_name",
+      "url": "https://x/..."
+    },
+    {
+      "id": "repo_name_cjk_and_space",
+      "fn": "repo_name",
+      "url": "https://host/我的 项目.git"
+    },
+    {
+      "id": "repo_name_empty",
+      "fn": "repo_name",
+      "url": ""
+    },
+    {
+      "id": "repo_name_dot_git",
+      "fn": "repo_name",
+      "url": "https://x/.git"
+    },
+    {
+      "id": "repo_name_trailing_dot",
+      "fn": "repo_name",
+      "url": "https://x/repo."
+    },
+    {
+      "id": "head_commit_ok",
+      "fn": "head_commit",
+      "root": "/proj",
+      "runner": {
+        "returncode": 0,
+        "stdout": "abc1234\n"
+      }
+    },
+    {
+      "id": "head_commit_trims",
+      "fn": "head_commit",
+      "root": "/proj",
+      "runner": {
+        "returncode": 0,
+        "stdout": "  deadbeef  \n"
+      }
+    },
+    {
+      "id": "head_commit_rc_nonzero",
+      "fn": "head_commit",
+      "root": "/proj",
+      "runner": {
+        "returncode": 128,
+        "stdout": "",
+        "stderr": "fatal: not a git repository"
+      }
+    },
+    {
+      "id": "head_commit_blank_stdout",
+      "fn": "head_commit",
+      "root": "/proj",
+      "runner": {
+        "returncode": 0,
+        "stdout": "   \n"
+      }
+    },
+    {
+      "id": "head_commit_runner_oserror",
+      "fn": "head_commit",
+      "root": "/proj",
+      "runner_raise": "oserror"
+    },
+    {
+      "id": "clone_ok_direct",
+      "fn": "clone_repo",
+      "url": "https://github.com/a/b.git",
+      "dest": "/cache/projects/b-0123456789",
+      "clone_result": {
+        "ok": true,
+        "proxy": "",
+        "attempts": [
+          {
+            "proxy": "",
+            "ok": true,
+            "detail": ""
+          }
+        ],
+        "error": ""
+      }
+    },
+    {
+      "id": "clone_ok_proxy_note",
+      "fn": "clone_repo",
+      "url": "https://github.com/a/b.git",
+      "dest": "/cache/projects/b-0123456789",
+      "clone_result": {
+        "ok": true,
+        "proxy": "http://127.0.0.1:7890",
+        "attempts": [
+          {
+            "proxy": "",
+            "ok": false,
+            "detail": "connection timed out"
+          },
+          {
+            "proxy": "http://127.0.0.1:7890",
+            "ok": true,
+            "detail": ""
+          }
+        ],
+        "error": ""
+      }
+    },
+    {
+      "id": "clone_fail_direct_only",
+      "fn": "clone_repo",
+      "url": "https://github.com/a/b.git",
+      "dest": "/cache/projects/b-0123456789",
+      "clone_result": {
+        "ok": false,
+        "proxy": "",
+        "attempts": [
+          {
+            "proxy": "",
+            "ok": false,
+            "detail": "fatal: repository not found"
+          }
+        ],
+        "error": "fatal: repository not found"
+      }
+    },
+    {
+      "id": "clone_fail_two_attempts",
+      "fn": "clone_repo",
+      "url": "https://github.com/a/b.git",
+      "dest": "/cache/projects/b-0123456789",
+      "clone_result": {
+        "ok": false,
+        "proxy": "",
+        "attempts": [
+          {
+            "proxy": "",
+            "ok": false,
+            "detail": "timeout"
+          },
+          {
+            "proxy": "http://127.0.0.1:7890",
+            "ok": false,
+            "detail": "refused"
+          }
+        ],
+        "error": "all failed  "
+      }
+    },
+    {
+      "id": "clone_fail_strips_error",
+      "fn": "clone_repo",
+      "url": "https://github.com/a/b.git",
+      "dest": "/cache/projects/b-0123456789",
+      "clone_result": {
+        "ok": false,
+        "proxy": "",
+        "attempts": [],
+        "error": "  padded detail  "
+      }
+    },
+    {
+      "id": "pp_empty_location",
+      "fn": "prepare_project",
+      "location": ""
+    },
+    {
+      "id": "pp_local_missing_dir",
+      "fn": "prepare_project",
+      "location": "/nope"
+    },
+    {
+      "id": "pp_local_empty_dir",
+      "fn": "prepare_project",
+      "location": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "pp_local_maven",
+      "fn": "prepare_project",
+      "location": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/pom.xml"
+        ]
+      }
+    },
+    {
+      "id": "pp_local_script",
+      "fn": "prepare_project",
+      "location": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/deploy.sh": "#!/bin/sh\nPORT=8080\n"
+        }
+      },
+      "which": {
+        "sh": "/bin/sh",
+        "bash": "/bin/bash"
+      }
+    },
+    {
+      "id": "pp_local_unknown_manifest",
+      "fn": "prepare_project",
+      "location": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/README.md"
+        ]
+      }
+    },
+    {
+      "id": "pp_local_serverless",
+      "fn": "prepare_project",
+      "location": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/serverless.yml"
+        ]
+      }
+    },
+    {
+      "id": "pp_local_node_library",
+      "fn": "prepare_project",
+      "location": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/package.json": "{\"name\": \"lib\"}"
+        }
+      }
+    },
+    {
+      "id": "pp_local_node_service",
+      "fn": "prepare_project",
+      "location": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/package.json": "{\"scripts\": {\"start\": \"node server.js\"}}"
+        }
+      },
+      "which": {
+        "node": "/usr/bin/node"
+      }
+    },
+    {
+      "id": "pp_local_systemd",
+      "fn": "prepare_project",
+      "location": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/app.service"
+        ]
+      }
+    },
+    {
+      "id": "pp_local_iis",
+      "fn": "prepare_project",
+      "location": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/web.config"
+        ]
+      }
+    },
+    {
+      "id": "pp_local_compose",
+      "fn": "prepare_project",
+      "location": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/docker-compose.yml"
+        ],
+        "read": {
+          "/proj/docker-compose.yml": "services:\n  web:\n    ports: [\"8080:80\"]\n"
+        }
+      },
+      "yaml_by_text": {
+        "services:\n  web:\n    ports: [\"8080:80\"]\n": {
+          "services": {
+            "web": {
+              "ports": [
+                "8080:80"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "pp_local_k8s",
+      "fn": "prepare_project",
+      "location": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/k8s"
+        ],
+        "read": {
+          "/proj/k8s/app.yaml": "kind: Deployment\nmetadata:\n  name: app\n",
+          "/proj/k8s/kustomization.yaml": "namespace: prod\n"
+        }
+      },
+      "yaml_by_text": {
+        "kind: Deployment\nmetadata:\n  name: app\n": {
+          "kind": "Deployment",
+          "metadata": {
+            "name": "app"
+          }
+        },
+        "namespace: prod\n": {
+          "namespace": "prod"
+        }
+      }
+    },
+    {
+      "id": "pp_local_helm",
+      "fn": "prepare_project",
+      "location": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Chart.yaml",
+          "/proj/values.yaml"
+        ],
+        "read": {
+          "/proj/values.yaml": "replicaCount: 1\n"
+        }
+      }
+    },
+    {
+      "id": "pp_git_url_new_clone",
+      "fn": "prepare_project",
+      "location": "https://github.com/a/b.git",
+      "app_dir": "/cache",
+      "clone_result": {
+        "ok": true,
+        "proxy": "",
+        "attempts": [
+          {
+            "proxy": "",
+            "ok": true,
+            "detail": ""
+          }
+        ],
+        "error": ""
+      },
+      "fs": {
+        "dirs": [
+          "/cache"
+        ]
+      }
+    },
+    {
+      "id": "pp_git_url_clone_fails",
+      "fn": "prepare_project",
+      "location": "https://github.com/a/b.git",
+      "app_dir": "/cache",
+      "clone_result": {
+        "ok": false,
+        "proxy": "",
+        "attempts": [
+          {
+            "proxy": "",
+            "ok": false,
+            "detail": "fatal: could not resolve host github.com"
+          }
+        ],
+        "error": "fatal: could not resolve host github.com"
+      },
+      "fs": {
+        "dirs": [
+          "/cache"
+        ]
+      }
+    },
+    {
+      "id": "pp_git_url_dest_not_empty",
+      "fn": "prepare_project",
+      "location": "https://github.com/a/b.git",
+      "dest_dir": "/dest",
+      "fs": {
+        "dirs": [
+          "/dest"
+        ],
+        "files": [
+          "/dest/x"
+        ]
+      },
+      "runner": {
+        "returncode": 128,
+        "stdout": ""
+      }
+    },
+    {
+      "id": "pp_git_url_dest_same_repo",
+      "fn": "prepare_project",
+      "location": "https://github.com/a/b.git",
+      "dest_dir": "/dest",
+      "fs": {
+        "dirs": [
+          "/dest"
+        ],
+        "files": [
+          "/dest/x"
+        ]
+      },
+      "runner_by_argv": {
+        "git -C /dest rev-parse --is-inside-work-tree": {
+          "returncode": 0,
+          "stdout": "true\n"
+        },
+        "git -C /dest rev-parse --short HEAD": {
+          "returncode": 0,
+          "stdout": "cafe123\n"
+        },
+        "git -C /dest rev-parse --abbrev-ref HEAD": {
+          "returncode": 0,
+          "stdout": "main\n"
+        },
+        "git -C /dest config --get remote.origin.url": {
+          "returncode": 0,
+          "stdout": "https://GitHub.com/a/b.git\n"
+        },
+        "git -C /dest status --porcelain": {
+          "returncode": 0,
+          "stdout": ""
+        }
+      }
+    },
+    {
+      "id": "pp_git_url_dest_other_repo",
+      "fn": "prepare_project",
+      "location": "https://github.com/a/b.git",
+      "dest_dir": "/dest",
+      "fs": {
+        "dirs": [
+          "/dest"
+        ],
+        "files": [
+          "/dest/x"
+        ]
+      },
+      "runner_by_argv": {
+        "git -C /dest rev-parse --is-inside-work-tree": {
+          "returncode": 0,
+          "stdout": "true\n"
+        },
+        "git -C /dest config --get remote.origin.url": {
+          "returncode": 0,
+          "stdout": "https://gitlab.com/other/thing.git\n"
+        },
+        "git -C /dest status --porcelain": {
+          "returncode": 0,
+          "stdout": " M src/a.js\n"
+        }
+      }
+    },
+    {
+      "id": "pp_git_url_local_dot_git_exists",
+      "fn": "prepare_project",
+      "location": "/srv/bare.git",
+      "fs": {
+        "dirs": [
+          "/srv/bare.git"
+        ]
+      }
+    },
+    {
+      "id": "split_docs_two",
+      "fn": "split_docs",
+      "path": "/proj/a.yaml",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/a.yaml": "kind: A\n---\nkind: B\n"
+        }
+      }
+    },
+    {
+      "id": "split_docs_blank_chunks",
+      "fn": "split_docs",
+      "path": "/proj/a.yaml",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/a.yaml": "\n---\nkind: A\n---\n \n"
+        }
+      }
+    },
+    {
+      "id": "split_docs_unreadable",
+      "fn": "split_docs",
+      "path": "/proj/nope.yaml",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "split_docs_inline_separator",
+      "fn": "split_docs",
+      "path": "/proj/a.yaml",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/a.yaml": "a: 1\n---\n---\nb: 2\n"
+        }
+      }
+    },
+    {
+      "id": "parse_workloads_deployment",
+      "fn": "parse_workloads",
+      "files": [
+        "/proj/k8s/app.yaml"
+      ],
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/k8s"
+        ],
+        "read": {
+          "/proj/k8s/app.yaml": "kind: Deployment\nmetadata:\n  name: app\n"
+        }
+      },
+      "yaml_by_text": {
+        "kind: Deployment\nmetadata:\n  name: app\n": {
+          "kind": "Deployment",
+          "metadata": {
+            "name": "app"
+          }
+        }
+      }
+    },
+    {
+      "id": "parse_workloads_namespace_default",
+      "fn": "parse_workloads",
+      "files": [
+        "/proj/k8s/app.yaml"
+      ],
+      "default_ns": "prod",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/k8s"
+        ],
+        "read": {
+          "/proj/k8s/app.yaml": "kind: StatefulSet\nmetadata:\n  name: db\n"
+        }
+      },
+      "yaml_by_text": {
+        "kind: StatefulSet\nmetadata:\n  name: db\n": {
+          "kind": "StatefulSet",
+          "metadata": {
+            "name": "db"
+          }
+        }
+      }
+    },
+    {
+      "id": "parse_workloads_namespace_explicit",
+      "fn": "parse_workloads",
+      "files": [
+        "/proj/a.yaml"
+      ],
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/a.yaml": "kind: DaemonSet\nmetadata:\n  name: agent\n  namespace: kube-system\n"
+        }
+      },
+      "yaml_by_text": {
+        "kind: DaemonSet\nmetadata:\n  name: agent\n  namespace: kube-system\n": {
+          "kind": "DaemonSet",
+          "metadata": {
+            "name": "agent",
+            "namespace": "kube-system"
+          }
+        }
+      }
+    },
+    {
+      "id": "parse_workloads_kind_not_workload",
+      "fn": "parse_workloads",
+      "files": [
+        "/proj/a.yaml"
+      ],
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/a.yaml": "kind: Service\nmetadata:\n  name: svc\n"
+        }
+      },
+      "yaml_by_text": {
+        "kind: Service\nmetadata:\n  name: svc\n": {
+          "kind": "Service",
+          "metadata": {
+            "name": "svc"
+          }
+        }
+      }
+    },
+    {
+      "id": "parse_workloads_missing_name",
+      "fn": "parse_workloads",
+      "files": [
+        "/proj/a.yaml"
+      ],
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/a.yaml": "kind: Pod\nmetadata:\n  labels: {}\n"
+        }
+      },
+      "yaml_by_text": {
+        "kind: Pod\nmetadata:\n  labels: {}\n": {
+          "kind": "Pod",
+          "metadata": {
+            "labels": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "parse_workloads_not_a_dict",
+      "fn": "parse_workloads",
+      "files": [
+        "/proj/a.yaml"
+      ],
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/a.yaml": "- a\n- b\n"
+        }
+      },
+      "yaml_by_text": {
+        "- a\n- b\n": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "id": "parse_workloads_helm_braces_skipped",
+      "fn": "parse_workloads",
+      "files": [
+        "/proj/a.yaml"
+      ],
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/a.yaml": "kind: Deployment\nmetadata:\n  name: {{ .Release.Name }}\n"
+        }
+      }
+    },
+    {
+      "id": "parse_workloads_yaml_error_skipped",
+      "fn": "parse_workloads",
+      "files": [
+        "/proj/a.yaml",
+        "/proj/b.yaml"
+      ],
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/a.yaml": "kind: Deployment\nmetadata:\n  name: bad\n",
+          "/proj/b.yaml": "kind: Deployment\nmetadata:\n  name: good\n"
+        }
+      },
+      "yaml_raise_texts": [
+        "kind: Deployment\nmetadata:\n  name: bad\n"
+      ],
+      "yaml_by_text": {
+        "kind: Deployment\nmetadata:\n  name: good\n": {
+          "kind": "Deployment",
+          "metadata": {
+            "name": "good"
+          }
+        }
+      }
+    },
+    {
+      "id": "parse_workloads_unreadable_skipped",
+      "fn": "parse_workloads",
+      "files": [
+        "/proj/nope.yaml",
+        "/proj/b.yaml"
+      ],
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/b.yaml": "kind: Deployment\nmetadata:\n  name: good\n"
+        }
+      },
+      "yaml_by_text": {
+        "kind: Deployment\nmetadata:\n  name: good\n": {
+          "kind": "Deployment",
+          "metadata": {
+            "name": "good"
+          }
+        }
+      }
+    },
+    {
+      "id": "parse_workloads_multidoc_dedup",
+      "fn": "parse_workloads",
+      "files": [
+        "/proj/a.yaml",
+        "/proj/b.yaml"
+      ],
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/a.yaml": "kind: Deployment\nmetadata:\n  name: app\n---\nkind: Deployment\nmetadata:\n  name: app\n",
+          "/proj/b.yaml": "kind: Deployment\nmetadata:\n  name: app\n  namespace: default\n"
+        }
+      },
+      "yaml_by_text": {
+        "kind: Deployment\nmetadata:\n  name: app": {
+          "kind": "Deployment",
+          "metadata": {
+            "name": "app"
+          }
+        },
+        "kind: Deployment\nmetadata:\n  name: app\n": {
+          "kind": "Deployment",
+          "metadata": {
+            "name": "app"
+          }
+        },
+        "kind: Deployment\nmetadata:\n  name: app\n  namespace: default\n": {
+          "kind": "Deployment",
+          "metadata": {
+            "name": "app",
+            "namespace": "default"
+          }
+        }
+      }
+    },
+    {
+      "id": "parse_workloads_empty_files",
+      "fn": "parse_workloads",
+      "files": [],
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "ns_override_root_yaml",
+      "fn": "read_ns_override",
+      "root": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/kustomization.yaml": "namespace: prod\n"
+        }
+      },
+      "yaml_by_text": {
+        "namespace: prod\n": {
+          "namespace": "prod"
+        }
+      }
+    },
+    {
+      "id": "ns_override_prefers_first",
+      "fn": "read_ns_override",
+      "root": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/manifests"
+        ],
+        "read": {
+          "/proj/kustomization.yaml": "namespace: first\n",
+          "/proj/manifests/kustomization.yaml": "namespace: second\n"
+        }
+      },
+      "yaml_by_text": {
+        "namespace: first\n": {
+          "namespace": "first"
+        },
+        "namespace: second\n": {
+          "namespace": "second"
+        }
+      }
+    },
+    {
+      "id": "ns_override_yamlless",
+      "fn": "read_ns_override",
+      "root": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/kustomization.yml": "namespace: yml\n"
+        }
+      },
+      "yaml_by_text": {
+        "namespace: yml\n": {
+          "namespace": "yml"
+        }
+      }
+    },
+    {
+      "id": "ns_override_k8s_dir",
+      "fn": "read_ns_override",
+      "root": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj",
+          "/proj/k8s"
+        ],
+        "read": {
+          "/proj/k8s/kustomization.yaml": "namespace: k8sdir\n"
+        }
+      },
+      "yaml_by_text": {
+        "namespace: k8sdir\n": {
+          "namespace": "k8sdir"
+        }
+      }
+    },
+    {
+      "id": "ns_override_blank_string",
+      "fn": "read_ns_override",
+      "root": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/kustomization.yaml": "namespace: '  '\n"
+        }
+      },
+      "yaml_by_text": {
+        "namespace: '  '\n": {
+          "namespace": "  "
+        }
+      }
+    },
+    {
+      "id": "ns_override_non_string",
+      "fn": "read_ns_override",
+      "root": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/kustomization.yaml": "namespace: 42\n"
+        }
+      },
+      "yaml_by_text": {
+        "namespace: 42\n": {
+          "namespace": 42
+        }
+      }
+    },
+    {
+      "id": "ns_override_yaml_error",
+      "fn": "read_ns_override",
+      "root": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/kustomization.yaml": "bad: [\n",
+          "/proj/kustomization.yml": "namespace: later\n"
+        }
+      },
+      "yaml_raise_texts": [
+        "bad: [\n"
+      ],
+      "yaml_by_text": {
+        "namespace: later\n": {
+          "namespace": "later"
+        }
+      }
+    },
+    {
+      "id": "ns_override_missing",
+      "fn": "read_ns_override",
+      "root": "/proj",
+      "fs": {
+        "dirs": [
+          "/proj"
+        ]
+      }
+    },
+    {
+      "id": "facts_minimal",
+      "fn": "facts_of",
+      "profile": {
+        "root": "/proj"
+      }
+    },
+    {
+      "id": "facts_full",
+      "fn": "facts_of",
+      "profile": {
+        "root": "/proj",
+        "git_url": "https://github.com/a/b.git",
+        "head_commit": "deadbeef",
+        "stack": "java",
+        "stacks": [
+          "java",
+          "node"
+        ],
+        "deploy_method": "compose",
+        "compose_file": "/proj/docker-compose.yml",
+        "dockerfile": "/proj/Dockerfile",
+        "local_hint": "maven",
+        "local_steps": [
+          "mvn package"
+        ],
+        "health_targets": [
+          {
+            "compose_service": "web",
+            "port": 8080,
+            "origin": "ports"
+          },
+          {
+            "compose_service": "db",
+            "port": 5432,
+            "origin": "expose"
+          }
+        ],
+        "warnings": [
+          "w1"
+        ]
+      }
+    },
+    {
+      "id": "facts_none_service_with_port",
+      "fn": "facts_of",
+      "profile": {
+        "root": "/proj",
+        "deploy_method": "local",
+        "health_targets": [
+          {
+            "port": 8080
+          }
+        ]
+      }
+    },
+    {
+      "id": "facts_zero_port_is_falsy",
+      "fn": "facts_of",
+      "profile": {
+        "root": "/proj",
+        "health_targets": [
+          {
+            "compose_service": "web",
+            "port": 0
+          },
+          {
+            "compose_service": "api",
+            "port": 9090
+          }
+        ]
+      }
+    },
+    {
+      "id": "facts_blank_labels_dropped",
+      "fn": "facts_of",
+      "profile": {
+        "root": "/proj",
+        "health_targets": [
+          {},
+          {
+            "compose_service": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "facts_unknown_fallbacks",
+      "fn": "facts_of",
+      "profile": {
+        "root": "/proj",
+        "stack": "",
+        "deploy_method": "",
+        "local_hint": "",
+        "git_url": "",
+        "head_commit": ""
+      }
+    },
+    {
+      "id": "access_points_local",
+      "fn": "access_points",
+      "profile": {
+        "root": "/proj",
+        "deploy_method": "local",
+        "health_targets": [
+          {
+            "compose_service": "local",
+            "port": 8080,
+            "origin": ""
+          },
+          {
+            "compose_service": "web",
+            "port": 9527,
+            "origin": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "access_points_script_and_deps",
+      "fn": "access_points",
+      "profile": {
+        "root": "/proj",
+        "deploy_method": "script",
+        "health_targets": [
+          {
+            "compose_service": "script",
+            "port": 8081,
+            "origin": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "access_points_compose_ports_only",
+      "fn": "access_points",
+      "profile": {
+        "root": "/proj",
+        "deploy_method": "compose",
+        "health_targets": [
+          {
+            "compose_service": "web",
+            "port": 8080,
+            "origin": "ports"
+          },
+          {
+            "compose_service": "db",
+            "port": 5432,
+            "origin": "expose"
+          },
+          {
+            "compose_service": "cache",
+            "port": 6379
+          }
+        ]
+      }
+    },
+    {
+      "id": "access_points_dockerfile_ports",
+      "fn": "access_points",
+      "profile": {
+        "root": "/proj",
+        "deploy_method": "dockerfile",
+        "health_targets": [
+          {
+            "compose_service": "app",
+            "port": 3000,
+            "origin": "ports"
+          }
+        ]
+      }
+    },
+    {
+      "id": "access_points_k8s_skipped",
+      "fn": "access_points",
+      "profile": {
+        "root": "/proj",
+        "deploy_method": "k8s",
+        "health_targets": [
+          {
+            "k8s_app": "app",
+            "k8s_namespace": "default",
+            "compose_service": "k8s:app"
+          }
+        ]
+      }
+    },
+    {
+      "id": "access_points_https_ports",
+      "fn": "access_points",
+      "profile": {
+        "root": "/proj",
+        "deploy_method": "local",
+        "health_targets": [
+          {
+            "compose_service": "a",
+            "port": 443
+          },
+          {
+            "compose_service": "b",
+            "port": 8443
+          },
+          {
+            "compose_service": "c",
+            "port": 8444
+          }
+        ]
+      }
+    },
+    {
+      "id": "access_points_dedup_and_bad_ports",
+      "fn": "access_points",
+      "profile": {
+        "root": "/proj",
+        "deploy_method": "local",
+        "health_targets": [
+          {
+            "compose_service": "a",
+            "port": 8080
+          },
+          {
+            "compose_service": "b",
+            "port": 8080
+          },
+          {
+            "compose_service": "c",
+            "port": 0
+          },
+          {
+            "compose_service": "d",
+            "port": -1
+          }
+        ]
+      }
+    },
+    {
+      "id": "access_points_method_upper_and_blank",
+      "fn": "access_points",
+      "profile": {
+        "root": "/proj",
+        "deploy_method": "",
+        "health_targets": [
+          {
+            "compose_service": "x",
+            "port": 7001
+          }
+        ]
+      }
+    },
+    {
+      "id": "refresh_missing_root_returns_same",
+      "fn": "refresh_facts",
+      "profile": {
+        "root": "/nope",
+        "stack": "compose",
+        "deploy_method": "compose",
+        "warnings": [
+          "接入期的话"
+        ]
+      },
+      "fs": {
+        "dirs": []
+      }
+    },
+    {
+      "id": "refresh_all_unknown_returns_same",
+      "fn": "refresh_facts",
+      "profile": {
+        "root": "/empty",
+        "warnings": [
+          "接入期的话"
+        ]
+      },
+      "fs": {
+        "dirs": [
+          "/empty"
+        ]
+      }
+    },
+    {
+      "id": "refresh_clears_stale_warnings_on_ready",
+      "fn": "refresh_facts",
+      "profile": {
+        "root": "/proj",
+        "warnings": [
+          "未识别到 docker-compose.yml / Dockerfile / 启动脚本，V1 暂不支持自动排障",
+          "目录还是空的（还没有项目文件）：接入时无法识别部署形态，代码就位后会自动重新识别",
+          "别的告警"
+        ]
+      },
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/docker-compose.yml"
+        ]
+      }
+    },
+    {
+      "id": "refresh_keeps_unrelated_warnings",
+      "fn": "refresh_facts",
+      "profile": {
+        "root": "/proj",
+        "warnings": [
+          "别的告警"
+        ],
+        "stack": "unknown",
+        "deploy_method": "unknown"
+      },
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Dockerfile"
+        ]
+      }
+    },
+    {
+      "id": "refresh_updates_stack_and_method",
+      "fn": "refresh_facts",
+      "profile": {
+        "root": "/proj",
+        "stack": "unknown",
+        "deploy_method": "unknown",
+        "warnings": []
+      },
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "read": {
+          "/proj/package.json": "{\"name\": \"web\"}"
+        },
+        "files": [
+          "/proj/docker-compose.yml"
+        ]
+      }
+    },
+    {
+      "id": "refresh_falls_back_to_old_compose_file",
+      "fn": "refresh_facts",
+      "profile": {
+        "root": "/proj",
+        "compose_file": "/old/docker-compose.yml",
+        "warnings": []
+      },
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/Dockerfile"
+        ]
+      }
+    },
+    {
+      "id": "refresh_empty_warnings_when_all_stale",
+      "fn": "refresh_facts",
+      "profile": {
+        "root": "/proj",
+        "warnings": [
+          "项目目录为空（还没有项目文件）",
+          "目录还是空的（还没有项目文件）：接入时无法识别部署形态，代码就位后会自动重新识别"
+        ]
+      },
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/docker-compose.yml"
+        ]
+      }
+    },
+    {
+      "id": "refresh_dedupes_fresh_warnings",
+      "fn": "refresh_facts",
+      "profile": {
+        "root": "/proj",
+        "warnings": [
+          "未识别到技术栈标记文件，本地构建命令需人工确认"
+        ],
+        "deploy_method": "local",
+        "stack": "unknown"
+      },
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/docker-compose.yml"
+        ]
+      }
+    },
+    {
+      "id": "refresh_head_commit_is_updated",
+      "fn": "refresh_facts",
+      "profile": {
+        "root": "/proj",
+        "head_commit": "oldhead",
+        "warnings": []
+      },
+      "fs": {
+        "dirs": [
+          "/proj"
+        ],
+        "files": [
+          "/proj/docker-compose.yml"
+        ]
+      },
+      "runner_by_argv": {
+        "git -C /proj rev-parse HEAD": {
+          "returncode": 0,
+          "stdout": "newhead\n"
+        }
+      }
+    }
+  ]
+}

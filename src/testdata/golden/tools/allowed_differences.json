@@ -1,0 +1,10 @@
+{
+  "env_info_runtimes_map_order": {
+    "go_result": "ok",
+    "reason": "参考实现的 `env.runtimes` 是 Python dict，`env_info` 按**插入序**打印；Go 的 `models.EnvFingerprint.Runtimes` 是 map（没有插入序）→ Go 侧按键**排序**输出。这是**有意的确定性选择**：同一份指纹在任何进程里给出同一段文本。`env_info_full` 那条用例的 runtimes 按排序序声明，所以其余部分（OS/docker/端口）仍逐字节受金标约束。"
+  },
+  "read_truncated_utf8": {
+    "go_result": "ok",
+    "reason": "截断的多字节序列：CPython 的 `errors=\"replace\"` 按 **maximal subpart** 替换（`b\"\\xe4\\xbd\"` → **一个** U+FFFD），Go 侧 `decodeUTF8Replace` 按**每个非法字节**替换（→ **两个**）。合法边界的非法字节（`\\xff`）两侧一致（`read_invalid_byte` 逐字节受约束）。"
+  }
+}

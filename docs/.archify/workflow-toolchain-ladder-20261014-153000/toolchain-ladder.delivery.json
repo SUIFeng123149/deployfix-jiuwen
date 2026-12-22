@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "800b2723-c3a5-433b-8033-a48500b04fd0",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "D:\\.new_project\\deployfix\\docs\\.archify\\workflow-toolchain-ladder-20261014-153000\\candidate.json",
+  "output": "D:\\.new_project\\deployfix\\docs\\.archify\\workflow-toolchain-ladder-20261014-153000\\toolchain-ladder.html",
+  "specification": {
+    "sha256": "a9fcd4660ec21c222b6d8d8469942af873429d4309040f5efc909852825d84df",
+    "bytes": 4541
+  },
+  "artifact": {
+    "sha256": "66e0c9b5c5cfd7130e2f9026978754c694ea15095568df7449c318537e55d59c",
+    "bytes": 764442
+  }
+}

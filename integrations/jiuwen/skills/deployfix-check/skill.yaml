@@ -1,0 +1,33 @@
+# deployfix-check Skill 清单
+#
+# 判据：声明的 tools 必须都在 MCP 工具表里（verify.py 会核对），
+# 且本 Skill **不复制业务逻辑** —— 它只编排 MCP 工具调用。
+name: deployfix-check
+version: 1.1.0
+description: 预检 → 部署 → 验证 → 排障 → 回归 的一次完整闭环（妙手 × openJiuwen）
+entrypoint: scripts/run.sh
+requires:
+  mcp_server: deployfix-mcp
+  min_tools: 14
+tools:
+  - env_info
+  - env_plan
+  - read_file
+  - list_dir
+  - exec_command
+  - verify_probe
+  - logs_fetch
+  - kb_search
+stages:
+  - preflight
+  - deploy
+  - verify
+  - diagnose
+  - regress
+changelog:
+  - version: 1.0.0
+    date: 2026-11-29
+    note: 首个可发布版本：五个阶段 + 判据自检
+  - version: 1.1.0
+    date: 2026-12-22
+    note: 真实部署、终端确认的一次性凭据、部署/探针失败不假绿

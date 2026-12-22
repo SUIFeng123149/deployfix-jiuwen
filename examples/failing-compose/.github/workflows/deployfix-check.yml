@@ -1,0 +1,19 @@
+name: DeployFix 回归检查
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 启动服务（按你的部署方式改：compose up / 构建脚本 / systemctl start）
+        run: |
+          docker compose up -d --build
+      - name: 安装 deployfix（无包时退回 git 安装）
+        run: |
+          python -m pip install -q -e . || pip install -q git+https://github.com/your-org/deployfix.git
+      - name: 执行健康回归
+        run: deployfix check .

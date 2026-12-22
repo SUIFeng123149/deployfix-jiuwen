@@ -1,0 +1,346 @@
+{
+  "check_protocol": {
+    "check_0": {
+      "code": -32003,
+      "error": "UnsupportedProtocol",
+      "required_canon": "0",
+      "result": "error",
+      "supported": 1
+    },
+    "check_1": {
+      "result": "ok"
+    },
+    "check_2_too_high": {
+      "code": -32003,
+      "error": "UnsupportedProtocol",
+      "required_canon": "2",
+      "result": "error",
+      "supported": 1
+    },
+    "check_false": {
+      "code": -32003,
+      "error": "UnsupportedProtocol",
+      "required_canon": "false",
+      "result": "error",
+      "supported": 1
+    },
+    "check_float": {
+      "code": -32003,
+      "error": "UnsupportedProtocol",
+      "required_canon": "1",
+      "result": "error",
+      "supported": 1
+    },
+    "check_negative": {
+      "code": -32003,
+      "error": "UnsupportedProtocol",
+      "required_canon": "-1",
+      "result": "error",
+      "supported": 1
+    },
+    "check_null": {
+      "code": -32003,
+      "error": "UnsupportedProtocol",
+      "required_canon": "null",
+      "result": "error",
+      "supported": 1
+    },
+    "check_string": {
+      "code": -32003,
+      "error": "UnsupportedProtocol",
+      "required_canon": "\"1\"",
+      "result": "error",
+      "supported": 1
+    },
+    "check_true": {
+      "code": -32003,
+      "error": "UnsupportedProtocol",
+      "required_canon": "true",
+      "result": "error",
+      "supported": 1
+    }
+  },
+  "construct": {
+    "approval_basic": {
+      "canon": "{\"jsonrpc\":\"2.0\",\"method\":\"approval.request\",\"params\":{\"command\":\"docker compose up -d\",\"request_id\":\"req-1\",\"session_id\":\"s1\",\"tier\":2}}",
+      "frame": "{\"jsonrpc\": \"2.0\", \"method\": \"approval.request\", \"params\": {\"tier\": 2, \"command\": \"docker compose up -d\", \"session_id\": \"s1\", \"request_id\": \"req-1\"}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "approval_int_request_id": {
+      "canon": "{\"jsonrpc\":\"2.0\",\"method\":\"approval.request\",\"params\":{\"diff\":\"@@ -1 +1 @@\",\"request_id\":42,\"session_id\":\"s2\",\"tier\":3}}",
+      "frame": "{\"jsonrpc\": \"2.0\", \"method\": \"approval.request\", \"params\": {\"tier\": 3, \"diff\": \"@@ -1 +1 @@\", \"session_id\": \"s2\", \"request_id\": 42}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "dumps_cr_forbidden": {
+      "canon": "{\"a\":\"x\\ry\"}",
+      "frame": "{\"a\": \"x\\ry\"}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "dumps_newline_forbidden": {
+      "canon": "{\"a\":\"x\\ny\"}",
+      "frame": "{\"a\": \"x\\ny\"}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "dumps_not_object": {
+      "error": "ValueError",
+      "prefix": "帧必须是 JSON 对象，收到 int",
+      "result": "error"
+    },
+    "dumps_nul_escaped_ok": {
+      "canon": "{\"a\":\"x\\u0000y\"}",
+      "frame": "{\"a\": \"x\\u0000y\"}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "dumps_u2028_forbidden": {
+      "error": "ValueError",
+      "prefix": "帧内含裸控制字符 '\\u2028'，会破坏 ND",
+      "result": "error"
+    },
+    "dumps_u2029_forbidden": {
+      "error": "ValueError",
+      "prefix": "帧内含裸控制字符 '\\u2029'，会破坏 ND",
+      "result": "error"
+    },
+    "env_report_basic": {
+      "canon": "{\"agent\":{\"name\":\"agent\",\"version\":\"0.56.53\"},\"capabilities\":{\"docker\":true},\"protocol\":1}",
+      "frame": "{\"protocol\": 1, \"agent\": {\"name\": \"agent\", \"version\": \"0.56.53\"}, \"capabilities\": {\"docker\": true}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "env_report_non_dict_caps": {
+      "canon": "{\"agent\":{\"name\":\"a\"},\"capabilities\":{},\"protocol\":1}",
+      "frame": "{\"protocol\": 1, \"agent\": {\"name\": \"a\"}, \"capabilities\": {}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "env_report_none_caps": {
+      "canon": "{\"agent\":{},\"capabilities\":{},\"protocol\":1}",
+      "frame": "{\"protocol\": 1, \"agent\": {}, \"capabilities\": {}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "event_basic": {
+      "canon": "{\"jsonrpc\":\"2.0\",\"method\":\"event\",\"params\":{\"payload\":{\"state\":\"EXECUTE\"},\"seq\":3,\"session_id\":\"s1\",\"type\":\"state\"}}",
+      "frame": "{\"jsonrpc\": \"2.0\", \"method\": \"event\", \"params\": {\"session_id\": \"s1\", \"seq\": 3, \"type\": \"state\", \"payload\": {\"state\": \"EXECUTE\"}}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "event_none_payload": {
+      "canon": "{\"jsonrpc\":\"2.0\",\"method\":\"event\",\"params\":{\"payload\":{},\"seq\":5,\"session_id\":\"s1\",\"type\":\"ping\"}}",
+      "frame": "{\"jsonrpc\": \"2.0\", \"method\": \"event\", \"params\": {\"session_id\": \"s1\", \"seq\": 5, \"type\": \"ping\", \"payload\": {}}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "event_unicode_payload": {
+      "canon": "{\"jsonrpc\":\"2.0\",\"method\":\"event\",\"params\":{\"payload\":{\"cmd\":\"echo 中文\",\"name\":\"shell\"},\"seq\":4,\"session_id\":\"s1\",\"type\":\"tool_call\"}}",
+      "frame": "{\"jsonrpc\": \"2.0\", \"method\": \"event\", \"params\": {\"session_id\": \"s1\", \"seq\": 4, \"type\": \"tool_call\", \"payload\": {\"name\": \"shell\", \"cmd\": \"echo 中文\"}}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "fail_auth": {
+      "canon": "{\"error\":{\"code\":-32000,\"data\":{\"kind\":\"auth\"},\"message\":\"未授权\"},\"id\":1,\"jsonrpc\":\"2.0\"}",
+      "frame": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"error\": {\"code\": -32000, \"message\": \"未授权\", \"data\": {\"kind\": \"auth\"}}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "fail_explicit_kind_wins": {
+      "canon": "{\"error\":{\"code\":-32001,\"data\":{\"kind\":\"not_found\",\"request_id\":7},\"message\":\"找不到\"},\"id\":4,\"jsonrpc\":\"2.0\"}",
+      "frame": "{\"jsonrpc\": \"2.0\", \"id\": 4, \"error\": {\"code\": -32001, \"message\": \"找不到\", \"data\": {\"kind\": \"not_found\", \"request_id\": 7}}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "fail_internal_extra_none_dropped": {
+      "canon": "{\"error\":{\"code\":-32603,\"data\":{\"detail\":\"x\",\"kind\":\"internal\"},\"message\":\"boom\"},\"id\":3,\"jsonrpc\":\"2.0\"}",
+      "frame": "{\"jsonrpc\": \"2.0\", \"id\": 3, \"error\": {\"code\": -32603, \"message\": \"boom\", \"data\": {\"kind\": \"internal\", \"detail\": \"x\"}}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "fail_protocol_kind": {
+      "canon": "{\"error\":{\"code\":-32700,\"data\":{\"kind\":\"protocol\"},\"message\":\"JSON 解析失败\"},\"id\":2,\"jsonrpc\":\"2.0\"}",
+      "frame": "{\"jsonrpc\": \"2.0\", \"id\": 2, \"error\": {\"code\": -32700, \"message\": \"JSON 解析失败\", \"data\": {\"kind\": \"protocol\"}}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "fail_unknown_code_kind": {
+      "canon": "{\"error\":{\"code\":-40000,\"data\":{\"kind\":\"internal\"},\"message\":\"奇怪\"},\"id\":5,\"jsonrpc\":\"2.0\"}",
+      "frame": "{\"jsonrpc\": \"2.0\", \"id\": 5, \"error\": {\"code\": -40000, \"message\": \"奇怪\", \"data\": {\"kind\": \"internal\"}}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "ok_basic": {
+      "canon": "{\"id\":1,\"jsonrpc\":\"2.0\",\"result\":{\"a\":1}}",
+      "frame": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"a\": 1}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "ok_none_result": {
+      "canon": "{\"id\":null,\"jsonrpc\":\"2.0\",\"result\":{}}",
+      "frame": "{\"jsonrpc\": \"2.0\", \"id\": null, \"result\": {}}\n",
+      "result": "ok",
+      "single_line": true
+    },
+    "ok_result_not_dict": {
+      "error": "TypeError",
+      "prefix": "cannot convert dictionar",
+      "result": "error"
+    },
+    "ok_unicode_result": {
+      "canon": "{\"id\":\"s1\",\"jsonrpc\":\"2.0\",\"result\":{\"n\":2,\"text\":\"中文 & <tag>\"}}",
+      "frame": "{\"jsonrpc\": \"2.0\", \"id\": \"s1\", \"result\": {\"text\": \"中文 & <tag>\", \"n\": 2}}\n",
+      "result": "ok",
+      "single_line": true
+    }
+  },
+  "decode": {
+    "decode_backslash_quote": {
+      "canon": "{\"s\":\"line\\\\nquote\\\"slash\\\\\\\\\"}",
+      "result": "ok"
+    },
+    "decode_bad_json": {
+      "error": "ValueError",
+      "prefix": "JSON 解析失败: Expecting pro",
+      "result": "error"
+    },
+    "decode_big_int_id": {
+      "canon": "{\"id\":9007199254740993,\"jsonrpc\":\"2.0\",\"result\":{}}",
+      "result": "ok"
+    },
+    "decode_duplicate_keys": {
+      "canon": "{\"a\":2}",
+      "result": "ok"
+    },
+    "decode_empty_key_and_val": {
+      "canon": "{\"\":\"\"}",
+      "result": "ok"
+    },
+    "decode_empty_string": {
+      "error": "ValueError",
+      "prefix": "JSON 解析失败: Expecting val",
+      "result": "error"
+    },
+    "decode_escapes_and_html": {
+      "canon": "{\"s\":\"a<b>&c\",\"t\":\"中文\",\"u\":\"😀\"}",
+      "result": "ok"
+    },
+    "decode_event_chinese": {
+      "canon": "{\"jsonrpc\":\"2.0\",\"method\":\"event\",\"params\":{\"payload\":{\"msg\":\"端口被占用 ⚠️\"},\"seq\":3,\"session_id\":\"s1\",\"type\":\"日志\"}}",
+      "result": "ok"
+    },
+    "decode_infinity": {
+      "canon": "{\"v\":inf}",
+      "result": "ok"
+    },
+    "decode_literals": {
+      "canon": "{\"a\":null,\"b\":true,\"c\":false}",
+      "result": "ok"
+    },
+    "decode_minimal_response": {
+      "canon": "{\"id\":1,\"jsonrpc\":\"2.0\",\"result\":{}}",
+      "result": "ok"
+    },
+    "decode_nan": {
+      "canon": "{\"v\":nan}",
+      "result": "ok"
+    },
+    "decode_nested_array": {
+      "canon": "{\"a\":[1,[2,{\"b\":[]}]]}",
+      "result": "ok"
+    },
+    "decode_not_object_array": {
+      "error": "ValueError",
+      "prefix": "帧必须是 JSON 对象，收到 list",
+      "result": "error"
+    },
+    "decode_not_object_int": {
+      "error": "ValueError",
+      "prefix": "帧必须是 JSON 对象，收到 int",
+      "result": "error"
+    },
+    "decode_not_object_str": {
+      "error": "ValueError",
+      "prefix": "帧必须是 JSON 对象，收到 str",
+      "result": "error"
+    },
+    "decode_numbers": {
+      "canon": "{\"e\":1000,\"f\":1,\"i\":42,\"neg\":-0.5,\"zero\":0}",
+      "result": "ok"
+    },
+    "decode_trailing_garbage": {
+      "error": "ValueError",
+      "prefix": "JSON 解析失败: Extra data: l",
+      "result": "error"
+    },
+    "decode_unicode_escaped_key": {
+      "canon": "{\"中文\":1}",
+      "result": "ok"
+    },
+    "decode_whitespace_padded": {
+      "canon": "{\"a\":1}",
+      "result": "ok"
+    }
+  },
+  "error_codes": {
+    "AUTH": -32000,
+    "INTERNAL": -32603,
+    "INVALID_PARAMS": -32602,
+    "INVALID_REQUEST": -32600,
+    "METHOD_NOT_FOUND": -32601,
+    "NOT_FOUND": -32001,
+    "PARSE": -32700,
+    "STATE": -32002,
+    "UNSUPPORTED_PROTOCOL": -32003
+  },
+  "kind_of": {
+    "kindof_table": {
+      "kinds": {
+        "-1": "internal",
+        "-32000": "auth",
+        "-32001": "not_found",
+        "-32002": "state",
+        "-32003": "protocol",
+        "-32600": "protocol",
+        "-32601": "protocol",
+        "-32602": "protocol",
+        "-32603": "internal",
+        "-32700": "protocol",
+        "-40000": "internal",
+        "0": "internal"
+      }
+    }
+  },
+  "max_line_bytes": 8388608,
+  "note": "由 regen.py 从 src/deployfix/protocol.py 生成，**不要手改**",
+  "protocol_version": 1,
+  "read_message": {
+    "read_bad_frame": {
+      "error": "ValueError",
+      "prefix": "JSON 解析失败: Expecting pro",
+      "result": "error"
+    },
+    "read_blank_then_frame": {
+      "canon": "{\"a\":1}",
+      "result": "ok"
+    },
+    "read_eof": {
+      "result": "eof"
+    },
+    "read_no_trailing_newline": {
+      "error": "ValueError",
+      "prefix": "帧超长或未以换行结尾（读到 8 字节，上限 83",
+      "result": "error"
+    },
+    "read_two_frames_first": {
+      "canon": "{\"a\":1}",
+      "result": "ok"
+    },
+    "read_whitespace_line_then_frame": {
+      "canon": "{\"a\":1}",
+      "result": "ok"
+    }
+  }
+}

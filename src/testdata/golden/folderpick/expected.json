@@ -1,0 +1,339 @@
+{
+  "cases": {
+    "choose_bad_json": {
+      "calls": [
+        {
+          "run": [
+            [
+              "<EXE>",
+              "pick-folder",
+              ""
+            ],
+            300
+          ]
+        }
+      ],
+      "result": {
+        "message": "选择器返回的内容看不懂（请手动输入路径）",
+        "ok": false
+      }
+    },
+    "choose_cancelled_empty_path": {
+      "calls": [
+        {
+          "run": [
+            [
+              "<EXE>",
+              "pick-folder",
+              ""
+            ],
+            300
+          ]
+        }
+      ],
+      "result": {
+        "cancelled": true,
+        "message": "已取消选择",
+        "ok": false
+      }
+    },
+    "choose_cancelled_flag": {
+      "calls": [
+        {
+          "run": [
+            [
+              "<EXE>",
+              "pick-folder",
+              ""
+            ],
+            300
+          ]
+        }
+      ],
+      "result": {
+        "cancelled": true,
+        "message": "已取消选择",
+        "ok": false
+      }
+    },
+    "choose_error_key": {
+      "calls": [
+        {
+          "run": [
+            [
+              "<EXE>",
+              "pick-folder",
+              ""
+            ],
+            300
+          ]
+        }
+      ],
+      "result": {
+        "message": "这台机器弹不出目录选择器：没有 DISPLAY，弹不出来（请手动输入路径）",
+        "ok": false
+      }
+    },
+    "choose_no_json": {
+      "calls": [
+        {
+          "run": [
+            [
+              "<EXE>",
+              "pick-folder",
+              ""
+            ],
+            300
+          ]
+        }
+      ],
+      "result": {
+        "message": "选择器没有返回结果（退出码 1）：boom（请手动输入路径）",
+        "ok": false
+      }
+    },
+    "choose_ok": {
+      "calls": [
+        {
+          "run": [
+            [
+              "<EXE>",
+              "pick-folder",
+              "/opt/init"
+            ],
+            300
+          ]
+        }
+      ],
+      "result": {
+        "ok": true,
+        "path": "/opt/chosen"
+      }
+    },
+    "choose_oserror": {
+      "calls": [
+        {
+          "run": [
+            [
+              "<EXE>",
+              "pick-folder",
+              ""
+            ],
+            300
+          ]
+        }
+      ],
+      "result": {
+        "message": "起不了目录选择器：OSError: boom（请手动输入路径）",
+        "ok": false
+      }
+    },
+    "choose_path_number": {
+      "calls": [
+        {
+          "run": [
+            [
+              "<EXE>",
+              "pick-folder",
+              ""
+            ],
+            300
+          ]
+        }
+      ],
+      "result": {
+        "ok": true,
+        "path": "5"
+      }
+    },
+    "choose_silent": {
+      "calls": [
+        {
+          "run": [
+            [
+              "<EXE>",
+              "pick-folder",
+              ""
+            ],
+            300
+          ]
+        }
+      ],
+      "result": {
+        "message": "选择器没有返回结果（退出码 139）：无输出（请手动输入路径）",
+        "ok": false
+      }
+    },
+    "choose_stdout_plus_stderr": {
+      "calls": [
+        {
+          "run": [
+            [
+              "<EXE>",
+              "pick-folder",
+              ""
+            ],
+            300
+          ]
+        }
+      ],
+      "result": {
+        "message": "选择器没有返回结果（退出码 3）：半句另半句（请手动输入路径）",
+        "ok": false
+      }
+    },
+    "choose_timeout": {
+      "calls": [
+        {
+          "run": [
+            [
+              "<EXE>",
+              "pick-folder",
+              ""
+            ],
+            300
+          ]
+        }
+      ],
+      "result": {
+        "message": "选择器超过 300s 没返回（已放弃等待，可手动输入路径）",
+        "ok": false
+      }
+    },
+    "choose_timeout_custom": {
+      "calls": [
+        {
+          "run": [
+            [
+              "<EXE>",
+              "pick-folder",
+              ""
+            ],
+            45
+          ]
+        }
+      ],
+      "result": {
+        "message": "选择器超过 45s 没返回（已放弃等待，可手动输入路径）",
+        "ok": false
+      }
+    },
+    "choose_truncate_200": {
+      "calls": [
+        {
+          "run": [
+            [
+              "<EXE>",
+              "pick-folder",
+              ""
+            ],
+            300
+          ]
+        }
+      ],
+      "result": {
+        "message": "选择器没有返回结果（退出码 7）：警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警警（请手动输入路径）",
+        "ok": false
+      }
+    },
+    "choose_warning_then_json": {
+      "calls": [
+        {
+          "run": [
+            [
+              "<EXE>",
+              "pick-folder",
+              ""
+            ],
+            300
+          ]
+        }
+      ],
+      "result": {
+        "ok": true,
+        "path": "/opt/last"
+      }
+    },
+    "main_askdirectory_raises": {
+      "calls": [],
+      "result": {
+        "keys": [
+          "error"
+        ],
+        "rc": 3
+      }
+    },
+    "main_cancelled": {
+      "calls": [],
+      "result": {
+        "rc": 0,
+        "text": "{\"cancelled\": true}\n"
+      }
+    },
+    "main_no_tkinter": {
+      "calls": [],
+      "result": {
+        "keys": [
+          "error"
+        ],
+        "rc": 2
+      }
+    },
+    "main_path": {
+      "calls": [],
+      "result": {
+        "rc": 0,
+        "text": "{\"path\": \"/opt/main\"}\n"
+      }
+    },
+    "pick_attributes_raises": {
+      "calls": [],
+      "result": "/opt/ok"
+    },
+    "pick_cancelled": {
+      "calls": [],
+      "result": ""
+    },
+    "pick_live_home": {
+      "calls": [],
+      "result": "<HOME>/live"
+    },
+    "pick_no_tkinter": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "pick_ok": {
+      "calls": [],
+      "result": "/opt/chosen"
+    },
+    "pick_real_home": {
+      "calls": [],
+      "result": "<HOME>/选中的目录"
+    },
+    "pick_tk_raises": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "picker_command_default": {
+      "calls": [],
+      "result": [
+        "<EXE>",
+        "pick-folder",
+        ""
+      ]
+    },
+    "picker_command_initial": {
+      "calls": [],
+      "result": [
+        "<EXE>",
+        "pick-folder",
+        "D:/初始目录"
+      ]
+    }
+  },
+  "note": "由 regen.py 跑参考实现（`src/deployfix/folder_pick.py`，124 行）生成；注入面：假 tkinter（sys.modules + 包属性 `tkinter.filedialog` 两处都顶）+ `sys.frozen=True` + `choose_folder` 的假 runner（argv 与 timeout 进 calls）。**一次真子进程、一次真弹框、一次真写盘都没有**。`pick`/`main` 的注入面与 Go 不同构（Python 进程内弹框、Go 起平台选择器命令）⇒ 那两维只冻结果与分支、calls 两侧都空。异常分支只冻类名（掩码成 `<EXC>`）。敏感值已掩码，**不要手改**"
+}

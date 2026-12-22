@@ -1,0 +1,334 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "DeployFix 发行数据链：从源码到用户机器",
+    "subtitle": "源码与脚本 → Go 构建两档 → dist/artifacts 产物 → versions.json 与渠道 → 用户机器安装与校验",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-release-artifact-chain-20261014-150000/release-artifact-chain.html",
+    "quality_profile": "showcase",
+    "viewBox": [1080, 690],
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "emphasis": { "label": "主要数据" },
+        "security": { "label": "校验与回滚" },
+        "dashed": { "label": "更新检查" }
+      }
+    }
+  },
+  "stages": [
+    { "label": "源码与脚本" },
+    { "label": "Go 构建两档" },
+    { "label": "产物与打包" },
+    { "label": "清单与渠道" },
+    { "label": "用户机器" }
+  ],
+  "nodes": [
+    { "id": "src", "type": "backend", "label": "Go 源码", "sublabel": "src/internal/*", "stage": 0, "row": 0 },
+    { "id": "scripts", "type": "backend", "label": "构建脚本", "sublabel": "_scratch/build_*.sh", "stage": 0, "row": 2 },
+    { "id": "gobuild", "type": "backend", "label": "Go 交叉编译", "sublabel": "GOOS / GOARCH", "tag": "-trimpath", "stage": 1, "row": 0 },
+    { "id": "tiers", "type": "backend", "label": "两档输出", "sublabel": "gobuild / artifacts", "tag": "默认 / 正式", "stage": 1, "row": 2 },
+    { "id": "enginepkg", "type": "backend", "label": "引擎包", "sublabel": "DeployFix / .exe", "tag": "bundle.json", "stage": 2, "row": 0 },
+    { "id": "setup", "type": "backend", "label": "单文件安装器", "sublabel": "setup-windows.exe", "tag": "内嵌两包", "stage": 2, "row": 1 },
+    { "id": "winclient", "type": "backend", "label": "Windows 客户端", "sublabel": "windows-x86_64", "tag": "windowsgui", "stage": 2, "row": 2 },
+    { "id": "linuxclient", "type": "backend", "label": "Linux 客户端", "sublabel": "linux-x86_64", "stage": 2, "row": 3 },
+    { "id": "linuxpkgs", "type": "backend", "label": "deb / AppImage", "sublabel": "dpkg-deb", "stage": 2, "row": 4, "height": 50, "yOffset": -20 },
+    { "id": "winget", "type": "cloud", "label": "winget 渠道", "sublabel": "DeployFix.DeployFix", "tag": "InstallerSha256", "stage": 3, "row": 1 },
+    { "id": "manifest", "type": "backend", "label": "versions.json", "sublabel": "ManifestSchema=2", "tag": "每格式 sha256", "stage": 3, "row": 2 },
+    { "id": "reldir", "type": "cloud", "label": "release 副本", "sublabel": "zip / AppImage", "tag": "base_url", "stage": 3, "row": 3 },
+    { "id": "aptrepo", "type": "cloud", "label": "apt 仓库", "sublabel": "dists/stable", "tag": "未签名", "stage": 3, "row": 4, "height": 50, "yOffset": -20 },
+    { "id": "download", "type": "cloud", "label": "下载产物", "sublabel": "manifest_url", "stage": 4, "row": 0 },
+    { "id": "verify", "type": "security", "label": "sha256 校验", "sublabel": "逐字节比对", "stage": 4, "row": 1 },
+    { "id": "apply", "type": "backend", "label": "安装 / 替换", "sublabel": "先验后换", "stage": 4, "row": 2 },
+    { "id": "selfcheck", "type": "backend", "label": "装后自检", "sublabel": "version / templates", "stage": 4, "row": 3 },
+    { "id": "rollback", "type": "security", "label": "回滚", "sublabel": "还原旧目录", "stage": 4, "row": 4, "height": 50, "yOffset": -20 }
+  ],
+  "flows": [
+    {
+      "id": "src-to-build",
+      "from": "src",
+      "to": "gobuild",
+      "label": "Go 源码树",
+      "classification": "工作区",
+      "variant": "emphasis",
+      "route": "straight",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelAt": [207.5, 139]
+    },
+    {
+      "id": "scripts-to-tiers",
+      "from": "scripts",
+      "to": "tiers",
+      "label": "构建脚本",
+      "classification": "按档落地",
+      "variant": "emphasis",
+      "route": "straight",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelAt": [207.5, 359]
+    },
+    {
+      "id": "build-to-tiers",
+      "from": "gobuild",
+      "to": "tiers",
+      "label": "编译产物",
+      "classification": "按档落地",
+      "variant": "emphasis",
+      "route": "straight",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [255, 271]
+    },
+    {
+      "id": "tiers-to-enginepkg",
+      "from": "tiers",
+      "to": "enginepkg",
+      "label": "引擎产物",
+      "classification": "两份二进制",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left",
+      "via": [[450, 385], [450, 157]],
+      "labelAt": [410, 271]
+    },
+    {
+      "id": "tiers-to-winclient",
+      "from": "tiers",
+      "to": "winclient",
+      "label": "Win 产物",
+      "classification": "交付档",
+      "variant": "emphasis",
+      "route": "straight",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelAt": [404, 350]
+    },
+    {
+      "id": "tiers-to-linuxclient",
+      "from": "tiers",
+      "to": "linuxclient",
+      "label": "Linux 产物",
+      "classification": "交付档",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left",
+      "via": [[425, 385], [425, 499]],
+      "labelAt": [420, 442]
+    },
+    {
+      "id": "enginepkg-to-setup",
+      "from": "enginepkg",
+      "to": "setup",
+      "label": "引擎载荷",
+      "classification": "go:embed",
+      "variant": "emphasis",
+      "route": "straight",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [530, 214]
+    },
+    {
+      "id": "winclient-to-setup",
+      "from": "winclient",
+      "to": "setup",
+      "label": "内嵌载荷",
+      "classification": "client zip",
+      "variant": "emphasis",
+      "route": "straight",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "labelAt": [530, 328]
+    },
+    {
+      "id": "linuxclient-to-linuxpkgs",
+      "from": "linuxclient",
+      "to": "linuxpkgs",
+      "label": "客户端产物",
+      "variant": "emphasis",
+      "route": "straight",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [530, 546]
+    },
+    {
+      "id": "winclient-to-manifest",
+      "from": "winclient",
+      "to": "manifest",
+      "label": "包 + sha256",
+      "classification": "Windows",
+      "variant": "emphasis",
+      "route": "straight",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelAt": [637.5, 358]
+    },
+    {
+      "id": "setup-to-winget",
+      "from": "setup",
+      "to": "winget",
+      "label": "安装包",
+      "classification": "sha256",
+      "variant": "emphasis",
+      "route": "straight",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelAt": [637.5, 245]
+    },
+    {
+      "id": "linuxclient-to-reldir",
+      "from": "linuxclient",
+      "to": "reldir",
+      "label": "Linux 包",
+      "classification": "release 副本",
+      "variant": "emphasis",
+      "route": "straight",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelAt": [637.5, 478]
+    },
+    {
+      "id": "linuxpkgs-to-aptrepo",
+      "from": "linuxpkgs",
+      "to": "aptrepo",
+      "label": "deb 包",
+      "classification": "apt 索引",
+      "variant": "emphasis",
+      "route": "straight",
+      "fromSide": "right",
+      "toSide": "left",
+      "labelAt": [637.5, 592]
+    },
+    {
+      "id": "manifest-to-download",
+      "from": "manifest",
+      "to": "download",
+      "label": "manifest_url",
+      "classification": "更新检查",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "left",
+      "via": [[845, 385], [845, 157]],
+      "labelAt": [810, 320]
+    },
+    {
+      "id": "winget-to-download",
+      "from": "winget",
+      "to": "download",
+      "label": "安装包",
+      "classification": "winget",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left",
+      "via": [[833, 271], [833, 157]],
+      "labelAt": [806, 200]
+    },
+    {
+      "id": "reldir-to-download",
+      "from": "reldir",
+      "to": "download",
+      "label": "更新包",
+      "classification": "base_url",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left",
+      "via": [[857, 499], [857, 157]],
+      "labelAt": [820, 440]
+    },
+    {
+      "id": "aptrepo-to-download",
+      "from": "aptrepo",
+      "to": "download",
+      "label": "deb 包",
+      "classification": "apt 仓库",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left",
+      "via": [[869, 589], [869, 157]],
+      "labelAt": [838, 564]
+    },
+    {
+      "id": "download-to-verify",
+      "from": "download",
+      "to": "verify",
+      "label": "包字节",
+      "classification": "先验后装",
+      "variant": "emphasis",
+      "route": "straight",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [960, 214]
+    },
+    {
+      "id": "verify-to-apply",
+      "from": "verify",
+      "to": "apply",
+      "label": "校验通过",
+      "classification": "先验后换",
+      "variant": "security",
+      "route": "straight",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [960, 328]
+    },
+    {
+      "id": "apply-to-selfcheck",
+      "from": "apply",
+      "to": "selfcheck",
+      "label": "装后自检",
+      "classification": "version",
+      "variant": "emphasis",
+      "route": "straight",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [960, 442]
+    },
+    {
+      "id": "selfcheck-to-rollback",
+      "from": "selfcheck",
+      "to": "rollback",
+      "label": "验不过回滚",
+      "classification": "还原旧目录",
+      "variant": "security",
+      "route": "straight",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [960, 544]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "正式档六件交付物（dist/artifacts/）",
+      "items": [
+        "deployfix-engine-<版本>.zip：bundle.json + DeployFix + DeployFix.exe",
+        "deployfix-client-windows-x86_64-<版本>.zip：Go 单文件、GUI 子系统",
+        "deployfix-client-linux-x86_64-<版本>.zip",
+        "deployfix-setup-windows-x86_64-<版本>.exe：go:embed 真载荷",
+        "deployfix-client-linux-x86_64-<版本>.deb",
+        "deployfix-client-linux-x86_64-<版本>.AppImage"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "校验与替换纪律",
+      "items": [
+        "sha256 逐字节比对；清单里没有 sha256 一律拒绝安装",
+        "先验后换；替换失败必须回滚旧目录，至多留一份",
+        "装完跑 version / templates，不过即拒绝替换",
+        "Windows 客户端在跑时目录改不动，退化成 .update\\apply.cmd"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "渠道现状与已知边界",
+      "items": [
+        "apt 仓库未签名（无签名密钥），源需 trusted=yes",
+        "索引哈希仍校验：Packages.gz 坏了 apt update 直接报错",
+        "winget 清单 InstallerSha256 必须与交付物一致",
+        "macOS 产物尚未构建；发布仍为手工流程"
+      ]
+    }
+  ]
+}

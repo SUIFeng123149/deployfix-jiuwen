@@ -1,0 +1,1266 @@
+{
+  "cases": {
+    "default_search_env_var_wins": {
+      "calls": [
+        {
+          "environ": "DEPLOYFIX_ENGINE_BUNDLE"
+        },
+        {
+          "environ": "LOCALAPPDATA"
+        },
+        {
+          "glob": [
+            "/repo/src/deployfix/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/repo/src/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/repo/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "cwd": true
+        },
+        {
+          "glob": [
+            "/repo/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "cwd": true
+        },
+        {
+          "cwd": true
+        },
+        {
+          "is_dir": "/env/engine.zip"
+        },
+        {
+          "file": "/env/engine.zip"
+        },
+        {
+          "stat": "/env/engine.zip"
+        },
+        {
+          "is_dir": "/env/engine.zip"
+        },
+        {
+          "zip": [
+            "/env/engine.zip"
+          ]
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/env/engine.zip"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/env/engine.zip",
+        "size_mb": 1.0,
+        "version": ""
+      }
+    },
+    "default_search_finds_dist_artifact_zip": {
+      "calls": [
+        {
+          "environ": "DEPLOYFIX_ENGINE_BUNDLE"
+        },
+        {
+          "environ": "LOCALAPPDATA"
+        },
+        {
+          "glob": [
+            "/repo/src/deployfix/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/repo/src/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/repo/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "cwd": true
+        },
+        {
+          "glob": [
+            "/repo/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "cwd": true
+        },
+        {
+          "cwd": true
+        },
+        {
+          "is_dir": "/usr/bin/engine.zip"
+        },
+        {
+          "file": "/usr/bin/engine.zip"
+        },
+        {
+          "is_dir": "/usr/bin/engine"
+        },
+        {
+          "file": "/usr/bin/engine"
+        },
+        {
+          "is_dir": "/usr/engine.zip"
+        },
+        {
+          "file": "/usr/engine.zip"
+        },
+        {
+          "is_dir": "/usr/engine"
+        },
+        {
+          "file": "/usr/engine"
+        },
+        {
+          "is_dir": "/engine.zip"
+        },
+        {
+          "file": "/engine.zip"
+        },
+        {
+          "is_dir": "/engine"
+        },
+        {
+          "file": "/engine"
+        },
+        {
+          "is_dir": "/repo/src/deployfix/dist/build/engine"
+        },
+        {
+          "file": "/repo/src/deployfix/dist/build/engine"
+        },
+        {
+          "is_dir": "/repo/src/deployfix/dist/engine.zip"
+        },
+        {
+          "file": "/repo/src/deployfix/dist/engine.zip"
+        },
+        {
+          "is_dir": "/repo/src/deployfix/dist/engine"
+        },
+        {
+          "file": "/repo/src/deployfix/dist/engine"
+        },
+        {
+          "is_dir": "/repo/src/dist/build/engine"
+        },
+        {
+          "file": "/repo/src/dist/build/engine"
+        },
+        {
+          "is_dir": "/repo/src/dist/engine.zip"
+        },
+        {
+          "file": "/repo/src/dist/engine.zip"
+        },
+        {
+          "is_dir": "/repo/src/dist/engine"
+        },
+        {
+          "file": "/repo/src/dist/engine"
+        },
+        {
+          "is_dir": "/repo/dist/artifacts/deployfix-engine-0.56.55.zip"
+        },
+        {
+          "file": "/repo/dist/artifacts/deployfix-engine-0.56.55.zip"
+        },
+        {
+          "stat": "/repo/dist/artifacts/deployfix-engine-0.56.55.zip"
+        },
+        {
+          "is_dir": "/repo/dist/artifacts/deployfix-engine-0.56.55.zip"
+        },
+        {
+          "zip": [
+            "/repo/dist/artifacts/deployfix-engine-0.56.55.zip"
+          ]
+        },
+        {
+          "zip_open": [
+            "bundle.json"
+          ]
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/repo/dist/artifacts/deployfix-engine-0.56.55.zip"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/repo/dist/artifacts/deployfix-engine-0.56.55.zip",
+        "size_mb": 0.5,
+        "version": "0.56.55"
+      }
+    },
+    "default_search_localappdata_candidate": {
+      "calls": [
+        {
+          "environ": "DEPLOYFIX_ENGINE_BUNDLE"
+        },
+        {
+          "environ": "LOCALAPPDATA"
+        },
+        {
+          "glob": [
+            "/repo/src/deployfix/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/repo/src/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/repo/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "cwd": true
+        },
+        {
+          "glob": [
+            "/repo/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "cwd": true
+        },
+        {
+          "cwd": true
+        },
+        {
+          "is_dir": "/usr/bin/engine.zip"
+        },
+        {
+          "file": "/usr/bin/engine.zip"
+        },
+        {
+          "is_dir": "/usr/bin/engine"
+        },
+        {
+          "file": "/usr/bin/engine"
+        },
+        {
+          "is_dir": "/usr/engine.zip"
+        },
+        {
+          "file": "/usr/engine.zip"
+        },
+        {
+          "is_dir": "/usr/engine"
+        },
+        {
+          "file": "/usr/engine"
+        },
+        {
+          "is_dir": "/engine.zip"
+        },
+        {
+          "file": "/engine.zip"
+        },
+        {
+          "is_dir": "/engine"
+        },
+        {
+          "file": "/engine"
+        },
+        {
+          "is_dir": "/local/DeployFix/engine.zip"
+        },
+        {
+          "file": "/local/DeployFix/engine.zip"
+        },
+        {
+          "stat": "/local/DeployFix/engine.zip"
+        },
+        {
+          "is_dir": "/local/DeployFix/engine.zip"
+        },
+        {
+          "zip": [
+            "/local/DeployFix/engine.zip"
+          ]
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/local/DeployFix/engine.zip"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/local/DeployFix/engine.zip",
+        "size_mb": 3.0,
+        "version": ""
+      }
+    },
+    "default_search_not_found_lists_candidates": {
+      "calls": [
+        {
+          "environ": "DEPLOYFIX_ENGINE_BUNDLE"
+        },
+        {
+          "environ": "LOCALAPPDATA"
+        },
+        {
+          "glob": [
+            "/repo/src/deployfix/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/repo/src/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/repo/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "cwd": true
+        },
+        {
+          "glob": [
+            "/repo/dist/artifacts",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "cwd": true
+        },
+        {
+          "cwd": true
+        },
+        {
+          "is_dir": "/usr/bin/engine.zip"
+        },
+        {
+          "file": "/usr/bin/engine.zip"
+        },
+        {
+          "is_dir": "/usr/bin/engine"
+        },
+        {
+          "file": "/usr/bin/engine"
+        },
+        {
+          "is_dir": "/usr/engine.zip"
+        },
+        {
+          "file": "/usr/engine.zip"
+        },
+        {
+          "is_dir": "/usr/engine"
+        },
+        {
+          "file": "/usr/engine"
+        },
+        {
+          "is_dir": "/engine.zip"
+        },
+        {
+          "file": "/engine.zip"
+        },
+        {
+          "is_dir": "/engine"
+        },
+        {
+          "file": "/engine"
+        },
+        {
+          "is_dir": "/repo/src/deployfix/dist/build/engine"
+        },
+        {
+          "file": "/repo/src/deployfix/dist/build/engine"
+        },
+        {
+          "is_dir": "/repo/src/deployfix/dist/engine.zip"
+        },
+        {
+          "file": "/repo/src/deployfix/dist/engine.zip"
+        },
+        {
+          "is_dir": "/repo/src/deployfix/dist/engine"
+        },
+        {
+          "file": "/repo/src/deployfix/dist/engine"
+        },
+        {
+          "is_dir": "/repo/src/dist/build/engine"
+        },
+        {
+          "file": "/repo/src/dist/build/engine"
+        },
+        {
+          "is_dir": "/repo/src/dist/engine.zip"
+        },
+        {
+          "file": "/repo/src/dist/engine.zip"
+        },
+        {
+          "is_dir": "/repo/src/dist/engine"
+        },
+        {
+          "file": "/repo/src/dist/engine"
+        },
+        {
+          "is_dir": "/repo/dist/build/engine"
+        },
+        {
+          "file": "/repo/dist/build/engine"
+        },
+        {
+          "is_dir": "/repo/dist/engine.zip"
+        },
+        {
+          "file": "/repo/dist/engine.zip"
+        },
+        {
+          "is_dir": "/repo/dist/engine"
+        },
+        {
+          "file": "/repo/dist/engine"
+        },
+        {
+          "is_dir": "/dist/build/engine"
+        },
+        {
+          "file": "/dist/build/engine"
+        },
+        {
+          "is_dir": "/dist/engine.zip"
+        },
+        {
+          "file": "/dist/engine.zip"
+        },
+        {
+          "is_dir": "/dist/engine"
+        },
+        {
+          "file": "/dist/engine"
+        },
+        {
+          "is_dir": "/repo/dist/engine.zip"
+        },
+        {
+          "file": "/repo/dist/engine.zip"
+        },
+        {
+          "is_dir": "/repo/dist/engine"
+        },
+        {
+          "file": "/repo/dist/engine"
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/usr/bin/engine.zip",
+          "/usr/bin/engine",
+          "/usr/engine.zip",
+          "/usr/engine",
+          "/engine.zip",
+          "/engine",
+          "/repo/src/deployfix/dist/build/engine",
+          "/repo/src/deployfix/dist/engine.zip",
+          "/repo/src/deployfix/dist/engine",
+          "/repo/src/dist/build/engine",
+          "/repo/src/dist/engine.zip",
+          "/repo/src/dist/engine",
+          "/repo/dist/build/engine",
+          "/repo/dist/engine.zip",
+          "/repo/dist/engine",
+          "/dist/build/engine",
+          "/dist/engine.zip",
+          "/dist/engine",
+          "/repo/dist/engine.zip",
+          "/repo/dist/engine"
+        ],
+        "found": false,
+        "hint": "没找到引擎分发包：在源码仓库里跑 `bash _scratch/round_batch16/blockD/build_engine_release.sh`（Go 形态产物落 `dist/gobuild/deployfix-engine-<版本>.zip`；正式档才进 `dist/artifacts/`），或把已有的包路径填进来",
+        "path": "",
+        "size_mb": 0.0,
+        "version": ""
+      }
+    },
+    "roots_dir_rglob_sums_only_files": {
+      "calls": [
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "exists": "/b/engine/bundle.json"
+        },
+        {
+          "rglob": [
+            "/b/engine",
+            "*"
+          ]
+        },
+        {
+          "file": "/b/engine/nested"
+        },
+        {
+          "file": "/b/engine/bundle.json"
+        },
+        {
+          "stat": "/b/engine/bundle.json"
+        },
+        {
+          "file": "/b/engine/nested/x.bin"
+        },
+        {
+          "stat": "/b/engine/nested/x.bin"
+        },
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "read": "/b/engine/bundle.json"
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine",
+        "size_mb": 1.0,
+        "version": "7"
+      }
+    },
+    "roots_dir_with_bundle_json": {
+      "calls": [
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "exists": "/b/engine/bundle.json"
+        },
+        {
+          "rglob": [
+            "/b/engine",
+            "*"
+          ]
+        },
+        {
+          "file": "/b/engine/lib"
+        },
+        {
+          "file": "/b/engine/bundle.json"
+        },
+        {
+          "stat": "/b/engine/bundle.json"
+        },
+        {
+          "file": "/b/engine/lib/a.so"
+        },
+        {
+          "stat": "/b/engine/lib/a.so"
+        },
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "read": "/b/engine/bundle.json"
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine",
+        "size_mb": 0.0,
+        "version": "1.2.3"
+      }
+    },
+    "roots_dir_without_manifest_skipped": {
+      "calls": [
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "exists": "/b/engine/bundle.json"
+        },
+        {
+          "is_dir": "/b/good"
+        },
+        {
+          "exists": "/b/good/bundle.json"
+        },
+        {
+          "rglob": [
+            "/b/good",
+            "*"
+          ]
+        },
+        {
+          "file": "/b/good/bundle.json"
+        },
+        {
+          "stat": "/b/good/bundle.json"
+        },
+        {
+          "is_dir": "/b/good"
+        },
+        {
+          "read": "/b/good/bundle.json"
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/good"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/good",
+        "size_mb": 0.0,
+        "version": "9"
+      }
+    },
+    "roots_empty_not_found": {
+      "calls": [],
+      "result": {
+        "candidates": [],
+        "found": false,
+        "hint": "没找到引擎分发包：在源码仓库里跑 `bash _scratch/round_batch16/blockD/build_engine_release.sh`（Go 形态产物落 `dist/gobuild/deployfix-engine-<版本>.zip`；正式档才进 `dist/artifacts/`），或把已有的包路径填进来",
+        "path": "",
+        "size_mb": 0.0,
+        "version": ""
+      }
+    },
+    "roots_extra_appended_after_roots": {
+      "calls": [
+        {
+          "is_dir": "/b/none"
+        },
+        {
+          "file": "/b/none"
+        },
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "file": "/b/engine.zip"
+        },
+        {
+          "stat": "/b/engine.zip"
+        },
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "zip": [
+            "/b/engine.zip"
+          ]
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine.zip"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine.zip",
+        "size_mb": 1.0,
+        "version": ""
+      }
+    },
+    "roots_extra_can_be_found_without_roots": {
+      "calls": [
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "file": "/b/engine.zip"
+        },
+        {
+          "stat": "/b/engine.zip"
+        },
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "zip": [
+            "/b/engine.zip"
+          ]
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine.zip"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine.zip",
+        "size_mb": 1.5,
+        "version": ""
+      }
+    },
+    "roots_first_hit_wins": {
+      "calls": [
+        {
+          "is_dir": "/b/none"
+        },
+        {
+          "file": "/b/none"
+        },
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "file": "/b/engine.zip"
+        },
+        {
+          "stat": "/b/engine.zip"
+        },
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "zip": [
+            "/b/engine.zip"
+          ]
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine.zip"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine.zip",
+        "size_mb": 1.0,
+        "version": ""
+      }
+    },
+    "roots_non_zip_file_skipped": {
+      "calls": [
+        {
+          "is_dir": "/b/engine.tar"
+        },
+        {
+          "file": "/b/engine.tar"
+        },
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "file": "/b/engine.zip"
+        },
+        {
+          "stat": "/b/engine.zip"
+        },
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "zip": [
+            "/b/engine.zip"
+          ]
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine.zip"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine.zip",
+        "size_mb": 2.0,
+        "version": ""
+      }
+    },
+    "roots_size_rounds_two_decimals": {
+      "calls": [
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "exists": "/b/engine/bundle.json"
+        },
+        {
+          "rglob": [
+            "/b/engine",
+            "*"
+          ]
+        },
+        {
+          "file": "/b/engine/bundle.json"
+        },
+        {
+          "stat": "/b/engine/bundle.json"
+        },
+        {
+          "file": "/b/engine/big.bin"
+        },
+        {
+          "stat": "/b/engine/big.bin"
+        },
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "read": "/b/engine/bundle.json"
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine",
+        "size_mb": 2.5,
+        "version": ""
+      }
+    },
+    "roots_uppercase_zip_suffix_skipped": {
+      "calls": [
+        {
+          "is_dir": "/b/engine.ZIP"
+        },
+        {
+          "file": "/b/engine.ZIP"
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine.ZIP"
+        ],
+        "found": false,
+        "hint": "没找到引擎分发包：在源码仓库里跑 `bash _scratch/round_batch16/blockD/build_engine_release.sh`（Go 形态产物落 `dist/gobuild/deployfix-engine-<版本>.zip`；正式档才进 `dist/artifacts/`），或把已有的包路径填进来",
+        "path": "",
+        "size_mb": 0.0,
+        "version": ""
+      }
+    },
+    "roots_version_invalid_json": {
+      "calls": [
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "exists": "/b/engine/bundle.json"
+        },
+        {
+          "rglob": [
+            "/b/engine",
+            "*"
+          ]
+        },
+        {
+          "file": "/b/engine/bundle.json"
+        },
+        {
+          "stat": "/b/engine/bundle.json"
+        },
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "read": "/b/engine/bundle.json"
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine",
+        "size_mb": 0.0,
+        "version": ""
+      }
+    },
+    "roots_version_missing_key": {
+      "calls": [
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "exists": "/b/engine/bundle.json"
+        },
+        {
+          "rglob": [
+            "/b/engine",
+            "*"
+          ]
+        },
+        {
+          "file": "/b/engine/bundle.json"
+        },
+        {
+          "stat": "/b/engine/bundle.json"
+        },
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "read": "/b/engine/bundle.json"
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine",
+        "size_mb": 0.0,
+        "version": ""
+      }
+    },
+    "roots_version_not_a_dict": {
+      "calls": [
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "exists": "/b/engine/bundle.json"
+        },
+        {
+          "rglob": [
+            "/b/engine",
+            "*"
+          ]
+        },
+        {
+          "file": "/b/engine/bundle.json"
+        },
+        {
+          "stat": "/b/engine/bundle.json"
+        },
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "read": "/b/engine/bundle.json"
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine",
+        "size_mb": 0.0,
+        "version": ""
+      }
+    },
+    "roots_version_numeric": {
+      "calls": [
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "exists": "/b/engine/bundle.json"
+        },
+        {
+          "rglob": [
+            "/b/engine",
+            "*"
+          ]
+        },
+        {
+          "file": "/b/engine/bundle.json"
+        },
+        {
+          "stat": "/b/engine/bundle.json"
+        },
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "read": "/b/engine/bundle.json"
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine",
+        "size_mb": 0.0,
+        "version": "3"
+      }
+    },
+    "roots_version_read_fails": {
+      "calls": [
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "exists": "/b/engine/bundle.json"
+        },
+        {
+          "rglob": [
+            "/b/engine",
+            "*"
+          ]
+        },
+        {
+          "file": "/b/engine/bundle.json"
+        },
+        {
+          "stat": "/b/engine/bundle.json"
+        },
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "read": "/b/engine/bundle.json"
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine",
+        "size_mb": 0.0,
+        "version": ""
+      }
+    },
+    "roots_version_zero_is_empty": {
+      "calls": [
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "exists": "/b/engine/bundle.json"
+        },
+        {
+          "rglob": [
+            "/b/engine",
+            "*"
+          ]
+        },
+        {
+          "file": "/b/engine/bundle.json"
+        },
+        {
+          "stat": "/b/engine/bundle.json"
+        },
+        {
+          "is_dir": "/b/engine"
+        },
+        {
+          "read": "/b/engine/bundle.json"
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine",
+        "size_mb": 0.0,
+        "version": ""
+      }
+    },
+    "roots_zip_bad_archive": {
+      "calls": [
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "file": "/b/engine.zip"
+        },
+        {
+          "stat": "/b/engine.zip"
+        },
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "zip": [
+            "/b/engine.zip"
+          ]
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine.zip"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine.zip",
+        "size_mb": 1.0,
+        "version": ""
+      }
+    },
+    "roots_zip_entry_ok": {
+      "calls": [
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "file": "/b/engine.zip"
+        },
+        {
+          "stat": "/b/engine.zip"
+        },
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "zip": [
+            "/b/engine.zip"
+          ]
+        },
+        {
+          "zip_open": [
+            "bundle.json"
+          ]
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine.zip"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine.zip",
+        "size_mb": 1.0,
+        "version": "0.56.55"
+      }
+    },
+    "roots_zip_missing_entry": {
+      "calls": [
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "file": "/b/engine.zip"
+        },
+        {
+          "stat": "/b/engine.zip"
+        },
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "zip": [
+            "/b/engine.zip"
+          ]
+        },
+        {
+          "zip_open": [
+            "bundle.json"
+          ]
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine.zip"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine.zip",
+        "size_mb": 1.0,
+        "version": ""
+      }
+    },
+    "roots_zip_with_bundle_entry": {
+      "calls": [
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "file": "/b/engine.zip"
+        },
+        {
+          "stat": "/b/engine.zip"
+        },
+        {
+          "is_dir": "/b/engine.zip"
+        },
+        {
+          "zip": [
+            "/b/engine.zip"
+          ]
+        }
+      ],
+      "result": {
+        "candidates": [
+          "/b/engine.zip"
+        ],
+        "found": true,
+        "hint": "远端没装引擎时先推它（推一次就够，之后会复用）",
+        "path": "/b/engine.zip",
+        "size_mb": 1.0,
+        "version": ""
+      }
+    }
+  },
+  "constants": {
+    "BUNDLE_SCHEMA": 1,
+    "MANIFEST_NAME": "bundle.json",
+    "ROOT_PACKAGE": "deployfix"
+  },
+  "note": "由 regen.py 跑参考实现（`packaging.py::find_engine_bundle`）生成；假 pathlib（cwd/resolve/is_dir/is_file/exists/glob/rglob/stat/read_text）/ 假 os.environ / 假 sys.executable / 假 __file__ / 假 zipfile.ZipFile。**一次真读盘都没有**。候选顺序与 `size_mb` 的舍入口径都逐字冻住。**不要手改**"
+}

@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "远程部署链的数据流：从本机登记到远端验收",
+    "output": ".archify/dataflow-remote-deploy-chain-20261014-150000/remote-deploy-chain.html",
+    "viewBox": [1068, 640],
+    "locale": "zh-CN",
+    "quality_profile": "showcase"
+  },
+  "stages": [
+    { "label": "本机登记" },
+    { "label": "探测协商" },
+    { "label": "引擎投放" },
+    { "label": "远端执行" },
+    { "label": "回传验收" }
+  ],
+  "nodes": [
+    { "id": "reg", "type": "database", "label": "remotes.json", "sublabel": "目标清单 0600", "tag": "只读", "stage": 0, "row": 0 },
+    { "id": "cred", "type": "security", "label": "认证材料", "sublabel": "agent/key/password-ref", "tag": "只存引用", "stage": 0, "row": 1 },
+    { "id": "keychain", "type": "security", "label": "OS 凭据库", "sublabel": "keychain:deployfix/<名>", "tag": "明文不入盘", "stage": 0, "row": 2 },
+    { "id": "jump", "type": "external", "label": "跳板机", "sublabel": "proxy_jump / -J", "tag": "SSH 复用", "stage": 0, "row": 3 },
+
+    { "id": "probe", "type": "backend", "label": "remote probe", "sublabel": "os/arch/installed", "tag": "一条往返", "stage": 1, "row": 0 },
+    { "id": "cap", "type": "backend", "label": "能力矩阵", "sublabel": "yes / no / unknown", "tag": "握手时取", "stage": 1, "row": 1 },
+
+    { "id": "plan", "type": "backend", "label": "plan_bootstrap", "sublabel": "reuse/push/blocked", "tag": "纯函数", "stage": 2, "row": 1 },
+    { "id": "bundle", "type": "backend", "label": "引擎分发包", "sublabel": "engine-<版本>.zip", "tag": "Go 单文件", "stage": 2, "row": 2 },
+    { "id": "selftest", "type": "backend", "label": "远端自检", "sublabel": "DeployFix version", "tag": "chmod +x", "stage": 2, "row": 3 },
+
+    { "id": "approval", "type": "security", "label": "approval 审批", "sublabel": "本地策略裁决", "tag": "T3 不放行", "stage": 3, "row": 1 },
+    { "id": "session", "type": "backend", "label": "远端会话", "sublabel": "session id / 终态", "tag": "bringup", "stage": 3, "row": 2 },
+    { "id": "channel", "type": "messagebus", "label": "v1 协议通道", "sublabel": "agent --stdio", "tag": "能力表同构", "stage": 3, "row": 3 },
+
+    { "id": "result", "type": "backend", "label": "验收结论", "sublabel": "RemoteDeployResult", "tag": "结束原因", "stage": 4, "row": 0 },
+    { "id": "replay", "type": "backend", "label": "session.replay", "sublabel": "since_seq 补发", "tag": "去重保序", "stage": 4, "row": 1 },
+    { "id": "events", "type": "messagebus", "label": "会话帧", "sublabel": "seq 递增", "tag": "SSE 直播", "stage": 4, "row": 2 }
+  ],
+  "flows": [
+    { "id": "target-list", "from": "reg", "to": "probe", "label": "目标清单", "classification": "只读", "variant": "emphasis", "fromSide": "right", "toSide": "left", "route": "straight", "labelAt": [207.5, 157] },
+    { "id": "credential-ref", "from": "reg", "to": "cred", "label": "凭据引用", "classification": "只读", "variant": "default", "fromSide": "bottom", "toSide": "top", "route": "straight", "labelAt": [100, 214] },
+    { "id": "secret-true-value", "from": "cred", "to": "keychain", "label": "密码真值", "classification": "加密", "variant": "security", "fromSide": "bottom", "toSide": "top", "route": "straight", "labelAt": [100, 328] },
+    { "id": "auth-material", "from": "cred", "to": "cap", "label": "认证材料", "classification": "引用", "variant": "default", "fromSide": "right", "toSide": "left", "route": "straight", "labelAt": [207.5, 261] },
+    { "id": "bastion-tunnel", "from": "jump", "to": "channel", "label": "跳板隧道", "classification": "ssh -J", "variant": "dashed", "fromSide": "bottom", "toSide": "bottom", "via": [[100, 550], [745, 550]], "labelAt": [330, 540] },
+
+    { "id": "remote-facts", "from": "probe", "to": "cap", "label": "远端事实", "classification": "七格 JSON", "variant": "emphasis", "fromSide": "bottom", "toSide": "top", "route": "straight", "labelAt": [315, 214] },
+    { "id": "capability-matrix", "from": "cap", "to": "plan", "label": "能力矩阵", "classification": "只读", "variant": "emphasis", "fromSide": "right", "toSide": "left", "route": "straight", "labelAt": [422.5, 261] },
+    { "id": "push-decision", "from": "plan", "to": "bundle", "label": "投放决定", "classification": "reuse/push/blocked", "variant": "emphasis", "fromSide": "bottom", "toSide": "top", "route": "straight", "labelAt": [530, 328] },
+    { "id": "engine-bundle", "from": "bundle", "to": "selftest", "label": "引擎分发包", "classification": "加密", "variant": "emphasis", "fromSide": "bottom", "toSide": "top", "route": "straight", "labelAt": [530, 442] },
+    { "id": "selftest-receipt", "from": "selftest", "to": "channel", "label": "自检回执", "classification": "门禁", "variant": "emphasis", "fromSide": "right", "toSide": "left", "route": "straight", "labelAt": [637.5, 489] },
+
+    { "id": "session-start", "from": "channel", "to": "session", "label": "session.start", "classification": "加密", "variant": "emphasis", "fromSide": "top", "toSide": "bottom", "route": "straight", "labelAt": [745, 442] },
+    { "id": "approval-request", "from": "session", "to": "approval", "label": "审批请求", "classification": "T3 人工", "variant": "security", "fromSide": "top", "toSide": "bottom", "route": "straight", "labelAt": [745, 328] },
+    { "id": "approval-resolve", "from": "approval", "to": "session", "label": "审批裁决", "classification": "本地策略", "variant": "security", "fromSide": "left", "toSide": "left", "via": [[637.5, 271], [637.5, 385]], "labelAt": [637.5, 328] },
+    { "id": "session-frames", "from": "session", "to": "events", "label": "会话帧", "classification": "增量", "variant": "emphasis", "fromSide": "right", "toSide": "left", "route": "straight", "labelAt": [852.5, 375] },
+
+    { "id": "replay-anchor", "from": "events", "to": "replay", "label": "补发锚点", "classification": "断线续看", "variant": "dashed", "fromSide": "top", "toSide": "bottom", "route": "straight", "labelAt": [960, 328] },
+    { "id": "accept-report", "from": "replay", "to": "result", "label": "验收报告", "classification": "含终态", "variant": "emphasis", "fromSide": "top", "toSide": "bottom", "route": "straight", "labelAt": [960, 214] }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "主数据路径",
+      "items": [
+        "目标登记落在 $DEPLOYFIX_HOME/remotes.json（默认 ~/.deployfix/remotes.json，0600），凭据只存引用",
+        "probe 一条 ssh 往返拿回七格事实：reachable / os / arch / python / python_version / installed / installed_version",
+        "plan_bootstrap 是纯函数：已装且版本一致 → reuse、版本不同或 Go 单文件包 → push、不可达 → blocked（不尝试推送）",
+        "Go 单文件引擎包只推 <root>/DeployFix 与 bundle.json 两个文件，远端不解压、连 Python 都不需要",
+        "两条路都只写远端 --root（默认 ~/.deployfix/agent）这一个目录"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "投放与自检",
+      "items": [
+        "Go 形态：chmod +x 后跑 <root>/DeployFix version，输出里必须出现 DeployFix；包里没有目标平台二进制就响亮回错并点名带了哪些平台",
+        "Python 形态（保留备份）：ssh host 'cat > <path>' 走 stdin 送文件，远端用 python3 -m zipfile -e 解压，解压后自检 <root>/engine version",
+        "自检不通过就报错，不留下「推了一半」的状态；通过之后才拉起 <root>/DeployFix agent --stdio",
+        "deployfix remote doctor 在真机验收前查本机侧缺什么：ssh 客户端、SSH_ASKPASS_REQUIRE、凭据后端、askpass 助手、引擎分发包"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "凭据与审批边界",
+      "items": [
+        "credential.kind 三种形态：agent（默认，什么都不落盘）/ key（只落私钥路径）/ password-ref（keychain:deployfix/<名字>）",
+        "明文密码只进 OS 凭据库（Windows 凭据管理器 / macOS security / Linux secret-tool）：注册表、日志、诊断包、Web 接口里都只有引用",
+        "密码目标走 askpass 助手（SSH_ASKPASS_REQUIRE=force），秘密存活期只有一次 ssh 调用，不进 argv、不进日志",
+        "导入私钥后，妙手在每次「测试连接」前用 EnsurePrivateKey 自动收敛私钥 ACL，历史坏权限自动修好",
+        "远端 approval.request 一律由本地策略裁决，T3 与 danger 永不自动放行"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "回传与断线续看",
+      "items": [
+        "会话帧按 seq 递增逐帧回传，SSE 端点带 seq 游标可断线续传（10s 心跳）",
+        "session.replay(since_seq) 补发后按 seq 去重保序，跨两次重连的重叠帧不会重复渲染",
+        "远端说本进程没有该会话的缓冲时 replayable=False 如实上报，历史改走 transcript 回放，不假装补齐",
+        "收尾读会话终态得到 RemoteDeployResult：状态 / 摘要 / 事件 / 审批 / 重连数 / 结束原因"
+      ]
+    }
+  ]
+}

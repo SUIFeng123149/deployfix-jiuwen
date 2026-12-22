@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>协同轨迹 | 妙手 × openJiuwen</title>
+  <link rel="stylesheet" href="/assets/panel.css">
+</head>
+<body data-view="timeline">
+  <header class="topbar">
+    <a class="brand" href="#timeline" aria-label="妙手与 openJiuwen 协同轨迹">
+      <span class="brand-mark" aria-hidden="true">DF</span>
+      <span>妙手 <span class="slash">/</span> openJiuwen</span>
+    </a>
+    <span class="readonly">READ ONLY</span>
+  </header>
+
+  <main class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">N6 · AGENT COLLABORATION</p>
+        <h1 id="page-title">协同轨迹</h1>
+        <p class="lede">从真实编排记录中查看每个 Agent 的动作、交棒与依据。</p>
+      </div>
+      <div class="connection" id="connection" data-state="connecting" role="status" aria-live="polite">
+        <span class="connection-dot" aria-hidden="true"></span>
+        <span id="connection-label">正在连接 SSE</span>
+        <span class="last-event" id="last-event">尚无事件</span>
+      </div>
+    </section>
+
+    <nav class="tabs" aria-label="面板视图">
+      <button class="tab is-active" type="button" data-view-target="timeline" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg>
+        运行轨迹
+      </button>
+      <button class="tab" type="button" data-view-target="workflow" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1"/><rect x="14" y="14" width="7" height="6" rx="1"/><path d="M10 7h4a2 2 0 0 1 2 2v5M14 17h-4a2 2 0 0 1-2-2v-5"/></svg>
+        工作流
+      </button>
+    </nav>
+
+    <section class="view" id="timeline" aria-labelledby="timeline-title">
+      <div class="summary-strip">
+        <div class="summary-cell">
+          <span class="label">当前场景</span>
+          <strong id="scenario-name">等待真实记录</strong>
+        </div>
+        <div class="summary-cell">
+          <span class="label">事件</span>
+          <strong id="event-count">0</strong>
+        </div>
+        <div class="summary-cell">
+          <span class="label">参与 Agent</span>
+          <strong id="agent-count">0 / 4</strong>
+        </div>
+        <div class="summary-cell">
+          <span class="label">交棒理由</span>
+          <strong id="reason-count">0 / 0</strong>
+        </div>
+      </div>
+
+      <div class="timeline-heading">
+        <div>
+          <h2 id="timeline-title">事件时间线</h2>
+          <p>SSE 实时读取 <code>/api/v1/jiuwen/events</code></p>
+        </div>
+        <span class="source-badge" id="source-badge">来源检查中</span>
+      </div>
+      <ol class="event-list" id="events" aria-live="polite"></ol>
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h13"/><circle cx="19" cy="17" r="2"/></svg>
+        </div>
+        <strong>正在等待来源事件</strong>
+        <p id="empty-message">页面不会接收 URL 参数或浏览器注入的数据。</p>
+      </div>
+    </section>
+
+    <section class="view workflow-view" id="workflow" aria-labelledby="workflow-title" hidden>
+      <div class="workflow-heading">
+        <div>
+          <p class="eyebrow">FIXED CONTROL FLOW</p>
+          <h2 id="workflow-title">四个专职 Agent，一条可追溯链路</h2>
+        </div>
+        <p class="workflow-note">失败验证最多回到诊断一次。每一步只读取自身的工具范围。</p>
+      </div>
+      <div class="flow" id="flow">
+        <article class="flow-step" data-agent="IntakeScout">
+          <span class="flow-index">01</span>
+          <div class="flow-copy"><span>INTAKE</span><h3>接入侦察</h3><p>判断项目形态与关键文件</p></div>
+          <span class="flow-status">未出现</span>
+        </article>
+        <div class="flow-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+          <span>handoff</span>
+        </div>
+        <article class="flow-step" data-agent="DependencyPlanner">
+          <span class="flow-index">02</span>
+          <div class="flow-copy"><span>PLAN</span><h3>依赖编排</h3><p>梳理启动顺序与前置条件</p></div>
+          <span class="flow-status">未出现</span>
+        </article>
+        <div class="flow-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+          <span>handoff</span>
+        </div>
+        <article class="flow-step" data-agent="Diagnoser">
+          <span class="flow-index">03</span>
+          <div class="flow-copy"><span>DIAGNOSE</span><h3>排障诊断</h3><p>定位根因并实施最小修复</p></div>
+          <span class="flow-status">未出现</span>
+        </article>
+        <div class="flow-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+          <span>handoff</span>
+        </div>
+        <article class="flow-step" data-agent="Verifier">
+          <span class="flow-index">04</span>
+          <div class="flow-copy"><span>VERIFY</span><h3>验证判定</h3><p>用探针与证据判定结果</p></div>
+          <span class="flow-status">未出现</span>
+        </article>
+      </div>
+      <aside class="workflow-detail">
+        <span class="label">最近一次真实交棒</span>
+        <p id="latest-handoff">尚无可展示的记录</p>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>事件源自启动时指定并记录在案的结果文件</span>
+    <span id="source-file">来源未配置</span>
+  </footer>
+  <script src="/assets/panel.js"></script>
+</body>
+</html>

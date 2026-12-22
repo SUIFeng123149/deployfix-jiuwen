@@ -1,0 +1,1110 @@
+{
+  "cases": {
+    "alive_others_only_no_session_match": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill005"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill005/logs",
+            "port": 9000,
+            "ports": [
+              9000
+            ],
+            "root": "<TMP>",
+            "session_id": "sbackfill005",
+            "source": "",
+            "start_cmd": [
+              "python",
+              "-m",
+              "http.server"
+            ],
+            "start_cmds": [
+              [
+                "python",
+                "-m",
+                "http.server"
+              ]
+            ],
+            "start_cwd": "<TMP>",
+            "url": "http://localhost:9000"
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "all_procs_dead": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill008"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill008/logs",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "sbackfill008",
+            "source": "",
+            "start_cmd": [
+              "npm",
+              "start"
+            ],
+            "start_cmds": [
+              [
+                "npm",
+                "start"
+              ]
+            ],
+            "start_cwd": "<TMP>",
+            "url": ""
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "cleanup_by_real_home_path_source": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill013"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill013/logs",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "sbackfill013",
+            "source": "<HOME>/deploy/demo",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "<TMP>",
+            "url": ""
+          }
+        },
+        {
+          "load": true
+        },
+        {
+          "remove": "dfake000003"
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "cleanup_removes_url_fake_registration": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill012"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill012/logs",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "sbackfill012",
+            "source": "https://github.com/x/y.git",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "<TMP>",
+            "url": ""
+          }
+        },
+        {
+          "load": true
+        },
+        {
+          "remove": "dfake000001"
+        },
+        {
+          "remove": "dfake000002"
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "container_with_health_targets": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "commands": "sbackfill001"
+        },
+        {
+          "register": {
+            "commit": "abc1234",
+            "entry": "<TMP>/docker-compose.yml",
+            "env_patches": [],
+            "form": "compose",
+            "last_message": "部署完成",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill001/logs",
+            "port": 8080,
+            "ports": [
+              8080,
+              3000
+            ],
+            "root": "<TMP>",
+            "session_id": "sbackfill001",
+            "source": "https://github.com/x/y.git",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "<TMP>",
+            "url": "http://localhost:8080"
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "deps_method_is_container_form": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill019"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "<TMP>/start.sh",
+            "env_patches": [],
+            "form": "compose",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill019/logs",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "sbackfill019",
+            "source": "",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "<TMP>",
+            "url": ""
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "duplicate_commands_dedupe_keeps_first": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill007"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill007/logs",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "sbackfill007",
+            "source": "",
+            "start_cmd": [
+              "npm",
+              "start"
+            ],
+            "start_cmds": [
+              [
+                "npm",
+                "start"
+              ]
+            ],
+            "start_cwd": "<TMP>/first",
+            "url": ""
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "env_patches_from_commands_only": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill011"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [
+              {
+                "key": "JAVA_HOME",
+                "source": "会话命令 #1",
+                "value": "/opt/jdk21"
+              }
+            ],
+            "form": "local",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill011/logs",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "sbackfill011",
+            "source": "",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "<TMP>",
+            "url": ""
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "env_patches_from_scripts_win_over_commands": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill010"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "<TMP>/start.sh",
+            "env_patches": [
+              {
+                "key": "JAVA_HOME",
+                "source": "start.sh",
+                "value": "/opt/jdk21"
+              },
+              {
+                "key": "NODE_OPTIONS",
+                "source": "会话命令 #3",
+                "value": "--openssl-legacy-provider"
+              }
+            ],
+            "form": "local",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill010/logs",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "sbackfill010",
+            "source": "",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "<TMP>",
+            "url": ""
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "facts_without_root_falls_back_to_profile": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill017"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill017/logs",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "sbackfill017",
+            "source": "",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "<TMP>",
+            "url": ""
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "k8s_method_is_container_form": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill020"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [],
+            "form": "k8s",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill020/logs",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "sbackfill020",
+            "source": "",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "<TMP>",
+            "url": ""
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "local_uses_run_script": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill002"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "<TMP>/start.sh",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "本地形态跑起来了",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill002/logs",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "sbackfill002",
+            "source": "<TMP>",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "<TMP>",
+            "url": ""
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "local_without_run_script": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill003"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill003/logs",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "sbackfill003",
+            "source": "",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "<TMP>",
+            "url": ""
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "no_session_id_and_no_store_commands": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "",
+            "source": "D:/本地项目",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "<TMP>",
+            "url": ""
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "port_from_facts_wins_over_procs": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill016"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill016/logs",
+            "port": 7777,
+            "ports": [
+              3000,
+              9000
+            ],
+            "root": "<TMP>",
+            "session_id": "sbackfill016",
+            "source": "",
+            "start_cmd": [
+              "npm",
+              "start"
+            ],
+            "start_cmds": [
+              [
+                "npm",
+                "start"
+              ]
+            ],
+            "start_cwd": "<TMP>",
+            "url": "http://localhost:7777"
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "proc_without_argv_is_skipped": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill006"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill006/logs",
+            "port": 3000,
+            "ports": [
+              3000
+            ],
+            "root": "<TMP>",
+            "session_id": "sbackfill006",
+            "source": "",
+            "start_cmd": [
+              "npm",
+              "start"
+            ],
+            "start_cmds": [
+              [
+                "npm",
+                "start"
+              ]
+            ],
+            "start_cwd": "<TMP>",
+            "url": "http://localhost:3000"
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "register_raises_skips_cleanup": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill018"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill018/logs",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "sbackfill018",
+            "source": "https://github.com/x/y.git",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "<TMP>",
+            "url": ""
+          }
+        }
+      ],
+      "result": {
+        "registered": false
+      }
+    },
+    "session_procs_come_first": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill004"
+        },
+        {
+          "register": {
+            "commit": "deadbeef",
+            "entry": "<TMP>/start.sh",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "前后端都起来了",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill004/logs",
+            "port": 3000,
+            "ports": [
+              3000,
+              8081
+            ],
+            "root": "<TMP>",
+            "session_id": "sbackfill004",
+            "source": "<TMP>",
+            "start_cmd": [
+              "npm",
+              "start"
+            ],
+            "start_cmds": [
+              [
+                "npm",
+                "start"
+              ],
+              [
+                "java",
+                "-jar",
+                "app.jar"
+              ]
+            ],
+            "start_cwd": "<TMP>/front",
+            "url": "http://localhost:3000"
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "state_not_harvest_is_failed": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill014"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "用户点了停止",
+            "last_result": "failed",
+            "log_hint": "~/.deployfix/sessions/sbackfill014/logs",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "sbackfill014",
+            "source": "",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "<TMP>",
+            "url": ""
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    },
+    "summary_truncated_to_400_chars": {
+      "calls": [
+        {
+          "facts_of": "<TMP>"
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            false
+          ]
+        },
+        {
+          "for_root": [
+            "<TMP>",
+            true
+          ]
+        },
+        {
+          "find_run_script": "<TMP>"
+        },
+        {
+          "commands": "sbackfill015"
+        },
+        {
+          "register": {
+            "commit": "",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "last_message": "结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结结",
+            "last_result": "ok",
+            "log_hint": "~/.deployfix/sessions/sbackfill015/logs",
+            "port": 0,
+            "ports": [],
+            "root": "<TMP>",
+            "session_id": "sbackfill015",
+            "source": "",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "<TMP>",
+            "url": ""
+          }
+        },
+        {
+          "load": true
+        }
+      ],
+      "result": {
+        "registered": true
+      }
+    }
+  },
+  "note": "由 regen.py 跑参考实现（`web/app.py:545-638` 的 `SessionWorker._backfill_deployed`）生成；注入面：`deployed.{register,load,remove}` + `procs.for_root` + `intake.discover.facts_of` + `intake.deploy_detect.find_run_script` 全部顶成假件（逐条进 calls），而 `deployed.looks_like_url` 与 `intake.reuse` 的三个函数走**真实现**（`env_patches_from_scripts` 真读临时工程目录里的真脚本）。**一次真子进程、一次真出网都没有；写盘只有临时目录里的用例脚本。**`p not in mine` 用的是**真 `Proc` dataclass**（字段值比较）。异常分支只冻类名（掩码成 `<EXC>`）；敏感值已掩码，**不要手改**"
+}

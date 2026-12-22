@@ -1,0 +1,5263 @@
+{
+  "_comment": "由 _scratch/round_p3_2/gen_tree_dump.py 从**真 click 对象**生成，不许手写/手改；字段与 internal/cli/tree.go 的 treeNode/treeParam 一一对应（snake_case ↔ CamelCase，映射见 internal/cli/tree_test.go）",
+  "_regenerate": "bash /mnt/d/.new_project/_scratch/ext4.sh python /mnt/d/.new_project/_scratch/round_p3_2/gen_tree_dump.py --out /mnt/d/.new_project/deployfix/internal/cli/testdata/command_tree.json",
+  "_source": {
+    "entrypoint": "typer.main.get_command(deployfix.cli.main.app)",
+    "typer": "0.27.1",
+    "click": "8.4.2",
+    "markup_mode": "rich",
+    "python": "3.10.12",
+    "note": "取数口径 = typer/rich_utils.py::_print_options_panel + _get_parameter_help；参数用 get_params(ctx)（含自动 --help）"
+  },
+  "root": {
+    "name": "",
+    "help": "妙手（DeployFix）— 开源项目部署排障助手（V1）",
+    "short_help": "",
+    "epilog": "",
+    "deprecated": false,
+    "hidden": false,
+    "no_args_is_help": true,
+    "invoke_without_command": false,
+    "usage_suffix": "[OPTIONS] COMMAND [ARGS]...",
+    "params": [
+      {
+        "name": "install_completion",
+        "kind": "option",
+        "long_opts": "--install-completion",
+        "short_opts": "",
+        "neg_long_opts": "",
+        "neg_short_opts": "",
+        "types_text": "",
+        "help_items": [
+          "Install completion for the current shell."
+        ],
+        "required": false,
+        "hidden": false,
+        "panel": "",
+        "nargs": 1,
+        "multiple": false,
+        "is_flag": true,
+        "count": false,
+        "arg_name": ""
+      },
+      {
+        "name": "show_completion",
+        "kind": "option",
+        "long_opts": "--show-completion",
+        "short_opts": "",
+        "neg_long_opts": "",
+        "neg_short_opts": "",
+        "types_text": "",
+        "help_items": [
+          "Show completion for the current shell, to copy it or customize the installation."
+        ],
+        "required": false,
+        "hidden": false,
+        "panel": "",
+        "nargs": 1,
+        "multiple": false,
+        "is_flag": true,
+        "count": false,
+        "arg_name": ""
+      },
+      {
+        "name": "help",
+        "kind": "option",
+        "long_opts": "--help",
+        "short_opts": "",
+        "neg_long_opts": "",
+        "neg_short_opts": "",
+        "types_text": "",
+        "help_items": [
+          "Show this message and exit."
+        ],
+        "required": false,
+        "hidden": false,
+        "panel": "",
+        "nargs": 1,
+        "multiple": false,
+        "is_flag": true,
+        "count": false,
+        "arg_name": ""
+      }
+    ],
+    "subs": [
+      {
+        "name": "init",
+        "help": "生成 ~/.deployfix/config.toml 默认配置。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS]",
+        "params": [
+          {
+            "name": "force",
+            "kind": "option",
+            "long_opts": "--force",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "配置文件已存在时覆盖"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "diagnose",
+        "help": "接入项目并运行 Agent 诊断循环（诊断→审批→执行→验证）。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] {location}",
+        "params": [
+          {
+            "name": "location",
+            "kind": "argument",
+            "long_opts": "",
+            "short_opts": "location",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "本地项目目录或 git URL",
+              "[required]"
+            ],
+            "required": true,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": "location"
+          },
+          {
+            "name": "yes",
+            "kind": "option",
+            "long_opts": "--yes",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "非交互模式：自动批准一切审批（慎用）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "up",
+        "help": "部署托底：环境预检 → 按项目文档/脚本部署并验证运行；失败自动转排障修复。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] {location}",
+        "params": [
+          {
+            "name": "location",
+            "kind": "argument",
+            "long_opts": "",
+            "short_opts": "location",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "本地项目目录或 git URL",
+              "[required]"
+            ],
+            "required": true,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": "location"
+          },
+          {
+            "name": "yes",
+            "kind": "option",
+            "long_opts": "--yes",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "非交互模式：自动批准一切审批（慎用）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "deploy_dir",
+            "kind": "option",
+            "long_opts": "--deploy-dir",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "部署到哪个目录（默认=项目目录；不存在会自动创建）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "port",
+            "kind": "option",
+            "long_opts": "--port",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<int>",
+            "help_items": [
+              "对外用哪个端口（默认=项目端口/自动）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "deploy_mode",
+            "kind": "option",
+            "long_opts": "--deploy-mode",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "部署方式：auto|container|local（默认取配置 .mode）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "templates",
+        "help": "列出内置组件模板（建工程用）：key / 名称 / 分类 / 别名 / 默认端口 / 镜像。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS]",
+        "params": [
+          {
+            "name": "search",
+            "kind": "option",
+            "long_opts": "--search",
+            "short_opts": "-s",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "按关键词过滤（key/名称/别名/描述）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "category",
+            "kind": "option",
+            "long_opts": "--category",
+            "short_opts": "-c",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "按分类过滤"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "as_json",
+            "kind": "option",
+            "long_opts": "--json",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "输出 JSON（脚本/CI 用）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "selfcheck",
+        "help": "部署前环境自检：执行环境 / docker / compose / 端口 / 资源 / 镜像 / 文件卫生 / LLM。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] [location]",
+        "params": [
+          {
+            "name": "location",
+            "kind": "argument",
+            "long_opts": "",
+            "short_opts": "location",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "项目目录（省略则只做系统级自检）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": "location"
+          },
+          {
+            "name": "fix",
+            "kind": "option",
+            "long_opts": "--fix",
+            "short_opts": "",
+            "neg_long_opts": "--no-fix",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "安全自愈：CRLF 脚本 → LF",
+              "[default: fix]"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "ask",
+        "help": "自然语言入口：Agent 判定意图 → deploy / preflight / debug / other 四分支。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] {natural}",
+        "params": [
+          {
+            "name": "natural",
+            "kind": "argument",
+            "long_opts": "",
+            "short_opts": "natural",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "自然语言描述（如：把这个项目部署起来 / 部署这个项目需要什么环境 / 项目部署到一半卡住了）",
+              "[required]"
+            ],
+            "required": true,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": "natural"
+          },
+          {
+            "name": "project",
+            "kind": "option",
+            "long_opts": "--project",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "显式指定项目路径或 git URL（跳过从自然语言提取）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "template",
+            "kind": "option",
+            "long_opts": "--template",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "显式指定组件模板 key（flink/kafka/redis/nginx，跳过自然语言匹配）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "yes",
+            "kind": "option",
+            "long_opts": "--yes",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "非交互：自动批准审批，preflight 后直接自动部署（与 --no-auto 同时给出时以 --no-auto 为准）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "no_auto",
+            "kind": "option",
+            "long_opts": "--no-auto",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "preflight 对比后不自动部署（仅体检）；与 --yes 同时给出时以此为准"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "deploy_dir",
+            "kind": "option",
+            "long_opts": "--deploy-dir",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "部署到哪个目录（默认=项目目录/生成工程目录）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "port",
+            "kind": "option",
+            "long_opts": "--port",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<int>",
+            "help_items": [
+              "对外用哪个端口（默认=项目端口/自动）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "deploy_mode",
+            "kind": "option",
+            "long_opts": "--deploy-mode",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "部署方式：auto|container|local（默认取配置）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "resume",
+        "help": "续诊：加载上一会话的结论与现场，同项目继续排查（新会话，结论作种子上下文）。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] {session_id}",
+        "params": [
+          {
+            "name": "session_id",
+            "kind": "argument",
+            "long_opts": "",
+            "short_opts": "session_id",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "上一会话 ID（deployfix status 可查）",
+              "[required]"
+            ],
+            "required": true,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": "session_id"
+          },
+          {
+            "name": "yes",
+            "kind": "option",
+            "long_opts": "--yes",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "非交互模式：自动批准一切审批（慎用）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "status",
+        "help": "列出最近会话与状态（含轮数/耗时/token 用量，可按状态过滤）。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS]",
+        "params": [
+          {
+            "name": "limit",
+            "kind": "option",
+            "long_opts": "--limit",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<int>",
+            "help_items": [
+              "显示条数",
+              "[default: 10]"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "state",
+            "kind": "option",
+            "long_opts": "--state",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "按状态过滤（如 HARVEST/ESCALATE；空=全部）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "rollback",
+        "help": "按会话快照回滚：恢复被修改的文件 → 按部署方式下线/提示。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] {session_id}",
+        "params": [
+          {
+            "name": "session_id",
+            "kind": "argument",
+            "long_opts": "",
+            "short_opts": "session_id",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "会话 ID（deployfix status 可查）",
+              "[required]"
+            ],
+            "required": true,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": "session_id"
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "report",
+        "help": "生成会话报告（Markdown）：摘要 + 命令审计 + 补丁 + 关联案例。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] {session_id}",
+        "params": [
+          {
+            "name": "session_id",
+            "kind": "argument",
+            "long_opts": "",
+            "short_opts": "session_id",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "会话 ID",
+              "[required]"
+            ],
+            "required": true,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": "session_id"
+          },
+          {
+            "name": "out",
+            "kind": "option",
+            "long_opts": "--out",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<path>",
+            "help_items": [
+              "导出到 Markdown 文件"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "check",
+        "help": "回归保护：--init 生成固化检查清单；默认执行检查（本地/CI 复用）。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] {location}",
+        "params": [
+          {
+            "name": "location",
+            "kind": "argument",
+            "long_opts": "",
+            "short_opts": "location",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "项目目录",
+              "[required]"
+            ],
+            "required": true,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": "location"
+          },
+          {
+            "name": "init",
+            "kind": "option",
+            "long_opts": "--init",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "生成 deployfix-check.yml 检查清单"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "ci",
+            "kind": "option",
+            "long_opts": "--ci",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "（配合 --init）同时生成 GitHub Actions 回归模板"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "gc",
+        "help": "资源回收：清理过期会话（目录+DB）+ 孤儿目录，列出/终止残留后台进程。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS]",
+        "params": [
+          {
+            "name": "keep",
+            "kind": "option",
+            "long_opts": "--keep",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<int>",
+            "help_items": [
+              "保留最近 N 条会话",
+              "[default: 20]"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "max_age",
+            "kind": "option",
+            "long_opts": "--max-age",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<int>",
+            "help_items": [
+              "仅回收超过 N 天的终态会话",
+              "[default: 14]"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "kill_stale",
+            "kind": "option",
+            "long_opts": "--kill-stale",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "同时终止终态会话残留的后台进程"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "tools",
+            "kind": "option",
+            "long_opts": "--tools",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "同时删除用户级工具链安装（~/.deployfix/tools）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "web",
+        "help": "启动 Web 控制台（FastAPI + SSE）：浏览器里看日志流、点审批。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS]",
+        "params": [
+          {
+            "name": "port",
+            "kind": "option",
+            "long_opts": "--port",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<int>",
+            "help_items": [
+              "监听端口",
+              "[default: 8988]"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "host",
+            "kind": "option",
+            "long_opts": "--host",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "监听地址",
+              "[default: 127.0.0.1]"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "replay",
+        "help": "终端回放：按 transcript.jsonl 重演该会话的诊断轨迹（与 Web 回放同源）。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] {session_id}",
+        "params": [
+          {
+            "name": "session_id",
+            "kind": "argument",
+            "long_opts": "",
+            "short_opts": "session_id",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "会话 ID（deployfix status 可查）",
+              "[required]"
+            ],
+            "required": true,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": "session_id"
+          },
+          {
+            "name": "fast",
+            "kind": "option",
+            "long_opts": "--fast",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "无间隔停留（脚本化/审计用）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "doctor",
+        "help": "LLM 连通性体检：逐个 provider 实测最简请求（含代理/直连回退），启动前排雷。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS]",
+        "params": [
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "pick-folder",
+        "help": "弹系统目录选择器，把选中的路径打成一行 JSON（**给引擎内部调用，不是给人用的**）。\n\nv0.56.43：界面上的「浏览…」按钮要\"用系统自带的文件管理器选目录\"。引擎自己不去碰 GUI\n（模态框会绑住 HTTP 处理线程），而是起一个**短命子进程**来弹框 —— 冻结产物里\n`sys.executable` 是 `DeployFix.exe`、`-m` 不生效，所以必须有这么一个子命令\n（与 `engine serve` 同一套 argv 约定）。输出契约见 `deployfix.folder_pick`。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": true,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] [initial]",
+        "params": [
+          {
+            "name": "initial",
+            "kind": "argument",
+            "long_opts": "",
+            "short_opts": "initial",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "初始目录（可选）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": "initial"
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "diag",
+        "help": "一键诊断包：把排障现场打成一个 zip（发给我/支持者即可定位问题）。\n\n包含：能力表、脱敏配置、引擎状态与日志尾部、工具链、最近会话摘要；\n**绝不含密钥/token/对话全文**（有测试钉住）。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS]",
+        "params": [
+          {
+            "name": "out",
+            "kind": "option",
+            "long_opts": "--out",
+            "short_opts": "-o",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "输出目录（默认当前目录）",
+              "[default: .]"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "selfcheck",
+            "kind": "option",
+            "long_opts": "--selfcheck",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "同时收集部署前自检结论（较慢）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "sessions",
+            "kind": "option",
+            "long_opts": "--sessions",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<int>",
+            "help_items": [
+              "收集最近 N 条会话摘要",
+              "[default: 20]"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "anonymize",
+            "kind": "option",
+            "long_opts": "--anonymize",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "抹掉路径中的用户名（对外分享前建议加）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "log_tail",
+            "kind": "option",
+            "long_opts": "--log-tail",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<int>",
+            "help_items": [
+              "引擎日志收集字节数（尾部）",
+              "[default: 200000]"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "client",
+        "help": "客户端壳：拉起引擎 → 打开界面（原生窗口 → 浏览器 → 打印地址）。ADR-8 选型 A。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS]",
+        "params": [
+          {
+            "name": "url_only",
+            "kind": "option",
+            "long_opts": "--url-only",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "只确保引擎在跑并打印界面地址（不开窗口）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "no_window",
+            "kind": "option",
+            "long_opts": "--no-window",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "不打开窗口/浏览器"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "tray",
+            "kind": "option",
+            "long_opts": "--tray",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "显示托盘（需 pystray；装了才有菜单）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "close_action",
+            "kind": "option",
+            "long_opts": "--close-action",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "tray|exit",
+            "help_items": [
+              "关窗动作：tray = 收进托盘（默认），exit = 彻底退出"
+            ],
+            "required": false,
+            "hidden": true,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "stop_on_exit",
+            "kind": "option",
+            "long_opts": "--stop-on-exit",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "退出时停掉引擎（默认保留）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "setup_first",
+            "kind": "option",
+            "long_opts": "--setup",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "先跑开箱向导再开界面"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "check_update",
+            "kind": "option",
+            "long_opts": "--check-update",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "顺带查一次更新（后台、不阻塞）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "update",
+        "help": "客户端更新：查新版本 → 下载校验 → （可选）**应用**。见 docs/release.md §5。\n\n三种安装形态的\"应用\"**不是同一件事**，命令会按 `installation_form()` 自动分派：\n\n- `zip`（一键安装）：改名换位原地替换，全自动（Windows 上客户端开着时会先准备好\n  `.update\\apply.cmd`，等它退出再换）；\n- `appimage`（单文件）：**换掉那个文件** —— 先验后换 + 原子替换 + 失败回滚；\n- `deb`（系统级）：下载并校验之后**把 `sudo dpkg -i` 交给你**（ADR-7：提权步骤永不代跑）。\n\n`--form` 可以强制指定（例如源码运行时想验证 deb 那条路）。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS]",
+        "params": [
+          {
+            "name": "check",
+            "kind": "option",
+            "long_opts": "--check",
+            "short_opts": "",
+            "neg_long_opts": "--no-check",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "查一次更新（默认查）",
+              "[default: check]"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "force",
+            "kind": "option",
+            "long_opts": "--force",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "忽略 24h 节流，强制查"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "download",
+            "kind": "option",
+            "long_opts": "--download",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "有新版本就下载并校验"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "apply",
+            "kind": "option",
+            "long_opts": "--apply",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "下载后**应用**当前安装（v0.34.0）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "from_package",
+            "kind": "option",
+            "long_opts": "--from",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "不联网：直接应用本地这个包（zip/deb/AppImage/目录）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "root",
+            "kind": "option",
+            "long_opts": "--root",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "安装目录（--apply 时用；也决定“当前版本”按谁算）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "form",
+            "kind": "option",
+            "long_opts": "--form",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "取哪种形态的包：auto（按安装形态认）/ zip / deb / appimage",
+              "[default: auto]"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "out",
+            "kind": "option",
+            "long_opts": "--out",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "下载目录（默认 $DEPLOYFIX_HOME/updates）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "as_json",
+            "kind": "option",
+            "long_opts": "--json",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "机器可读输出"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "install-client",
+        "help": "安装客户端（免管理员、装到用户目录、装完自检）。见 docs/client-install.md。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] {source}",
+        "params": [
+          {
+            "name": "source",
+            "kind": "argument",
+            "long_opts": "",
+            "short_opts": "source",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "客户端产物（client-packaging 的 .zip 或已解压目录）",
+              "[required]"
+            ],
+            "required": true,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": "source"
+          },
+          {
+            "name": "root",
+            "kind": "option",
+            "long_opts": "--root",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "安装目录（默认按平台的用户级位置）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "force",
+            "kind": "option",
+            "long_opts": "--force",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "目标非空且无清单时也覆盖"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "shortcut",
+            "kind": "option",
+            "long_opts": "--shortcut",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "建开始菜单快捷方式（Windows）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "dry_run",
+            "kind": "option",
+            "long_opts": "--dry-run",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "只打印计划，不动磁盘"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "no_verify",
+            "kind": "option",
+            "long_opts": "--no-verify",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "跳过装后自检（不推荐）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "uninstall-client",
+        "help": "卸载客户端（默认**保留**数据目录）。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS]",
+        "params": [
+          {
+            "name": "root",
+            "kind": "option",
+            "long_opts": "--root",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "安装目录（默认按平台的用户级位置）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "purge",
+            "kind": "option",
+            "long_opts": "--purge",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "连数据目录一起删（危险，默认保留）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "agent",
+        "help": "远程 agent：在目标机上执行，客户端通过管道/SSH 用 v1 协议驱动它。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS]",
+        "params": [
+          {
+            "name": "stdio",
+            "kind": "option",
+            "long_opts": "--stdio",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "用标准输入输出跑协议（SSH 传输用）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "setup",
+        "help": "开箱向导（3 步）：LLM → 容器后端 → 部署前自检。\n\n默认交互式：缺 LLM key 时可直接粘贴写入（自动备份 config.toml）；缺容器后端时给出\n**可复制**的安装命令，需要提权的**不代跑**（sudo/UAC 超出边界）。\n`--yes` 为纯只读模式（客户端首启探测 / CI 用）。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS]",
+        "params": [
+          {
+            "name": "yes",
+            "kind": "option",
+            "long_opts": "--yes",
+            "short_opts": "-y",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "非交互：只做探测与结论，不写配置、不装任何东西"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "json_out",
+            "kind": "option",
+            "long_opts": "--json",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "机器可读输出（客户端壳用）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "backend",
+            "kind": "option",
+            "long_opts": "--backend",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "<str>",
+            "help_items": [
+              "指定要安装的容器后端（缺省用推荐项）"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": false,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "no_selfcheck",
+            "kind": "option",
+            "long_opts": "--no-selfcheck",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "跳过第 3 步部署前自检"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "version",
+        "help": "显示版本号。",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS]",
+        "params": [
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": []
+      },
+      {
+        "name": "kb",
+        "help": "知识库：同步/检索/案例",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] COMMAND [ARGS]...",
+        "params": [
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": [
+          {
+            "name": "sync",
+            "help": "增量同步 GitHub Issues → 知识库（经镜像/代理；无 GITHUB_TOKEN 限额 10 次/分）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS]",
+            "params": [
+              {
+                "name": "repos",
+                "kind": "option",
+                "long_opts": "--repos",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "逗号分隔，覆盖配置白名单"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "drop",
+            "help": "删除指定来源的文档块（换同步策略后清理旧语料）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {url_prefix}",
+            "params": [
+              {
+                "name": "url_prefix",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "url_prefix",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "URL 前缀，如 https://github.com/docker/compose",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "url_prefix"
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "reindex",
+            "help": "换 embedding 模型后重建向量索引（从已存文本重新嵌入，不重抓 GitHub）。\n\n向量检索是**可选能力**（v0.13.1）：未开启 `[kb].vector` 或未装可选依赖时，\n本命令没有可用武之地 —— 明确说明怎么开启，而不是静默\"成功重建 0 条\"。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS]",
+            "params": [
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "search",
+            "help": "按错误文本检索知识库（自动归一化/签名/composition 混合检索）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {error_text}",
+            "params": [
+              {
+                "name": "error_text",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "error_text",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "错误文本（可直接粘贴一段报错）",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "error_text"
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "case",
+            "help": "列出已沉淀的修复案例。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS]",
+            "params": [
+              {
+                "name": "status_filter",
+                "kind": "option",
+                "long_opts": "--status",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "过滤状态（candidate/confirmed/rejected）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "review",
+            "help": "人工审核案例：candidate → confirmed / rejected。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {case_id}",
+            "params": [
+              {
+                "name": "case_id",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "case_id",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "案例 ID",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "case_id"
+              },
+              {
+                "name": "status",
+                "kind": "option",
+                "long_opts": "--status",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "confirmed(采纳) / rejected(废弃)",
+                  "[default: confirmed]"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "vote",
+            "help": "给案例投票（影响展示权重）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {case_id}",
+            "params": [
+              {
+                "name": "case_id",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "case_id",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "案例 ID",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "case_id"
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          }
+        ]
+      },
+      {
+        "name": "tools",
+        "help": "宿主工具链：查看/安装/删除（免 root，装到 ~/.deployfix/tools）",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] COMMAND [ARGS]...",
+        "params": [
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": [
+          {
+            "name": "list",
+            "help": "列出工具链：本机版本 / 用户级安装 / shim / 容器兜底镜像。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS]",
+            "params": [
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "install",
+            "help": "下载并安装到 ~/.deployfix/tools（免 root，不写 /usr、不改 ~/.bashrc）。\n\nv0.56.37：多版本工具（如 `java`）用 `--version` 指定版本，装到 `tools/java-17`，各版本可共存 ——\n自检给的那条 `deployfix tools install java --version 17` 现在真的能跑了。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {key}",
+            "params": [
+              {
+                "name": "key",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "key",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "工具链 key（例如 maven；报错会列出全部可用值）",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "key"
+              },
+              {
+                "name": "version",
+                "kind": "option",
+                "long_opts": "--version",
+                "short_opts": "-V",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "要装的版本（多版本工具如 java：8 / 11 / 17 / 21；缺省用默认版本）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "offline_dir",
+                "kind": "option",
+                "long_opts": "--offline-dir",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "本地归档目录（内网/离线）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "remove",
+            "help": "删除用户级安装与 shim（不动本机安装与项目文件）。\n\n多版本工具（如 `java`）请用 `deployfix tools list` 看实际目录名后再删。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {key}",
+            "params": [
+              {
+                "name": "key",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "key",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "工具链 key（例如 maven；报错会列出全部可用值）",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "key"
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          }
+        ]
+      },
+      {
+        "name": "remote",
+        "help": "远程目标：登记/查看/体检/能力矩阵（客户端壳与多连接会话用）",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] COMMAND [ARGS]...",
+        "params": [
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": [
+          {
+            "name": "add",
+            "help": "登记一台远程目标（凭据只存引用：私钥路径/ssh-agent/keychain 引用）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {spec}",
+            "params": [
+              {
+                "name": "spec",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "spec",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "目标：user@host[:port]",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "spec"
+              },
+              {
+                "name": "name",
+                "kind": "option",
+                "long_opts": "--name",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "连接名（默认取主机名）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "root",
+                "kind": "option",
+                "long_opts": "--root",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "远端 agent 安装目录"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "python",
+                "kind": "option",
+                "long_opts": "--python",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "远端解释器（默认 python3）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "identity",
+                "kind": "option",
+                "long_opts": "--identity",
+                "short_opts": "-i",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "私钥路径（推荐；不填则走 ssh-agent）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "proxy_jump",
+                "kind": "option",
+                "long_opts": "--proxy-jump",
+                "short_opts": "-J",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "跳板机（user@host[:port]）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "tag",
+                "kind": "option",
+                "long_opts": "--tag",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "标签（可重复；用于分组筛选）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": true,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "password",
+                "kind": "option",
+                "long_opts": "--password",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "该目标用密码登录：只登记 keychain 引用，**不存明文**"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "list",
+            "help": "列出已登记的目标（含上次体检快照）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS]",
+            "params": [
+              {
+                "name": "as_json",
+                "kind": "option",
+                "long_opts": "--json",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "机器可读输出"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "secret",
+            "help": "把密码**真值**存进 OS 凭据库（`keychain:deployfix/<名字>` 指向它）。\n\n为什么要有这条命令：`remote add --password` 只登记**引用**；真值必须显式存一次\n（P2 收口，v0.27.0）。三个动作：\n\n- `set`：存/更新（默认交互输入，不回显；`--stdin`/`--from-env` 给脚本用）；\n- `status`：这台目标用什么凭据、密码在不在库里、**取不到的原因**（不显示秘密本身）；\n- `clear`：从凭据库删掉（注册表里的引用保留，便于以后重存）。\n\n**明文不落盘**：只进 OS 凭据库；本程序自己的注册表、日志、诊断包里永远没有密码。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {action} [name]",
+            "params": [
+              {
+                "name": "action",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "action",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "set | clear | status",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "action"
+              },
+              {
+                "name": "name",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "name",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "连接名（status 留空 = 全部）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "name"
+              },
+              {
+                "name": "stdin",
+                "kind": "option",
+                "long_opts": "--stdin",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "从标准输入读密码（脚本/CI 用，不交互）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "from_env",
+                "kind": "option",
+                "long_opts": "--from-env",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "从环境变量读密码（脚本/CI 用）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "as_json",
+                "kind": "option",
+                "long_opts": "--json",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "机器可读输出"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "doctor",
+            "help": "**远程部署就绪自检**：把\"要真机验证远程部署\"之前该准备好的东西逐条查一遍。\n\n查的是**本机侧**（真机验收的前置条件，之前没有一条命令能回答）：\n\n1. `ssh` 客户端在不在、**支不支持 `SSH_ASKPASS_REQUIRE`**（密码交付的前提）；\n2. 凭据后端（OS 凭据库）能不能用、askpass 助手能不能用；\n3. 引擎分发包在不在（bootstrap 要推它）；\n4. 每台目标：目标串/凭据方式/秘密在不在库里（不显示秘密）、上次体检快照。\n\n结论是\"就绪/缺什么\"，缺的每条都给**下一步命令**。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] [name]",
+            "params": [
+              {
+                "name": "name",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "name",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "连接名（留空 = 只查本机）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "name"
+              },
+              {
+                "name": "as_json",
+                "kind": "option",
+                "long_opts": "--json",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "机器可读输出"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "remove",
+            "help": "删除一台目标（不动远端任何东西）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {name}",
+            "params": [
+              {
+                "name": "name",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "name",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "连接名",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "name"
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "probe",
+            "help": "体检：能不能连、远端什么系统、有没有装 agent（结果记回注册表）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] [name]",
+            "params": [
+              {
+                "name": "name",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "name",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "连接名（留空 = 全部目标）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "name"
+              },
+              {
+                "name": "as_json",
+                "kind": "option",
+                "long_opts": "--json",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "机器可读输出"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "timeout",
+                "kind": "option",
+                "long_opts": "--timeout",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<int>",
+                "help_items": [
+                  "单次探测超时（秒）",
+                  "[default: 30]"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "capabilities",
+            "help": "**多目标能力矩阵**：本机 + 各远端\"能不能干这件事\"，按维度对齐。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS]",
+            "params": [
+              {
+                "name": "as_json",
+                "kind": "option",
+                "long_opts": "--json",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "机器可读输出"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "local",
+                "kind": "option",
+                "long_opts": "--local",
+                "short_opts": "",
+                "neg_long_opts": "--no-local",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "是否包含本机",
+                  "[default: local]"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "name",
+                "kind": "option",
+                "long_opts": "--name",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "只取指定连接（可重复；缺省全部）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": true,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "timeout",
+                "kind": "option",
+                "long_opts": "--timeout",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<int>",
+                "help_items": [
+                  "单台连接超时（秒）",
+                  "[default: 30]"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "deploy",
+            "help": "**远程部署**：连上去、跑会话、事件直播、审批走本地策略、断线自动补发。见 docs/connections.md。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {name} {location}",
+            "params": [
+              {
+                "name": "name",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "name",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "连接名（`deployfix remote list` 里的那个）",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "name"
+              },
+              {
+                "name": "location",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "location",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "目标机上的项目路径（或 git URL）",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "location"
+              },
+              {
+                "name": "mission",
+                "kind": "option",
+                "long_opts": "--mission",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "bringup（部署托底）| 空（只诊断）",
+                  "[default: bringup]"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "yes",
+                "kind": "option",
+                "long_opts": "--yes",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "自动放行**只读**审批（T0）；危险操作仍会拒绝"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "bootstrap",
+                "kind": "option",
+                "long_opts": "--bootstrap",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "远端没装引擎时先推分发包"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "bundle",
+                "kind": "option",
+                "long_opts": "--bundle",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "引擎分发包 zip（配合 --bootstrap）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "timeout",
+                "kind": "option",
+                "long_opts": "--idle-timeout",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<float>",
+                "help_items": [
+                  "无事件多少秒算超时（0=不限）",
+                  "[default: 0.0]"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "as_json",
+                "kind": "option",
+                "long_opts": "--json",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "输出结果 JSON（机器可读）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          }
+        ]
+      },
+      {
+        "name": "engine",
+        "help": "引擎服务：启动/停止/状态（客户端壳与远程客户端用）",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] COMMAND [ARGS]...",
+        "params": [
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": [
+          {
+            "name": "start",
+            "help": "拉起引擎（幂等）：已就绪则直接复用，打印连接信息（host/port/token 文件）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS]",
+            "params": [
+              {
+                "name": "host",
+                "kind": "option",
+                "long_opts": "--host",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "绑定地址（默认只绑本机）",
+                  "[default: 127.0.0.1]"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "port",
+                "kind": "option",
+                "long_opts": "--port",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<int>",
+                "help_items": [
+                  "端口（0=自动：8988 起顺延）",
+                  "[default: 0]"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "wait_s",
+                "kind": "option",
+                "long_opts": "--wait",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<float>",
+                "help_items": [
+                  "等待就绪秒数",
+                  "[default: 30.0]"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "stop",
+            "help": "停止引擎（幂等）：先 SIGTERM 后 SIGKILL，保留 token/日志便于排查。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS]",
+            "params": [
+              {
+                "name": "timeout",
+                "kind": "option",
+                "long_opts": "--timeout",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<float>",
+                "help_items": [
+                  "优雅等待秒数",
+                  "[default: 10.0]"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "status",
+            "help": "引擎状态：就绪时打印连接信息，否则明确说明未运行。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS]",
+            "params": [
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "serve",
+            "help": "前台运行引擎（由 `engine start` 拉起，一般不手工调用）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": true,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] [host] [port]",
+            "params": [
+              {
+                "name": "host",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "host",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "[default: 127.0.0.1]"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "host"
+              },
+              {
+                "name": "port",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "port",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<int>",
+                "help_items": [
+                  "[default: 8988]"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "port"
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          }
+        ]
+      },
+      {
+        "name": "deps",
+        "help": "依赖栈编排：探测/生成 compose/启动/回收",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] COMMAND [ARGS]...",
+        "params": [
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": [
+          {
+            "name": "up",
+            "help": "按项目配置探测依赖并启动标准依赖栈（生成 deployfix-deps.yml 随项目留存）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {location}",
+            "params": [
+              {
+                "name": "location",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "location",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "项目目录",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "location"
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "down",
+            "help": "回收该项目的依赖栈（docker compose down）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {location}",
+            "params": [
+              {
+                "name": "location",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "location",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "项目目录",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "location"
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          }
+        ]
+      },
+      {
+        "name": "eval",
+        "help": "评测集：批量跑场景并统计修复成功率",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] COMMAND [ARGS]...",
+        "params": [
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": [
+          {
+            "name": "run",
+            "help": "运行评测集（真实 LLM + Docker，约每场景 1-3 分钟；需要 api_key）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS]",
+            "params": [
+              {
+                "name": "filter_name",
+                "kind": "option",
+                "long_opts": "--filter",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "只跑名字包含该子串的场景"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "runs",
+                "kind": "option",
+                "long_opts": "--runs",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<int>",
+                "help_items": [
+                  "每场景重复轮数（验收建议 --runs 3）",
+                  "[default: 1]"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "clean",
+                "kind": "option",
+                "long_opts": "--clean",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "跑完后清理工作目录（默认保留供失败复盘）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          }
+        ]
+      },
+      {
+        "name": "config",
+        "help": "配置：查看 / 列出可改项 / 读取 / 修改（与客户端「设置」页同一份 spec）",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": false,
+        "invoke_without_command": true,
+        "usage_suffix": "[OPTIONS] COMMAND [ARGS]...",
+        "params": [
+          {
+            "name": "show_all",
+            "kind": "option",
+            "long_opts": "--all",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "展示含默认值的完整配置"
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          },
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": [
+          {
+            "name": "list",
+            "help": "列出**可以改**的设置项（客户端设置页能改的就是这些）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS]",
+            "params": [
+              {
+                "name": "json_out",
+                "kind": "option",
+                "long_opts": "--json",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "输出 JSON（脚本用）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "get",
+            "help": "读一个设置项的当前值（密钥只显示掩码）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {path}",
+            "params": [
+              {
+                "name": "path",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "path",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "设置项路径，如 llm.timeout_s",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "path"
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "set",
+            "help": "改设置项（写前自动备份为 config.toml.bak，保留注释与格式）。\n\n例：`deployfix config set llm.timeout_s=300 mirror.enabled=off`；\n模型供应商用 `deployfix config set llm.providers='[{\"name\":\"api\",\"model\":\"deepseek-chat\"}]'`（JSON）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {pairs}...",
+            "params": [
+              {
+                "name": "pairs",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "pairs",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "path=value，可给多个，例如 llm.timeout_s=300 selfcheck.auto_pull=false",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": -1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "pairs"
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          }
+        ]
+      },
+      {
+        "name": "service",
+        "help": "服务形态：用户级自启（免提权）或系统级服务（需管理员）",
+        "short_help": "",
+        "epilog": "",
+        "deprecated": false,
+        "hidden": false,
+        "no_args_is_help": true,
+        "invoke_without_command": false,
+        "usage_suffix": "[OPTIONS] COMMAND [ARGS]...",
+        "params": [
+          {
+            "name": "help",
+            "kind": "option",
+            "long_opts": "--help",
+            "short_opts": "",
+            "neg_long_opts": "",
+            "neg_short_opts": "",
+            "types_text": "",
+            "help_items": [
+              "Show this message and exit."
+            ],
+            "required": false,
+            "hidden": false,
+            "panel": "",
+            "nargs": 1,
+            "multiple": false,
+            "is_flag": true,
+            "count": false,
+            "arg_name": ""
+          }
+        ],
+        "subs": [
+          {
+            "name": "plan",
+            "help": "**只打印计划**（不执行任何东西）：装成什么、跑哪些命令、要不要提权。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {name}",
+            "params": [
+              {
+                "name": "name",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "name",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "服务/自启项名字（如 myapp）",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "name"
+              },
+              {
+                "name": "command",
+                "kind": "option",
+                "long_opts": "--command",
+                "short_opts": "-c",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "要常驻的命令行",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "workdir",
+                "kind": "option",
+                "long_opts": "--workdir",
+                "short_opts": "-w",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "工作目录"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "mechanism",
+                "kind": "option",
+                "long_opts": "--mechanism",
+                "short_opts": "-m",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "startup-folder | scm | nssm | scheduled-task | xdg-autostart | systemd-user（默认按权限自动选）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "as_json",
+                "kind": "option",
+                "long_opts": "--json",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "机器可读输出"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "install",
+            "help": "装成自启项：默认**免提权**（Windows 启动文件夹 / POSIX XDG autostart）。\n\n系统级服务（`sc create` 开机服务、带 `onlogon` 的计划任务）需要管理员 —— 那些步骤\n**不会替你执行**（ADR-7：不提供提权 helper），只会把完整命令列出来给你复制。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {name}",
+            "params": [
+              {
+                "name": "name",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "name",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "服务/自启项名字",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "name"
+              },
+              {
+                "name": "command",
+                "kind": "option",
+                "long_opts": "--command",
+                "short_opts": "-c",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "要常驻的命令行",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "workdir",
+                "kind": "option",
+                "long_opts": "--workdir",
+                "short_opts": "-w",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "工作目录"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "mechanism",
+                "kind": "option",
+                "long_opts": "--mechanism",
+                "short_opts": "-m",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "指定机制（默认自动）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "dry_run",
+                "kind": "option",
+                "long_opts": "--dry-run",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "只打印要做什么，不真的做"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "yes",
+                "kind": "option",
+                "long_opts": "--yes",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "不问，直接按计划执行（要提权的步骤仍不代跑）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "uninstall",
+            "help": "卸载：用户级那条自动清；系统级服务只给命令（要管理员）。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] {name}",
+            "params": [
+              {
+                "name": "name",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "name",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "服务/自启项名字",
+                  "[required]"
+                ],
+                "required": true,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "name"
+              },
+              {
+                "name": "yes",
+                "kind": "option",
+                "long_opts": "--yes",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "不问，直接执行"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          },
+          {
+            "name": "status",
+            "help": "现状：本机能装成什么形态 + 这个自启项/服务在不在。",
+            "short_help": "",
+            "epilog": "",
+            "deprecated": false,
+            "hidden": false,
+            "no_args_is_help": false,
+            "invoke_without_command": false,
+            "usage_suffix": "[OPTIONS] [name]",
+            "params": [
+              {
+                "name": "name",
+                "kind": "argument",
+                "long_opts": "",
+                "short_opts": "name",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "<str>",
+                "help_items": [
+                  "服务/自启项名字（留空 = 只看本机能力）"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": false,
+                "count": false,
+                "arg_name": "name"
+              },
+              {
+                "name": "as_json",
+                "kind": "option",
+                "long_opts": "--json",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "机器可读输出"
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              },
+              {
+                "name": "help",
+                "kind": "option",
+                "long_opts": "--help",
+                "short_opts": "",
+                "neg_long_opts": "",
+                "neg_short_opts": "",
+                "types_text": "",
+                "help_items": [
+                  "Show this message and exit."
+                ],
+                "required": false,
+                "hidden": false,
+                "panel": "",
+                "nargs": 1,
+                "multiple": false,
+                "is_flag": true,
+                "count": false,
+                "arg_name": ""
+              }
+            ],
+            "subs": []
+          }
+        ]
+      }
+    ]
+  },
+  "_go_extras": "close_action / --close-action 是 **Go 侧新增**的隐藏开关（v0.56.65，用户第 3 条：关窗动作偏好）。参考实现（Python）里没有它且 Python 树已冻结 ⇒ 重新跑 gen_tree_dump.py 会把它冲掉：重生成之后**必须**把这一条加回来（hidden=true，于是 help_client 金标逐字节不变）。"
+}

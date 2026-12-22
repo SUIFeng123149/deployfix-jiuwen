@@ -1,0 +1,6 @@
+id: dockerfile-run-missing
+deploy: dockerfile
+root_cause: "RUN 步骤依赖文件缺失导致构建失败"
+fix: "创建 required.txt"
+occupy_ports: []
+requires: ["docker"]

@@ -1,0 +1,5 @@
+project: /mnt/d/.new_project/deployfix/examples/failing-compose
+deploy_method: compose
+steps: []
+probes:
+- type: compose_ps

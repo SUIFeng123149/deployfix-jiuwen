@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "920b3705-24c7-4d71-af53-eecdc3222121",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\.new_project\\deployfix\\docs\\.archify\\architecture-deployfix-overview-20261101-132500\\overview.architecture.json",
+  "output": "D:\\.new_project\\deployfix\\docs\\.archify\\architecture-deployfix-overview-20261101-132500\\overview.html",
+  "specification": {
+    "sha256": "82db533d55ea9d02237a29b90564479b9378b532bcda1d46577207043a345787",
+    "bytes": 9529
+  },
+  "artifact": {
+    "sha256": "45a2d41931b4817c9fb7fca6fdf5543b198df9ab1bfa21149792de067fd5087a",
+    "bytes": 788363
+  }
+}

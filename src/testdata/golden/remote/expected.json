@@ -1,0 +1,2654 @@
+{
+  "bootstrap": {
+    "blocked_no_python": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": "RemoteError: 远端没有可用的 Python（≥3.10）：请先装 Python，或改用容器形态的目标机",
+      "plan": null,
+      "pushed": [],
+      "say": [],
+      "steps": null
+    },
+    "blocked_unreachable": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": "RemoteError: 主机名解析失败（example.com）：检查拼写与 DNS/VPN",
+      "plan": null,
+      "pushed": [],
+      "say": [],
+      "steps": null
+    },
+    "extract_fails": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"/opt/df/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"/opt/df/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        },
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "mkdir -p /opt/df"
+          ],
+          "env": null,
+          "timeout": 60
+        },
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "python3 -m zipfile -e /opt/df/deployfix-bundle.zip /opt/df && rm -f /opt/df/deployfix-bundle.zip"
+          ],
+          "env": null,
+          "timeout": 600
+        }
+      ],
+      "error": "RemoteError: 远端解压失败（退出码 2）：BadZipFile: File is not a zip file",
+      "plan": null,
+      "pushed": [
+        {
+          "local": "bundle.zip",
+          "remote": "/opt/df/deployfix-bundle.zip"
+        }
+      ],
+      "say": [
+        "→ root@example.com：推分发包（0.0 MB）",
+        "→ 远端解压（python -m zipfile，无需 unzip）"
+      ],
+      "steps": null
+    },
+    "mkdir_fails": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"/opt/df/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"/opt/df/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        },
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "mkdir -p /opt/df"
+          ],
+          "env": null,
+          "timeout": 60
+        }
+      ],
+      "error": "RemoteError: 创建远端目录失败（/opt/df）：mkdir: cannot create directory: Permission denied",
+      "plan": null,
+      "pushed": [],
+      "say": [
+        "→ root@example.com：推分发包（0.0 MB）"
+      ],
+      "steps": null
+    },
+    "probe_raises_remote_error": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": "RemoteError: 本机没有 ssh 命令：Windows 上请启用 OpenSSH 客户端（设置 → 应用 → 可选功能），或改用其它传输方式",
+      "plan": null,
+      "pushed": [],
+      "say": [],
+      "steps": null
+    },
+    "push_happy": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"/opt/df/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"/opt/df/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        },
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "mkdir -p /opt/df"
+          ],
+          "env": null,
+          "timeout": 60
+        },
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "python3 -m zipfile -e /opt/df/deployfix-bundle.zip /opt/df && rm -f /opt/df/deployfix-bundle.zip"
+          ],
+          "env": null,
+          "timeout": 600
+        },
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "chmod +x /opt/df/engine 2>/dev/null; /opt/df/engine version"
+          ],
+          "env": null,
+          "timeout": 600
+        }
+      ],
+      "error": null,
+      "plan": {
+        "action": "push",
+        "probe": {
+          "arch": "x86_64",
+          "error": "",
+          "installed": false,
+          "installed_version": "",
+          "os": "linux",
+          "python": "/usr/bin/python3",
+          "python_version": "",
+          "reachable": true
+        },
+        "reason": "远端无安装或需要升级",
+        "steps": [
+          "推送分发包：bundle.zip → root@example.com:/opt/df",
+          "远端解压（用 /usr/bin/python3 的 zipfile，不假设有 unzip）",
+          "远端自检：/opt/df/engine version",
+          "完成"
+        ],
+        "target": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "/opt/df",
+          "user": "root",
+          "uses_password": false
+        }
+      },
+      "pushed": [
+        {
+          "local": "bundle.zip",
+          "remote": "/opt/df/deployfix-bundle.zip"
+        }
+      ],
+      "say": [
+        "→ root@example.com：推分发包（0.0 MB）",
+        "→ 远端解压（python -m zipfile，无需 unzip）",
+        "→ 远端自检",
+        "✓ 远端就绪：DeployFix 1.2.3"
+      ],
+      "steps": [
+        "推送分发包：bundle.zip → root@example.com:/opt/df",
+        "远端解压（用 /usr/bin/python3 的 zipfile，不假设有 unzip）",
+        "远端自检：/opt/df/engine version",
+        "完成"
+      ]
+    },
+    "push_raises": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"/opt/df/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"/opt/df/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        },
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "mkdir -p /opt/df"
+          ],
+          "env": null,
+          "timeout": 60
+        }
+      ],
+      "error": "RemoteError: 推送失败（退出码 9）：No space left on device",
+      "plan": null,
+      "pushed": [
+        {
+          "local": "bundle.zip",
+          "remote": "/opt/df/deployfix-bundle.zip"
+        }
+      ],
+      "say": [
+        "→ root@example.com：推分发包（0.0 MB）"
+      ],
+      "steps": null
+    },
+    "reuse_path": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "-p",
+            "2222",
+            "root@example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"/opt/df/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"/opt/df/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": null,
+      "plan": {
+        "action": "reuse",
+        "probe": {
+          "arch": "x86_64",
+          "error": "",
+          "installed": true,
+          "installed_version": "",
+          "os": "linux",
+          "python": "/usr/bin/python3",
+          "python_version": "",
+          "reachable": true
+        },
+        "reason": "远端已安装 v（与本地包一致）",
+        "steps": [],
+        "target": {
+          "host": "example.com",
+          "identity": "",
+          "port": 2222,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "/opt/df",
+          "user": "root",
+          "uses_password": false
+        }
+      },
+      "pushed": [],
+      "say": [
+        "✓ 复用远端安装：远端已安装 v（与本地包一致）"
+      ],
+      "steps": []
+    },
+    "selfcheck_nonzero": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"/opt/df/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"/opt/df/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        },
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "mkdir -p /opt/df"
+          ],
+          "env": null,
+          "timeout": 60
+        },
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "python3 -m zipfile -e /opt/df/deployfix-bundle.zip /opt/df && rm -f /opt/df/deployfix-bundle.zip"
+          ],
+          "env": null,
+          "timeout": 600
+        },
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "chmod +x /opt/df/engine 2>/dev/null; /opt/df/engine version"
+          ],
+          "env": null,
+          "timeout": 600
+        }
+      ],
+      "error": "RemoteError: 远端自检失败（退出码 3）：ModuleNotFoundError: no module named deployfix",
+      "plan": null,
+      "pushed": [
+        {
+          "local": "bundle.zip",
+          "remote": "/opt/df/deployfix-bundle.zip"
+        }
+      ],
+      "say": [
+        "→ root@example.com：推分发包（0.0 MB）",
+        "→ 远端解压（python -m zipfile，无需 unzip）",
+        "→ 远端自检"
+      ],
+      "steps": null
+    },
+    "selfcheck_without_marker": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"/opt/df/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"/opt/df/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        },
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "mkdir -p /opt/df"
+          ],
+          "env": null,
+          "timeout": 60
+        },
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "python3 -m zipfile -e /opt/df/deployfix-bundle.zip /opt/df && rm -f /opt/df/deployfix-bundle.zip"
+          ],
+          "env": null,
+          "timeout": 600
+        },
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "chmod +x /opt/df/engine 2>/dev/null; /opt/df/engine version"
+          ],
+          "env": null,
+          "timeout": 600
+        }
+      ],
+      "error": "RemoteError: 远端自检失败（退出码 0）：something else",
+      "plan": null,
+      "pushed": [
+        {
+          "local": "bundle.zip",
+          "remote": "/opt/df/deployfix-bundle.zip"
+        }
+      ],
+      "say": [
+        "→ root@example.com：推分发包（0.0 MB）",
+        "→ 远端解压（python -m zipfile，无需 unzip）",
+        "→ 远端自检"
+      ],
+      "steps": null
+    },
+    "size_is_three_mb": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        },
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "example.com",
+            "mkdir -p \"$HOME/.deployfix/agent\""
+          ],
+          "env": null,
+          "timeout": 60
+        }
+      ],
+      "error": "RemoteError: 创建远端目录失败（~/.deployfix/agent）：nope",
+      "plan": null,
+      "pushed": [],
+      "say": [
+        "→ example.com：推分发包（3.0 MB）"
+      ],
+      "steps": null
+    }
+  },
+  "bundle_version": {
+    "dir_with_version": {
+      "version": "1.0.0"
+    },
+    "dir_without_meta": {
+      "version": ""
+    },
+    "missing_file": {
+      "version": ""
+    },
+    "not_a_zip": {
+      "version": ""
+    },
+    "zip_bad_json": {
+      "version": ""
+    },
+    "zip_no_bundle_entry": {
+      "version": ""
+    },
+    "zip_no_version_key": {
+      "version": ""
+    },
+    "zip_null_version": {
+      "version": ""
+    },
+    "zip_version": {
+      "version": "0.1.0"
+    }
+  },
+  "channel": {
+    "approval_request_is_returned": {
+      "approval": false,
+      "closed": true,
+      "error": null,
+      "events": [
+        {
+          "approval": true,
+          "request_id": "r1",
+          "session_id": "s1",
+          "tier": 2
+        }
+      ],
+      "frames_written": [
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"hello\", \"params\": {\"protocol\": 1, \"client\": \"deployfix-client/9.9.9\"}}\n",
+        "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"noop\", \"params\": {}}\n"
+      ],
+      "result": {
+        "call_result": {},
+        "capabilities": {},
+        "close_code": 0
+      },
+      "spawns": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "DEPLOYFIX_AGENT_PY=python3 sh -c 'for p in \"$1/DeployFix\" \"$1/engine\"; do if [ -x \"$p\" ]; then exec \"$p\" agent --stdio; fi; done; exec \"$1/engine\" agent --stdio' sh \"$HOME/.deployfix/agent\""
+          ],
+          "env": null
+        }
+      ]
+    },
+    "call_error_frame": {
+      "approval": null,
+      "closed": false,
+      "error": "<ERR>: session.replay 失败：method not found（code -32601）",
+      "events": [],
+      "frames_written": [
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"hello\", \"params\": {\"protocol\": 1, \"client\": \"deployfix-client/9.9.9\"}}\n",
+        "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"session.replay\", \"params\": {}}\n"
+      ],
+      "result": {
+        "capabilities": {}
+      },
+      "spawns": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "DEPLOYFIX_AGENT_PY=python3 sh -c 'for p in \"$1/DeployFix\" \"$1/engine\"; do if [ -x \"$p\" ]; then exec \"$p\" agent --stdio; fi; done; exec \"$1/engine\" agent --stdio' sh \"$HOME/.deployfix/agent\""
+          ],
+          "env": null
+        }
+      ]
+    },
+    "call_sees_eof": {
+      "approval": null,
+      "closed": false,
+      "error": "<ERR>: 远端通道已关闭（等待 session.replay 的响应时）",
+      "events": [],
+      "frames_written": [
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"hello\", \"params\": {\"protocol\": 1, \"client\": \"deployfix-client/9.9.9\"}}\n",
+        "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"session.replay\", \"params\": {}}\n"
+      ],
+      "result": {
+        "capabilities": {}
+      },
+      "spawns": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "DEPLOYFIX_AGENT_PY=python3 sh -c 'for p in \"$1/DeployFix\" \"$1/engine\"; do if [ -x \"$p\" ]; then exec \"$p\" agent --stdio; fi; done; exec \"$1/engine\" agent --stdio' sh \"$HOME/.deployfix/agent\""
+          ],
+          "env": null
+        }
+      ]
+    },
+    "call_skips_notifications": {
+      "approval": false,
+      "closed": true,
+      "error": null,
+      "events": [],
+      "frames_written": [
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"hello\", \"params\": {\"protocol\": 1, \"client\": \"deployfix-client/9.9.9\"}}\n",
+        "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"session.replay\", \"params\": {}}\n"
+      ],
+      "result": {
+        "call_result": {
+          "ok": true
+        },
+        "capabilities": {},
+        "close_code": 0
+      },
+      "spawns": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "DEPLOYFIX_AGENT_PY=python3 sh -c 'for p in \"$1/DeployFix\" \"$1/engine\"; do if [ -x \"$p\" ]; then exec \"$p\" agent --stdio; fi; done; exec \"$1/engine\" agent --stdio' sh \"$HOME/.deployfix/agent\""
+          ],
+          "env": null
+        }
+      ]
+    },
+    "default_approval_denies": {
+      "approval": false,
+      "closed": true,
+      "error": null,
+      "events": [],
+      "frames_written": [
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"hello\", \"params\": {\"protocol\": 1, \"client\": \"deployfix-client/9.9.9\"}}\n",
+        "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"noop\", \"params\": {}}\n"
+      ],
+      "result": {
+        "call_result": {},
+        "capabilities": {},
+        "close_code": 0
+      },
+      "spawns": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "DEPLOYFIX_AGENT_PY=python3 sh -c 'for p in \"$1/DeployFix\" \"$1/engine\"; do if [ -x \"$p\" ]; then exec \"$p\" agent --stdio; fi; done; exec \"$1/engine\" agent --stdio' sh \"$HOME/.deployfix/agent\""
+          ],
+          "env": null
+        }
+      ]
+    },
+    "handshake_and_call": {
+      "approval": false,
+      "closed": true,
+      "error": null,
+      "events": [],
+      "frames_written": [
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"hello\", \"params\": {\"protocol\": 1, \"client\": \"deployfix-client/9.9.9\"}}\n",
+        "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"session.replay\", \"params\": {\"session_id\": \"s1\", \"since_seq\": 0}}\n"
+      ],
+      "result": {
+        "call_result": {
+          "events": [
+            {
+              "seq": 1
+            }
+          ],
+          "note": ""
+        },
+        "capabilities": {
+          "host": {
+            "os": "linux"
+          },
+          "kb": {
+            "mode": "fts5"
+          }
+        },
+        "close_code": 0
+      },
+      "spawns": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "-p",
+            "2222",
+            "root@example.com",
+            "DEPLOYFIX_AGENT_PY=python3 sh -c 'for p in \"$1/DeployFix\" \"$1/engine\"; do if [ -x \"$p\" ]; then exec \"$p\" agent --stdio; fi; done; exec \"$1/engine\" agent --stdio' sh /opt/df"
+          ],
+          "env": null
+        }
+      ]
+    },
+    "handshake_eof_fails_with_hint": {
+      "approval": null,
+      "closed": true,
+      "error": "<ERR>: 远端通道已关闭（等待 hello 的响应时）；请先 `deployfix remote probe root@example.com` 看连接是否可达，或加 --bootstrap 让远端先装上引擎",
+      "events": [],
+      "frames_written": [
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"hello\", \"params\": {\"protocol\": 1, \"client\": \"deployfix-client/9.9.9\"}}\n"
+      ],
+      "result": null,
+      "spawns": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "DEPLOYFIX_AGENT_PY=python3 sh -c 'for p in \"$1/DeployFix\" \"$1/engine\"; do if [ -x \"$p\" ]; then exec \"$p\" agent --stdio; fi; done; exec \"$1/engine\" agent --stdio' sh \"$HOME/.deployfix/agent\""
+          ],
+          "env": null
+        }
+      ]
+    },
+    "handshake_error_frame": {
+      "approval": null,
+      "closed": true,
+      "error": "<ERR>: hello 失败：protocol mismatch（code -32000）；请先 `deployfix remote probe root@example.com` 看连接是否可达，或加 --bootstrap 让远端先装上引擎",
+      "events": [],
+      "frames_written": [
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"hello\", \"params\": {\"protocol\": 1, \"client\": \"deployfix-client/9.9.9\"}}\n"
+      ],
+      "result": null,
+      "spawns": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "DEPLOYFIX_AGENT_PY=python3 sh -c 'for p in \"$1/DeployFix\" \"$1/engine\"; do if [ -x \"$p\" ]; then exec \"$p\" agent --stdio; fi; done; exec \"$1/engine\" agent --stdio' sh \"$HOME/.deployfix/agent\""
+          ],
+          "env": null
+        }
+      ]
+    },
+    "password_target_passes_env": {
+      "approval": false,
+      "closed": true,
+      "error": null,
+      "events": [],
+      "frames_written": [
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"hello\", \"params\": {\"protocol\": 1, \"client\": \"deployfix-client/9.9.9\"}}\n",
+        "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"noop\", \"params\": {}}\n"
+      ],
+      "result": {
+        "call_result": {},
+        "capabilities": {},
+        "close_code": 0
+      },
+      "spawns": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "-o",
+            "NumberOfPasswordPrompts=1",
+            "-o",
+            "PreferredAuthentications=publickey,keyboard-interactive,password",
+            "root@example.com",
+            "DEPLOYFIX_AGENT_PY=python3 sh -c 'for p in \"$1/DeployFix\" \"$1/engine\"; do if [ -x \"$p\" ]; then exec \"$p\" agent --stdio; fi; done; exec \"$1/engine\" agent --stdio' sh \"$HOME/.deployfix/agent\""
+          ],
+          "env": {
+            "DEPLOYFIX_ASKPASS_FILE": "<TMP>/password_target_passes_env/ap/secret",
+            "HOME": "/home/u",
+            "PATH": "/usr/bin",
+            "SSH_ASKPASS": "<TMP>/password_target_passes_env/ap/askpass.sh",
+            "SSH_ASKPASS_REQUIRE": "force"
+          }
+        }
+      ]
+    },
+    "python_empty_falls_back": {
+      "approval": false,
+      "closed": true,
+      "error": null,
+      "events": [],
+      "frames_written": [
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"hello\", \"params\": {\"protocol\": 1, \"client\": \"deployfix-client/9.9.9\"}}\n",
+        "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"noop\", \"params\": {}}\n"
+      ],
+      "result": {
+        "call_result": {},
+        "capabilities": {},
+        "close_code": 0
+      },
+      "spawns": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "DEPLOYFIX_AGENT_PY='' sh -c 'for p in \"$1/DeployFix\" \"$1/engine\"; do if [ -x \"$p\" ]; then exec \"$p\" agent --stdio; fi; done; exec \"$1/engine\" agent --stdio' sh \"$HOME/.deployfix/agent\""
+          ],
+          "env": null
+        }
+      ]
+    },
+    "read_events_then_eof": {
+      "approval": false,
+      "closed": true,
+      "error": null,
+      "events": [
+        {
+          "kind": "log",
+          "seq": 1
+        },
+        {
+          "kind": "log",
+          "seq": 2
+        },
+        null
+      ],
+      "frames_written": [
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"hello\", \"params\": {\"protocol\": 1, \"client\": \"deployfix-client/9.9.9\"}}\n",
+        "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"noop\", \"params\": {}}\n"
+      ],
+      "result": {
+        "call_result": {},
+        "capabilities": {},
+        "close_code": 0
+      },
+      "spawns": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "DEPLOYFIX_AGENT_PY=python3 sh -c 'for p in \"$1/DeployFix\" \"$1/engine\"; do if [ -x \"$p\" ]; then exec \"$p\" agent --stdio; fi; done; exec \"$1/engine\" agent --stdio' sh \"$HOME/.deployfix/agent\""
+          ],
+          "env": null
+        }
+      ]
+    },
+    "respond_approval_writes_notify": {
+      "approval": false,
+      "closed": true,
+      "error": null,
+      "events": [],
+      "frames_written": [
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"hello\", \"params\": {\"protocol\": 1, \"client\": \"deployfix-client/9.9.9\"}}\n",
+        "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"noop\", \"params\": {}}\n",
+        "{\"jsonrpc\": \"2.0\", \"id\": 3, \"method\": \"approval.resolve\", \"params\": {\"session_id\": \"s1\", \"request_id\": \"r1\", \"allow\": false}}\n"
+      ],
+      "result": {
+        "call_result": {},
+        "capabilities": {},
+        "close_code": 0
+      },
+      "spawns": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "DEPLOYFIX_AGENT_PY=python3 sh -c 'for p in \"$1/DeployFix\" \"$1/engine\"; do if [ -x \"$p\" ]; then exec \"$p\" agent --stdio; fi; done; exec \"$1/engine\" agent --stdio' sh \"$HOME/.deployfix/agent\""
+          ],
+          "env": null
+        }
+      ]
+    },
+    "spawn_error_is_wrapped": {
+      "approval": null,
+      "closed": false,
+      "error": "<ERR>: boom",
+      "events": [],
+      "frames_written": [],
+      "result": null,
+      "spawns": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "DEPLOYFIX_AGENT_PY=python3 sh -c 'for p in \"$1/DeployFix\" \"$1/engine\"; do if [ -x \"$p\" ]; then exec \"$p\" agent --stdio; fi; done; exec \"$1/engine\" agent --stdio' sh \"$HOME/.deployfix/agent\""
+          ],
+          "env": null
+        }
+      ]
+    }
+  },
+  "constants": {
+    "DEFAULT_REMOTE_ROOT": "~/.deployfix/agent",
+    "SSH_ASKPASS_OPTS": [
+      "-o",
+      "NumberOfPasswordPrompts=1",
+      "-o",
+      "PreferredAuthentications=publickey,keyboard-interactive,password"
+    ],
+    "SSH_BASE_OPTS": [
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectTimeout=10",
+      "-o",
+      "ServerAliveInterval=15",
+      "-o",
+      "StrictHostKeyChecking=accept-new"
+    ]
+  },
+  "explain": {
+    "bad_permissions": {
+      "text": "私钥被 ssh 拒绝使用（（登记里的私钥路径））：这个文件的权限「别人也能读」，ssh 宁可不认证。修法：Windows 上执行 icacls \"（登记里的私钥路径）\" /inheritance:r /grant:r \"%USERNAME%:F\" /grant:r \"SYSTEM:F\" /grant:r \"Administrators:F\"；Linux/macOS 上执行 chmod 600 \"（登记里的私钥路径）\""
+    },
+    "connection_refused": {
+      "text": "连接被拒（example.com:1）：确认目标机 sshd 在跑、端口是否正确"
+    },
+    "connection_timed_out": {
+      "text": "连接超时（example.com）：可能被防火墙拦或需要跳板机（--proxy-jump）"
+    },
+    "could_not_resolve": {
+      "text": "主机名解析失败（nope.invalid）：检查拼写与 DNS/VPN"
+    },
+    "matching_is_case_insensitive": {
+      "text": "连接被拒（example.com）：确认目标机 sshd 在跑、端口是否正确"
+    },
+    "name_or_service_not_known": {
+      "text": "主机名解析失败（nope.invalid）：检查拼写与 DNS/VPN"
+    },
+    "network_unreachable": {
+      "text": "网络不可达（10.0.0.1）：确认在同一个网络/VPN 内"
+    },
+    "no_route_to_host": {
+      "text": "网络不可达（10.0.0.1）：确认在同一个网络/VPN 内"
+    },
+    "permission_denied": {
+      "text": "SSH 认证失败（root@example.com）：请确认已配置免密登录（如 ssh-copy-id root@example.com），或用 --identity 指定私钥"
+    },
+    "private_key_refused_with_identity": {
+      "text": "私钥被 ssh 拒绝使用（/k/id_ed25519）：这个文件的权限「别人也能读」，ssh 宁可不认证。修法：Windows 上执行 icacls \"/k/id_ed25519\" /inheritance:r /grant:r \"%USERNAME%:F\" /grant:r \"SYSTEM:F\" /grant:r \"Administrators:F\"；Linux/macOS 上执行 chmod 600 \"/k/id_ed25519\""
+    },
+    "private_key_refused_without_identity": {
+      "text": "SSH 失败（退出码 255）：[\"Permissions 0644 for 'id_rsa' are too open.\"]"
+    },
+    "publickey_only": {
+      "text": "SSH 认证失败（root@example.com）：请确认已配置免密登录（如 ssh-copy-id root@example.com），或用 --identity 指定私钥"
+    },
+    "timeout_word": {
+      "text": "连接超时（example.com）：可能被防火墙拦或需要跳板机（--proxy-jump）"
+    },
+    "unknown_code_blank_output": {
+      "text": "SSH 失败（退出码 7）："
+    },
+    "unknown_code_chinese_tail": {
+      "text": "SSH 失败（退出码 7）：['中文错误：连接被打断']"
+    },
+    "unknown_code_empty_output": {
+      "text": "SSH 失败（退出码 7）："
+    },
+    "unknown_code_quote_in_tail": {
+      "text": "SSH 失败（退出码 7）：[\"it's broken\"]"
+    },
+    "unknown_code_with_tail": {
+      "text": "SSH 失败（退出码 7）：['last line here']"
+    }
+  },
+  "note": "由 regen.py 跑参考实现（which/run_text/askpass/命令执行注入）生成，**不要手改**",
+  "plan": {
+    "dir_bundle_pushes": {
+      "action": "push",
+      "reason": "远端无安装或需要升级",
+      "steps": [
+        "推送分发包：bundle-dir → root@example.com:~/.deployfix/agent",
+        "远端解压（用 /usr/bin/python3 的 zipfile，不假设有 unzip）",
+        "远端自检：~/.deployfix/agent/engine version"
+      ],
+      "to_dict": {
+        "action": "push",
+        "probe": {
+          "arch": "",
+          "error": "",
+          "installed": false,
+          "installed_version": "",
+          "os": "darwin",
+          "python": "/usr/bin/python3",
+          "python_version": "",
+          "reachable": true
+        },
+        "reason": "远端无安装或需要升级",
+        "steps": [
+          "推送分发包：bundle-dir → root@example.com:~/.deployfix/agent",
+          "远端解压（用 /usr/bin/python3 的 zipfile，不假设有 unzip）",
+          "远端自检：~/.deployfix/agent/engine version"
+        ],
+        "target": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "root",
+          "uses_password": false
+        }
+      }
+    },
+    "installed_force_pushes": {
+      "action": "push",
+      "reason": "远端无安装或需要升级",
+      "steps": [
+        "推送分发包：bundle.zip → root@example.com:~/.deployfix/agent",
+        "远端解压（用 /usr/bin/python3 的 zipfile，不假设有 unzip）",
+        "远端自检：~/.deployfix/agent/engine version"
+      ],
+      "to_dict": {
+        "action": "push",
+        "probe": {
+          "arch": "",
+          "error": "",
+          "installed": true,
+          "installed_version": "0.1.0",
+          "os": "linux",
+          "python": "/usr/bin/python3",
+          "python_version": "",
+          "reachable": true
+        },
+        "reason": "远端无安装或需要升级",
+        "steps": [
+          "推送分发包：bundle.zip → root@example.com:~/.deployfix/agent",
+          "远端解压（用 /usr/bin/python3 的 zipfile，不假设有 unzip）",
+          "远端自检：~/.deployfix/agent/engine version"
+        ],
+        "target": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "root",
+          "uses_password": false
+        }
+      }
+    },
+    "installed_older_upgrades": {
+      "action": "push",
+      "reason": "远端无安装或需要升级",
+      "steps": [
+        "远端版本 v0.1.0 ≠ 本地 v0.2.0 → 升级",
+        "推送分发包：bundle.zip → root@example.com:~/.deployfix/agent",
+        "远端解压（用 /usr/bin/python3 的 zipfile，不假设有 unzip）",
+        "远端自检：~/.deployfix/agent/engine version"
+      ],
+      "to_dict": {
+        "action": "push",
+        "probe": {
+          "arch": "",
+          "error": "",
+          "installed": true,
+          "installed_version": "0.1.0",
+          "os": "linux",
+          "python": "/usr/bin/python3",
+          "python_version": "",
+          "reachable": true
+        },
+        "reason": "远端无安装或需要升级",
+        "steps": [
+          "远端版本 v0.1.0 ≠ 本地 v0.2.0 → 升级",
+          "推送分发包：bundle.zip → root@example.com:~/.deployfix/agent",
+          "远端解压（用 /usr/bin/python3 的 zipfile，不假设有 unzip）",
+          "远端自检：~/.deployfix/agent/engine version"
+        ],
+        "target": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "root",
+          "uses_password": false
+        }
+      }
+    },
+    "installed_same_version_reuse": {
+      "action": "reuse",
+      "reason": "远端已安装 v0.1.0（与本地包一致）",
+      "steps": [],
+      "to_dict": {
+        "action": "reuse",
+        "probe": {
+          "arch": "",
+          "error": "",
+          "installed": true,
+          "installed_version": "0.1.0",
+          "os": "linux",
+          "python": "/usr/bin/python3",
+          "python_version": "",
+          "reachable": true
+        },
+        "reason": "远端已安装 v0.1.0（与本地包一致）",
+        "steps": [],
+        "target": {
+          "host": "example.com",
+          "identity": "",
+          "port": 2222,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "/opt/df",
+          "user": "root",
+          "uses_password": false
+        }
+      }
+    },
+    "installed_unknown_local_version_reuse": {
+      "action": "reuse",
+      "reason": "远端已安装 v0.9.9（与本地包一致）",
+      "steps": [],
+      "to_dict": {
+        "action": "reuse",
+        "probe": {
+          "arch": "",
+          "error": "",
+          "installed": true,
+          "installed_version": "0.9.9",
+          "os": "linux",
+          "python": "/usr/bin/python3",
+          "python_version": "",
+          "reachable": true
+        },
+        "reason": "远端已安装 v0.9.9（与本地包一致）",
+        "steps": [],
+        "target": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "root",
+          "uses_password": false
+        }
+      }
+    },
+    "no_python_blocked": {
+      "action": "blocked",
+      "reason": "远端没有可用的 Python（≥3.10）：请先装 Python，或改用容器形态的目标机",
+      "steps": [],
+      "to_dict": {
+        "action": "blocked",
+        "probe": {
+          "arch": "x86_64",
+          "error": "",
+          "installed": false,
+          "installed_version": "",
+          "os": "linux",
+          "python": "",
+          "python_version": "",
+          "reachable": true
+        },
+        "reason": "远端没有可用的 Python（≥3.10）：请先装 Python，或改用容器形态的目标机",
+        "steps": [],
+        "target": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "root",
+          "uses_password": false
+        }
+      }
+    },
+    "not_installed_pushes": {
+      "action": "push",
+      "reason": "远端无安装或需要升级",
+      "steps": [
+        "推送分发包：bundle.zip → root@example.com:~/.deployfix/agent",
+        "远端解压（用 /usr/bin/python3 的 zipfile，不假设有 unzip）",
+        "远端自检：~/.deployfix/agent/engine version"
+      ],
+      "to_dict": {
+        "action": "push",
+        "probe": {
+          "arch": "",
+          "error": "",
+          "installed": false,
+          "installed_version": "",
+          "os": "linux",
+          "python": "/usr/bin/python3",
+          "python_version": "",
+          "reachable": true
+        },
+        "reason": "远端无安装或需要升级",
+        "steps": [
+          "推送分发包：bundle.zip → root@example.com:~/.deployfix/agent",
+          "远端解压（用 /usr/bin/python3 的 zipfile，不假设有 unzip）",
+          "远端自检：~/.deployfix/agent/engine version"
+        ],
+        "target": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "root",
+          "uses_password": false
+        }
+      }
+    },
+    "reuse_beats_python_check": {
+      "action": "reuse",
+      "reason": "远端已安装 v0.1.0（与本地包一致）",
+      "steps": [],
+      "to_dict": {
+        "action": "reuse",
+        "probe": {
+          "arch": "",
+          "error": "",
+          "installed": true,
+          "installed_version": "0.1.0",
+          "os": "linux",
+          "python": "",
+          "python_version": "",
+          "reachable": true
+        },
+        "reason": "远端已安装 v0.1.0（与本地包一致）",
+        "steps": [],
+        "target": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "root",
+          "uses_password": false
+        }
+      }
+    },
+    "unreachable_blocked": {
+      "action": "blocked",
+      "reason": "连接被拒（example.com）：确认目标机 sshd 在跑、端口是否正确",
+      "steps": [],
+      "to_dict": {
+        "action": "blocked",
+        "probe": {
+          "arch": "",
+          "error": "连接被拒（example.com）：确认目标机 sshd 在跑、端口是否正确",
+          "installed": false,
+          "installed_version": "",
+          "os": "",
+          "python": "",
+          "python_version": "",
+          "reachable": false
+        },
+        "reason": "连接被拒（example.com）：确认目标机 sshd 在跑、端口是否正确",
+        "steps": [],
+        "target": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "",
+          "uses_password": false
+        }
+      }
+    },
+    "unreachable_without_reason": {
+      "action": "blocked",
+      "reason": "目标不可达",
+      "steps": [],
+      "to_dict": {
+        "action": "blocked",
+        "probe": {
+          "arch": "",
+          "error": "",
+          "installed": false,
+          "installed_version": "",
+          "os": "",
+          "python": "",
+          "python_version": "",
+          "reachable": false
+        },
+        "reason": "目标不可达",
+        "steps": [],
+        "target": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "",
+          "uses_password": false
+        }
+      }
+    }
+  },
+  "probe": {
+    "auth_failure": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": null,
+      "probe": {
+        "arch": "",
+        "error": "SSH 认证失败（root@example.com）：请确认已配置免密登录（如 ssh-copy-id root@example.com），或用 --identity 指定私钥",
+        "installed": false,
+        "installed_version": "",
+        "os": "",
+        "python": "",
+        "python_version": "",
+        "reachable": false
+      },
+      "raw": "root@example.com: Permission denied (publickey).\n"
+    },
+    "connection_refused": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "-p",
+            "1",
+            "example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": null,
+      "probe": {
+        "arch": "",
+        "error": "连接被拒（example.com:1）：确认目标机 sshd 在跑、端口是否正确",
+        "installed": false,
+        "installed_version": "",
+        "os": "",
+        "python": "",
+        "python_version": "",
+        "reachable": false
+      },
+      "raw": "ssh: connect to host example.com port 1: Connection refused\n"
+    },
+    "custom_python_and_root": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "PY='/opt/py 3.11/python' sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"/opt/df agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"/opt/df agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 7
+        }
+      ],
+      "error": null,
+      "probe": {
+        "arch": "",
+        "error": "",
+        "installed": false,
+        "installed_version": "",
+        "os": "linux",
+        "python": "/opt/py 3.11/python",
+        "python_version": "",
+        "reachable": true
+      },
+      "raw": "OS=linux\nPYTHON=/opt/py 3.11/python\n"
+    },
+    "dns_failure": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "nope.invalid",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": null,
+      "probe": {
+        "arch": "",
+        "error": "主机名解析失败（nope.invalid）：检查拼写与 DNS/VPN",
+        "installed": false,
+        "installed_version": "",
+        "os": "",
+        "python": "",
+        "python_version": "",
+        "reachable": false
+      },
+      "raw": "ssh: Could not resolve hostname nope.invalid: Name or service not known\n"
+    },
+    "empty_python": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "root@example.com",
+            "PY=\"\" sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": null,
+      "probe": {
+        "arch": "",
+        "error": "",
+        "installed": false,
+        "installed_version": "",
+        "os": "linux",
+        "python": "",
+        "python_version": "",
+        "reachable": true
+      },
+      "raw": "OS=linux\n"
+    },
+    "password_probe_env": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "-o",
+            "NumberOfPasswordPrompts=1",
+            "-o",
+            "PreferredAuthentications=publickey,keyboard-interactive,password",
+            "root@example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": {
+            "DEPLOYFIX_ASKPASS_FILE": "<TMP>/password_probe_env/ap/secret",
+            "HOME": "/home/u",
+            "PATH": "/usr/bin",
+            "SSH_ASKPASS": "<TMP>/password_probe_env/ap/askpass.sh",
+            "SSH_ASKPASS_REQUIRE": "force"
+          },
+          "timeout": 30
+        }
+      ],
+      "error": null,
+      "probe": {
+        "arch": "",
+        "error": "",
+        "installed": false,
+        "installed_version": "",
+        "os": "linux",
+        "python": "",
+        "python_version": "",
+        "reachable": true
+      },
+      "raw": "OS=linux\n"
+    },
+    "private_key_refused": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "-i",
+            "/k/id_ed25519",
+            "root@example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": null,
+      "probe": {
+        "arch": "",
+        "error": "私钥被 ssh 拒绝使用（/k/id_ed25519）：这个文件的权限「别人也能读」，ssh 宁可不认证。修法：Windows 上执行 icacls \"/k/id_ed25519\" /inheritance:r /grant:r \"%USERNAME%:F\" /grant:r \"SYSTEM:F\" /grant:r \"Administrators:F\"；Linux/macOS 上执行 chmod 600 \"/k/id_ed25519\"",
+        "installed": false,
+        "installed_version": "",
+        "os": "",
+        "python": "",
+        "python_version": "",
+        "reachable": false
+      },
+      "raw": "@@@ WARNING: UNPROTECTED PRIVATE KEY FILE! @@@\nPermissions 0644 for '/k/id_ed25519' are too open.\n"
+    },
+    "rc0_but_no_facts": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": null,
+      "probe": {
+        "arch": "",
+        "error": "远端没有返回可解析的探测输出：bash: uname: command not found",
+        "installed": false,
+        "installed_version": "",
+        "os": "",
+        "python": "",
+        "python_version": "",
+        "reachable": false
+      },
+      "raw": "bash: uname: command not found\n"
+    },
+    "rc0_empty_output": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": null,
+      "probe": {
+        "arch": "",
+        "error": "远端没有返回可解析的探测输出：",
+        "installed": false,
+        "installed_version": "",
+        "os": "",
+        "python": "",
+        "python_version": "",
+        "reachable": false
+      },
+      "raw": ""
+    },
+    "reachable_linux": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "-p",
+            "2222",
+            "root@example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"/opt/df/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"/opt/df/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": null,
+      "probe": {
+        "arch": "x86_64",
+        "error": "",
+        "installed": false,
+        "installed_version": "",
+        "os": "linux",
+        "python": "/usr/bin/python3",
+        "python_version": "3.11.9",
+        "reachable": true
+      },
+      "raw": "OS=linux\nARCH=x86_64\nPYTHON=/usr/bin/python3\nPYVER=3.11.9\n"
+    },
+    "runner_raises": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": null,
+      "probe": {
+        "arch": "",
+        "error": "SSH 调用失败：<ERR>",
+        "installed": false,
+        "installed_version": "",
+        "os": "",
+        "python": "",
+        "python_version": "",
+        "reachable": false
+      },
+      "raw": ""
+    },
+    "runner_raises_remote_error": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": "RemoteError: 本机没有 ssh 命令：Windows 上请启用 OpenSSH 客户端（设置 → 应用 → 可选功能），或改用其它传输方式",
+      "probe": null,
+      "raw": ""
+    },
+    "ssh_timeout_text": {
+      "calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "example.com",
+            "PY=python3 sh -c '\nuname -s 2>/dev/null | sed '\"'\"'s/^/OS=/'\"'\"'\nuname -m 2>/dev/null | sed '\"'\"'s/^/ARCH=/'\"'\"'\nfor p in \"$PY\" python3 python; do\n  [ -n \"$p\" ] || continue\n  if command -v \"$p\" >/dev/null 2>&1; then\n    printf '\"'\"'PYTHON=%s\\n'\"'\"' \"$(command -v \"$p\")\"\n    \"$p\" -c '\"'\"'import sys;print(\"PYVER=%d.%d.%d\" % sys.version_info[:3])'\"'\"' 2>/dev/null\n    break\n  fi\ndone\nif [ -f \"~/.deployfix/agent/bundle.json\" ]; then\n  printf '\"'\"'INSTALLED=1\\n'\"'\"'\n  sed -n '\"'\"'s/.*\"version\": *\"\\([^\"]*\\)\".*/INSTALLED_VERSION=\\1/p'\"'\"' \"~/.deployfix/agent/bundle.json\" | head -1\nfi\n'"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ],
+      "error": null,
+      "probe": {
+        "arch": "",
+        "error": "连接超时（example.com）：可能被防火墙拦或需要跳板机（--proxy-jump）",
+        "installed": false,
+        "installed_version": "",
+        "os": "",
+        "python": "",
+        "python_version": "",
+        "reachable": false
+      },
+      "raw": "ssh: connect to host example.com port 22: Connection timed out\n"
+    }
+  },
+  "probe_parse": {
+    "all_facts": {
+      "arch": "x86_64",
+      "error": "",
+      "installed": true,
+      "installed_version": "0.1.0",
+      "os": "linux",
+      "python": "/usr/bin/python3",
+      "python_version": "3.11.9",
+      "reachable": true
+    },
+    "blank_lines": {
+      "arch": "",
+      "error": "",
+      "installed": false,
+      "installed_version": "",
+      "os": "",
+      "python": "",
+      "python_version": "",
+      "reachable": false
+    },
+    "crlf_lines": {
+      "arch": "aarch64",
+      "error": "",
+      "installed": false,
+      "installed_version": "",
+      "os": "linux",
+      "python": "",
+      "python_version": "",
+      "reachable": true
+    },
+    "empty_output": {
+      "arch": "",
+      "error": "",
+      "installed": false,
+      "installed_version": "",
+      "os": "",
+      "python": "",
+      "python_version": "",
+      "reachable": false
+    },
+    "installed_only": {
+      "arch": "",
+      "error": "",
+      "installed": true,
+      "installed_version": "",
+      "os": "",
+      "python": "",
+      "python_version": "",
+      "reachable": true
+    },
+    "installed_version_implies_installed": {
+      "arch": "",
+      "error": "",
+      "installed": true,
+      "installed_version": "9.9.9",
+      "os": "darwin",
+      "python": "",
+      "python_version": "",
+      "reachable": true
+    },
+    "installed_zero_is_false": {
+      "arch": "",
+      "error": "",
+      "installed": false,
+      "installed_version": "",
+      "os": "linux",
+      "python": "",
+      "python_version": "",
+      "reachable": true
+    },
+    "no_facts": {
+      "arch": "",
+      "error": "",
+      "installed": false,
+      "installed_version": "",
+      "os": "",
+      "python": "",
+      "python_version": "",
+      "reachable": false
+    },
+    "os_is_lowercased": {
+      "arch": "X86_64",
+      "error": "",
+      "installed": false,
+      "installed_version": "",
+      "os": "linux",
+      "python": "",
+      "python_version": "",
+      "reachable": true
+    },
+    "os_only": {
+      "arch": "",
+      "error": "",
+      "installed": false,
+      "installed_version": "",
+      "os": "linux",
+      "python": "",
+      "python_version": "",
+      "reachable": true
+    },
+    "unknown_keys_ignored": {
+      "arch": "",
+      "error": "",
+      "installed": false,
+      "installed_version": "",
+      "os": "linux",
+      "python": "",
+      "python_version": "",
+      "reachable": true
+    },
+    "value_contains_equals": {
+      "arch": "",
+      "error": "",
+      "installed": false,
+      "installed_version": "",
+      "os": "linux=x",
+      "python": "",
+      "python_version": "",
+      "reachable": true
+    },
+    "whitespace_around_value": {
+      "arch": "x86_64",
+      "error": "",
+      "installed": false,
+      "installed_version": "",
+      "os": "",
+      "python": "",
+      "python_version": "",
+      "reachable": true
+    }
+  },
+  "quote": {
+    "backslash": "'a\\b'",
+    "chinese": "'中文路径'",
+    "dollar": "'$HOME'",
+    "double_quote": "'say \"hi\"'",
+    "emoji": "'🔐'",
+    "empty": "''",
+    "glob_star": "'*.log'",
+    "newline": "'a\nb'",
+    "only_quote": "''\"'\"''",
+    "safe_path": "/usr/bin/python3.11",
+    "safe_punctuation": "a@b:c,d=e%f+g-h_i",
+    "safe_word": "python3",
+    "single_quote": "'it'\"'\"'s'",
+    "space": "'a b'",
+    "tilde": "'~/x'"
+  },
+  "run_ssh": {
+    "merges_stdout_and_stderr": {
+      "error": null,
+      "result": {
+        "code": 0,
+        "out": "out\nerr\n"
+      },
+      "run_text_calls": [
+        {
+          "argv": [
+            "ssh",
+            "example.com",
+            "true"
+          ],
+          "env": null,
+          "timeout": 60
+        }
+      ]
+    },
+    "missing_ssh": {
+      "error": "RemoteError: 本机没有 ssh 命令：Windows 上请启用 OpenSSH 客户端（设置 → 应用 → 可选功能），或改用其它传输方式",
+      "result": null,
+      "run_text_calls": []
+    },
+    "nonzero_code": {
+      "error": null,
+      "result": {
+        "code": 255,
+        "out": "Permission denied (publickey).\n"
+      },
+      "run_text_calls": [
+        {
+          "argv": [
+            "ssh",
+            "example.com",
+            "true"
+          ],
+          "env": null,
+          "timeout": 30
+        }
+      ]
+    },
+    "passes_env_through": {
+      "error": null,
+      "result": {
+        "code": 0,
+        "out": "ok\n"
+      },
+      "run_text_calls": [
+        {
+          "argv": [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "example.com"
+          ],
+          "env": {
+            "A": "1",
+            "B": "2"
+          },
+          "timeout": 15
+        }
+      ]
+    }
+  },
+  "ssh_argv": {
+    "all_options": {
+      "argv": [
+        "ssh",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        "-p",
+        "2200",
+        "-i",
+        "/k/id_rsa",
+        "-J",
+        "j@b",
+        "root@example.com",
+        "sh -c 'echo hi'"
+      ]
+    },
+    "command_with_spaces_is_one_argv": {
+      "argv": [
+        "ssh",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        "example.com",
+        "sh -c 'a b'"
+      ]
+    },
+    "password_swaps_batchmode": {
+      "argv": [
+        "ssh",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        "-o",
+        "NumberOfPasswordPrompts=1",
+        "-o",
+        "PreferredAuthentications=publickey,keyboard-interactive,password",
+        "-p",
+        "2200",
+        "-i",
+        "/k/id_rsa",
+        "-J",
+        "j@b",
+        "root@example.com",
+        "true"
+      ]
+    },
+    "password_via_explicit_env": {
+      "argv": [
+        "ssh",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        "-o",
+        "NumberOfPasswordPrompts=1",
+        "-o",
+        "PreferredAuthentications=publickey,keyboard-interactive,password",
+        "root@example.com",
+        "true"
+      ]
+    },
+    "plain": {
+      "argv": [
+        "ssh",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        "example.com"
+      ]
+    },
+    "with_command": {
+      "argv": [
+        "ssh",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        "example.com",
+        "uname -s"
+      ]
+    },
+    "with_identity": {
+      "argv": [
+        "ssh",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        "-i",
+        "/home/u/.ssh/id_ed25519",
+        "root@example.com",
+        "true"
+      ]
+    },
+    "with_port": {
+      "argv": [
+        "ssh",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        "-p",
+        "2222",
+        "example.com",
+        "true"
+      ]
+    },
+    "with_proxy_jump": {
+      "argv": [
+        "ssh",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        "-J",
+        "jump@bastion:22",
+        "root@example.com",
+        "true"
+      ]
+    }
+  },
+  "ssh_env": {
+    "explicit_helper_only": {
+      "env": {
+        "HOME": "/home/u",
+        "PATH": "/usr/bin",
+        "SSH_ASKPASS": "/opt/helper.exe"
+      }
+    },
+    "extra_overrides_helper": {
+      "env": {
+        "A": "2",
+        "B": "1",
+        "PATH": "/usr/bin"
+      }
+    },
+    "extra_with_frozen_environ": {
+      "env": {
+        "A": "1",
+        "HOME": "/home/u",
+        "PATH": "/usr/bin"
+      }
+    },
+    "inherit_environ_when_base_none": {
+      "env": {
+        "HOME": "/home/u",
+        "K": "V",
+        "PATH": "/usr/bin"
+      }
+    },
+    "no_helper_returns_null": {
+      "env": null
+    },
+    "secret_alone_returns_null": {
+      "env": null
+    }
+  },
+  "target": {
+    "askpass_env_means_password": {
+      "error": null,
+      "result": {
+        "dest": "root@example.com",
+        "label": "root@example.com",
+        "to_dict": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "root",
+          "uses_password": true
+        },
+        "uses_password": true
+      }
+    },
+    "askpass_secret_means_password": {
+      "error": null,
+      "result": {
+        "dest": "root@example.com",
+        "label": "root@example.com",
+        "to_dict": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "root",
+          "uses_password": true
+        },
+        "uses_password": true
+      }
+    },
+    "at_only": {
+      "error": "RemoteError: 目标格式不对：'@'（应为 [user@]host[:port]）",
+      "result": null
+    },
+    "blank_spec": {
+      "error": "RemoteError: 目标为空：请给 [user@]host[:port]",
+      "result": null
+    },
+    "empty_python_kept_in_dict": {
+      "error": null,
+      "result": {
+        "dest": "root@example.com",
+        "label": "root@example.com",
+        "to_dict": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "",
+          "root": "~/.deployfix/agent",
+          "user": "root",
+          "uses_password": false
+        },
+        "uses_password": false
+      }
+    },
+    "empty_spec": {
+      "error": "RemoteError: 目标为空：请给 [user@]host[:port]",
+      "result": null
+    },
+    "host_only": {
+      "error": null,
+      "result": {
+        "dest": "example.com",
+        "label": "example.com",
+        "to_dict": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "",
+          "uses_password": false
+        },
+        "uses_password": false
+      }
+    },
+    "host_port": {
+      "error": null,
+      "result": {
+        "dest": "example.com",
+        "label": "example.com:2222",
+        "to_dict": {
+          "host": "example.com",
+          "identity": "",
+          "port": 2222,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "",
+          "uses_password": false
+        },
+        "uses_password": false
+      }
+    },
+    "ipv6_bare_is_rejected": {
+      "error": "RemoteError: 目标格式不对：'::1'（应为 [user@]host[:port]）",
+      "result": null
+    },
+    "kwargs_all": {
+      "error": null,
+      "result": {
+        "dest": "root@example.com",
+        "label": "root@example.com:2200",
+        "to_dict": {
+          "host": "example.com",
+          "identity": "/home/u/.ssh/id_ed25519",
+          "port": 2200,
+          "proxy_jump": "jump@bastion:22",
+          "python": "/usr/bin/python3.11",
+          "root": "/opt/df agent",
+          "user": "root",
+          "uses_password": false
+        },
+        "uses_password": false
+      }
+    },
+    "leading_at": {
+      "error": null,
+      "result": {
+        "dest": "example.com",
+        "label": "example.com",
+        "to_dict": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "",
+          "uses_password": false
+        },
+        "uses_password": false
+      }
+    },
+    "missing_host": {
+      "error": "RemoteError: 目标格式不对：'root@'（应为 [user@]host[:port]）",
+      "result": null
+    },
+    "port_not_numeric": {
+      "error": null,
+      "result": {
+        "dest": "example.com",
+        "label": "example.com",
+        "to_dict": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "",
+          "uses_password": false
+        },
+        "uses_password": false
+      }
+    },
+    "port_zero_text": {
+      "error": null,
+      "result": {
+        "dest": "example.com",
+        "label": "example.com",
+        "to_dict": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "",
+          "uses_password": false
+        },
+        "uses_password": false
+      }
+    },
+    "surrounding_space": {
+      "error": null,
+      "result": {
+        "dest": "root@example.com",
+        "label": "root@example.com",
+        "to_dict": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "root",
+          "uses_password": false
+        },
+        "uses_password": false
+      }
+    },
+    "two_colons": {
+      "error": null,
+      "result": {
+        "dest": "example.com",
+        "label": "example.com",
+        "to_dict": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "",
+          "uses_password": false
+        },
+        "uses_password": false
+      }
+    },
+    "user_host": {
+      "error": null,
+      "result": {
+        "dest": "root@example.com",
+        "label": "root@example.com",
+        "to_dict": {
+          "host": "example.com",
+          "identity": "",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "root",
+          "uses_password": false
+        },
+        "uses_password": false
+      }
+    },
+    "user_host_port": {
+      "error": null,
+      "result": {
+        "dest": "root@example.com",
+        "label": "root@example.com:2222",
+        "to_dict": {
+          "host": "example.com",
+          "identity": "",
+          "port": 2222,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "user": "root",
+          "uses_password": false
+        },
+        "uses_password": false
+      }
+    }
+  },
+  "without_opt": {
+    "absent_value_keeps_all": [
+      "-o",
+      "BatchMode=yes"
+    ],
+    "dangling_dash_o_kept": [
+      "-o"
+    ],
+    "drop_batchmode": [
+      "-o",
+      "ConnectTimeout=10"
+    ],
+    "drops_every_occurrence": [],
+    "empty_opts": [],
+    "keeps_siblings": [
+      "-o",
+      "B=2"
+    ],
+    "value_without_dash_o": [
+      "X=1"
+    ]
+  }
+}

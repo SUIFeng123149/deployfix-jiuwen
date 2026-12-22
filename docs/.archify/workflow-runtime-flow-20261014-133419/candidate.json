@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "妙手（DeployFix）运行主流程",
+    "subtitle": "up 与 diagnose 共用同一 Agent 引擎，失败自动转入排障循环",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-runtime-flow-20261014-133419/runtime-flow.html"
+  },
+  "lanes": [
+    { "id": "entry", "label": "① 命令入口与体检" },
+    { "id": "intake", "label": "② 接入 · 形态识别 · 环境预检" },
+    { "id": "engine", "label": "③ Agent 循环：决策 · 审批 · 验证" },
+    { "id": "safety", "label": "④ 护栏与预算闸门", "variant": "exception" },
+    { "id": "terminal", "label": "⑤ 终局与固化" }
+  ],
+  "phases": [
+    { "id": "ph_intake", "label": "接入 · 识别 · 预检", "fromCol": 1, "toCol": 3 },
+    { "id": "ph_loop", "label": "执行 · 审批 · 验证 · 固化", "fromCol": 4, "toCol": 5, "variant": "emphasis" }
+  ],
+  "nodes": [
+    { "id": "cli", "lane": "entry", "col": 0, "type": "external", "label": "启动", "sublabel": "up / diagnose / web", "width": 140 },
+    { "id": "doctor", "lane": "entry", "col": 1, "type": "backend", "label": "doctor 体检", "sublabel": "LLM 连通与就绪度", "width": 140 },
+    { "id": "prepare", "lane": "intake", "col": 1, "type": "backend", "label": "接入", "sublabel": "prepare_project", "tag": "internal/intake", "width": 140 },
+    { "id": "detect", "lane": "intake", "col": 2, "type": "backend", "label": "识别形态", "sublabel": "7 类按优先级判定", "width": 140 },
+    { "id": "envplan", "lane": "intake", "col": 3, "type": "backend", "label": "预检", "sublabel": "env_plan 缺口提示", "tag": "internal/tools", "width": 140 },
+    { "id": "agentloop", "lane": "engine", "col": 3, "type": "backend", "label": "Agent 循环", "sublabel": "LLM 决策与工具调用", "tag": "11 态状态机", "width": 152 },
+    { "id": "approval", "lane": "engine", "col": 4, "type": "security", "label": "四层审批", "sublabel": "T0 自动 · T2 每次确认", "tag": "写操作前置", "width": 152 },
+    { "id": "verify", "lane": "engine", "col": 5, "type": "backend", "label": "验证判定", "sublabel": "verify_probe 真接口", "tag": "8 种策略", "width": 176 },
+    { "id": "guard", "lane": "safety", "col": 4, "type": "security", "label": "护栏与预算闸门", "sublabel": "探索 6/10 · 停滞 3/6", "tag": "修复 ≤3 次", "width": 184 },
+    { "id": "escalate", "lane": "terminal", "col": 4, "type": "security", "label": "转人工", "sublabel": "ESCALATE 与续诊", "width": 140 },
+    { "id": "done", "lane": "terminal", "col": 5, "type": "backend", "label": "部署完成", "sublabel": "mark_done 与案例沉淀", "tag": "到达 HARVEST", "width": 176 }
+  ],
+  "edges": [
+    { "id": "cli-doctor", "from": "cli", "to": "doctor", "variant": "dashed" },
+    { "id": "cli-prepare", "from": "cli", "to": "prepare", "label": "部署或排障" },
+    { "id": "prepare-detect", "from": "prepare", "to": "detect" },
+    { "id": "detect-envplan", "from": "detect", "to": "envplan" },
+    { "id": "envplan-agent", "from": "envplan", "to": "agentloop" },
+    { "id": "agent-approval", "from": "agentloop", "to": "approval", "label": "写操作与命令" },
+    { "id": "approval-verify", "from": "approval", "to": "verify", "label": "放行并执行", "variant": "emphasis" },
+    { "id": "verify-done", "from": "verify", "to": "done", "label": "验证通过", "variant": "emphasis" },
+    { "id": "verify-guard", "from": "verify", "to": "guard", "label": "未通过" },
+    { "id": "guard-agent", "from": "guard", "to": "agentloop", "label": "修复重试 ≤3 次", "variant": "dashed" },
+    { "id": "guard-escalate", "from": "guard", "to": "escalate", "label": "超限或空转", "variant": "security", "role": "error" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Agent 状态机（11 态）",
+      "items": [
+        "INTAKE · FINGERPRINT · DIAGNOSE · PLAN · APPROVE · EXECUTE",
+        "OBSERVE · VERIFY · SUCCESS · HARVEST · ESCALATE",
+        "非法转移只发 state_warning，状态原地不动"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "贯穿全程的硬约束",
+      "items": [
+        "禁 shell 元字符执行 · 禁 sudo 与 su 提权",
+        "审批超时 300s 自动拒绝 · T2 与 T3 永不记忆放行",
+        "写操作前置快照，回滚按逆序执行"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "部署后的支撑面",
+      "items": [
+        "知识库：错误签名与 FTS5 trigram 检索",
+        "依赖编排 16 类模板 · 回归保护 6 类 check 探针",
+        "运维：status · report · replay · gc · rollback"
+      ]
+    }
+  ]
+}

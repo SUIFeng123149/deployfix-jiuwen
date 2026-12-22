@@ -1,0 +1,6 @@
+id: script-missing-env
+deploy: script
+root_cause: "部署脚本依赖 config/app.env 缺失"
+fix: "创建 config/app.env"
+occupy_ports: []
+requires: []

@@ -1,0 +1,6 @@
+id: compose-depends-healthy
+deploy: compose
+root_cause: "db healthcheck 依赖的挂载文件缺失，web 的 depends_on service_healthy 等不到"
+fix: "创建 db-flag 使 db 转 healthy"
+occupy_ports: []
+requires: ["docker"]

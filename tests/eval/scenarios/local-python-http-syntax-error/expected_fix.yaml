@@ -1,0 +1,6 @@
+id: local-python-http-syntax-error
+deploy: local
+root_cause: "app.py 第 16 行 self.send_response(200 缺右括号 → SyntaxError"
+fix: "fs_patch 补全右括号后后台启动并验证 5087"
+occupy_ports: []
+requires: []

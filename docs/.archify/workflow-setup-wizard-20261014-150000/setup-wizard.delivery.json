@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "1e39798f-716d-4b2d-a1ad-c3a38c563fef",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "D:\\.new_project\\deployfix\\docs\\.archify\\workflow-setup-wizard-20261014-150000\\candidate.json",
+  "output": "D:\\.new_project\\deployfix\\docs\\.archify\\workflow-setup-wizard-20261014-150000\\setup-wizard.html",
+  "specification": {
+    "sha256": "9b253ddab8022edf1b9c05486a10172ceb02ca88d6d1fa7cd3c32020d9c389cf",
+    "bytes": 5619
+  },
+  "artifact": {
+    "sha256": "ad4d7f408c7d96f31892df802f7e0db0d9d2bc67eaa05bded3039fe9543bf5bd",
+    "bytes": 761609
+  }
+}

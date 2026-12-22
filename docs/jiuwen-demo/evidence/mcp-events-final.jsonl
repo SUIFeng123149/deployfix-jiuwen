@@ -1,0 +1,8 @@
+{"seq": 1, "ts": 1797924931963, "agent": "IntakeScout", "action": "侦察 D:\\tmp\\jiuwen-n6-panel\\examples\\failing-compose", "handoff_to": "PLAN", "reason": "IntakeScout 完成 INTAKE", "scenario": "failing-compose", "ended_ms": 1797924931963, "ok": true}
+{"seq": 2, "ts": 1797924931963, "agent": "DependencyPlanner", "action": "编排依赖与启动顺序", "handoff_to": "DIAGNOSE", "reason": "DependencyPlanner 在 PLAN 未给出可用结论", "scenario": "failing-compose", "ended_ms": 1797924931963, "ok": false}
+{"seq": 3, "ts": 1797924931963, "agent": "Diagnoser", "action": "定位根因并给修复动作", "handoff_to": "VERIFY", "reason": "Diagnoser 在 DIAGNOSE 未给出可用结论", "scenario": "failing-compose", "ended_ms": 1797924931963, "ok": false}
+{"seq": 4, "ts": 1797924931963, "agent": "Verifier", "action": "跑探针判定是否真的起来了", "handoff_to": "", "reason": "Verifier 在 VERIFY 未给出可用结论", "scenario": "failing-compose", "ended_ms": 1797924931963, "ok": false}
+{"seq": 5, "ts": 1797924931963, "agent": "Diagnoser", "action": "定位根因并给修复动作", "handoff_to": "VERIFY", "reason": "验证未通过，回环第 1 次", "scenario": "failing-compose", "ended_ms": 1797924931963, "ok": false}
+{"seq": 6, "ts": 1797924931963, "agent": "Verifier", "action": "跑探针判定是否真的起来了", "handoff_to": "", "reason": "Verifier 在 VERIFY 未给出可用结论", "scenario": "failing-compose", "ended_ms": 1797924931963, "ok": false}
+{"seq": 7, "ts": 1797924931963, "agent": "Diagnoser", "action": "定位根因并给修复动作", "handoff_to": "VERIFY", "reason": "验证未通过，回环第 2 次", "scenario": "failing-compose", "ended_ms": 1797924931963, "ok": false}
+{"seq": 8, "ts": 1797924931963, "agent": "Verifier", "action": "跑探针判定是否真的起来了", "handoff_to": "", "reason": "Verifier 在 VERIFY 未给出可用结论", "scenario": "failing-compose", "ended_ms": 1797924931964, "ok": false}

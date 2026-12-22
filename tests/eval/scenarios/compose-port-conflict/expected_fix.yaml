@@ -1,0 +1,6 @@
+id: compose-port-conflict
+deploy: compose
+root_cause: "宿主端口 18082 已被占用（评测器预占）"
+fix: "更换宿主端口（如 18083）"
+occupy_ports: [18082]
+requires: ["docker"]

@@ -1,0 +1,1439 @@
+{
+  "cases": {
+    "capture_first_line_none_when_missing": {
+      "calls": [
+        {
+          "which": "pnpm"
+        }
+      ],
+      "result": null
+    },
+    "capture_first_line_splits_on_more_than_newline": {
+      "calls": [
+        {
+          "which": "python3"
+        },
+        {
+          "run": [
+            "/usr/bin/python3",
+            "--version"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": "3.11.6"
+    },
+    "capture_first_line_takes_first": {
+      "calls": [
+        {
+          "which": "node"
+        },
+        {
+          "run": [
+            "/usr/bin/node",
+            "--version"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": "v20.11.0"
+    },
+    "capture_gbk_fallback": {
+      "calls": [
+        {
+          "which": "php"
+        },
+        {
+          "run": [
+            "/usr/bin/php",
+            "--version"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": "版本"
+    },
+    "capture_merges_stderr": {
+      "calls": [
+        {
+          "which": "java"
+        },
+        {
+          "run": [
+            "/usr/bin/java",
+            "-version"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": "openjdk version \"17.0.9\""
+    },
+    "capture_missing_command": {
+      "calls": [
+        {
+          "which": "docker"
+        }
+      ],
+      "result": null
+    },
+    "capture_ok": {
+      "calls": [
+        {
+          "which": "node"
+        },
+        {
+          "run": [
+            "/usr/bin/node",
+            "--version"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": "v20.11.0"
+    },
+    "capture_oserror_is_none": {
+      "calls": [
+        {
+          "which": "gradle"
+        },
+        {
+          "run": [
+            "/usr/bin/gradle",
+            "--version"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": null
+    },
+    "capture_timeout_is_none": {
+      "calls": [
+        {
+          "which": "cmake"
+        },
+        {
+          "run": [
+            "/usr/bin/cmake",
+            "--version"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": null
+    },
+    "capture_timeout_is_recorded_as_integer_seconds": {
+      "calls": [
+        {
+          "which": "kubectl"
+        },
+        {
+          "run": [
+            "/usr/local/bin/kubectl",
+            "version",
+            "--client"
+          ],
+          "timeout": 8
+        }
+      ],
+      "result": "Client Version: v1.30.2"
+    },
+    "capture_utf8_takes_priority": {
+      "calls": [
+        {
+          "which": "ruby"
+        },
+        {
+          "run": [
+            "/usr/bin/ruby",
+            "--version"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": "版本"
+    },
+    "capture_whitespace_only_is_none": {
+      "calls": [
+        {
+          "which": "go"
+        },
+        {
+          "run": [
+            "/usr/local/go/bin/go",
+            "version"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": null
+    },
+    "collect_env_full": {
+      "calls": [
+        {
+          "platform": "system"
+        },
+        {
+          "platform": "machine"
+        },
+        {
+          "platform": "platform"
+        },
+        {
+          "platform": "release"
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "run": [
+            "/usr/bin/docker",
+            "--version"
+          ],
+          "timeout": 5
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "run": [
+            "/usr/bin/docker",
+            "compose",
+            "version",
+            "--short"
+          ],
+          "timeout": 5
+        },
+        {
+          "which": "kubectl"
+        },
+        {
+          "which": "helm"
+        },
+        {
+          "which": "node"
+        },
+        {
+          "run": [
+            "/usr/bin/node",
+            "--version"
+          ],
+          "timeout": 5
+        },
+        {
+          "which": "python3"
+        },
+        {
+          "run": [
+            "/usr/bin/python3",
+            "--version"
+          ],
+          "timeout": 5
+        },
+        {
+          "which": "go"
+        },
+        {
+          "which": "java"
+        },
+        {
+          "which": "ruby"
+        },
+        {
+          "which": "php"
+        },
+        {
+          "which": "npm"
+        },
+        {
+          "which": "pnpm"
+        },
+        {
+          "which": "yarn"
+        },
+        {
+          "which": "mvn"
+        },
+        {
+          "which": "gradle"
+        },
+        {
+          "which": "cargo"
+        },
+        {
+          "which": "dotnet"
+        },
+        {
+          "which": "make"
+        },
+        {
+          "which": "gcc"
+        },
+        {
+          "which": "cmake"
+        },
+        {
+          "which": "node"
+        },
+        {
+          "run": [
+            "/usr/bin/node",
+            "-p",
+            "process.execPath"
+          ],
+          "timeout": 8
+        },
+        {
+          "which": "python3"
+        },
+        {
+          "run": [
+            "/usr/bin/python3",
+            "-c",
+            "import sys;print(sys.executable)"
+          ],
+          "timeout": 8
+        },
+        {
+          "winhost": "native_windows"
+        },
+        {
+          "which": "ss"
+        },
+        {
+          "run": [
+            "/usr/bin/ss",
+            "-tlnH"
+          ],
+          "timeout": 5
+        },
+        {
+          "which": "netstat.exe"
+        },
+        {
+          "winhost": "native_windows"
+        },
+        {
+          "open": "/proc/meminfo"
+        },
+        {
+          "which": "df"
+        },
+        {
+          "run": [
+            "/usr/bin/df",
+            "-Pk",
+            "/"
+          ],
+          "timeout": 5
+        },
+        {
+          "read": "/proc/sys/kernel/osrelease"
+        },
+        {
+          "environ": "http_proxy"
+        },
+        {
+          "environ": "https_proxy"
+        },
+        {
+          "cpu_count": true
+        }
+      ],
+      "result": {
+        "compose_version": "v2.27.1",
+        "cpu_count": 8,
+        "disk_free_gb": 10.0,
+        "docker_version": "Docker version 27.1.1",
+        "env_kind": "wsl",
+        "free_mem_mb": 8192,
+        "helm_version": null,
+        "kernel": "5.15.90.1-microsoft-standard-WSL2",
+        "kubectl_version": null,
+        "machine": "x86_64",
+        "platform": "Linux-5.15.90.1-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+        "ports_in_use": [
+          5432
+        ],
+        "proxy_env": "http://127.0.0.1:7891",
+        "runtime_exec": {
+          "node": "/usr/bin/node",
+          "python": "/usr/bin/python3"
+        },
+        "runtimes": {
+          "go": null,
+          "java": null,
+          "node": "v20.11.0",
+          "php": null,
+          "python": "Python 3.11.6",
+          "ruby": null
+        },
+        "system": "Linux",
+        "tools": {
+          "cargo": null,
+          "cmake": null,
+          "dotnet": null,
+          "gcc": null,
+          "gradle": null,
+          "make": null,
+          "mvn": null,
+          "npm": null,
+          "pnpm": null,
+          "yarn": null
+        }
+      }
+    },
+    "collect_env_gate_closed_shape": {
+      "calls": [
+        {
+          "platform": "system"
+        },
+        {
+          "platform": "machine"
+        },
+        {
+          "platform": "platform"
+        },
+        {
+          "platform": "release"
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "which": "kubectl"
+        },
+        {
+          "which": "helm"
+        },
+        {
+          "which": "node"
+        },
+        {
+          "which": "python3"
+        },
+        {
+          "which": "go"
+        },
+        {
+          "which": "java"
+        },
+        {
+          "which": "ruby"
+        },
+        {
+          "which": "php"
+        },
+        {
+          "which": "npm"
+        },
+        {
+          "which": "pnpm"
+        },
+        {
+          "which": "yarn"
+        },
+        {
+          "which": "mvn"
+        },
+        {
+          "which": "gradle"
+        },
+        {
+          "which": "cargo"
+        },
+        {
+          "which": "dotnet"
+        },
+        {
+          "which": "make"
+        },
+        {
+          "which": "gcc"
+        },
+        {
+          "which": "cmake"
+        },
+        {
+          "which": "node"
+        },
+        {
+          "which": "python3"
+        },
+        {
+          "winhost": "native_windows"
+        },
+        {
+          "which": "ss"
+        },
+        {
+          "which": "netstat.exe"
+        },
+        {
+          "winhost": "native_windows"
+        },
+        {
+          "open": "/proc/meminfo"
+        },
+        {
+          "which": "df"
+        },
+        {
+          "read": "/proc/sys/kernel/osrelease"
+        },
+        {
+          "exists": "/.dockerenv"
+        },
+        {
+          "exists": "/run/.containerenv"
+        },
+        {
+          "environ": "http_proxy"
+        },
+        {
+          "environ": "https_proxy"
+        },
+        {
+          "cpu_count": true
+        }
+      ],
+      "result": {
+        "compose_version": null,
+        "cpu_count": 4,
+        "disk_free_gb": null,
+        "docker_version": null,
+        "env_kind": "bare",
+        "free_mem_mb": null,
+        "helm_version": null,
+        "kernel": "6.1.0-13-amd64",
+        "kubectl_version": null,
+        "machine": "x86_64",
+        "platform": "Linux-6.1.0-13-amd64-x86_64-with-glibc2.36",
+        "ports_in_use": [],
+        "proxy_env": "",
+        "runtime_exec": {},
+        "runtimes": {
+          "go": null,
+          "java": null,
+          "node": null,
+          "php": null,
+          "python": null,
+          "ruby": null
+        },
+        "system": "Linux",
+        "tools": {
+          "cargo": null,
+          "cmake": null,
+          "dotnet": null,
+          "gcc": null,
+          "gradle": null,
+          "make": null,
+          "mvn": null,
+          "npm": null,
+          "pnpm": null,
+          "yarn": null
+        }
+      }
+    },
+    "collect_env_windows_native": {
+      "calls": [
+        {
+          "platform": "system"
+        },
+        {
+          "platform": "machine"
+        },
+        {
+          "platform": "platform"
+        },
+        {
+          "platform": "release"
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "which": "kubectl"
+        },
+        {
+          "which": "helm"
+        },
+        {
+          "which": "node"
+        },
+        {
+          "which": "python3"
+        },
+        {
+          "which": "go"
+        },
+        {
+          "which": "java"
+        },
+        {
+          "which": "ruby"
+        },
+        {
+          "which": "php"
+        },
+        {
+          "which": "npm"
+        },
+        {
+          "which": "pnpm"
+        },
+        {
+          "which": "yarn"
+        },
+        {
+          "which": "mvn"
+        },
+        {
+          "which": "gradle"
+        },
+        {
+          "which": "cargo"
+        },
+        {
+          "which": "dotnet"
+        },
+        {
+          "which": "make"
+        },
+        {
+          "which": "gcc"
+        },
+        {
+          "which": "cmake"
+        },
+        {
+          "which": "node"
+        },
+        {
+          "which": "python3"
+        },
+        {
+          "winhost": "native_windows"
+        },
+        {
+          "winhost": "listen_ports"
+        },
+        {
+          "which": "netstat.exe"
+        },
+        {
+          "which": "C:\\Windows\\System32\\netstat.exe"
+        },
+        {
+          "winhost": "native_windows"
+        },
+        {
+          "winhost": "memory_mb"
+        },
+        {
+          "which": "df"
+        },
+        {
+          "read": "/proc/sys/kernel/osrelease"
+        },
+        {
+          "exists": "/.dockerenv"
+        },
+        {
+          "exists": "/run/.containerenv"
+        },
+        {
+          "environ": "http_proxy"
+        },
+        {
+          "environ": "https_proxy"
+        },
+        {
+          "cpu_count": true
+        }
+      ],
+      "result": {
+        "compose_version": null,
+        "cpu_count": 16,
+        "disk_free_gb": null,
+        "docker_version": null,
+        "env_kind": "bare",
+        "free_mem_mb": 20480,
+        "helm_version": null,
+        "kernel": "10",
+        "kubectl_version": null,
+        "machine": "AMD64",
+        "platform": "Windows-10-10.0.22631-SP0",
+        "ports_in_use": [
+          135,
+          445
+        ],
+        "proxy_env": "",
+        "runtime_exec": {},
+        "runtimes": {
+          "go": null,
+          "java": null,
+          "node": null,
+          "php": null,
+          "python": null,
+          "ruby": null
+        },
+        "system": "Windows",
+        "tools": {
+          "cargo": null,
+          "cmake": null,
+          "dotnet": null,
+          "gcc": null,
+          "gradle": null,
+          "make": null,
+          "mvn": null,
+          "npm": null,
+          "pnpm": null,
+          "yarn": null
+        }
+      }
+    },
+    "compose_version_first_line_fallback": {
+      "calls": [
+        {
+          "resolve_compose": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "run": [
+            "/usr/bin/docker",
+            "compose",
+            "version",
+            "--short"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": "docker-compose version 1.29.2, build 5becea4c"
+    },
+    "compose_version_first_probe_fails_second_wins": {
+      "calls": [
+        {
+          "resolve_compose": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "run": [
+            "/usr/bin/docker",
+            "compose",
+            "version",
+            "--short"
+          ],
+          "timeout": 5
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "run": [
+            "/usr/bin/docker",
+            "compose",
+            "version"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": "v2.27.1"
+    },
+    "compose_version_missing": {
+      "calls": [
+        {
+          "resolve_compose": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "which": "docker"
+        }
+      ],
+      "result": null
+    },
+    "compose_version_short": {
+      "calls": [
+        {
+          "resolve_compose": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "run": [
+            "/usr/bin/docker",
+            "compose",
+            "version",
+            "--short"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": "v2.27.1"
+    },
+    "compose_version_standalone": {
+      "calls": [
+        {
+          "resolve_compose": true
+        },
+        {
+          "which": "docker-compose"
+        },
+        {
+          "run": [
+            "/usr/local/bin/docker-compose",
+            "version",
+            "--short"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": "1.29.2"
+    },
+    "constants": {
+      "calls": [],
+      "result": {
+        "compose_re": "v?\\d+\\.\\d+(\\.\\d+)?$",
+        "docker_re": "docker version\\s+[\\d.]+",
+        "runtime_cmds": {
+          "go": [
+            "go",
+            "version"
+          ],
+          "java": [
+            "java",
+            "-version"
+          ],
+          "node": [
+            "node",
+            "--version"
+          ],
+          "php": [
+            "php",
+            "--version"
+          ],
+          "python": [
+            "python3",
+            "--version"
+          ],
+          "ruby": [
+            "ruby",
+            "--version"
+          ]
+        },
+        "tool_cmds": {
+          "cargo": [
+            "cargo",
+            "--version"
+          ],
+          "cmake": [
+            "cmake",
+            "--version"
+          ],
+          "dotnet": [
+            "dotnet",
+            "--version"
+          ],
+          "gcc": [
+            "gcc",
+            "--version"
+          ],
+          "gradle": [
+            "gradle",
+            "--version"
+          ],
+          "make": [
+            "make",
+            "--version"
+          ],
+          "mvn": [
+            "mvn",
+            "-v"
+          ],
+          "npm": [
+            "npm",
+            "--version"
+          ],
+          "pnpm": [
+            "pnpm",
+            "--version"
+          ],
+          "yarn": [
+            "yarn",
+            "--version"
+          ]
+        }
+      }
+    },
+    "disk_free_gb_extra_columns": {
+      "calls": [
+        {
+          "which": "df"
+        },
+        {
+          "run": [
+            "/bin/df",
+            "-Pk",
+            "/"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": 1.0
+    },
+    "disk_free_gb_missing_df": {
+      "calls": [
+        {
+          "which": "df"
+        }
+      ],
+      "result": null
+    },
+    "disk_free_gb_not_a_number": {
+      "calls": [
+        {
+          "which": "df"
+        },
+        {
+          "run": [
+            "/bin/df",
+            "-Pk",
+            "/"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": null
+    },
+    "disk_free_gb_ok": {
+      "calls": [
+        {
+          "which": "df"
+        },
+        {
+          "run": [
+            "/usr/bin/df",
+            "-Pk",
+            "/"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": 383.7
+    },
+    "disk_free_gb_rounds_down_to_zero": {
+      "calls": [
+        {
+          "which": "df"
+        },
+        {
+          "run": [
+            "/bin/df",
+            "-Pk",
+            "/"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": 0.0
+    },
+    "disk_free_gb_rounds_one_decimal": {
+      "calls": [
+        {
+          "which": "df"
+        },
+        {
+          "run": [
+            "/bin/df",
+            "-Pk",
+            "/"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": 2.9
+    },
+    "docker_version_missing": {
+      "calls": [
+        {
+          "which": "docker"
+        }
+      ],
+      "result": null
+    },
+    "docker_version_ok": {
+      "calls": [
+        {
+          "which": "docker"
+        },
+        {
+          "run": [
+            "/usr/bin/docker",
+            "--version"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": "Docker version 27.1.1"
+    },
+    "docker_version_wsl_integration_hint_is_filtered": {
+      "calls": [
+        {
+          "which": "docker"
+        },
+        {
+          "run": [
+            "/usr/bin/docker",
+            "--version"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": null
+    },
+    "env_kind_bare": {
+      "calls": [
+        {
+          "read": "/proc/sys/kernel/osrelease"
+        },
+        {
+          "exists": "/.dockerenv"
+        },
+        {
+          "exists": "/run/.containerenv"
+        }
+      ],
+      "result": "bare"
+    },
+    "env_kind_container": {
+      "calls": [
+        {
+          "read": "/proc/sys/kernel/osrelease"
+        },
+        {
+          "exists": "/.dockerenv"
+        }
+      ],
+      "result": "container"
+    },
+    "env_kind_container_via_run_marker": {
+      "calls": [
+        {
+          "read": "/proc/sys/kernel/osrelease"
+        },
+        {
+          "exists": "/.dockerenv"
+        },
+        {
+          "exists": "/run/.containerenv"
+        }
+      ],
+      "result": "container"
+    },
+    "env_kind_missing_proc": {
+      "calls": [
+        {
+          "read": "/proc/sys/kernel/osrelease"
+        },
+        {
+          "exists": "/.dockerenv"
+        },
+        {
+          "exists": "/run/.containerenv"
+        }
+      ],
+      "result": "bare"
+    },
+    "env_kind_wsl": {
+      "calls": [
+        {
+          "read": "/proc/sys/kernel/osrelease"
+        }
+      ],
+      "result": "wsl"
+    },
+    "env_kind_wsl_uppercase": {
+      "calls": [
+        {
+          "read": "/proc/sys/kernel/osrelease"
+        }
+      ],
+      "result": "wsl"
+    },
+    "free_mem_posix": {
+      "calls": [
+        {
+          "winhost": "native_windows"
+        },
+        {
+          "open": "/proc/meminfo"
+        }
+      ],
+      "result": 8192
+    },
+    "free_mem_posix_floor_division": {
+      "calls": [
+        {
+          "winhost": "native_windows"
+        },
+        {
+          "open": "/proc/meminfo"
+        }
+      ],
+      "result": 0
+    },
+    "free_mem_posix_missing_proc": {
+      "calls": [
+        {
+          "winhost": "native_windows"
+        },
+        {
+          "open": "/proc/meminfo"
+        }
+      ],
+      "result": null
+    },
+    "free_mem_posix_no_memavailable": {
+      "calls": [
+        {
+          "winhost": "native_windows"
+        },
+        {
+          "open": "/proc/meminfo"
+        }
+      ],
+      "result": null
+    },
+    "free_mem_windows_uses_winhost": {
+      "calls": [
+        {
+          "winhost": "native_windows"
+        },
+        {
+          "winhost": "memory_mb"
+        }
+      ],
+      "result": 20480
+    },
+    "helm_version_ok": {
+      "calls": [
+        {
+          "which": "helm"
+        },
+        {
+          "run": [
+            "/usr/local/bin/helm",
+            "version",
+            "--short"
+          ],
+          "timeout": 8
+        }
+      ],
+      "result": "v3.14.0+ge7fa9a5"
+    },
+    "kubectl_version_ok": {
+      "calls": [
+        {
+          "which": "kubectl"
+        },
+        {
+          "run": [
+            "/usr/local/bin/kubectl",
+            "version",
+            "--client"
+          ],
+          "timeout": 8
+        }
+      ],
+      "result": "Client Version: v1.30.2"
+    },
+    "kubectl_version_truncates_to_80_characters": {
+      "calls": [
+        {
+          "which": "kubectl"
+        },
+        {
+          "run": [
+            "/usr/local/bin/kubectl",
+            "version",
+            "--client"
+          ],
+          "timeout": 8
+        }
+      ],
+      "result": "Client Version: v1.30.2 测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试"
+    },
+    "netstat_basic": {
+      "calls": [],
+      "result": [
+        135,
+        445,
+        8080
+      ]
+    },
+    "netstat_ignores_non_listening": {
+      "calls": [],
+      "result": []
+    },
+    "netstat_short_lines_are_skipped": {
+      "calls": [],
+      "result": [
+        7070
+      ]
+    },
+    "ports_from_ss_missing_ss": {
+      "calls": [
+        {
+          "winhost": "native_windows"
+        },
+        {
+          "which": "ss"
+        }
+      ],
+      "result": []
+    },
+    "ports_from_ss_native_windows_skips_ss": {
+      "calls": [
+        {
+          "winhost": "native_windows"
+        },
+        {
+          "winhost": "listen_ports"
+        }
+      ],
+      "result": [
+        135,
+        445,
+        8080
+      ]
+    },
+    "ports_from_ss_posix": {
+      "calls": [
+        {
+          "winhost": "native_windows"
+        },
+        {
+          "which": "ss"
+        },
+        {
+          "run": [
+            "/usr/bin/ss",
+            "-tlnH"
+          ],
+          "timeout": 5
+        }
+      ],
+      "result": [
+        5432,
+        8080
+      ]
+    },
+    "proxy_env_empty": {
+      "calls": [
+        {
+          "environ": "http_proxy"
+        },
+        {
+          "environ": "https_proxy"
+        }
+      ],
+      "result": ""
+    },
+    "proxy_env_falls_back_to_https": {
+      "calls": [
+        {
+          "environ": "http_proxy"
+        },
+        {
+          "environ": "https_proxy"
+        }
+      ],
+      "result": "http://127.0.0.1:7891"
+    },
+    "proxy_env_http_wins": {
+      "calls": [
+        {
+          "environ": "http_proxy"
+        }
+      ],
+      "result": "http://127.0.0.1:7890"
+    },
+    "runtime_exec_both": {
+      "calls": [
+        {
+          "which": "node"
+        },
+        {
+          "run": [
+            "/usr/bin/node",
+            "-p",
+            "process.execPath"
+          ],
+          "timeout": 8
+        },
+        {
+          "which": "python3"
+        },
+        {
+          "run": [
+            "/usr/bin/python3",
+            "-c",
+            "import sys;print(sys.executable)"
+          ],
+          "timeout": 8
+        }
+      ],
+      "result": {
+        "node": "/usr/bin/node",
+        "python": "/usr/bin/python3"
+      }
+    },
+    "runtime_exec_interop_windows_paths": {
+      "calls": [
+        {
+          "which": "node"
+        },
+        {
+          "run": [
+            "/mnt/c/Program Files/nodejs/node.exe",
+            "-p",
+            "process.execPath"
+          ],
+          "timeout": 8
+        },
+        {
+          "which": "python3"
+        }
+      ],
+      "result": {
+        "node": "C:\\Program Files\\nodejs\\node.exe"
+      }
+    },
+    "runtime_exec_live_home_is_masked": {
+      "calls": [
+        {
+          "which": "node"
+        },
+        {
+          "run": [
+            "<HOME>/.nvm/versions/node/v20.11.0/bin/node",
+            "-p",
+            "process.execPath"
+          ],
+          "timeout": 8
+        },
+        {
+          "which": "python3"
+        }
+      ],
+      "result": {
+        "node": "<HOME>/.nvm/versions/node/v20.11.0/bin/node"
+      }
+    },
+    "runtime_exec_partial": {
+      "calls": [
+        {
+          "which": "node"
+        },
+        {
+          "which": "python3"
+        },
+        {
+          "run": [
+            "/usr/bin/python3",
+            "-c",
+            "import sys;print(sys.executable)"
+          ],
+          "timeout": 8
+        }
+      ],
+      "result": {}
+    },
+    "ss_basic": {
+      "calls": [],
+      "result": [
+        5432,
+        8080
+      ]
+    },
+    "ss_dedup_and_sorted": {
+      "calls": [],
+      "result": [
+        80,
+        9100
+      ]
+    },
+    "ss_first_colon_field_wins_per_line": {
+      "calls": [],
+      "result": [
+        9999
+      ]
+    },
+    "ss_ipv6_and_wildcard": {
+      "calls": [],
+      "result": [
+        22,
+        6379,
+        9090
+      ]
+    },
+    "ss_no_ports": {
+      "calls": [],
+      "result": []
+    },
+    "ss_rstrip_order_is_sequential": {
+      "calls": [],
+      "result": [
+        7070,
+        8080
+      ]
+    },
+    "windows_listener_ports_missing_netstat": {
+      "calls": [
+        {
+          "which": "netstat.exe"
+        }
+      ],
+      "result": []
+    },
+    "windows_listener_ports_ok": {
+      "calls": [
+        {
+          "which": "netstat.exe"
+        },
+        {
+          "which": "/mnt/c/Windows/System32/netstat.exe"
+        }
+      ],
+      "result": []
+    }
+  },
+  "note": "由 regen.py 跑参考实现（`env/fingerprint.py`）生成；假 which / 假 subprocess.run（argv 与整数秒超时逐字进 calls）/ 假 platform.* / 假 os.environ+cpu_count / 假 /proc 读 / 假 winhost.* / 假 resolve_compose。**不起真子进程、不出网、不读这台机器的盘**。生产闸门（DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS）不进本域契约。敏感值（home/主机名/用户名/临时目录）已掩码，**不要手改**"
+}

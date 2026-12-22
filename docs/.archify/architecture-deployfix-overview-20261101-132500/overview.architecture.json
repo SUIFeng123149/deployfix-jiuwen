@@ -1,0 +1,488 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "妙手（DeployFix）整体架构",
+    "subtitle": "入口面 → 本机引擎与会话 → Agent 内核 → 真实执行环境",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": ".archify/architecture-deployfix-overview-20261101-132500/overview.html"
+  },
+  "components": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "用户",
+      "sublabel": "双击 / 命令行 / 浏览器",
+      "pos": [
+        210,
+        30
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "release",
+      "type": "external",
+      "label": "安装与发行",
+      "sublabel": "Setup.exe · deb/AppImage",
+      "pos": [
+        790,
+        30
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "entry",
+      "type": "frontend",
+      "label": "入口面",
+      "sublabel": "桌面壳 · CLI · 安装向导",
+      "pos": [
+        500,
+        180
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "webui",
+      "type": "frontend",
+      "label": "单文件界面",
+      "sublabel": "index.html（go:embed）",
+      "pos": [
+        210,
+        330
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "engine",
+      "type": "backend",
+      "label": "本机引擎",
+      "sublabel": "127.0.0.1 · token · 8988–8998",
+      "pos": [
+        500,
+        330
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "protocol",
+      "type": "backend",
+      "label": "引擎协议 v1",
+      "sublabel": "NDJSON · stdio agent",
+      "pos": [
+        790,
+        330
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "intake",
+      "type": "backend",
+      "label": "接入与预检",
+      "sublabel": "7 类形态 · 自检 · env_plan",
+      "pos": [
+        210,
+        480
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "session",
+      "type": "backend",
+      "label": "会话编排",
+      "sublabel": "worker · SSE · 审批桥",
+      "pos": [
+        500,
+        480
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "SQLite",
+      "sublabel": "sessions / commands / patches",
+      "pos": [
+        790,
+        480
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "llm",
+      "type": "cloud",
+      "label": "LLM 网关",
+      "sublabel": "DeepSeek → Ollama 链",
+      "pos": [
+        210,
+        630
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "agent",
+      "type": "backend",
+      "label": "Agent 循环",
+      "sublabel": "11 态 · 4 护栏 · 预算闸门",
+      "pos": [
+        500,
+        630
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "kb",
+      "type": "database",
+      "label": "知识库",
+      "sublabel": "BM25 + FTS5 trigram",
+      "pos": [
+        790,
+        630
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "sandbox",
+      "type": "security",
+      "label": "审批与快照",
+      "sublabel": "T0–T3 · 写前快照",
+      "pos": [
+        210,
+        780
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "backend",
+      "label": "工具层",
+      "sublabel": "14 个工具 · 证据优先",
+      "pos": [
+        500,
+        780
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "verify",
+      "type": "backend",
+      "label": "验证引擎",
+      "sublabel": "8 策略 · 6 check 探针",
+      "pos": [
+        790,
+        780
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "deps",
+      "type": "backend",
+      "label": "依赖编排",
+      "sublabel": "16 类模板 · 端口递增",
+      "pos": [
+        210,
+        930
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "env",
+      "type": "cloud",
+      "label": "执行底座",
+      "sublabel": "compose · systemd · local",
+      "pos": [
+        500,
+        930
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "remote",
+      "type": "cloud",
+      "label": "远程目标",
+      "sublabel": "SSH 通道 · 远端 agent",
+      "pos": [
+        790,
+        930
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "deployed",
+      "type": "backend",
+      "label": "部署后管理",
+      "sublabel": "日志 / 启停 / 删除",
+      "pos": [
+        210,
+        1080
+      ],
+      "size": [
+        200,
+        66
+      ]
+    },
+    {
+      "id": "home",
+      "type": "database",
+      "label": "数据目录",
+      "sublabel": "~/.deployfix · 配置 / KB",
+      "pos": [
+        500,
+        1080
+      ],
+      "size": [
+        200,
+        66
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "② 本机引擎（回环 + token）",
+      "wraps": [
+        "webui",
+        "engine",
+        "protocol",
+        "intake",
+        "session",
+        "store",
+        "llm",
+        "agent",
+        "kb",
+        "sandbox",
+        "tools",
+        "verify"
+      ],
+      "pad": 24
+    },
+    {
+      "kind": "region",
+      "label": "③ 执行底座（容器 / 宿主 / SSH）",
+      "wraps": [
+        "deps",
+        "env",
+        "remote"
+      ],
+      "pad": 24
+    },
+    {
+      "kind": "region",
+      "label": "④ 本地状态",
+      "wraps": [
+        "deployed",
+        "home"
+      ],
+      "pad": 24
+    }
+  ],
+  "connections": [
+    {
+      "id": "open",
+      "from": "user",
+      "to": "entry",
+      "label": "双击 / 命令"
+    },
+    {
+      "id": "install",
+      "from": "release",
+      "to": "entry",
+      "label": "Setup.exe 安装"
+    },
+    {
+      "id": "start",
+      "from": "entry",
+      "to": "engine",
+      "label": "拉起 / 复用"
+    },
+    {
+      "id": "serve",
+      "from": "webui",
+      "to": "engine",
+      "label": "同源页面"
+    },
+    {
+      "id": "protocol",
+      "from": "engine",
+      "to": "protocol",
+      "label": "v1 协议"
+    },
+    {
+      "id": "create",
+      "from": "engine",
+      "to": "session",
+      "label": "POST /api/sessions"
+    },
+    {
+      "id": "intake",
+      "from": "session",
+      "to": "intake",
+      "label": "接入项目"
+    },
+    {
+      "id": "audit",
+      "from": "session",
+      "to": "store",
+      "label": "会话 / 审计"
+    },
+    {
+      "id": "worker",
+      "from": "session",
+      "to": "agent",
+      "label": "每会话一个 worker"
+    },
+    {
+      "id": "decide",
+      "from": "agent",
+      "to": "llm",
+      "label": "模型决策"
+    },
+    {
+      "id": "memory",
+      "from": "agent",
+      "to": "kb",
+      "label": "检索 / 沉淀"
+    },
+    {
+      "id": "calls",
+      "from": "agent",
+      "to": "tools",
+      "label": "tool_calls"
+    },
+    {
+      "id": "approve",
+      "from": "tools",
+      "to": "sandbox",
+      "label": "写操作审批",
+      "variant": "security"
+    },
+    {
+      "id": "probe",
+      "from": "tools",
+      "to": "verify",
+      "label": "verify_probe"
+    },
+    {
+      "id": "execute",
+      "from": "tools",
+      "to": "env",
+      "label": "执行部署"
+    },
+    {
+      "id": "deps",
+      "from": "env",
+      "to": "deps",
+      "label": "依赖编排"
+    },
+    {
+      "id": "ssh",
+      "from": "env",
+      "to": "remote",
+      "label": "远端执行"
+    },
+    {
+      "id": "data",
+      "from": "env",
+      "to": "home",
+      "label": "数据目录"
+    },
+    {
+      "id": "registry",
+      "from": "home",
+      "to": "deployed",
+      "label": "deployed.json"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "三条入口，同一套内核",
+      "items": [
+        "桌面客户端：起引擎 → WebView2 原生窗口，另有浏览器与打印 URL 两档降级",
+        "CLI：ask / up / diagnose / check / report / gc 直接跑同一 Agent",
+        "安装向导：Setup.exe 内嵌真载荷，只绑 127.0.0.1 的一次性交换码"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "一次会话的主干",
+      "items": [
+        "接入识别 → 环境指纹与部署前自检 → Agent 循环 → 工具执行 → 验证 → 案例沉淀",
+        "up 失败自动转排障；diagnose 与 up 共用同一引擎，只是提示词与预算不同",
+        "界面分支只认 /api/v1/capabilities，不按操作系统分支"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "贯穿全程的硬约束",
+      "items": [
+        "写操作走 T1–T3 审批 + 写前快照；T3 危险命令无快照直接拒绝",
+        "引擎只绑 127.0.0.1，token 单独 0600 落盘，密钥永不进 argv / 日志",
+        "验证不过就如实失败：脚本/本地形态没有观测目标时不许空转通过"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "v0.56.174 口径",
+      "items": [
+        "14 个工具 · 8 种验证策略 · 6 类 check 探针 · 16 类依赖模板",
+        "11 个 Agent 状态 · 4 道护栏 + 1 道预算闸门 · 59 条 HTTP 路由",
+        "66 个验收程序：49 个 hermetic 进提交闸门，17 个 host 档单独跑"
+      ]
+    }
+  ]
+}

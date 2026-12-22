@@ -1,0 +1,1980 @@
+{
+  "actions": {
+    "down_compose_also_stops_procs": {
+      "result": {
+        "argv": [
+          "docker",
+          "compose",
+          "down"
+        ],
+        "message": "Removing web ... done\n\n后台进程后台进程：1 个已停止；1 个本就已退出",
+        "ok": true,
+        "procs": {
+          "count": 2,
+          "exited": [
+            {
+              "label": "node",
+              "pid": 222
+            }
+          ],
+          "failed": [],
+          "ok": true,
+          "reused": [],
+          "stopped": [
+            {
+              "label": "cmd",
+              "pid": 111
+            }
+          ]
+        }
+      },
+      "run_calls": [
+        {
+          "argv": [
+            "docker",
+            "compose",
+            "down"
+          ],
+          "cwd": "<TMP>/web",
+          "timeout": 600
+        }
+      ]
+    },
+    "down_local_only_procs": {
+      "result": {
+        "message": "已停止后台进程：1 个已停止",
+        "ok": true,
+        "procs": {
+          "count": 1,
+          "exited": [],
+          "failed": [],
+          "ok": true,
+          "reused": [],
+          "stopped": [
+            {
+              "label": "cmd",
+              "pid": 111
+            }
+          ]
+        }
+      }
+    },
+    "list_with_status_two_projects": {
+      "result": [
+        {
+          "commit": "",
+          "conflicts": [
+            {
+              "holders": [],
+              "kind": "registry",
+              "message": "端口 8080 与已登记项目「test2」重叠：两边不能同时跑（谁先起谁占住端口，后来那个会启动失败）",
+              "others": [
+                {
+                  "id": "test2",
+                  "name": "test2",
+                  "root": "<TMP>/test2"
+                }
+              ],
+              "port": 8080
+            }
+          ],
+          "deployed_at": "",
+          "entry": "",
+          "env_patches": [],
+          "form": "local",
+          "id": "test",
+          "images": [],
+          "last_message": "",
+          "last_result": "",
+          "log_hint": "",
+          "name": "test",
+          "port": 8080,
+          "ports": [
+            8080,
+            9527
+          ],
+          "root": "<TMP>/test",
+          "session_id": "",
+          "source": "",
+          "start_cmd": [],
+          "start_cmds": [],
+          "start_cwd": "",
+          "status": {
+            "detail": "127.0.0.1:8080 有响应（1/2 个端口在监听），未响应：9527（只起了一部分？）（1 个后台进程在跑）",
+            "state": "running"
+          },
+          "tags": [],
+          "target": "",
+          "url": ""
+        },
+        {
+          "commit": "",
+          "conflicts": [
+            {
+              "holders": [],
+              "kind": "registry",
+              "message": "端口 8080 与已登记项目「test」重叠：两边不能同时跑（谁先起谁占住端口，后来那个会启动失败）",
+              "others": [
+                {
+                  "id": "test",
+                  "name": "test",
+                  "root": "<TMP>/test"
+                }
+              ],
+              "port": 8080
+            }
+          ],
+          "deployed_at": "",
+          "entry": "",
+          "env_patches": [],
+          "form": "local",
+          "id": "test2",
+          "images": [],
+          "last_message": "",
+          "last_result": "",
+          "log_hint": "",
+          "name": "test2",
+          "port": 8080,
+          "ports": [
+            8080,
+            5173
+          ],
+          "root": "<TMP>/test2",
+          "session_id": "",
+          "source": "",
+          "start_cmd": [],
+          "start_cmds": [],
+          "start_cwd": "",
+          "status": {
+            "detail": "端口 8080 被项目「test」占着 —— **本项目没在跑**（两个项目不能同时用同一个端口）",
+            "state": "conflict"
+          },
+          "tags": [],
+          "target": "",
+          "url": ""
+        }
+      ]
+    },
+    "logs_compose_tail": {
+      "result": {
+        "message": "web  | listening on 8080\n",
+        "ok": true
+      },
+      "run_calls": [
+        {
+          "argv": [
+            "docker",
+            "compose",
+            "logs",
+            "--tail",
+            "40"
+          ],
+          "cwd": "<TMP>/web",
+          "timeout": 120
+        }
+      ]
+    },
+    "logs_local_background_and_session": {
+      "result": {
+        "files": [
+          "<TMP>/deploy-logs/test-1-abc.log",
+          "<TMP>/sessions/s1/logs/3-run.err",
+          "<TMP>/sessions/s1/logs/4-run.out"
+        ],
+        "message": "本地形态日志（3 段；来源：后台服务输出 + 部署会话命令输出）\n工程目录：<TMP>/test\n── 后台服务 run_backend（pid=4321）\nline1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10\nline11\nline12\nline13\nline14\nline15\nline16\nline17\nline18\nline19\nline20\nline21\nline22\n\n── 部署会话命令输出 3-run.err\nboot ok\nerror: port busy\n\n── 部署会话命令输出 4-run.out\nfrontend up",
+        "ok": true
+      }
+    },
+    "logs_local_nothing_recorded": {
+      "result": {
+        "files": [],
+        "message": "没有留下日志：<TMP>/test 不是妙手启动的（或它的会话记录已被清理）。\n本地形态的日志来自「后台服务输出」与「部署会话的命令输出」——两处都没有，说明这次部署没经过妙手。可以点「重新部署」让它接管，或在对话里让它按启动脚本重新跑一遍。",
+        "ok": false
+      }
+    },
+    "open_folder_local_dir": {
+      "result": {
+        "message": "已用系统文件管理器打开：<TMP>/test",
+        "ok": true,
+        "path": "<TMP>/test"
+      }
+    },
+    "open_folder_remote_refused": {
+      "result": {
+        "message": "「prod-host」上的目录本机打不开：远程目标的工程目录在对方机器上（/srv/app）",
+        "ok": false
+      }
+    },
+    "open_path_blank": {
+      "result": {
+        "message": "没给路径",
+        "ok": false
+      }
+    },
+    "open_path_missing_dir": {
+      "result": {
+        "message": "目录不存在：<TMP>/nope（可能已被删除或移动）",
+        "ok": false
+      }
+    },
+    "open_path_ok": {
+      "result": {
+        "message": "opened",
+        "ok": true,
+        "path": "<TMP>/test"
+      }
+    },
+    "open_path_rejects_url": {
+      "result": {
+        "message": "这是仓库/网址，不是本机目录：https://github.com/example/demo.git —— 工程目录是「部署到哪个目录」那一项（点「重新部署」会把它登记对）。",
+        "ok": false
+      }
+    },
+    "procs_message_all_buckets": {
+      "result": "已停止后台进程：2 个已停止；1 个本就已退出；1 个 pid 已被系统复用（保守跳过，没误杀）；5 个停不掉（x(pid=9)：权限不足、y(pid=10)、?(pid=11)：受保护、z(pid=12)）"
+    },
+    "procs_message_nothing_registered": {
+      "result": "已停止后台进程：0 个已停止；本项目没有登记的后台进程"
+    },
+    "purge_keeps_files_when_asked": {
+      "remaining": [
+        "test"
+      ],
+      "result": {
+        "deleted": false,
+        "holders": [],
+        "message": "已停止服务（未删除文件，按你的选择）",
+        "ok": true,
+        "root": "<TMP>/test",
+        "stopped": {
+          "message": "已停止后台进程：0 个已停止；本项目没有登记的后台进程",
+          "ok": true,
+          "procs": {
+            "count": 0,
+            "exited": [],
+            "failed": [],
+            "ok": true,
+            "reused": [],
+            "stopped": []
+          }
+        }
+      }
+    },
+    "purge_locked_dir_lists_holders": {
+      "remaining": [
+        "test"
+      ],
+      "result": {
+        "deleted": false,
+        "holders": [
+          {
+            "name": "java.exe",
+            "pid": 7777,
+            "port": 8080,
+            "reason": "命令行里提到该目录（可能是子进程）",
+            "tracked": false
+          },
+          {
+            "name": "cmd",
+            "pid": 4321,
+            "port": 8080,
+            "reason": "本次部署启动的后台服务",
+            "tracked": true
+          }
+        ],
+        "message": "服务已停，但目录仍删不掉：PermissionError: [WinError 32] 另一个程序正在使用此文件\n以下进程还占着这个目录（Windows 不允许删除任何进程的当前目录）：\n  · java.exe (pid=7777) 端口 8080 —— 命令行里提到该目录（可能是子进程）\n  · cmd (pid=4321) 端口 8080（本次部署启动的） —— 本次部署启动的后台服务\n处理办法：在界面点「停止服务」，任务管理器里结束同名进程，或对容器化项目先执行 compose down；完成后重试即可（无需重启）。",
+        "ok": false,
+        "root": "<TMP>/test",
+        "stopped": {
+          "message": "已停止后台进程：1 个已停止",
+          "ok": true,
+          "procs": {
+            "count": 1,
+            "exited": [],
+            "failed": [],
+            "ok": true,
+            "reused": [],
+            "stopped": [
+              {
+                "label": "cmd",
+                "pid": 111
+              }
+            ]
+          }
+        }
+      }
+    },
+    "purge_removes_files_and_registry_row": {
+      "remaining": [
+        "other"
+      ],
+      "result": {
+        "deleted": true,
+        "holders": [],
+        "message": "已停止服务并删除目录：<TMP>/test",
+        "ok": true,
+        "root": "<TMP>/test",
+        "stopped": {
+          "message": "已停止后台进程：1 个已停止",
+          "ok": true,
+          "procs": {
+            "count": 1,
+            "exited": [],
+            "failed": [],
+            "ok": true,
+            "reused": [],
+            "stopped": [
+              {
+                "label": "cmd",
+                "pid": 111
+              }
+            ]
+          }
+        }
+      }
+    },
+    "refresh_start_idempotent_no_write": {
+      "result": [
+        [
+          "cmd",
+          "/c",
+          "run_backend.bat"
+        ],
+        [
+          "cmd",
+          "/c",
+          "run_frontend.bat"
+        ]
+      ],
+      "save_calls": 0,
+      "stored": {
+        "start_cmd": [
+          "cmd",
+          "/c",
+          "run_backend.bat"
+        ],
+        "start_cmds": [
+          [
+            "cmd",
+            "/c",
+            "run_backend.bat"
+          ],
+          [
+            "cmd",
+            "/c",
+            "run_frontend.bat"
+          ]
+        ]
+      }
+    },
+    "refresh_start_merges_session_commands": {
+      "result": [
+        [
+          "cmd",
+          "/c",
+          "run_backend.bat"
+        ],
+        [
+          "cmd",
+          "/c",
+          "run_frontend.bat"
+        ]
+      ],
+      "save_calls": 1,
+      "stored": {
+        "start_cmd": [
+          "cmd",
+          "/c",
+          "run_backend.bat"
+        ],
+        "start_cmds": [
+          [
+            "cmd",
+            "/c",
+            "run_backend.bat"
+          ],
+          [
+            "cmd",
+            "/c",
+            "run_frontend.bat"
+          ]
+        ]
+      }
+    },
+    "refresh_start_without_session_keeps_registry": {
+      "result": [
+        [
+          "cmd",
+          "/c",
+          "run.bat"
+        ]
+      ],
+      "save_calls": 0,
+      "stored": {
+        "start_cmd": [
+          "cmd",
+          "/c",
+          "run.bat"
+        ],
+        "start_cmds": [
+          [
+            "cmd",
+            "/c",
+            "run.bat"
+          ]
+        ]
+      }
+    },
+    "restart_compose": {
+      "result": {
+        "argv": [
+          "docker",
+          "compose",
+          "restart"
+        ],
+        "message": "Restarting web ... done\n",
+        "ok": true
+      },
+      "run_calls": [
+        {
+          "argv": [
+            "docker",
+            "compose",
+            "restart"
+          ],
+          "cwd": "<TMP>/web",
+          "timeout": 600
+        }
+      ]
+    },
+    "restart_local_stop_then_start": {
+      "result": {
+        "message": "已停止后台进程：1 个已停止\n按登记的 1 条启动命令依次起服务（成功 1 条、失败 0 条）：\n  ✓ cmd /c run.bat  [pid=222]\n工作目录：<TMP>/test",
+        "ok": true,
+        "started": {
+          "argv": [
+            "cmd",
+            "/c",
+            "run.bat"
+          ],
+          "cwd": "<TMP>/test",
+          "failed": [],
+          "message": "按登记的 1 条启动命令依次起服务（成功 1 条、失败 0 条）：\n  ✓ cmd /c run.bat  [pid=222]\n工作目录：<TMP>/test",
+          "ok": true,
+          "pid": 222,
+          "starts": [
+            {
+              "argv": [
+                "cmd",
+                "/c",
+                "run.bat"
+              ],
+              "message": "已启动 [pid=222]",
+              "ok": true,
+              "pid": 222
+            }
+          ]
+        },
+        "stopped": {
+          "message": "已停止后台进程：1 个已停止",
+          "ok": true,
+          "procs": {
+            "count": 1,
+            "exited": [],
+            "failed": [],
+            "ok": true,
+            "reused": [],
+            "stopped": [
+              {
+                "label": "cmd",
+                "pid": 111
+              }
+            ]
+          }
+        }
+      },
+      "spawn_calls": [
+        {
+          "argv": [
+            "cmd",
+            "/c",
+            "run.bat"
+          ],
+          "cwd": "<TMP>/test"
+        }
+      ]
+    },
+    "session_open_blank_id": {
+      "result": []
+    },
+    "session_open_keeps_only_still_running": {
+      "result": [
+        [
+          "cmd",
+          "/c",
+          "run_backend.bat"
+        ],
+        [
+          "cmd",
+          "/c",
+          "run_frontend.bat"
+        ]
+      ]
+    },
+    "session_open_read_failure_is_empty": {
+      "result": []
+    },
+    "spawn_background_alive_records_process": {
+      "recorded": [
+        {
+          "argv": [
+            "cmd",
+            "/c",
+            "run_backend.bat"
+          ],
+          "cwd": "<TMP>/test",
+          "label": "cmd",
+          "log_path": "<TMP>/deploy-logs/test-1111111111-deadbe.log",
+          "pid": 111,
+          "port": 8080,
+          "root": "<TMP>/test",
+          "session_dir": "<TMP>/deploy-logs",
+          "session_id": "s1"
+        }
+      ],
+      "result": [
+        true,
+        "已启动 [pid=111]：cmd /c run_backend.bat\n工作目录：<TMP>/test\n输出：<TMP>/deploy-logs/test-1111111111-deadbe.log",
+        111
+      ]
+    },
+    "spawn_background_dies_within_probe": {
+      "recorded": [],
+      "result": [
+        false,
+        "命令执行了，但 0.0s 内就退出了（退出码 3；常见原因：端口被占 / 路径或脚本不存在 / 缺依赖）\n工作目录：<TMP>/test\n输出（<TMP>/deploy-logs/test-1111111111-deadbe.log）：\n",
+        111
+      ]
+    },
+    "spawn_background_popen_oserror": {
+      "recorded": [],
+      "result": [
+        false,
+        "启动失败：FileNotFoundError: [Errno 2] No such file or directory",
+        0
+      ]
+    },
+    "start_compose_up_detached": {
+      "result": {
+        "argv": [
+          "docker",
+          "compose",
+          "-f",
+          "<TMP>/web/docker-compose.yml",
+          "up",
+          "-d"
+        ],
+        "message": "Creating web ... done\n",
+        "ok": true
+      },
+      "run_calls": [
+        {
+          "argv": [
+            "docker",
+            "compose",
+            "-f",
+            "<TMP>/web/docker-compose.yml",
+            "up",
+            "-d"
+          ],
+          "cwd": "<TMP>/web",
+          "timeout": 600
+        }
+      ]
+    },
+    "start_local_already_running": {
+      "result": {
+        "already_running": true,
+        "message": "已经在跑（8080 上是本项目登记的服务）—— 未重复启动；要重启请点「重启」，要看输出请点「日志」",
+        "ok": true
+      }
+    },
+    "start_local_blocked_by_other_project": {
+      "result": {
+        "blocked": "port_conflict",
+        "conflicts": [
+          {
+            "pid": 4321,
+            "port": 8080,
+            "project": "test",
+            "registered": true,
+            "root": "<TMP>/test"
+          }
+        ],
+        "message": "⛔ 没有启动：端口 8080 被已登记的项目「test」（<TMP>/test）占着（pid=4321：cmd /c run_backend.bat）\n两个项目不能同时用同一个端口，请选一个：① 先到「我的项目」停掉已登记的项目「test」（<TMP>/test），再回来启动这个；② 给本项目**换端口**（改启动脚本/配置，或重新部署时在确认卡上指定）；③ 取消。妙手**不会**替你停掉别人的服务。",
+        "ok": false
+      }
+    },
+    "start_local_blocked_unclear_owner": {
+      "result": {
+        "blocked": "port_conflict",
+        "conflicts": [
+          {
+            "pid": 0,
+            "port": 8080,
+            "project": "test、test2",
+            "registered": true,
+            "root": ""
+          }
+        ],
+        "message": "⛔ 没有启动：端口 8080 现在有响应，但**认不出是不是本项目**在跑；另一个登记项目（test、test2）也声明了它。\n请先点「看谁占着端口」核对占用者 —— 是对方的就先到「我的项目」停掉对方，是本项目自己的旧实例就用「停干净」，或者给其中一个**换端口**。",
+        "ok": false
+      }
+    },
+    "start_local_cwd_gone": {
+      "result": {
+        "message": "工程目录不在了：<TMP>/gone",
+        "ok": false
+      }
+    },
+    "start_local_falls_back_to_entry_script": {
+      "result": {
+        "argv": [
+          "powershell.exe",
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "<TMP>/test/run.ps1"
+        ],
+        "cwd": "<TMP>/test",
+        "failed": [],
+        "message": "按登记的 1 条启动命令依次起服务（成功 1 条、失败 0 条）：\n  ✓ powershell.exe -NoProfile -ExecutionPolicy Bypass -File <TMP>/test/run.ps1  [pid=111]\n工作目录：<TMP>/test",
+        "ok": true,
+        "pid": 111,
+        "starts": [
+          {
+            "argv": [
+              "powershell.exe",
+              "-NoProfile",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-File",
+              "<TMP>/test/run.ps1"
+            ],
+            "message": "已启动 [pid=111]",
+            "ok": true,
+            "pid": 111
+          }
+        ]
+      },
+      "spawn_calls": [
+        {
+          "argv": [
+            "powershell.exe",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "<TMP>/test/run.ps1"
+          ],
+          "cwd": "<TMP>/test"
+        }
+      ]
+    },
+    "start_local_reports_failed_command": {
+      "result": {
+        "argv": [
+          [
+            "cmd",
+            "/c",
+            "a.bat"
+          ],
+          [
+            "cmd",
+            "/c",
+            "b.bat"
+          ]
+        ],
+        "cwd": "<TMP>/test",
+        "failed": [
+          {
+            "argv": [
+              "cmd",
+              "/c",
+              "b.bat"
+            ],
+            "message": "命令执行了，但 1.2s 内就退出了（退出码 1）",
+            "ok": false,
+            "pid": 0
+          }
+        ],
+        "message": "按登记的 2 条启动命令依次起服务（成功 1 条、失败 1 条）：\n  ✓ cmd /c a.bat  [pid=111]\n  ✗ cmd /c b.bat\n失败原因：命令执行了，但 1.2s 内就退出了（退出码 1）\n工作目录：<TMP>/test",
+        "ok": false,
+        "pid": 111,
+        "starts": [
+          {
+            "argv": [
+              "cmd",
+              "/c",
+              "a.bat"
+            ],
+            "message": "已启动 [pid=111]",
+            "ok": true,
+            "pid": 111
+          }
+        ]
+      },
+      "spawn_calls": [
+        {
+          "argv": [
+            "cmd",
+            "/c",
+            "a.bat"
+          ],
+          "cwd": "<TMP>/test"
+        },
+        {
+          "argv": [
+            "cmd",
+            "/c",
+            "b.bat"
+          ],
+          "cwd": "<TMP>/test"
+        }
+      ]
+    },
+    "start_local_spawns_every_command": {
+      "result": {
+        "argv": [
+          [
+            "cmd",
+            "/c",
+            "run_backend.bat"
+          ],
+          [
+            "cmd",
+            "/c",
+            "run_frontend.bat"
+          ]
+        ],
+        "cwd": "<TMP>/test",
+        "failed": [],
+        "message": "按登记的 2 条启动命令依次起服务（成功 2 条、失败 0 条）：\n  ✓ cmd /c run_backend.bat  [pid=111]\n  ✓ cmd /c run_frontend.bat  [pid=222]\n工作目录：<TMP>/test",
+        "ok": true,
+        "pid": 111,
+        "starts": [
+          {
+            "argv": [
+              "cmd",
+              "/c",
+              "run_backend.bat"
+            ],
+            "message": "已启动 [pid=111]",
+            "ok": true,
+            "pid": 111
+          },
+          {
+            "argv": [
+              "cmd",
+              "/c",
+              "run_frontend.bat"
+            ],
+            "message": "已启动 [pid=222]",
+            "ok": true,
+            "pid": 222
+          }
+        ]
+      },
+      "spawn_calls": [
+        {
+          "argv": [
+            "cmd",
+            "/c",
+            "run_backend.bat"
+          ],
+          "cwd": "<TMP>/test"
+        },
+        {
+          "argv": [
+            "cmd",
+            "/c",
+            "run_frontend.bat"
+          ],
+          "cwd": "<TMP>/test"
+        }
+      ]
+    },
+    "start_local_warns_about_other_project_port": {
+      "result": {
+        "argv": [
+          "cmd",
+          "/c",
+          "run.bat"
+        ],
+        "cwd": "<TMP>/test2",
+        "failed": [],
+        "message": "⚠ 端口 5173 被**已登记的项目**「test」（<TMP>/test）占用（pid=4321） —— 两个项目不能同时用这个端口，请让用户选：① 停掉「test」再继续（会中断它正在跑的服务）；② 换一个端口；③ 取消。**不要直接 taskkill**：那是另一个已登记项目的服务。\n按登记的 1 条启动命令依次起服务（成功 1 条、失败 0 条）：\n  ✓ cmd /c run.bat  [pid=111]\n工作目录：<TMP>/test2",
+        "ok": true,
+        "pid": 111,
+        "starts": [
+          {
+            "argv": [
+              "cmd",
+              "/c",
+              "run.bat"
+            ],
+            "message": "已启动 [pid=111]",
+            "ok": true,
+            "pid": 111
+          }
+        ]
+      },
+      "spawn_calls": [
+        {
+          "argv": [
+            "cmd",
+            "/c",
+            "run.bat"
+          ],
+          "cwd": "<TMP>/test2"
+        }
+      ]
+    },
+    "start_local_without_any_start_way": {
+      "result": {
+        "message": "这条登记没有记录启动方式（部署时没抓到启动命令，工程目录里也没有启动脚本）——请点「重新部署」让我按项目重新跑一遍并记下它；或告诉我启动命令，我补进登记。\n工程目录：<TMP>/test",
+        "ok": false
+      }
+    },
+    "status_compose_all_running": {
+      "result": {
+        "detail": "2/2 个服务在跑",
+        "state": "running"
+      },
+      "run_calls": [
+        {
+          "argv": [
+            "docker",
+            "compose",
+            "-f",
+            "<TMP>/web/docker-compose.yml",
+            "ps",
+            "--format",
+            "{{.Service}} {{.State}}"
+          ],
+          "cwd": "<TMP>/web",
+          "timeout": 60
+        }
+      ]
+    },
+    "status_compose_no_containers": {
+      "result": {
+        "detail": "没有容器（未启动或已清理）",
+        "state": "stopped"
+      },
+      "run_calls": [
+        {
+          "argv": [
+            "docker",
+            "compose",
+            "ps",
+            "--format",
+            "{{.Service}} {{.State}}"
+          ],
+          "cwd": "<TMP>/web",
+          "timeout": 60
+        }
+      ]
+    },
+    "status_compose_partly_running": {
+      "result": {
+        "detail": "1/2 个服务在跑",
+        "state": "running"
+      },
+      "run_calls": [
+        {
+          "argv": [
+            "docker",
+            "compose",
+            "ps",
+            "--format",
+            "{{.Service}} {{.State}}"
+          ],
+          "cwd": "<TMP>/web",
+          "timeout": 60
+        }
+      ]
+    },
+    "status_compose_ps_failed_reports_first_line": {
+      "result": {
+        "detail": "Cannot connect to the Docker daemon at unix:///var/run/docker.sock",
+        "state": "unknown"
+      },
+      "run_calls": [
+        {
+          "argv": [
+            "docker",
+            "compose",
+            "ps",
+            "--format",
+            "{{.Service}} {{.State}}"
+          ],
+          "cwd": "<TMP>/web",
+          "timeout": 60
+        }
+      ]
+    },
+    "status_compose_ps_failed_truncates_160_chars": {
+      "result": {
+        "detail": "中文错误行一二三四五六七八九十甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥中文错误行一二三四五六七八九十甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥中文错误行一二三四五六七八九十甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥中文错误行一二三四五六七八九十ABCDEFG",
+        "state": "unknown"
+      },
+      "run_calls": [
+        {
+          "argv": [
+            "docker",
+            "compose",
+            "ps",
+            "--format",
+            "{{.Service}} {{.State}}"
+          ],
+          "cwd": "<TMP>/web",
+          "timeout": 60
+        }
+      ]
+    },
+    "status_compose_root_gone": {
+      "result": {
+        "detail": "工程目录不在了？",
+        "state": "unknown"
+      }
+    },
+    "status_compose_stopped": {
+      "result": {
+        "detail": "0/1 在跑",
+        "state": "stopped"
+      },
+      "run_calls": [
+        {
+          "argv": [
+            "docker",
+            "compose",
+            "ps",
+            "--format",
+            "{{.Service}} {{.State}}"
+          ],
+          "cwd": "<TMP>/web",
+          "timeout": 60
+        }
+      ]
+    },
+    "status_local_all_ports_alive": {
+      "result": {
+        "detail": "127.0.0.1:8080 有响应（2/2 个端口在监听）（1 个后台进程在跑）",
+        "state": "running"
+      }
+    },
+    "status_local_ambiguous_is_conflict": {
+      "result": {
+        "detail": "端口 8080 有响应，但**认不出是不是本项目**在跑；另一个登记项目（test、test2）也声明了它 —— 点「看谁占着端口」核对后再决定",
+        "state": "conflict"
+      }
+    },
+    "status_local_no_ports_no_process": {
+      "result": {
+        "detail": "本地形态且没记端口：请用启动脚本自己确认",
+        "state": "unknown"
+      }
+    },
+    "status_local_no_ports_tracked": {
+      "result": {
+        "detail": "1 个后台进程在跑（没记端口，无法探活）",
+        "state": "running"
+      }
+    },
+    "status_local_others_project_is_conflict": {
+      "result": {
+        "detail": "端口 8080 被项目「test」占着 —— **本项目没在跑**（两个项目不能同时用同一个端口）",
+        "state": "conflict"
+      }
+    },
+    "status_local_partial_ports": {
+      "result": {
+        "detail": "127.0.0.1:8080 有响应（1/2 个端口在监听），未响应：5173（只起了一部分？）（1 个后台进程在跑）",
+        "state": "running"
+      }
+    },
+    "status_local_stopped": {
+      "result": {
+        "detail": "127.0.0.1:8080 都没响应",
+        "state": "stopped"
+      }
+    },
+    "status_local_tracked_but_port_silent": {
+      "result": {
+        "detail": "127.0.0.1:8080 都没响应（1 个后台进程在跑）（进程在跑但没监听端口 → 服务可能起了一半）",
+        "state": "unknown"
+      }
+    },
+    "stop_compose": {
+      "result": {
+        "argv": [
+          "docker",
+          "compose",
+          "stop"
+        ],
+        "message": "Stopping web ... done\n",
+        "ok": true
+      },
+      "run_calls": [
+        {
+          "argv": [
+            "docker",
+            "compose",
+            "stop"
+          ],
+          "cwd": "<TMP>/web",
+          "timeout": 600
+        }
+      ]
+    },
+    "stop_holders_skips_changed_cmdline": {
+      "result": {
+        "killed": [
+          {
+            "pid": 111,
+            "why": ""
+          }
+        ],
+        "message": "已结束 1 个进程；跳过 3 个（pid=222：命令行与刚才看到的不一致（pid 可能被复用）、pid=333：终止失败、pid=444：进程已退出）；登记进程后台进程：0 个已停止；本项目没有登记的后台进程",
+        "ok": false,
+        "procs": {
+          "count": 0,
+          "exited": [],
+          "failed": [],
+          "ok": true,
+          "reused": [],
+          "stopped": []
+        },
+        "skipped": [
+          {
+            "now": "CHANGED NOW",
+            "pid": 222,
+            "why": "命令行与刚才看到的不一致（pid 可能被复用）"
+          },
+          {
+            "pid": 333,
+            "why": "终止失败"
+          },
+          {
+            "pid": 444,
+            "why": "进程已退出"
+          }
+        ]
+      }
+    },
+    "stop_local_no_records_scans_holders": {
+      "result": {
+        "message": "已停止后台进程：0 个已停止；本项目没有登记的后台进程；另外扫到 1 个进程占用该目录（不是本次登记的，需你确认后再结束）",
+        "ok": true,
+        "procs": {
+          "count": 0,
+          "exited": [],
+          "failed": [],
+          "ok": true,
+          "reused": [],
+          "stopped": []
+        }
+      }
+    },
+    "stop_local_stops_registered_procs": {
+      "result": {
+        "message": "已停止后台进程：1 个已停止",
+        "ok": true,
+        "procs": {
+          "count": 1,
+          "exited": [],
+          "failed": [],
+          "ok": true,
+          "reused": [],
+          "stopped": [
+            {
+              "label": "cmd",
+              "pid": 111
+            }
+          ]
+        }
+      }
+    }
+  },
+  "compose": {
+    "probe_docker_v2_plain_version": [
+      "docker",
+      "compose"
+    ],
+    "probe_docker_v2_short": [
+      "docker",
+      "compose"
+    ],
+    "probe_nerdctl_uses_help": [
+      "nerdctl",
+      "compose"
+    ],
+    "probe_none_detected_falls_back_to_v2": [
+      "docker",
+      "compose"
+    ],
+    "probe_raises_falls_back_to_standalone": [
+      "docker-compose"
+    ],
+    "probe_standalone_docker_compose": [
+      "docker-compose"
+    ]
+  },
+  "note": "由 regen.py 跑参考实现（平台与探测注入）生成，**不要手改**",
+  "parse_ss": {
+    "garbage": [],
+    "header_only": [],
+    "line_without_pid": [
+      {
+        "local": "*:5173",
+        "pid": 0,
+        "port": 5173,
+        "proto": "tcp"
+      }
+    ],
+    "real_sample": [
+      {
+        "local": "127.0.0.1:631",
+        "pid": 1234,
+        "port": 631,
+        "proto": "tcp"
+      },
+      {
+        "local": "*:8080",
+        "pid": 4321,
+        "port": 8080,
+        "proto": "tcp"
+      },
+      {
+        "local": "[::]:9527",
+        "pid": 4322,
+        "port": 9527,
+        "proto": "tcp"
+      }
+    ]
+  },
+  "register": {
+    "register_apply_starts_and_ports_normalise": {
+      "calls": [
+        {
+          "ok": true,
+          "row": {
+            "commit": "",
+            "deployed_at": "2000-01-01T00:00:00Z",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "id": "d00000000ef",
+            "images": [],
+            "last_message": "已确认部署",
+            "last_result": "ok",
+            "log_hint": "",
+            "name": "app",
+            "port": 5173,
+            "ports": [
+              5173,
+              8080
+            ],
+            "root": "/srv/app",
+            "session_id": "",
+            "source": "",
+            "start_cmd": [
+              "node",
+              "server.js"
+            ],
+            "start_cmds": [
+              [
+                "node",
+                "server.js"
+              ]
+            ],
+            "start_cwd": "",
+            "tags": [],
+            "target": "",
+            "url": ""
+          }
+        },
+        {
+          "ok": true,
+          "row": {
+            "commit": "",
+            "deployed_at": "2000-01-01T00:00:00Z",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "id": "d00000000ef",
+            "images": [],
+            "last_message": "已确认部署",
+            "last_result": "ok",
+            "log_hint": "",
+            "name": "app",
+            "port": 5173,
+            "ports": [
+              5173,
+              8080
+            ],
+            "root": "/srv/app",
+            "session_id": "",
+            "source": "",
+            "start_cmd": [
+              "node",
+              "server.js"
+            ],
+            "start_cmds": [
+              [
+                "node",
+                "server.js"
+              ],
+              [
+                "npm",
+                "run",
+                "dev"
+              ]
+            ],
+            "start_cwd": "",
+            "tags": [],
+            "target": "",
+            "url": ""
+          }
+        }
+      ],
+      "table": [
+        {
+          "commit": "",
+          "deployed_at": "2000-01-01T00:00:00Z",
+          "entry": "",
+          "env_patches": [],
+          "form": "local",
+          "id": "d00000000ef",
+          "images": [],
+          "last_message": "已确认部署",
+          "last_result": "ok",
+          "log_hint": "",
+          "name": "app",
+          "port": 5173,
+          "ports": [
+            5173,
+            8080
+          ],
+          "root": "/srv/app",
+          "session_id": "",
+          "source": "",
+          "start_cmd": [
+            "node",
+            "server.js"
+          ],
+          "start_cmds": [
+            [
+              "node",
+              "server.js"
+            ],
+            [
+              "npm",
+              "run",
+              "dev"
+            ]
+          ],
+          "start_cwd": "",
+          "tags": [],
+          "target": "",
+          "url": ""
+        }
+      ]
+    },
+    "register_bare_list_registry_is_read": {
+      "calls": [
+        {
+          "ok": true,
+          "row": {
+            "commit": "",
+            "deployed_at": "2000-01-01T00:00:00Z",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "id": "dlegacy",
+            "images": [],
+            "last_message": "已确认部署",
+            "last_result": "ok",
+            "log_hint": "",
+            "name": "legacy",
+            "port": 9000,
+            "ports": [
+              9000
+            ],
+            "root": "/srv/legacy",
+            "session_id": "",
+            "source": "",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "",
+            "tags": [],
+            "target": "",
+            "url": ""
+          }
+        }
+      ],
+      "table": [
+        {
+          "commit": "",
+          "deployed_at": "2000-01-01T00:00:00Z",
+          "entry": "",
+          "env_patches": [],
+          "form": "local",
+          "id": "dlegacy",
+          "images": [],
+          "last_message": "已确认部署",
+          "last_result": "ok",
+          "log_hint": "",
+          "name": "legacy",
+          "port": 9000,
+          "ports": [
+            9000
+          ],
+          "root": "/srv/legacy",
+          "session_id": "",
+          "source": "",
+          "start_cmd": [],
+          "start_cmds": [],
+          "start_cwd": "",
+          "tags": [],
+          "target": "",
+          "url": ""
+        }
+      ]
+    },
+    "register_broken_file_degrades_to_empty": {
+      "calls": [
+        {
+          "ok": true,
+          "row": {
+            "commit": "",
+            "deployed_at": "2000-01-01T00:00:00Z",
+            "entry": "",
+            "env_patches": [],
+            "form": "local",
+            "id": "d00000000bb",
+            "images": [],
+            "last_message": "已确认部署",
+            "last_result": "ok",
+            "log_hint": "",
+            "name": "fresh",
+            "port": 0,
+            "ports": [],
+            "root": "/srv/fresh",
+            "session_id": "",
+            "source": "",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "",
+            "tags": [],
+            "target": "",
+            "url": ""
+          }
+        }
+      ],
+      "table": [
+        {
+          "commit": "",
+          "deployed_at": "2000-01-01T00:00:00Z",
+          "entry": "",
+          "env_patches": [],
+          "form": "local",
+          "id": "d00000000bb",
+          "images": [],
+          "last_message": "已确认部署",
+          "last_result": "ok",
+          "log_hint": "",
+          "name": "fresh",
+          "port": 0,
+          "ports": [],
+          "root": "/srv/fresh",
+          "session_id": "",
+          "source": "",
+          "start_cmd": [],
+          "start_cmds": [],
+          "start_cwd": "",
+          "tags": [],
+          "target": "",
+          "url": ""
+        }
+      ]
+    },
+    "register_creates_row_and_last_message_is_verbatim": {
+      "calls": [
+        {
+          "ok": true,
+          "row": {
+            "commit": "abc1234",
+            "deployed_at": "2026-01-02T03:04:05Z",
+            "entry": "/srv/demo/docker-compose.yml",
+            "env_patches": [],
+            "form": "compose",
+            "id": "d00000000ab",
+            "images": [
+              "redis:7",
+              "nginx:1.27"
+            ],
+            "last_message": "已确认部署",
+            "last_result": "ok",
+            "log_hint": "",
+            "name": "demo",
+            "port": 8080,
+            "ports": [
+              8080
+            ],
+            "root": "/srv/demo",
+            "session_id": "s0000000001",
+            "source": "https://github.com/example/demo.git",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "",
+            "tags": [],
+            "target": "",
+            "url": "http://127.0.0.1:8080"
+          }
+        }
+      ],
+      "table": [
+        {
+          "commit": "abc1234",
+          "deployed_at": "2026-01-02T03:04:05Z",
+          "entry": "/srv/demo/docker-compose.yml",
+          "env_patches": [],
+          "form": "compose",
+          "id": "d00000000ab",
+          "images": [
+            "redis:7",
+            "nginx:1.27"
+          ],
+          "last_message": "已确认部署",
+          "last_result": "ok",
+          "log_hint": "",
+          "name": "demo",
+          "port": 8080,
+          "ports": [
+            8080
+          ],
+          "root": "/srv/demo",
+          "session_id": "s0000000001",
+          "source": "https://github.com/example/demo.git",
+          "start_cmd": [],
+          "start_cmds": [],
+          "start_cwd": "",
+          "tags": [],
+          "target": "",
+          "url": "http://127.0.0.1:8080"
+        }
+      ]
+    },
+    "register_env_patches_merge_new_value_wins": {
+      "calls": [
+        {
+          "ok": true,
+          "row": {
+            "commit": "",
+            "deployed_at": "2000-01-01T00:00:00Z",
+            "entry": "",
+            "env_patches": [
+              {
+                "key": "JAVA_HOME",
+                "source": "s1",
+                "value": "/jdk21"
+              }
+            ],
+            "form": "local",
+            "id": "d00000000aa",
+            "images": [],
+            "last_message": "已确认部署",
+            "last_result": "ok",
+            "log_hint": "",
+            "name": "jvm",
+            "port": 0,
+            "ports": [],
+            "root": "/srv/jvm",
+            "session_id": "",
+            "source": "",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "",
+            "tags": [],
+            "target": "",
+            "url": ""
+          }
+        },
+        {
+          "ok": true,
+          "row": {
+            "commit": "",
+            "deployed_at": "2000-01-01T00:00:00Z",
+            "entry": "",
+            "env_patches": [
+              {
+                "key": "JAVA_HOME",
+                "source": "s2",
+                "value": "/jdk22"
+              },
+              {
+                "key": "NODE_OPTIONS",
+                "source": "s2",
+                "value": "--openssl-legacy-provider"
+              }
+            ],
+            "form": "local",
+            "id": "d00000000aa",
+            "images": [],
+            "last_message": "已确认部署",
+            "last_result": "ok",
+            "log_hint": "",
+            "name": "jvm",
+            "port": 0,
+            "ports": [],
+            "root": "/srv/jvm",
+            "session_id": "",
+            "source": "",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "",
+            "tags": [],
+            "target": "",
+            "url": ""
+          }
+        }
+      ],
+      "table": [
+        {
+          "commit": "",
+          "deployed_at": "2000-01-01T00:00:00Z",
+          "entry": "",
+          "env_patches": [
+            {
+              "key": "JAVA_HOME",
+              "source": "s2",
+              "value": "/jdk22"
+            },
+            {
+              "key": "NODE_OPTIONS",
+              "source": "s2",
+              "value": "--openssl-legacy-provider"
+            }
+          ],
+          "form": "local",
+          "id": "d00000000aa",
+          "images": [],
+          "last_message": "已确认部署",
+          "last_result": "ok",
+          "log_hint": "",
+          "name": "jvm",
+          "port": 0,
+          "ports": [],
+          "root": "/srv/jvm",
+          "session_id": "",
+          "source": "",
+          "start_cmd": [],
+          "start_cmds": [],
+          "start_cwd": "",
+          "tags": [],
+          "target": "",
+          "url": ""
+        }
+      ]
+    },
+    "register_merge_keeps_old_values_on_empty": {
+      "calls": [
+        {
+          "ok": true,
+          "row": {
+            "commit": "oldc",
+            "deployed_at": "2027-03-04T05:06:07Z",
+            "entry": "/srv/demo/compose.yml",
+            "env_patches": [],
+            "form": "compose",
+            "id": "dold",
+            "images": [
+              "a:1"
+            ],
+            "last_message": "已确认部署",
+            "last_result": "ok",
+            "log_hint": "/srv/old.log",
+            "name": "demo",
+            "port": 8080,
+            "ports": [],
+            "root": "/srv/demo",
+            "session_id": "sold",
+            "source": "https://old.example/x.git",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "/srv/old-cwd",
+            "tags": [
+              "keep-me"
+            ],
+            "target": "",
+            "url": "http://old.example:8080"
+          }
+        }
+      ],
+      "table": [
+        {
+          "commit": "oldc",
+          "deployed_at": "2027-03-04T05:06:07Z",
+          "entry": "/srv/demo/compose.yml",
+          "env_patches": [],
+          "form": "compose",
+          "id": "dold",
+          "images": [
+            "a:1"
+          ],
+          "last_message": "已确认部署",
+          "last_result": "ok",
+          "log_hint": "/srv/old.log",
+          "name": "demo",
+          "port": 8080,
+          "ports": [],
+          "root": "/srv/demo",
+          "session_id": "sold",
+          "source": "https://old.example/x.git",
+          "start_cmd": [],
+          "start_cmds": [],
+          "start_cwd": "/srv/old-cwd",
+          "tags": [
+            "keep-me"
+          ],
+          "target": "",
+          "url": "http://old.example:8080"
+        }
+      ]
+    },
+    "register_same_root_other_target_adds_row": {
+      "calls": [
+        {
+          "ok": true,
+          "row": {
+            "commit": "",
+            "deployed_at": "2000-01-01T00:00:00Z",
+            "entry": "",
+            "env_patches": [],
+            "form": "compose",
+            "id": "d00000000cd",
+            "images": [],
+            "last_message": "已确认部署",
+            "last_result": "ok",
+            "log_hint": "",
+            "name": "demo",
+            "port": 0,
+            "ports": [],
+            "root": "/srv/demo",
+            "session_id": "",
+            "source": "",
+            "start_cmd": [],
+            "start_cmds": [],
+            "start_cwd": "",
+            "tags": [],
+            "target": "prod-host",
+            "url": ""
+          }
+        }
+      ],
+      "table": [
+        {
+          "commit": "",
+          "deployed_at": "",
+          "entry": "",
+          "env_patches": [],
+          "form": "compose",
+          "id": "dlocal",
+          "images": [],
+          "last_message": "",
+          "last_result": "",
+          "log_hint": "",
+          "name": "demo",
+          "port": 0,
+          "ports": [],
+          "root": "/srv/demo",
+          "session_id": "",
+          "source": "",
+          "start_cmd": [],
+          "start_cmds": [],
+          "start_cwd": "",
+          "tags": [],
+          "target": "",
+          "url": ""
+        },
+        {
+          "commit": "",
+          "deployed_at": "2000-01-01T00:00:00Z",
+          "entry": "",
+          "env_patches": [],
+          "form": "compose",
+          "id": "d00000000cd",
+          "images": [],
+          "last_message": "已确认部署",
+          "last_result": "ok",
+          "log_hint": "",
+          "name": "demo",
+          "port": 0,
+          "ports": [],
+          "root": "/srv/demo",
+          "session_id": "",
+          "source": "",
+          "start_cmd": [],
+          "start_cmds": [],
+          "start_cwd": "",
+          "tags": [],
+          "target": "prod-host",
+          "url": ""
+        }
+      ]
+    },
+    "register_url_root_refused_and_nothing_written": {
+      "calls": [
+        {
+          "error": "<EXC>",
+          "message": "root 必须是本机目录，不能是仓库/网址：https://github.com/a/b.git（git 地址是**来源**，请放进 source=）",
+          "ok": false
+        }
+      ],
+      "table": [
+        {
+          "commit": "",
+          "deployed_at": "",
+          "entry": "",
+          "env_patches": [],
+          "form": "local",
+          "id": "dkeep",
+          "images": [],
+          "last_message": "",
+          "last_result": "",
+          "log_hint": "",
+          "name": "keep",
+          "port": 0,
+          "ports": [],
+          "root": "/srv/keep",
+          "session_id": "",
+          "source": "",
+          "start_cmd": [],
+          "start_cmds": [],
+          "start_cwd": "",
+          "tags": [],
+          "target": "",
+          "url": ""
+        }
+      ]
+    }
+  },
+  "registry": {
+    "attribution_mine_via_listener_pid_of_own_process": {
+      "listening": {
+        "9527": [
+          4322
+        ]
+      },
+      "mine": [
+        9527
+      ],
+      "others": [],
+      "parents": {},
+      "unknown": []
+    },
+    "attribution_mine_when_own_process_registered_port": {
+      "listening": {},
+      "mine": [
+        8080
+      ],
+      "others": [],
+      "parents": {},
+      "unknown": []
+    },
+    "attribution_others_when_other_project_registered_port": {
+      "listening": {
+        "8080": [
+          4321
+        ]
+      },
+      "mine": [],
+      "others": [
+        {
+          "pid": 4321,
+          "port": 8080,
+          "project": "test",
+          "registered": true,
+          "root": "/tmp/df/test"
+        }
+      ],
+      "parents": {},
+      "unknown": [
+        5173
+      ]
+    },
+    "attribution_unknown_when_nobody_we_know": {
+      "listening": {
+        "5173": [
+          9999
+        ]
+      },
+      "mine": [],
+      "others": [],
+      "parents": {},
+      "unknown": [
+        5173
+      ]
+    },
+    "conflicts_registry_and_process": [
+      {
+        "holders": [
+          {
+            "cmdline": "",
+            "pid": 4321,
+            "project": "test",
+            "registered": true
+          }
+        ],
+        "kind": "both",
+        "message": "端口 8080 与已登记项目「test」重叠：两边不能同时跑（谁先起谁占住端口，后来那个会启动失败）",
+        "others": [
+          {
+            "id": "test",
+            "name": "test",
+            "root": "/tmp/df/test"
+          }
+        ],
+        "port": 8080
+      }
+    ],
+    "conflicts_registry_only_zero_subprocess": [
+      {
+        "holders": [],
+        "kind": "registry",
+        "message": "端口 8080 与已登记项目「test」重叠：两边不能同时跑（谁先起谁占住端口，后来那个会启动失败）",
+        "others": [
+          {
+            "id": "test",
+            "name": "test",
+            "root": "/tmp/df/test"
+          }
+        ],
+        "port": 8080
+      }
+    ],
+    "conflicts_remote_item_has_none": [],
+    "conflicts_skips_own_listener": [],
+    "declared_conflicts_ignores_remote_target": {},
+    "declared_conflicts_two_projects_share_8080": {
+      "8080": [
+        {
+          "id": "test",
+          "name": "test",
+          "root": "/tmp/df/test"
+        },
+        {
+          "id": "test2",
+          "name": "test2",
+          "root": "/tmp/df/test2"
+        }
+      ]
+    },
+    "owners_finds_registered_project_directly": [
+      {
+        "cmdline": "cmd /c run_backend.bat",
+        "local": "0.0.0.0:8080",
+        "pid": 4321,
+        "project": "test",
+        "registered": true,
+        "root": "/tmp/df/test"
+      }
+    ],
+    "owners_matches_project_root_in_cmdline": [
+      {
+        "cmdline": "node /tmp/df/test/server.js",
+        "local": "0.0.0.0:8080",
+        "pid": 5555,
+        "project": "test",
+        "registered": true,
+        "root": "/tmp/df/test"
+      }
+    ],
+    "owners_unregistered_process": [
+      {
+        "cmdline": "some-random.exe",
+        "local": "0.0.0.0:8080",
+        "pid": 7777,
+        "project": "",
+        "registered": false,
+        "root": ""
+      }
+    ],
+    "owners_walks_parent_chain_to_registered_cmd": [
+      {
+        "cmdline": "\"C:\\jdk-21\\bin\\java.exe\" -jar app.jar",
+        "local": "0.0.0.0:8080",
+        "pid": 4322,
+        "project": "test",
+        "registered": true,
+        "root": "/tmp/df/test"
+      }
+    ],
+    "report_empty_when_nobody_listens": {},
+    "report_other_process_says_do_not_kill": {
+      "message": "端口 8080 被其它进程占用（pid=7777：some-random.exe） —— 先确认它是什么进程，再决定停掉还是换端口（**不要直接杀**）。",
+      "owners": [
+        {
+          "cmdline": "some-random.exe",
+          "local": "0.0.0.0:8080",
+          "pid": 7777,
+          "project": "",
+          "registered": false,
+          "root": ""
+        }
+      ],
+      "pid": 7777,
+      "port": 8080,
+      "project": "",
+      "registered": false,
+      "root": ""
+    },
+    "report_registered_project_gives_three_choices": {
+      "message": "端口 8080 被**已登记的项目**「test」（/tmp/df/test）占用（pid=4321） —— 两个项目不能同时用这个端口，请让用户选：① 停掉「test」再继续（会中断它正在跑的服务）；② 换一个端口；③ 取消。**不要直接 taskkill**：那是另一个已登记项目的服务。",
+      "owners": [
+        {
+          "cmdline": "cmd /c run_backend.bat",
+          "local": "0.0.0.0:8080",
+          "pid": 4321,
+          "project": "test",
+          "registered": true,
+          "root": "/tmp/df/test"
+        }
+      ],
+      "pid": 4321,
+      "port": 8080,
+      "project": "test",
+      "registered": true,
+      "root": "/tmp/df/test"
+    },
+    "tracked_ports_and_pids": {
+      "pids": {
+        "4321": "/tmp/df/test",
+        "4322": "/tmp/df/test",
+        "4323": "/tmp/df/test2"
+      },
+      "ports": {
+        "/tmp/df/test": [
+          8080,
+          9527
+        ],
+        "/tmp/df/test2": [
+          5173
+        ]
+      }
+    }
+  }
+}

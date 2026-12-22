@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "a2c40e93-3e43-4a56-9f17-4589aa082df3",
+  "status": "current",
+  "command": "deliver",
+  "type": "dataflow",
+  "input": "D:\\.new_project\\deployfix\\docs\\.archify\\dataflow-remote-deploy-chain-20261014-150000\\candidate.json",
+  "output": "D:\\.new_project\\deployfix\\docs\\.archify\\dataflow-remote-deploy-chain-20261014-150000\\remote-deploy-chain.html",
+  "specification": {
+    "sha256": "a14d4646f21c7e1c76463088409ee069be37876c26871d6850dfd8bc3a7f79a2",
+    "bytes": 9277
+  },
+  "artifact": {
+    "sha256": "f1e80d5d0bc4801de5ecb6668cf310be666e3706f5abba16323bec5636206e0b",
+    "bytes": 776891
+  }
+}

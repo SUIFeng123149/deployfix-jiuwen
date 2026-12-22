@@ -1,0 +1,6 @@
+id: compose-unhealthy
+deploy: compose
+root_cause: "healthcheck 依赖的挂载文件缺失 → Up (unhealthy)"
+fix: "创建 flag.txt 使 healthcheck 通过"
+occupy_ports: []
+requires: ["docker"]

@@ -1,0 +1,3455 @@
+{
+  "cases": {
+    "arp_create_error": {
+      "calls": [
+        {
+          "is_file": "C:/Apps/DeployFix/uninstall.cmd"
+        },
+        {
+          "create_registry_key": [
+            "HKEY_CURRENT_USER",
+            "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DeployFix"
+          ]
+        }
+      ],
+      "result": {
+        "last_error": "_FakeOSError: 拒绝访问。",
+        "registered": false
+      }
+    },
+    "arp_not_windows": {
+      "calls": [],
+      "result": {
+        "last_error": "不是 Windows",
+        "registered": false
+      }
+    },
+    "arp_ok_explicit_missing_falls_back": {
+      "calls": [
+        {
+          "is_file": "/opt/custom/uninstall.cmd"
+        },
+        {
+          "create_registry_key": [
+            "HKEY_CURRENT_USER",
+            "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayName",
+            "REG_SZ",
+            "妙手（DeployFix）"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayVersion",
+            "REG_SZ",
+            "0.57.0"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "InstallLocation",
+            "REG_SZ",
+            "C:/Apps/DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "Publisher",
+            "REG_SZ",
+            "DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "NoModify",
+            "REG_DWORD",
+            1
+          ]
+        },
+        {
+          "set_registry_value": [
+            "NoRepair",
+            "REG_DWORD",
+            1
+          ]
+        },
+        {
+          "set_registry_value": [
+            "UninstallString",
+            "REG_SZ",
+            "\"C:/Apps/DeployFix/app/DeployFix/DeployFix.exe\" uninstall-client --root \"C:/Apps/DeployFix\""
+          ]
+        },
+        {
+          "set_registry_value": [
+            "QuietUninstallString",
+            "REG_SZ",
+            "\"C:/Apps/DeployFix/app/DeployFix/DeployFix.exe\" uninstall-client --root \"C:/Apps/DeployFix\""
+          ]
+        }
+      ],
+      "result": {
+        "last_error": "",
+        "registered": true
+      }
+    },
+    "arp_ok_explicit_uninstall_cmd": {
+      "calls": [
+        {
+          "is_file": "/opt/custom/uninstall.cmd"
+        },
+        {
+          "create_registry_key": [
+            "HKEY_CURRENT_USER",
+            "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayName",
+            "REG_SZ",
+            "妙手（DeployFix）"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayVersion",
+            "REG_SZ",
+            "0.57.0"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "InstallLocation",
+            "REG_SZ",
+            "C:/Apps/DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "Publisher",
+            "REG_SZ",
+            "DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "NoModify",
+            "REG_DWORD",
+            1
+          ]
+        },
+        {
+          "set_registry_value": [
+            "NoRepair",
+            "REG_DWORD",
+            1
+          ]
+        },
+        {
+          "set_registry_value": [
+            "UninstallString",
+            "REG_SZ",
+            "cmd /c \"\"/opt/custom/uninstall.cmd\"\""
+          ]
+        },
+        {
+          "set_registry_value": [
+            "QuietUninstallString",
+            "REG_SZ",
+            "cmd /c \"\"/opt/custom/uninstall.cmd\"\""
+          ]
+        }
+      ],
+      "result": {
+        "last_error": "",
+        "registered": true
+      }
+    },
+    "arp_ok_fallback_script": {
+      "calls": [
+        {
+          "is_file": "C:/Apps/DeployFix/uninstall.cmd"
+        },
+        {
+          "create_registry_key": [
+            "HKEY_CURRENT_USER",
+            "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayName",
+            "REG_SZ",
+            "妙手（DeployFix）"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayVersion",
+            "REG_SZ",
+            ""
+          ]
+        },
+        {
+          "set_registry_value": [
+            "InstallLocation",
+            "REG_SZ",
+            "C:/Apps/DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "Publisher",
+            "REG_SZ",
+            "DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "NoModify",
+            "REG_DWORD",
+            1
+          ]
+        },
+        {
+          "set_registry_value": [
+            "NoRepair",
+            "REG_DWORD",
+            1
+          ]
+        },
+        {
+          "set_registry_value": [
+            "UninstallString",
+            "REG_SZ",
+            "\"C:/Apps/DeployFix/app/DeployFix/DeployFix.exe\" uninstall-client --root \"C:/Apps/DeployFix\""
+          ]
+        },
+        {
+          "set_registry_value": [
+            "QuietUninstallString",
+            "REG_SZ",
+            "\"C:/Apps/DeployFix/app/DeployFix/DeployFix.exe\" uninstall-client --root \"C:/Apps/DeployFix\""
+          ]
+        }
+      ],
+      "result": {
+        "last_error": "",
+        "registered": true
+      }
+    },
+    "arp_ok_script_from_uninstall_cmd": {
+      "calls": [
+        {
+          "is_file": "<HOME>/AppData/Local/DeployFix/uninstall.cmd"
+        },
+        {
+          "create_registry_key": [
+            "HKEY_CURRENT_USER",
+            "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayName",
+            "REG_SZ",
+            "妙手（DeployFix）"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayVersion",
+            "REG_SZ",
+            "0.56.55"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "InstallLocation",
+            "REG_SZ",
+            "<HOME>/AppData/Local/DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "Publisher",
+            "REG_SZ",
+            "DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "NoModify",
+            "REG_DWORD",
+            1
+          ]
+        },
+        {
+          "set_registry_value": [
+            "NoRepair",
+            "REG_DWORD",
+            1
+          ]
+        },
+        {
+          "set_registry_value": [
+            "UninstallString",
+            "REG_SZ",
+            "cmd /c \"\"<HOME>/AppData/Local/DeployFix/uninstall.cmd\"\""
+          ]
+        },
+        {
+          "set_registry_value": [
+            "QuietUninstallString",
+            "REG_SZ",
+            "cmd /c \"\"<HOME>/AppData/Local/DeployFix/uninstall.cmd\"\""
+          ]
+        }
+      ],
+      "result": {
+        "last_error": "",
+        "registered": true
+      }
+    },
+    "arp_set_error": {
+      "calls": [
+        {
+          "is_file": "C:/Apps/DeployFix/uninstall.cmd"
+        },
+        {
+          "create_registry_key": [
+            "HKEY_CURRENT_USER",
+            "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayName",
+            "REG_SZ",
+            "妙手（DeployFix）"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayVersion",
+            "REG_SZ",
+            "0.56.55"
+          ]
+        }
+      ],
+      "result": {
+        "last_error": "_FakeOSError: 磁盘空间不足。",
+        "registered": false
+      }
+    },
+    "arp_size_kb_appended": {
+      "calls": [
+        {
+          "is_file": "C:/Apps/DeployFix/uninstall.cmd"
+        },
+        {
+          "create_registry_key": [
+            "HKEY_CURRENT_USER",
+            "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayName",
+            "REG_SZ",
+            "妙手（DeployFix）"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayVersion",
+            "REG_SZ",
+            "0.56.55"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "InstallLocation",
+            "REG_SZ",
+            "C:/Apps/DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "Publisher",
+            "REG_SZ",
+            "DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "NoModify",
+            "REG_DWORD",
+            1
+          ]
+        },
+        {
+          "set_registry_value": [
+            "NoRepair",
+            "REG_DWORD",
+            1
+          ]
+        },
+        {
+          "set_registry_value": [
+            "UninstallString",
+            "REG_SZ",
+            "cmd /c \"\"C:/Apps/DeployFix/uninstall.cmd\"\""
+          ]
+        },
+        {
+          "set_registry_value": [
+            "QuietUninstallString",
+            "REG_SZ",
+            "cmd /c \"\"C:/Apps/DeployFix/uninstall.cmd\"\""
+          ]
+        },
+        {
+          "set_registry_value": [
+            "EstimatedSize",
+            "REG_DWORD",
+            20480
+          ]
+        }
+      ],
+      "result": {
+        "last_error": "",
+        "registered": true
+      }
+    },
+    "arp_size_kb_zero_omits_entry": {
+      "calls": [
+        {
+          "is_file": "C:/Apps/DeployFix/uninstall.cmd"
+        },
+        {
+          "create_registry_key": [
+            "HKEY_CURRENT_USER",
+            "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayName",
+            "REG_SZ",
+            "妙手（DeployFix）"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayVersion",
+            "REG_SZ",
+            "0.56.55"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "InstallLocation",
+            "REG_SZ",
+            "C:/Apps/DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "Publisher",
+            "REG_SZ",
+            "DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "NoModify",
+            "REG_DWORD",
+            1
+          ]
+        },
+        {
+          "set_registry_value": [
+            "NoRepair",
+            "REG_DWORD",
+            1
+          ]
+        },
+        {
+          "set_registry_value": [
+            "UninstallString",
+            "REG_SZ",
+            "cmd /c \"\"C:/Apps/DeployFix/uninstall.cmd\"\""
+          ]
+        },
+        {
+          "set_registry_value": [
+            "QuietUninstallString",
+            "REG_SZ",
+            "cmd /c \"\"C:/Apps/DeployFix/uninstall.cmd\"\""
+          ]
+        }
+      ],
+      "result": {
+        "last_error": "",
+        "registered": true
+      }
+    },
+    "arp_winreg_missing": {
+      "calls": [],
+      "result": {
+        "last_error": "winreg 不可用：import of winreg halted; None in sys.modules",
+        "registered": false
+      }
+    },
+    "be_key_tiebreak_by_name": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine-01.2.3.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine-1.2.3.zip"
+        },
+        {
+          "is_file": "/app/meipass/engine.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine.zip"
+        }
+      ],
+      "result": "/app/meipass/deployfix-engine-1.2.3.zip"
+    },
+    "be_legacy_engine_zip": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/engine.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine.zip"
+        }
+      ],
+      "result": "/app/meipass/engine.zip"
+    },
+    "be_legacy_old_name": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/engine.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine.zip"
+        }
+      ],
+      "result": "/app/meipass/deployfix-engine.zip"
+    },
+    "be_none": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/engine.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine.zip"
+        }
+      ],
+      "result": null
+    },
+    "be_single": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine-0.56.55.zip"
+        },
+        {
+          "is_file": "/app/meipass/engine.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine.zip"
+        }
+      ],
+      "result": "/app/meipass/deployfix-engine-0.56.55.zip"
+    },
+    "be_version_max": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine-0.10.0.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine-0.56.55.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine-0.9.0.zip"
+        },
+        {
+          "is_file": "/app/meipass/engine.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine.zip"
+        }
+      ],
+      "result": "/app/meipass/deployfix-engine-0.56.55.zip"
+    },
+    "constants": {
+      "calls": [],
+      "result": {
+        "ARP_DISPLAY_NAME": "妙手（DeployFix）",
+        "ARP_HIVE": "HKEY_CURRENT_USER",
+        "ARP_KEY": "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DeployFix",
+        "ARP_PUBLISHER": "DeployFix",
+        "ARP_SILENT_SWITCH": "/S",
+        "ENV_SETUP_RESULT": "DEPLOYFIX_SETUP_RESULT",
+        "ENV_SETUP_ROOT": "DEPLOYFIX_SETUP_ROOT",
+        "LICENSE": "MIT",
+        "MANIFEST_VERSION": "1.10.0",
+        "PACKAGE_IDENTIFIER": "DeployFix.DeployFix",
+        "PUBLISHER": "DeployFix",
+        "REGISTRY_KIND_DWORD": "REG_DWORD",
+        "REGISTRY_KIND_SZ": "REG_SZ",
+        "SHORT_DESCRIPTION": "开源项目部署排障与部署托底（妙手）"
+      }
+    },
+    "cp_bundle_present": {
+      "calls": [
+        {
+          "read_text": "<HOME>/.deployfix/config.toml"
+        },
+        {
+          "docker_detect": true
+        },
+        {
+          "which": "git"
+        },
+        {
+          "exists": "<HOME>/inst/engine.zip"
+        }
+      ],
+      "result": [
+        {
+          "detail": "还没配置模型",
+          "fix": "打开妙手 →「设置 → 模型供应商」填一个 API key（或本机启动 Ollama）",
+          "key": "llm",
+          "label": "模型（LLM）",
+          "ok": false
+        },
+        {
+          "detail": "引擎在跑（27.0.3）",
+          "fix": "",
+          "key": "docker",
+          "label": "Docker",
+          "ok": true
+        },
+        {
+          "detail": "/usr/bin/git",
+          "fix": "",
+          "key": "git",
+          "label": "git",
+          "ok": true
+        },
+        {
+          "detail": "<HOME>/inst/engine.zip",
+          "fix": "",
+          "key": "engine_bundle",
+          "label": "引擎分发包",
+          "ok": true
+        }
+      ]
+    },
+    "cp_docker_detect_error": {
+      "calls": [
+        {
+          "read_text": "<HOME>/.deployfix/config.toml"
+        },
+        {
+          "docker_detect": true
+        },
+        {
+          "which": "git"
+        }
+      ],
+      "result": [
+        {
+          "detail": "还没配置模型",
+          "fix": "打开妙手 →「设置 → 模型供应商」填一个 API key（或本机启动 Ollama）",
+          "key": "llm",
+          "label": "模型（LLM）",
+          "ok": false
+        },
+        {
+          "detail": "检测失败：_FakeDetectError",
+          "fix": "以管理员身份重跑本安装器可自动装/启动，或用 Docker Desktop 手动启动",
+          "key": "docker",
+          "label": "Docker",
+          "ok": false
+        },
+        {
+          "detail": "PATH 上没有 git",
+          "fix": "装 Git for Windows（用于从 URL 克隆项目）",
+          "key": "git",
+          "label": "git",
+          "ok": false
+        },
+        {
+          "detail": "不在安装根（只影响远程部署首次推送）",
+          "fix": "本地部署/排障不需要它；要远程部署就把 engine.zip 放到安装根",
+          "key": "engine_bundle",
+          "label": "引擎分发包",
+          "ok": false
+        }
+      ]
+    },
+    "cp_key_present_docker_ready": {
+      "calls": [
+        {
+          "read_text": "<HOME>/.deployfix/config.toml"
+        },
+        {
+          "docker_detect": true
+        },
+        {
+          "which": "git"
+        }
+      ],
+      "result": [
+        {
+          "detail": "已配置 API key",
+          "fix": "",
+          "key": "llm",
+          "label": "模型（LLM）",
+          "ok": true
+        },
+        {
+          "detail": "引擎在跑（27.0.3）",
+          "fix": "",
+          "key": "docker",
+          "label": "Docker",
+          "ok": true
+        },
+        {
+          "detail": "/usr/bin/git",
+          "fix": "",
+          "key": "git",
+          "label": "git",
+          "ok": true
+        },
+        {
+          "detail": "不在安装根（只影响远程部署首次推送）",
+          "fix": "本地部署/排障不需要它；要远程部署就把 engine.zip 放到安装根",
+          "key": "engine_bundle",
+          "label": "引擎分发包",
+          "ok": false
+        }
+      ]
+    },
+    "cp_no_config_file": {
+      "calls": [
+        {
+          "read_text": "<HOME>/.deployfix/config.toml"
+        },
+        {
+          "docker_detect": true
+        },
+        {
+          "which": "git"
+        }
+      ],
+      "result": [
+        {
+          "detail": "还没配置模型",
+          "fix": "打开妙手 →「设置 → 模型供应商」填一个 API key（或本机启动 Ollama）",
+          "key": "llm",
+          "label": "模型（LLM）",
+          "ok": false
+        },
+        {
+          "detail": "已安装但引擎没在跑",
+          "fix": "以管理员身份重跑本安装器可自动装/启动，或用 Docker Desktop 手动启动",
+          "key": "docker",
+          "label": "Docker",
+          "ok": false
+        },
+        {
+          "detail": "PATH 上没有 git",
+          "fix": "装 Git for Windows（用于从 URL 克隆项目）",
+          "key": "git",
+          "label": "git",
+          "ok": false
+        },
+        {
+          "detail": "不在安装根（只影响远程部署首次推送）",
+          "fix": "本地部署/排障不需要它；要远程部署就把 engine.zip 放到安装根",
+          "key": "engine_bundle",
+          "label": "引擎分发包",
+          "ok": false
+        }
+      ]
+    },
+    "cp_ollama_detected": {
+      "calls": [
+        {
+          "read_text": "<HOME>/.deployfix/config.toml"
+        },
+        {
+          "docker_detect": true
+        },
+        {
+          "which": "git"
+        }
+      ],
+      "result": [
+        {
+          "detail": "检测到本地 Ollama 配置",
+          "fix": "",
+          "key": "llm",
+          "label": "模型（LLM）",
+          "ok": true
+        },
+        {
+          "detail": "本机没有 Docker",
+          "fix": "以管理员身份重跑本安装器可自动装/启动，或用 Docker Desktop 手动启动",
+          "key": "docker",
+          "label": "Docker",
+          "ok": false
+        },
+        {
+          "detail": "PATH 上没有 git",
+          "fix": "装 Git for Windows（用于从 URL 克隆项目）",
+          "key": "git",
+          "label": "git",
+          "ok": false
+        },
+        {
+          "detail": "不在安装根（只影响远程部署首次推送）",
+          "fix": "本地部署/排障不需要它；要远程部署就把 engine.zip 放到安装根",
+          "key": "engine_bundle",
+          "label": "引擎分发包",
+          "ok": false
+        }
+      ]
+    },
+    "cp_placeholder_key_is_not_ok": {
+      "calls": [
+        {
+          "read_text": "<HOME>/.deployfix/config.toml"
+        },
+        {
+          "docker_detect": true
+        },
+        {
+          "which": "git"
+        }
+      ],
+      "result": [
+        {
+          "detail": "还没配置模型",
+          "fix": "打开妙手 →「设置 → 模型供应商」填一个 API key（或本机启动 Ollama）",
+          "key": "llm",
+          "label": "模型（LLM）",
+          "ok": false
+        },
+        {
+          "detail": "本机没有 Docker",
+          "fix": "以管理员身份重跑本安装器可自动装/启动，或用 Docker Desktop 手动启动",
+          "key": "docker",
+          "label": "Docker",
+          "ok": false
+        },
+        {
+          "detail": "PATH 上没有 git",
+          "fix": "装 Git for Windows（用于从 URL 克隆项目）",
+          "key": "git",
+          "label": "git",
+          "ok": false
+        },
+        {
+          "detail": "不在安装根（只影响远程部署首次推送）",
+          "fix": "本地部署/排障不需要它；要远程部署就把 engine.zip 放到安装根",
+          "key": "engine_bundle",
+          "label": "引擎分发包",
+          "ok": false
+        }
+      ]
+    },
+    "dre_set": {
+      "calls": [],
+      "result": "/opt/Custom Root"
+    },
+    "dre_unset": {
+      "calls": [],
+      "result": ""
+    },
+    "fb_legacy_dist_engine_dir": {
+      "calls": [
+        {
+          "find_artifacts": [
+            "engine",
+            "/proj/dist"
+          ]
+        },
+        {
+          "exists": "/proj/dist/dist/engine.zip"
+        },
+        {
+          "exists": "/proj/dist/dist/engine"
+        },
+        {
+          "find_artifacts": [
+            "engine",
+            "/proj"
+          ]
+        },
+        {
+          "exists": "/proj/dist/engine.zip"
+        },
+        {
+          "exists": "/proj/dist/engine"
+        }
+      ],
+      "result": "/proj/dist/engine"
+    },
+    "fb_legacy_dist_engine_zip": {
+      "calls": [
+        {
+          "find_artifacts": [
+            "engine",
+            "/proj/dist"
+          ]
+        },
+        {
+          "exists": "/proj/dist/dist/engine.zip"
+        },
+        {
+          "exists": "/proj/dist/dist/engine"
+        },
+        {
+          "find_artifacts": [
+            "engine",
+            "/proj"
+          ]
+        },
+        {
+          "exists": "/proj/dist/engine.zip"
+        }
+      ],
+      "result": "/proj/dist/engine.zip"
+    },
+    "fb_none": {
+      "calls": [
+        {
+          "find_artifacts": [
+            "engine",
+            "/proj/dist"
+          ]
+        },
+        {
+          "exists": "/proj/dist/dist/engine.zip"
+        },
+        {
+          "exists": "/proj/dist/dist/engine"
+        },
+        {
+          "find_artifacts": [
+            "engine",
+            "/proj"
+          ]
+        },
+        {
+          "exists": "/proj/dist/engine.zip"
+        },
+        {
+          "exists": "/proj/dist/engine"
+        }
+      ],
+      "result": null
+    },
+    "fb_standard_first_root": {
+      "calls": [
+        {
+          "find_artifacts": [
+            "engine",
+            "/proj/dist"
+          ]
+        }
+      ],
+      "result": "/proj/dist/artifacts/deployfix-engine-0.56.55.zip"
+    },
+    "fb_standard_second_root": {
+      "calls": [
+        {
+          "find_artifacts": [
+            "engine",
+            "/proj/dist"
+          ]
+        },
+        {
+          "exists": "/proj/dist/dist/engine.zip"
+        },
+        {
+          "exists": "/proj/dist/dist/engine"
+        },
+        {
+          "find_artifacts": [
+            "engine",
+            "/proj"
+          ]
+        }
+      ],
+      "result": "/proj/dist/artifacts/deployfix-engine-0.56.55.zip"
+    },
+    "im_fail_is_false": {
+      "calls": [
+        {
+          "which": "winget"
+        },
+        {
+          "env": null,
+          "run": [
+            "/usr/bin/winget",
+            "install",
+            "--manifest",
+            "/proj/dist/artifacts/winget",
+            "--accept-package-agreements",
+            "--accept-source-agreements",
+            "--disable-interactivity"
+          ],
+          "timeout": 900
+        }
+      ],
+      "result": {
+        "ok": false,
+        "output": "安装失败"
+      }
+    },
+    "im_no_winget": {
+      "calls": [
+        {
+          "which": "winget"
+        }
+      ],
+      "result": {
+        "ok": false,
+        "output": "本机没有 winget"
+      }
+    },
+    "im_ok_with_extra": {
+      "calls": [
+        {
+          "which": "winget"
+        },
+        {
+          "env": null,
+          "run": [
+            "/usr/bin/winget",
+            "install",
+            "--manifest",
+            "/proj/dist/artifacts/winget",
+            "--accept-package-agreements",
+            "--accept-source-agreements",
+            "--disable-interactivity",
+            "--scope",
+            "user"
+          ],
+          "timeout": 900
+        }
+      ],
+      "result": {
+        "ok": true,
+        "output": "已安装"
+      }
+    },
+    "iw_asks_to_install_docker": {
+      "calls": [
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  妙手（DeployFix）安装向导"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  回车 = 用方括号里的默认值；输入 q 可随时取消安装。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "client_default_root": null
+        },
+        {
+          "say": "【1/3】安装到哪个目录？"
+        },
+        {
+          "say": "  默认：<HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  （装在这里的是程序本体；你的配置与会话数据放在 %USERPROFILE%\\.deployfix，卸载时保留）"
+        },
+        {
+          "ask": "  目录（回车用默认）> "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【2/3】桌面快捷方式"
+        },
+        {
+          "ask": "  在桌面放一个「妙手」快捷方式？ [Y/n] "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【3/3】Docker（容器化部署需要它）"
+        },
+        {
+          "say": "  本机没有 Docker Desktop"
+        },
+        {
+          "ask": "  现在安装 Docker Desktop（含后台服务）？ [Y/n] "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  将执行："
+        },
+        {
+          "say": "   · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "   · 桌面快捷方式  不要"
+        },
+        {
+          "say": "   · Docker        安装并启动"
+        },
+        {
+          "say": "   · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "ask": "  开始安装？ [Y/n] "
+        }
+      ],
+      "result": {
+        "console": false,
+        "docker": "install",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": false,
+        "root": "<HOME>/AppData/Local/DeployFix",
+        "shortcut": false,
+        "silent": false,
+        "uninstall": false,
+        "yes": false
+      }
+    },
+    "iw_cancel_with_q": {
+      "calls": [
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  妙手（DeployFix）安装向导"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  回车 = 用方括号里的默认值；输入 q 可随时取消安装。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "client_default_root": null
+        },
+        {
+          "say": "【1/3】安装到哪个目录？"
+        },
+        {
+          "say": "  默认：<HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  （装在这里的是程序本体；你的配置与会话数据放在 %USERPROFILE%\\.deployfix，卸载时保留）"
+        },
+        {
+          "ask": "  目录（回车用默认）> "
+        }
+      ],
+      "result": {
+        "cancelled": true,
+        "console": false,
+        "docker": "",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": false,
+        "root": "",
+        "shortcut": false,
+        "silent": false,
+        "uninstall": false,
+        "yes": false
+      }
+    },
+    "iw_defaults_docker_ready": {
+      "calls": [
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  妙手（DeployFix）安装向导"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  回车 = 用方括号里的默认值；输入 q 可随时取消安装。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "client_default_root": null
+        },
+        {
+          "say": "【1/3】安装到哪个目录？"
+        },
+        {
+          "say": "  默认：<HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  （装在这里的是程序本体；你的配置与会话数据放在 %USERPROFILE%\\.deployfix，卸载时保留）"
+        },
+        {
+          "ask": "  目录（回车用默认）> "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【2/3】桌面快捷方式"
+        },
+        {
+          "ask": "  在桌面放一个「妙手」快捷方式？ [Y/n] "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【3/3】Docker（容器化部署需要它）"
+        },
+        {
+          "say": "  Docker 引擎在跑"
+        },
+        {
+          "say": "  → 已就绪，不用管。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  将执行："
+        },
+        {
+          "say": "   · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "   · 桌面快捷方式  要"
+        },
+        {
+          "say": "   · Docker        不用管（已就绪）"
+        },
+        {
+          "say": "   · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "ask": "  开始安装？ [Y/n] "
+        }
+      ],
+      "result": {
+        "console": false,
+        "docker": "",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": false,
+        "root": "<HOME>/AppData/Local/DeployFix",
+        "shortcut": true,
+        "silent": false,
+        "uninstall": false,
+        "yes": false
+      }
+    },
+    "iw_docker_blocked": {
+      "calls": [
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  妙手（DeployFix）安装向导"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  回车 = 用方括号里的默认值；输入 q 可随时取消安装。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "client_default_root": null
+        },
+        {
+          "say": "【1/3】安装到哪个目录？"
+        },
+        {
+          "say": "  默认：<HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  （装在这里的是程序本体；你的配置与会话数据放在 %USERPROFILE%\\.deployfix，卸载时保留）"
+        },
+        {
+          "ask": "  目录（回车用默认）> "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【2/3】桌面快捷方式"
+        },
+        {
+          "ask": "  在桌面放一个「妙手」快捷方式？ [Y/n] "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【3/3】Docker（容器化部署需要它）"
+        },
+        {
+          "say": "  需要 WSL2"
+        },
+        {
+          "say": "  → 跳过（需要 WSL2）"
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  将执行："
+        },
+        {
+          "say": "   · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "   · 桌面快捷方式  要"
+        },
+        {
+          "say": "   · Docker        跳过"
+        },
+        {
+          "say": "   · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "ask": "  开始安装？ [Y/n] "
+        }
+      ],
+      "result": {
+        "console": false,
+        "docker": "no",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": false,
+        "root": "<HOME>/AppData/Local/DeployFix",
+        "shortcut": true,
+        "silent": false,
+        "uninstall": false,
+        "yes": false
+      }
+    },
+    "iw_final_confirm_declined": {
+      "calls": [
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  妙手（DeployFix）安装向导"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  回车 = 用方括号里的默认值；输入 q 可随时取消安装。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "client_default_root": null
+        },
+        {
+          "say": "【1/3】安装到哪个目录？"
+        },
+        {
+          "say": "  默认：<HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  （装在这里的是程序本体；你的配置与会话数据放在 %USERPROFILE%\\.deployfix，卸载时保留）"
+        },
+        {
+          "ask": "  目录（回车用默认）> "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【2/3】桌面快捷方式"
+        },
+        {
+          "ask": "  在桌面放一个「妙手」快捷方式？ [Y/n] "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【3/3】Docker（容器化部署需要它）"
+        },
+        {
+          "say": "  Docker 引擎在跑"
+        },
+        {
+          "say": "  → 已就绪，不用管。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  将执行："
+        },
+        {
+          "say": "   · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "   · 桌面快捷方式  要"
+        },
+        {
+          "say": "   · Docker        不用管（已就绪）"
+        },
+        {
+          "say": "   · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "ask": "  开始安装？ [Y/n] "
+        }
+      ],
+      "result": {
+        "cancelled": true,
+        "console": false,
+        "docker": "",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": false,
+        "root": "<HOME>/AppData/Local/DeployFix",
+        "shortcut": true,
+        "silent": false,
+        "uninstall": false,
+        "yes": false
+      }
+    },
+    "iw_no_docker_flag": {
+      "calls": [
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  妙手（DeployFix）安装向导"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  回车 = 用方括号里的默认值；输入 q 可随时取消安装。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "client_default_root": null
+        },
+        {
+          "say": "【1/3】安装到哪个目录？"
+        },
+        {
+          "say": "  默认：<HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  （装在这里的是程序本体；你的配置与会话数据放在 %USERPROFILE%\\.deployfix，卸载时保留）"
+        },
+        {
+          "ask": "  目录（回车用默认）> "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【2/3】桌面快捷方式"
+        },
+        {
+          "ask": "  在桌面放一个「妙手」快捷方式？ [Y/n] "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【3/3】Docker（容器化部署需要它）"
+        },
+        {
+          "say": "  本机没有 Docker Desktop"
+        },
+        {
+          "say": "  → 按命令行的 --no-docker：跳过。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  将执行："
+        },
+        {
+          "say": "   · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "   · 桌面快捷方式  要"
+        },
+        {
+          "say": "   · Docker        跳过"
+        },
+        {
+          "say": "   · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "ask": "  开始安装？ [Y/n] "
+        }
+      ],
+      "result": {
+        "console": false,
+        "docker": "no",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": false,
+        "root": "<HOME>/AppData/Local/DeployFix",
+        "shortcut": true,
+        "silent": false,
+        "uninstall": false,
+        "yes": false
+      }
+    },
+    "iw_with_docker_flag_install_kind": {
+      "calls": [
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  妙手（DeployFix）安装向导"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  回车 = 用方括号里的默认值；输入 q 可随时取消安装。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "client_default_root": null
+        },
+        {
+          "say": "【1/3】安装到哪个目录？"
+        },
+        {
+          "say": "  默认：<HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  （装在这里的是程序本体；你的配置与会话数据放在 %USERPROFILE%\\.deployfix，卸载时保留）"
+        },
+        {
+          "ask": "  目录（回车用默认）> "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【2/3】桌面快捷方式"
+        },
+        {
+          "ask": "  在桌面放一个「妙手」快捷方式？ [Y/n] "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【3/3】Docker（容器化部署需要它）"
+        },
+        {
+          "say": "  本机没有 Docker Desktop"
+        },
+        {
+          "say": "  → 按命令行的 --with-docker：现在安装并启动。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  将执行："
+        },
+        {
+          "say": "   · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "   · 桌面快捷方式  要"
+        },
+        {
+          "say": "   · Docker        安装并启动"
+        },
+        {
+          "say": "   · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "ask": "  开始安装？ [Y/n] "
+        }
+      ],
+      "result": {
+        "console": false,
+        "docker": "install",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": false,
+        "root": "<HOME>/AppData/Local/DeployFix",
+        "shortcut": true,
+        "silent": false,
+        "uninstall": false,
+        "yes": false
+      }
+    },
+    "iw_yes_flag_skips_final_confirm": {
+      "calls": [
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  妙手（DeployFix）安装向导"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  回车 = 用方括号里的默认值；输入 q 可随时取消安装。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "client_default_root": null
+        },
+        {
+          "say": "【1/3】安装到哪个目录？"
+        },
+        {
+          "say": "  默认：<HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  （装在这里的是程序本体；你的配置与会话数据放在 %USERPROFILE%\\.deployfix，卸载时保留）"
+        },
+        {
+          "ask": "  目录（回车用默认）> "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【2/3】桌面快捷方式"
+        },
+        {
+          "ask": "  在桌面放一个「妙手」快捷方式？ [Y/n] "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【3/3】Docker（容器化部署需要它）"
+        },
+        {
+          "say": "  Docker 引擎在跑"
+        },
+        {
+          "say": "  → 已就绪，不用管。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  将执行："
+        },
+        {
+          "say": "   · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "   · 桌面快捷方式  要"
+        },
+        {
+          "say": "   · Docker        不用管（已就绪）"
+        },
+        {
+          "say": "   · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "================================================================"
+        }
+      ],
+      "result": {
+        "console": false,
+        "docker": "",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": false,
+        "root": "<HOME>/AppData/Local/DeployFix",
+        "shortcut": true,
+        "silent": false,
+        "uninstall": false,
+        "yes": true
+      }
+    },
+    "lpp_bad_zip_is_false": {
+      "calls": [],
+      "result": false
+    },
+    "lpp_has_exe": {
+      "calls": [
+        {
+          "zip": "/x/a.zip"
+        }
+      ],
+      "result": true
+    },
+    "lpp_no_exe": {
+      "calls": [
+        {
+          "zip": "/x/a.zip"
+        }
+      ],
+      "result": false
+    },
+    "parse_args_dir_alias": {
+      "calls": [],
+      "result": {
+        "console": false,
+        "docker": "",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": false,
+        "root": "/opt/Other",
+        "shortcut": false,
+        "silent": false,
+        "uninstall": false,
+        "yes": false
+      }
+    },
+    "parse_args_docker_and_misc": {
+      "calls": [],
+      "result": {
+        "console": true,
+        "docker": "yes",
+        "dry_run": true,
+        "gui": true,
+        "json": "",
+        "purge": false,
+        "root": "",
+        "shortcut": true,
+        "silent": false,
+        "uninstall": false,
+        "yes": true
+      }
+    },
+    "parse_args_json_dangling_ignored": {
+      "calls": [],
+      "result": {
+        "console": false,
+        "docker": "",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": false,
+        "root": "",
+        "shortcut": false,
+        "silent": false,
+        "uninstall": false,
+        "yes": false
+      }
+    },
+    "parse_args_json_pair_and_unknown": {
+      "calls": [],
+      "result": {
+        "console": false,
+        "docker": "",
+        "dry_run": false,
+        "gui": false,
+        "json": "/tmp/r.json",
+        "purge": false,
+        "root": "",
+        "shortcut": false,
+        "silent": false,
+        "uninstall": false,
+        "yes": false
+      }
+    },
+    "parse_args_root_dangling_ignored": {
+      "calls": [],
+      "result": {
+        "console": false,
+        "docker": "",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": false,
+        "root": "",
+        "shortcut": false,
+        "silent": false,
+        "uninstall": false,
+        "yes": false
+      }
+    },
+    "parse_args_root_equals_keeps_case": {
+      "calls": [],
+      "result": {
+        "console": false,
+        "docker": "",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": false,
+        "root": "/opt/KeepCase",
+        "shortcut": false,
+        "silent": false,
+        "uninstall": false,
+        "yes": false
+      }
+    },
+    "parse_args_root_space": {
+      "calls": [],
+      "result": {
+        "console": false,
+        "docker": "",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": false,
+        "root": "/opt/DeployFix",
+        "shortcut": false,
+        "silent": false,
+        "uninstall": false,
+        "yes": false
+      }
+    },
+    "parse_args_silent_all": {
+      "calls": [],
+      "result": {
+        "console": false,
+        "docker": "",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": false,
+        "root": "",
+        "shortcut": false,
+        "silent": true,
+        "uninstall": false,
+        "yes": false
+      }
+    },
+    "parse_args_uninstall_purge": {
+      "calls": [],
+      "result": {
+        "console": false,
+        "docker": "",
+        "dry_run": false,
+        "gui": false,
+        "json": "",
+        "purge": true,
+        "root": "",
+        "shortcut": false,
+        "silent": false,
+        "uninstall": true,
+        "yes": false
+      }
+    },
+    "pi_arp_create_error_logged": {
+      "calls": [
+        {
+          "client_install": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            "<HOME>/inst",
+            false,
+            false,
+            true,
+            300,
+            false
+          ]
+        },
+        {
+          "client_status": "<HOME>/inst"
+        },
+        {
+          "is_file": "<HOME>/inst/uninstall.cmd"
+        },
+        {
+          "create_registry_key": [
+            "HKEY_CURRENT_USER",
+            "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DeployFix"
+          ]
+        },
+        {
+          "say": "✓ 已安装 妙手（DeployFix）v0.56.55 → <HOME>/inst"
+        },
+        {
+          "say": "  ⚠ 没能登记到「应用和功能」：_FakeOSError: 拒绝访问。（不影响使用；卸载仍可用 <HOME>/inst/uninstall.cmd）"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/engine.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine.zip"
+        },
+        {
+          "say": "· 装完前置检查："
+        },
+        {
+          "read_text": "<HOME>/.deployfix/config.toml"
+        },
+        {
+          "docker_detect": true
+        },
+        {
+          "which": "git"
+        },
+        {
+          "exists": "<HOME>/inst/engine.zip"
+        },
+        {
+          "say": "  ✖ 模型（LLM）：还没配置模型"
+        },
+        {
+          "say": "     → 打开妙手 →「设置 → 模型供应商」填一个 API key（或本机启动 Ollama）"
+        },
+        {
+          "say": "  ✖ Docker：本机没有 Docker"
+        },
+        {
+          "say": "     → 以管理员身份重跑本安装器可自动装/启动，或用 Docker Desktop 手动启动"
+        },
+        {
+          "say": "  ✔ git：/usr/bin/git"
+        },
+        {
+          "say": "  ✖ 引擎分发包：不在安装根（只影响远程部署首次推送）"
+        },
+        {
+          "say": "     → 本地部署/排障不需要它；要远程部署就把 engine.zip 放到安装根"
+        }
+      ],
+      "result": {
+        "action": "install",
+        "arp": false,
+        "arp_error": "_FakeOSError: 拒绝访问。",
+        "docker": {},
+        "files": 42,
+        "ok": true,
+        "prereqs": [
+          {
+            "detail": "还没配置模型",
+            "fix": "打开妙手 →「设置 → 模型供应商」填一个 API key（或本机启动 Ollama）",
+            "key": "llm",
+            "label": "模型（LLM）",
+            "ok": false
+          },
+          {
+            "detail": "本机没有 Docker",
+            "fix": "以管理员身份重跑本安装器可自动装/启动，或用 Docker Desktop 手动启动",
+            "key": "docker",
+            "label": "Docker",
+            "ok": false
+          },
+          {
+            "detail": "/usr/bin/git",
+            "fix": "",
+            "key": "git",
+            "label": "git",
+            "ok": true
+          },
+          {
+            "detail": "不在安装根（只影响远程部署首次推送）",
+            "fix": "本地部署/排障不需要它；要远程部署就把 engine.zip 放到安装根",
+            "key": "engine_bundle",
+            "label": "引擎分发包",
+            "ok": false
+          }
+        ],
+        "root": "<HOME>/inst",
+        "shortcut": false,
+        "version": "0.56.55"
+      }
+    },
+    "pi_bundle_copy_failed_logged": {
+      "calls": [
+        {
+          "client_install": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            "<HOME>/inst",
+            false,
+            false,
+            true,
+            300,
+            false
+          ]
+        },
+        {
+          "client_status": "<HOME>/inst"
+        },
+        {
+          "say": "✓ 已安装 妙手（DeployFix）v0.56.55 → <HOME>/inst"
+        },
+        {
+          "say": "  ⚠ 没能登记到「应用和功能」：不是 Windows（不影响使用；卸载仍可用 <HOME>/inst/uninstall.cmd）"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine-0.56.55.zip"
+        },
+        {
+          "is_file": "/app/meipass/engine.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine.zip"
+        },
+        {
+          "copy2": [
+            "/app/meipass/deployfix-engine-0.56.55.zip",
+            "<HOME>/inst/engine.zip"
+          ]
+        },
+        {
+          "say": "⚠ 引擎分发包没能拷到安装根（远程部署时可手动指定路径）：只读文件系统"
+        },
+        {
+          "say": "· 装完前置检查："
+        },
+        {
+          "read_text": "<HOME>/.deployfix/config.toml"
+        },
+        {
+          "docker_detect": true
+        },
+        {
+          "which": "git"
+        },
+        {
+          "exists": "<HOME>/inst/engine.zip"
+        },
+        {
+          "say": "  ✖ 模型（LLM）：还没配置模型"
+        },
+        {
+          "say": "     → 打开妙手 →「设置 → 模型供应商」填一个 API key（或本机启动 Ollama）"
+        },
+        {
+          "say": "  ✖ Docker：本机没有 Docker"
+        },
+        {
+          "say": "     → 以管理员身份重跑本安装器可自动装/启动，或用 Docker Desktop 手动启动"
+        },
+        {
+          "say": "  ✔ git：/usr/bin/git"
+        },
+        {
+          "say": "  ✖ 引擎分发包：不在安装根（只影响远程部署首次推送）"
+        },
+        {
+          "say": "     → 本地部署/排障不需要它；要远程部署就把 engine.zip 放到安装根"
+        }
+      ],
+      "result": {
+        "action": "install",
+        "arp": false,
+        "arp_error": "不是 Windows",
+        "docker": {},
+        "files": 42,
+        "ok": true,
+        "prereqs": [
+          {
+            "detail": "还没配置模型",
+            "fix": "打开妙手 →「设置 → 模型供应商」填一个 API key（或本机启动 Ollama）",
+            "key": "llm",
+            "label": "模型（LLM）",
+            "ok": false
+          },
+          {
+            "detail": "本机没有 Docker",
+            "fix": "以管理员身份重跑本安装器可自动装/启动，或用 Docker Desktop 手动启动",
+            "key": "docker",
+            "label": "Docker",
+            "ok": false
+          },
+          {
+            "detail": "/usr/bin/git",
+            "fix": "",
+            "key": "git",
+            "label": "git",
+            "ok": true
+          },
+          {
+            "detail": "不在安装根（只影响远程部署首次推送）",
+            "fix": "本地部署/排障不需要它；要远程部署就把 engine.zip 放到安装根",
+            "key": "engine_bundle",
+            "label": "引擎分发包",
+            "ok": false
+          }
+        ],
+        "root": "<HOME>/inst",
+        "shortcut": false,
+        "version": "0.56.55"
+      }
+    },
+    "pi_docker_install_needs_admin": {
+      "calls": [
+        {
+          "client_install": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            "<HOME>/inst",
+            false,
+            false,
+            true,
+            300,
+            false
+          ]
+        },
+        {
+          "client_status": "<HOME>/inst"
+        },
+        {
+          "say": "✓ 已安装 妙手（DeployFix）v0.56.55 → <HOME>/inst"
+        },
+        {
+          "say": "  ⚠ 没能登记到「应用和功能」：不是 Windows（不影响使用；卸载仍可用 <HOME>/inst/uninstall.cmd）"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/engine.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine.zip"
+        },
+        {
+          "docker_install": true
+        },
+        {
+          "say": "  ⚠ 需要管理员权限：以管理员身份重跑这个安装器即可装 Docker"
+        },
+        {
+          "say": "· 装完前置检查："
+        },
+        {
+          "read_text": "<HOME>/.deployfix/config.toml"
+        },
+        {
+          "docker_detect": true
+        },
+        {
+          "which": "git"
+        },
+        {
+          "exists": "<HOME>/inst/engine.zip"
+        },
+        {
+          "say": "  ✖ 模型（LLM）：还没配置模型"
+        },
+        {
+          "say": "     → 打开妙手 →「设置 → 模型供应商」填一个 API key（或本机启动 Ollama）"
+        },
+        {
+          "say": "  ✖ Docker：本机没有 Docker"
+        },
+        {
+          "say": "     → 以管理员身份重跑本安装器可自动装/启动，或用 Docker Desktop 手动启动"
+        },
+        {
+          "say": "  ✔ git：/usr/bin/git"
+        },
+        {
+          "say": "  ✖ 引擎分发包：不在安装根（只影响远程部署首次推送）"
+        },
+        {
+          "say": "     → 本地部署/排障不需要它；要远程部署就把 engine.zip 放到安装根"
+        }
+      ],
+      "result": {
+        "action": "install",
+        "arp": false,
+        "arp_error": "不是 Windows",
+        "docker": {
+          "needs_admin": true,
+          "ok": false,
+          "reason": "需要管理员权限",
+          "requested": "install"
+        },
+        "files": 42,
+        "ok": true,
+        "prereqs": [
+          {
+            "detail": "还没配置模型",
+            "fix": "打开妙手 →「设置 → 模型供应商」填一个 API key（或本机启动 Ollama）",
+            "key": "llm",
+            "label": "模型（LLM）",
+            "ok": false
+          },
+          {
+            "detail": "本机没有 Docker",
+            "fix": "以管理员身份重跑本安装器可自动装/启动，或用 Docker Desktop 手动启动",
+            "key": "docker",
+            "label": "Docker",
+            "ok": false
+          },
+          {
+            "detail": "/usr/bin/git",
+            "fix": "",
+            "key": "git",
+            "label": "git",
+            "ok": true
+          },
+          {
+            "detail": "不在安装根（只影响远程部署首次推送）",
+            "fix": "本地部署/排障不需要它；要远程部署就把 engine.zip 放到安装根",
+            "key": "engine_bundle",
+            "label": "引擎分发包",
+            "ok": false
+          }
+        ],
+        "root": "<HOME>/inst",
+        "shortcut": false,
+        "version": "0.56.55"
+      }
+    },
+    "pi_dry_run_default_root_hint": {
+      "calls": [
+        {
+          "client_default_root": null
+        },
+        {
+          "say": "【预演】只列出将要执行的动作，什么都不改："
+        },
+        {
+          "say": "  · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  · 桌面快捷方式  不要"
+        },
+        {
+          "say": "  · Docker        跳过 Docker（本次不动它）"
+        },
+        {
+          "say": "  · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "  · 用户数据目录 %USERPROFILE%\\.deployfix 不会被改动"
+        }
+      ],
+      "result": {
+        "action": "dry-run",
+        "docker": {
+          "ok": null,
+          "reason": "",
+          "requested": "no"
+        },
+        "ok": true,
+        "root": "<HOME>/AppData/Local/DeployFix",
+        "shortcut": false
+      }
+    },
+    "pi_dry_run_probes_docker": {
+      "calls": [
+        {
+          "say": "【预演】只列出将要执行的动作，什么都不改："
+        },
+        {
+          "say": "  · 安装到        <HOME>/inst"
+        },
+        {
+          "say": "  · 桌面快捷方式  不要"
+        },
+        {
+          "docker_plan": true
+        },
+        {
+          "say": "  · Docker        不动（当前：本机没有 Docker Desktop）"
+        },
+        {
+          "say": "  · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "  · 用户数据目录 %USERPROFILE%\\.deployfix 不会被改动"
+        }
+      ],
+      "result": {
+        "action": "dry-run",
+        "docker": {
+          "ok": null,
+          "reason": "",
+          "requested": ""
+        },
+        "ok": true,
+        "root": "<HOME>/inst",
+        "shortcut": false
+      }
+    },
+    "pi_dry_run_with_docker_flag": {
+      "calls": [
+        {
+          "say": "【预演】只列出将要执行的动作，什么都不改："
+        },
+        {
+          "say": "  · 安装到        <HOME>/inst"
+        },
+        {
+          "say": "  · 桌面快捷方式  要"
+        },
+        {
+          "say": "  · Docker        启动 Docker Desktop 并等就绪"
+        },
+        {
+          "say": "  · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "  · 用户数据目录 %USERPROFILE%\\.deployfix 不会被改动"
+        }
+      ],
+      "result": {
+        "action": "dry-run",
+        "docker": {
+          "ok": null,
+          "reason": "",
+          "requested": "yes"
+        },
+        "ok": true,
+        "root": "<HOME>/inst",
+        "shortcut": true
+      }
+    },
+    "pi_ok_arp_not_registered_on_non_windows": {
+      "calls": [
+        {
+          "client_install": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            "<HOME>/inst",
+            false,
+            false,
+            true,
+            300,
+            false
+          ]
+        },
+        {
+          "client_status": "<HOME>/inst"
+        },
+        {
+          "say": "✓ 已安装 妙手（DeployFix）v0.56.55 → <HOME>/inst"
+        },
+        {
+          "say": "  ⚠ 没能登记到「应用和功能」：不是 Windows（不影响使用；卸载仍可用 <HOME>/inst/uninstall.cmd）"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/engine.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine.zip"
+        },
+        {
+          "say": "· 装完前置检查："
+        },
+        {
+          "read_text": "<HOME>/.deployfix/config.toml"
+        },
+        {
+          "docker_detect": true
+        },
+        {
+          "which": "git"
+        },
+        {
+          "exists": "<HOME>/inst/engine.zip"
+        },
+        {
+          "say": "  ✖ 模型（LLM）：还没配置模型"
+        },
+        {
+          "say": "     → 打开妙手 →「设置 → 模型供应商」填一个 API key（或本机启动 Ollama）"
+        },
+        {
+          "say": "  ✖ Docker：本机没有 Docker"
+        },
+        {
+          "say": "     → 以管理员身份重跑本安装器可自动装/启动，或用 Docker Desktop 手动启动"
+        },
+        {
+          "say": "  ✔ git：/usr/bin/git"
+        },
+        {
+          "say": "  ✖ 引擎分发包：不在安装根（只影响远程部署首次推送）"
+        },
+        {
+          "say": "     → 本地部署/排障不需要它；要远程部署就把 engine.zip 放到安装根"
+        }
+      ],
+      "result": {
+        "action": "install",
+        "arp": false,
+        "arp_error": "不是 Windows",
+        "docker": {},
+        "files": 42,
+        "ok": true,
+        "prereqs": [
+          {
+            "detail": "还没配置模型",
+            "fix": "打开妙手 →「设置 → 模型供应商」填一个 API key（或本机启动 Ollama）",
+            "key": "llm",
+            "label": "模型（LLM）",
+            "ok": false
+          },
+          {
+            "detail": "本机没有 Docker",
+            "fix": "以管理员身份重跑本安装器可自动装/启动，或用 Docker Desktop 手动启动",
+            "key": "docker",
+            "label": "Docker",
+            "ok": false
+          },
+          {
+            "detail": "/usr/bin/git",
+            "fix": "",
+            "key": "git",
+            "label": "git",
+            "ok": true
+          },
+          {
+            "detail": "不在安装根（只影响远程部署首次推送）",
+            "fix": "本地部署/排障不需要它；要远程部署就把 engine.zip 放到安装根",
+            "key": "engine_bundle",
+            "label": "引擎分发包",
+            "ok": false
+          }
+        ],
+        "root": "<HOME>/inst",
+        "shortcut": false,
+        "version": "0.56.55"
+      }
+    },
+    "pi_ok_with_bundle_and_arp": {
+      "calls": [
+        {
+          "client_install": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            "<HOME>/inst",
+            false,
+            false,
+            true,
+            300,
+            false
+          ]
+        },
+        {
+          "client_status": "<HOME>/inst"
+        },
+        {
+          "is_file": "<HOME>/inst/uninstall.cmd"
+        },
+        {
+          "create_registry_key": [
+            "HKEY_CURRENT_USER",
+            "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayName",
+            "REG_SZ",
+            "妙手（DeployFix）"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "DisplayVersion",
+            "REG_SZ",
+            "0.56.55"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "InstallLocation",
+            "REG_SZ",
+            "<HOME>/inst"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "Publisher",
+            "REG_SZ",
+            "DeployFix"
+          ]
+        },
+        {
+          "set_registry_value": [
+            "NoModify",
+            "REG_DWORD",
+            1
+          ]
+        },
+        {
+          "set_registry_value": [
+            "NoRepair",
+            "REG_DWORD",
+            1
+          ]
+        },
+        {
+          "set_registry_value": [
+            "UninstallString",
+            "REG_SZ",
+            "cmd /c \"\"<HOME>/inst/uninstall.cmd\"\""
+          ]
+        },
+        {
+          "set_registry_value": [
+            "QuietUninstallString",
+            "REG_SZ",
+            "cmd /c \"\"<HOME>/inst/uninstall.cmd\"\""
+          ]
+        },
+        {
+          "set_registry_value": [
+            "EstimatedSize",
+            "REG_DWORD",
+            10240
+          ]
+        },
+        {
+          "say": "✓ 已安装 妙手（DeployFix）v0.56.55 → <HOME>/inst"
+        },
+        {
+          "say": "  （已登记到 Windows「应用和功能」，卸载不需要管理员）"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-engine-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine-0.56.55.zip"
+        },
+        {
+          "is_file": "/app/meipass/engine.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-engine.zip"
+        },
+        {
+          "copy2": [
+            "/app/meipass/deployfix-engine-0.56.55.zip",
+            "<HOME>/inst/engine.zip"
+          ]
+        },
+        {
+          "say": "✓ 引擎分发包已就位：<HOME>/inst/engine.zip（远程部署首次推送时界面会自动用它）"
+        },
+        {
+          "say": "· 装完前置检查："
+        },
+        {
+          "read_text": "<HOME>/.deployfix/config.toml"
+        },
+        {
+          "docker_detect": true
+        },
+        {
+          "which": "git"
+        },
+        {
+          "exists": "<HOME>/inst/engine.zip"
+        },
+        {
+          "say": "  ✖ 模型（LLM）：还没配置模型"
+        },
+        {
+          "say": "     → 打开妙手 →「设置 → 模型供应商」填一个 API key（或本机启动 Ollama）"
+        },
+        {
+          "say": "  ✔ Docker：引擎在跑（27.0.3）"
+        },
+        {
+          "say": "  ✔ git：/usr/bin/git"
+        },
+        {
+          "say": "  ✔ 引擎分发包：<HOME>/inst/engine.zip"
+        }
+      ],
+      "result": {
+        "action": "install",
+        "arp": true,
+        "arp_error": "",
+        "docker": {},
+        "files": 42,
+        "ok": true,
+        "prereqs": [
+          {
+            "detail": "还没配置模型",
+            "fix": "打开妙手 →「设置 → 模型供应商」填一个 API key（或本机启动 Ollama）",
+            "key": "llm",
+            "label": "模型（LLM）",
+            "ok": false
+          },
+          {
+            "detail": "引擎在跑（27.0.3）",
+            "fix": "",
+            "key": "docker",
+            "label": "Docker",
+            "ok": true
+          },
+          {
+            "detail": "/usr/bin/git",
+            "fix": "",
+            "key": "git",
+            "label": "git",
+            "ok": true
+          },
+          {
+            "detail": "<HOME>/inst/engine.zip",
+            "fix": "",
+            "key": "engine_bundle",
+            "label": "引擎分发包",
+            "ok": true
+          }
+        ],
+        "root": "<HOME>/inst",
+        "shortcut": false,
+        "version": "0.56.55"
+      }
+    },
+    "pz_client_pattern_first": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "zip": "/app/meipass/deployfix-client-0.56.55.zip"
+        }
+      ],
+      "result": "/app/meipass/deployfix-client-0.56.55.zip"
+    },
+    "pz_matches_without_exe_is_none": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/base_library.zip"
+        },
+        {
+          "zip": "/app/meipass/base_library.zip"
+        }
+      ],
+      "result": null
+    },
+    "pz_none": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        }
+      ],
+      "result": null
+    },
+    "pz_payload_dir": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/payload/p.zip"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "zip": "/app/meipass/payload/p.zip"
+        }
+      ],
+      "result": "/app/meipass/payload/p.zip"
+    },
+    "pz_payload_nested": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/payload/a/b.zip"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "zip": "/app/meipass/payload/a/b.zip"
+        }
+      ],
+      "result": "/app/meipass/payload/a/b.zip"
+    },
+    "pz_skips_pyinstaller_base_library": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/base_library.zip"
+        },
+        {
+          "is_file": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "zip": "/app/meipass/base_library.zip"
+        },
+        {
+          "zip": "/app/meipass/deployfix-client-0.56.55.zip"
+        }
+      ],
+      "result": "/app/meipass/deployfix-client-0.56.55.zip"
+    },
+    "sha_empty_file": {
+      "calls": [
+        {
+          "open": [
+            "/x/a.bin",
+            "rb"
+          ]
+        }
+      ],
+      "result": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "sha_hello": {
+      "calls": [
+        {
+          "open": [
+            "/x/a.bin",
+            "rb"
+          ]
+        },
+        {
+          "read": "/x/a.bin"
+        }
+      ],
+      "result": "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03"
+    },
+    "un_error_is_false": {
+      "calls": [],
+      "result": {
+        "ok": false
+      }
+    },
+    "un_not_windows": {
+      "calls": [],
+      "result": {
+        "ok": false
+      }
+    },
+    "un_notfound_is_success": {
+      "calls": [],
+      "result": {
+        "ok": true
+      }
+    },
+    "un_ok": {
+      "calls": [
+        {
+          "delete_registry_key": [
+            "HKEY_CURRENT_USER",
+            "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DeployFix"
+          ]
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    "un_winreg_missing": {
+      "calls": [],
+      "result": {
+        "ok": false
+      }
+    },
+    "vm_localized_warning_is_false": {
+      "calls": [
+        {
+          "which": "winget"
+        },
+        {
+          "env": null,
+          "run": [
+            "/usr/bin/winget",
+            "validate",
+            "--manifest",
+            "/proj/dist/artifacts/winget"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "ok": false,
+        "output": "Manifest validation succeeded with warning"
+      }
+    },
+    "vm_no_winget": {
+      "calls": [
+        {
+          "which": "winget"
+        }
+      ],
+      "result": {
+        "ok": false,
+        "output": "本机没有 winget（只有 Windows 才有）—— 没法校验"
+      }
+    },
+    "vm_nonzero_rc_is_false": {
+      "calls": [
+        {
+          "which": "winget"
+        },
+        {
+          "env": null,
+          "run": [
+            "/usr/bin/winget",
+            "validate",
+            "--manifest",
+            "/proj/dist/artifacts/winget"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "ok": false,
+        "output": "错误：缺字段"
+      }
+    },
+    "vm_ok": {
+      "calls": [
+        {
+          "which": "winget"
+        },
+        {
+          "env": null,
+          "run": [
+            "/usr/bin/winget",
+            "validate",
+            "--manifest",
+            "/proj/dist/artifacts/winget"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "ok": true,
+        "output": "已成功验证清单。"
+      }
+    },
+    "vz_bad_zip_is_error": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "vz_extract_run_takes_last_match": {
+      "calls": [
+        {
+          "zip": "/x/payload.zip"
+        },
+        {
+          "mkdtemp": "deployfix-setup-ver-"
+        },
+        {
+          "zip": "/x/payload.zip"
+        },
+        {
+          "extractzip": [
+            "/x/payload.zip",
+            "/tmp/dz-ver"
+          ]
+        },
+        {
+          "rglob": [
+            "/tmp/dz-ver",
+            "DeployFix.exe"
+          ]
+        },
+        {
+          "is_file": "/tmp/dz-ver/DeployFix/DeployFix.exe"
+        },
+        {
+          "env": null,
+          "run": [
+            "/tmp/dz-ver/DeployFix/DeployFix.exe",
+            "version"
+          ],
+          "timeout": 120
+        },
+        {
+          "rmtree": "/tmp/dz-ver"
+        }
+      ],
+      "result": "4.5.6"
+    },
+    "vz_filename_regex_takes_first": {
+      "calls": [
+        {
+          "zip": "/x/deployfix-client-0.56.55.zip"
+        },
+        {
+          "mkdtemp": "deployfix-setup-ver-"
+        },
+        {
+          "zip": "/x/deployfix-client-0.56.55.zip"
+        },
+        {
+          "extractzip": [
+            "/x/deployfix-client-0.56.55.zip",
+            "/tmp/dz-ver"
+          ]
+        },
+        {
+          "rglob": [
+            "/tmp/dz-ver",
+            "DeployFix.exe"
+          ]
+        },
+        {
+          "rmtree": "/tmp/dz-ver"
+        }
+      ],
+      "result": "0.56.55"
+    },
+    "vz_manifest_bad_json_falls_through": {
+      "calls": [
+        {
+          "zip": "/x/payload-1.0.0.zip"
+        },
+        {
+          "zip_open": "app/client-bundle.json"
+        },
+        {
+          "mkdtemp": "deployfix-setup-ver-"
+        },
+        {
+          "zip": "/x/payload-1.0.0.zip"
+        },
+        {
+          "extractzip": [
+            "/x/payload-1.0.0.zip",
+            "/tmp/dz-ver"
+          ]
+        },
+        {
+          "rglob": [
+            "/tmp/dz-ver",
+            "DeployFix.exe"
+          ]
+        },
+        {
+          "rmtree": "/tmp/dz-ver"
+        }
+      ],
+      "result": "1.0.0"
+    },
+    "vz_manifest_empty_version_falls_through": {
+      "calls": [
+        {
+          "zip": "/x/payload.zip"
+        },
+        {
+          "zip_open": "app/client-bundle.json"
+        },
+        {
+          "mkdtemp": "deployfix-setup-ver-"
+        },
+        {
+          "zip": "/x/payload.zip"
+        },
+        {
+          "extractzip": [
+            "/x/payload.zip",
+            "/tmp/dz-ver"
+          ]
+        },
+        {
+          "rglob": [
+            "/tmp/dz-ver",
+            "DeployFix.exe"
+          ]
+        },
+        {
+          "is_file": "/tmp/dz-ver/DeployFix/DeployFix.exe"
+        },
+        {
+          "env": null,
+          "run": [
+            "/tmp/dz-ver/DeployFix/DeployFix.exe",
+            "version"
+          ],
+          "timeout": 120
+        },
+        {
+          "rmtree": "/tmp/dz-ver"
+        }
+      ],
+      "result": "1.2.3"
+    },
+    "vz_manifest_wins": {
+      "calls": [
+        {
+          "zip": "/x/payload.zip"
+        },
+        {
+          "zip_open": "app/client-bundle.json"
+        }
+      ],
+      "result": "9.9.9"
+    },
+    "wm_compute_sha256": {
+      "calls": [
+        {
+          "is_file": "/x/setup.exe"
+        },
+        {
+          "mkdir": [
+            "/proj/dist/artifacts/winget",
+            true,
+            true
+          ]
+        },
+        {
+          "open": [
+            "/x/setup.exe",
+            "rb"
+          ]
+        },
+        {
+          "read": "/x/setup.exe"
+        },
+        {
+          "write_text": [
+            "/proj/dist/artifacts/winget/DeployFix.DeployFix.yaml",
+            "# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.10.0.schema.json\n# 由 deployfix.win_installer 生成（winget 清单 schema 1.10.0）\nPackageIdentifier: DeployFix.DeployFix\nPackageVersion: 0.56.55\nDefaultLocale: en-US\nManifestType: version\nManifestVersion: 1.10.0\n"
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/dist/artifacts/winget/DeployFix.DeployFix.installer.yaml",
+            "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json\n# 由 deployfix.win_installer 生成\nPackageIdentifier: DeployFix.DeployFix\nPackageVersion: 0.56.55\nInstallerLocale: en-US\nPlatform:\n  - Windows.Desktop\nMinimumOSVersion: 10.0.17763.0\nInstallerType: exe\nScope: user\nInstallModes:\n  - silent\n  - silentWithProgress\nInstallerSwitches:\n  Silent: /S\n  SilentWithProgress: /S\n  Upgrade: /S\nUpgradeBehavior: install\nAppsAndFeaturesEntries:\n  - DisplayName: 妙手（DeployFix）\n    Publisher: DeployFix\n    DisplayVersion: 0.56.55\nInstallers:\n  - Architecture: x64\n    InstallerUrl: https://example.com/setup.exe\n    InstallerSha256: 9B8DB510EF42B8ED54A3712636FDA55A4F8CFCD5493E20B74AB00CD4F3979F2D\n    InstallerSwitches:\n      Silent: /S\n      SilentWithProgress: /S\n    ProductCode: DeployFix\nManifestType: installer\nManifestVersion: 1.10.0\n"
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/dist/artifacts/winget/DeployFix.DeployFix.locale.en-US.yaml",
+            "# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json\n# 由 deployfix.win_installer 生成\nPackageIdentifier: DeployFix.DeployFix\nPackageVersion: 0.56.55\nPackageLocale: en-US\nPublisher: DeployFix\nPublisherUrl: https://github.com/\nPublisherSupportUrl: https://github.com/\nPackageName: DeployFix\nPackageUrl: https://github.com/\nLicense: MIT\nLicenseUrl: https://opensource.org/licenses/MIT\nShortDescription: 开源项目部署排障与部署托底（妙手）\nDescription: 开源项目部署排障与部署托底（妙手）。一句话安装到用户目录（免管理员），装完即可双击打开界面。\nTags:\n  - deploy\n  - devops\n  - troubleshooting\nReleaseNotesUrl: https://github.com/\nManifestType: defaultLocale\nManifestVersion: 1.10.0\n"
+          ]
+        }
+      ],
+      "result": {
+        "installer": "/proj/dist/artifacts/winget/DeployFix.DeployFix.installer.yaml",
+        "locale": "/proj/dist/artifacts/winget/DeployFix.DeployFix.locale.en-US.yaml",
+        "version": "/proj/dist/artifacts/winget/DeployFix.DeployFix.yaml"
+      }
+    },
+    "wm_custom_silent_switch": {
+      "calls": [
+        {
+          "is_file": "/x/setup.exe"
+        },
+        {
+          "mkdir": [
+            "/proj/dist/artifacts/winget",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/dist/artifacts/winget/DeployFix.DeployFix.yaml",
+            "# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.10.0.schema.json\n# 由 deployfix.win_installer 生成（winget 清单 schema 1.10.0）\nPackageIdentifier: DeployFix.DeployFix\nPackageVersion: 0.56.55\nDefaultLocale: en-US\nManifestType: version\nManifestVersion: 1.10.0\n"
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/dist/artifacts/winget/DeployFix.DeployFix.installer.yaml",
+            "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json\n# 由 deployfix.win_installer 生成\nPackageIdentifier: DeployFix.DeployFix\nPackageVersion: 0.56.55\nInstallerLocale: en-US\nPlatform:\n  - Windows.Desktop\nMinimumOSVersion: 10.0.17763.0\nInstallerType: exe\nScope: user\nInstallModes:\n  - silent\n  - silentWithProgress\nInstallerSwitches:\n  Silent: /VERYSILENT\n  SilentWithProgress: /VERYSILENT\n  Upgrade: /VERYSILENT\nUpgradeBehavior: install\nAppsAndFeaturesEntries:\n  - DisplayName: 妙手（DeployFix）\n    Publisher: DeployFix\n    DisplayVersion: 0.56.55\nInstallers:\n  - Architecture: x64\n    InstallerUrl: https://example.com/setup.exe\n    InstallerSha256: AB\n    InstallerSwitches:\n      Silent: /VERYSILENT\n      SilentWithProgress: /VERYSILENT\n    ProductCode: DeployFix\nManifestType: installer\nManifestVersion: 1.10.0\n"
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/dist/artifacts/winget/DeployFix.DeployFix.locale.en-US.yaml",
+            "# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json\n# 由 deployfix.win_installer 生成\nPackageIdentifier: DeployFix.DeployFix\nPackageVersion: 0.56.55\nPackageLocale: en-US\nPublisher: DeployFix\nPublisherUrl: https://github.com/\nPublisherSupportUrl: https://github.com/\nPackageName: DeployFix\nPackageUrl: https://github.com/\nLicense: MIT\nLicenseUrl: https://opensource.org/licenses/MIT\nShortDescription: 开源项目部署排障与部署托底（妙手）\nDescription: 开源项目部署排障与部署托底（妙手）。一句话安装到用户目录（免管理员），装完即可双击打开界面。\nTags:\n  - deploy\n  - devops\n  - troubleshooting\nReleaseNotesUrl: https://github.com/\nManifestType: defaultLocale\nManifestVersion: 1.10.0\n"
+          ]
+        }
+      ],
+      "result": {
+        "installer": "/proj/dist/artifacts/winget/DeployFix.DeployFix.installer.yaml",
+        "locale": "/proj/dist/artifacts/winget/DeployFix.DeployFix.locale.en-US.yaml",
+        "version": "/proj/dist/artifacts/winget/DeployFix.DeployFix.yaml"
+      }
+    },
+    "wm_missing_exe_is_error": {
+      "calls": [
+        {
+          "is_file": "/x/setup.exe"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "wm_ok": {
+      "calls": [
+        {
+          "is_file": "/x/setup.exe"
+        },
+        {
+          "mkdir": [
+            "/proj/dist/artifacts/winget",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/dist/artifacts/winget/DeployFix.DeployFix.yaml",
+            "# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.10.0.schema.json\n# 由 deployfix.win_installer 生成（winget 清单 schema 1.10.0）\nPackageIdentifier: DeployFix.DeployFix\nPackageVersion: 0.56.55\nDefaultLocale: en-US\nManifestType: version\nManifestVersion: 1.10.0\n"
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/dist/artifacts/winget/DeployFix.DeployFix.installer.yaml",
+            "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json\n# 由 deployfix.win_installer 生成\nPackageIdentifier: DeployFix.DeployFix\nPackageVersion: 0.56.55\nInstallerLocale: en-US\nPlatform:\n  - Windows.Desktop\nMinimumOSVersion: 10.0.17763.0\nInstallerType: exe\nScope: user\nInstallModes:\n  - silent\n  - silentWithProgress\nInstallerSwitches:\n  Silent: /S\n  SilentWithProgress: /S\n  Upgrade: /S\nUpgradeBehavior: install\nAppsAndFeaturesEntries:\n  - DisplayName: 妙手（DeployFix）\n    Publisher: DeployFix\n    DisplayVersion: 0.56.55\nInstallers:\n  - Architecture: x64\n    InstallerUrl: https://example.com/deployfix-setup-windows-x86_64-0.56.55.exe\n    InstallerSha256: ABC123\n    InstallerSwitches:\n      Silent: /S\n      SilentWithProgress: /S\n    ProductCode: DeployFix\nManifestType: installer\nManifestVersion: 1.10.0\n"
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/dist/artifacts/winget/DeployFix.DeployFix.locale.en-US.yaml",
+            "# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json\n# 由 deployfix.win_installer 生成\nPackageIdentifier: DeployFix.DeployFix\nPackageVersion: 0.56.55\nPackageLocale: en-US\nPublisher: DeployFix\nPublisherUrl: https://github.com/\nPublisherSupportUrl: https://github.com/\nPackageName: DeployFix\nPackageUrl: https://github.com/\nLicense: MIT\nLicenseUrl: https://opensource.org/licenses/MIT\nShortDescription: 开源项目部署排障与部署托底（妙手）\nDescription: 开源项目部署排障与部署托底（妙手）。一句话安装到用户目录（免管理员），装完即可双击打开界面。\nTags:\n  - deploy\n  - devops\n  - troubleshooting\nReleaseNotesUrl: https://github.com/\nManifestType: defaultLocale\nManifestVersion: 1.10.0\n"
+          ]
+        }
+      ],
+      "result": {
+        "installer": "/proj/dist/artifacts/winget/DeployFix.DeployFix.installer.yaml",
+        "locale": "/proj/dist/artifacts/winget/DeployFix.DeployFix.locale.en-US.yaml",
+        "version": "/proj/dist/artifacts/winget/DeployFix.DeployFix.yaml"
+      }
+    },
+    "wr_env_when_no_flag": {
+      "calls": [
+        {
+          "mkdir": [
+            "<HOME>/out",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "<HOME>/out/env.json",
+            "{\n  \"action\": \"dry-run\",\n  \"ok\": true\n}"
+          ]
+        }
+      ],
+      "result": null
+    },
+    "wr_flag_wins": {
+      "calls": [
+        {
+          "mkdir": [
+            "<HOME>/out",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "<HOME>/out/r.json",
+            "{\n  \"action\": \"install\",\n  \"ok\": true,\n  \"root\": \"C:/Apps/DeployFix\",\n  \"files\": 42\n}"
+          ]
+        }
+      ],
+      "result": null
+    },
+    "wr_none_is_noop": {
+      "calls": [],
+      "result": null
+    }
+  },
+  "note": "由 regen.py 跑参考实现（`win_installer.py` 478 行 + `win_setup.py` 628 行）生成；注入面：假 Path（读写两面）/ 假 os+sys / 假 winreg / 假 shutil+subprocess / 假 tempfile / 假 zipfile（只记条目名与单条内容）/ 假 client_installer / 假 docker_setup / 假 artifacts / 假 bundled_engine_zip。**一次真子进程、一次真连接、一次真写盘、一次真改注册表、一次真解包都没有**。异常分支只冻类名（掩码成 `<EXC>`），register_arp 的用户可见错误文案除外。敏感值已掩码，**不要手改**"
+}

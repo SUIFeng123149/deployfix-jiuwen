@@ -1,0 +1,2210 @@
+{
+  "cases": {
+    "apply_blocked_never_run": {
+      "calls": [],
+      "result": {
+        "display": "  ⚠ 需管理员，**未执行**：sc create web binPath= \"cmd /c run.cmd\" start= auto\n  ⚠ 需管理员，**未执行**：sc description web \"DeployFix: web\"\n  ⚠ 需管理员，**未执行**：sc start web\n  下面这些命令需要管理员权限，请自己开一个**提权终端**执行：\n      sc create web binPath= \"cmd /c run.cmd\" start= auto",
+        "result": {
+          "blocked": [
+            [
+              "sc",
+              "create",
+              "web",
+              "binPath=",
+              "cmd /c run.cmd",
+              "start=",
+              "auto"
+            ],
+            [
+              "sc",
+              "description",
+              "web",
+              "DeployFix: web"
+            ],
+            [
+              "sc",
+              "start",
+              "web"
+            ]
+          ],
+          "dry_run": false,
+          "failed": [],
+          "mechanism": "scm",
+          "name": "web",
+          "notes": [
+            "下面这些命令需要管理员权限，请自己开一个**提权终端**执行：\n      sc create web binPath= \"cmd /c run.cmd\" start= auto"
+          ],
+          "ok": true,
+          "ran": [],
+          "wrote": []
+        }
+      }
+    },
+    "apply_blocked_plus_steps": {
+      "calls": [
+        {
+          "run": [
+            "systemctl",
+            "--user",
+            "daemon-reload"
+          ]
+        }
+      ],
+      "result": {
+        "display": "  ✓ 已执行：systemctl --user daemon-reload\n  ⚠ 需管理员，**未执行**：sc create web binPath= \"cmd /c run.cmd\" start= auto\n  下面这些命令需要管理员权限，请自己开一个**提权终端**执行：\n      sc delete web",
+        "result": {
+          "blocked": [
+            [
+              "sc",
+              "create",
+              "web",
+              "binPath=",
+              "cmd /c run.cmd",
+              "start=",
+              "auto"
+            ]
+          ],
+          "dry_run": false,
+          "failed": [],
+          "mechanism": "scm",
+          "name": "web",
+          "notes": [
+            "下面这些命令需要管理员权限，请自己开一个**提权终端**执行：\n      sc delete web"
+          ],
+          "ok": true,
+          "ran": [
+            [
+              "systemctl",
+              "--user",
+              "daemon-reload"
+            ]
+          ],
+          "wrote": []
+        }
+      }
+    },
+    "apply_dry_run_never_runs": {
+      "calls": [],
+      "result": {
+        "display": "  · 将执行（--dry-run，未真的执行）：systemctl --user daemon-reload\n  · 将写入（--dry-run，未真的写入）：<HOME>/Startup/deployfix-web.cmd\n  ⚠ 需管理员，**未执行**：sc create web binPath= \"cmd /c run.cmd\" start= auto\n  （--dry-run：没有做任何改动）",
+        "result": {
+          "blocked": [
+            [
+              "sc",
+              "create",
+              "web",
+              "binPath=",
+              "cmd /c run.cmd",
+              "start=",
+              "auto"
+            ]
+          ],
+          "dry_run": true,
+          "failed": [],
+          "mechanism": "scm",
+          "name": "web",
+          "notes": [
+            "（--dry-run：没有做任何改动）"
+          ],
+          "ok": true,
+          "ran": [
+            [
+              "systemctl",
+              "--user",
+              "daemon-reload"
+            ]
+          ],
+          "wrote": [
+            "<HOME>/Startup/deployfix-web.cmd"
+          ]
+        }
+      }
+    },
+    "apply_plan_incomplete": {
+      "calls": [],
+      "result": {
+        "display": "  计划不完整：服务名不能为空",
+        "result": {
+          "blocked": [],
+          "dry_run": false,
+          "failed": [],
+          "mechanism": "",
+          "name": "",
+          "notes": [
+            "计划不完整：服务名不能为空"
+          ],
+          "ok": false,
+          "ran": [],
+          "wrote": []
+        }
+      }
+    },
+    "apply_removal_fails": {
+      "calls": [
+        {
+          "is_file": "<HOME>/Startup/deployfix-web.cmd"
+        },
+        {
+          "unlink": "<HOME>/Startup/deployfix-web.cmd"
+        }
+      ],
+      "result": {
+        "display": "  ✗ 失败（退出码 1）：delete <HOME>/Startup/deployfix-web.cmd\n      Device or resource busy",
+        "result": {
+          "blocked": [],
+          "dry_run": false,
+          "failed": [
+            [
+              [
+                "delete",
+                "<HOME>/Startup/deployfix-web.cmd"
+              ],
+              1,
+              "Device or resource busy"
+            ]
+          ],
+          "mechanism": "startup-folder",
+          "name": "web",
+          "notes": [],
+          "ok": false,
+          "ran": [],
+          "wrote": []
+        }
+      }
+    },
+    "apply_removals_existing": {
+      "calls": [
+        {
+          "is_file": "<HOME>/Startup/deployfix-web.cmd"
+        },
+        {
+          "unlink": "<HOME>/Startup/deployfix-web.cmd"
+        }
+      ],
+      "result": {
+        "display": "  已删除 <HOME>/Startup/deployfix-web.cmd",
+        "result": {
+          "blocked": [],
+          "dry_run": false,
+          "failed": [],
+          "mechanism": "startup-folder",
+          "name": "web",
+          "notes": [
+            "已删除 <HOME>/Startup/deployfix-web.cmd"
+          ],
+          "ok": false,
+          "ran": [],
+          "wrote": []
+        }
+      }
+    },
+    "apply_removals_missing": {
+      "calls": [
+        {
+          "is_file": "<HOME>/Startup/deployfix-web.cmd"
+        }
+      ],
+      "result": {
+        "display": "  （本来就没有：<HOME>/Startup/deployfix-web.cmd）",
+        "result": {
+          "blocked": [],
+          "dry_run": false,
+          "failed": [],
+          "mechanism": "startup-folder",
+          "name": "web",
+          "notes": [
+            "（本来就没有：<HOME>/Startup/deployfix-web.cmd）"
+          ],
+          "ok": false,
+          "ran": [],
+          "wrote": []
+        }
+      }
+    },
+    "apply_startup_default_writer": {
+      "calls": [
+        {
+          "mkdir": [
+            "<HOME>/Startup",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "<HOME>/Startup/deployfix-web.cmd",
+            "@echo off\r\nrem x\r\n",
+            "\n"
+          ]
+        }
+      ],
+      "result": {
+        "display": "  ✓ 已写入：<HOME>/Startup/deployfix-web.cmd\n  已写入 <HOME>/Startup/deployfix-web.cmd",
+        "result": {
+          "blocked": [],
+          "dry_run": false,
+          "failed": [],
+          "mechanism": "startup-folder",
+          "name": "web",
+          "notes": [
+            "已写入 <HOME>/Startup/deployfix-web.cmd"
+          ],
+          "ok": true,
+          "ran": [],
+          "wrote": [
+            "<HOME>/Startup/deployfix-web.cmd"
+          ]
+        }
+      }
+    },
+    "apply_startup_fake_writer": {
+      "calls": [
+        {
+          "write_file": [
+            "<HOME>/Startup/deployfix-web.cmd",
+            "@echo off\r\n"
+          ]
+        }
+      ],
+      "result": {
+        "display": "  ✓ 已写入：<HOME>/Startup/deployfix-web.cmd\n  已写入 <HOME>/Startup/deployfix-web.cmd",
+        "result": {
+          "blocked": [],
+          "dry_run": false,
+          "failed": [],
+          "mechanism": "startup-folder",
+          "name": "web",
+          "notes": [
+            "已写入 <HOME>/Startup/deployfix-web.cmd"
+          ],
+          "ok": true,
+          "ran": [],
+          "wrote": [
+            "<HOME>/Startup/deployfix-web.cmd"
+          ]
+        }
+      }
+    },
+    "apply_step_fails_stops": {
+      "calls": [
+        {
+          "run": [
+            "systemctl",
+            "--user",
+            "daemon-reload"
+          ]
+        }
+      ],
+      "result": {
+        "display": "  ✗ 失败（退出码 3）：systemctl --user daemon-reload\n      Failed to reload",
+        "result": {
+          "blocked": [],
+          "dry_run": false,
+          "failed": [
+            [
+              [
+                "systemctl",
+                "--user",
+                "daemon-reload"
+              ],
+              3,
+              "Failed to reload\n"
+            ]
+          ],
+          "mechanism": "systemd-user",
+          "name": "web",
+          "notes": [],
+          "ok": false,
+          "ran": [],
+          "wrote": []
+        }
+      }
+    },
+    "apply_step_raises": {
+      "calls": [
+        {
+          "run": [
+            "systemctl",
+            "--user",
+            "daemon-reload"
+          ]
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "apply_steps_default_runner": {
+      "calls": [
+        {
+          "run_text": [
+            [
+              "systemctl",
+              "--user",
+              "daemon-reload"
+            ],
+            120
+          ]
+        },
+        {
+          "run_text": [
+            [
+              "systemctl",
+              "--user",
+              "enable",
+              "--now",
+              "deployfix-web.service"
+            ],
+            120
+          ]
+        }
+      ],
+      "result": {
+        "display": "  ✓ 已执行：systemctl --user daemon-reload\n  ✓ 已执行：systemctl --user enable --now deployfix-web.service",
+        "result": {
+          "blocked": [],
+          "dry_run": false,
+          "failed": [],
+          "mechanism": "systemd-user",
+          "name": "web",
+          "notes": [],
+          "ok": true,
+          "ran": [
+            [
+              "systemctl",
+              "--user",
+              "daemon-reload"
+            ],
+            [
+              "systemctl",
+              "--user",
+              "enable",
+              "--now",
+              "deployfix-web.service"
+            ]
+          ],
+          "wrote": []
+        }
+      }
+    },
+    "apply_steps_fake_runner": {
+      "calls": [
+        {
+          "run": [
+            "systemctl",
+            "--user",
+            "daemon-reload"
+          ]
+        }
+      ],
+      "result": {
+        "display": "  ✓ 已执行：systemctl --user daemon-reload",
+        "result": {
+          "blocked": [],
+          "dry_run": false,
+          "failed": [],
+          "mechanism": "systemd-user",
+          "name": "web",
+          "notes": [],
+          "ok": true,
+          "ran": [
+            [
+              "systemctl",
+              "--user",
+              "daemon-reload"
+            ]
+          ],
+          "wrote": []
+        }
+      }
+    },
+    "apply_write_fails": {
+      "calls": [
+        {
+          "mkdir": [
+            "<HOME>/Startup",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "<HOME>/Startup/deployfix-web.cmd",
+            "@echo off\r\n",
+            "\n"
+          ]
+        }
+      ],
+      "result": {
+        "display": "  ✗ 失败（退出码 1）：write <HOME>/Startup/deployfix-web.cmd\n      Permission denied",
+        "result": {
+          "blocked": [],
+          "dry_run": false,
+          "failed": [
+            [
+              [
+                "write",
+                "<HOME>/Startup/deployfix-web.cmd"
+              ],
+              1,
+              "Permission denied"
+            ]
+          ],
+          "mechanism": "startup-folder",
+          "name": "web",
+          "notes": [],
+          "ok": false,
+          "ran": [],
+          "wrote": []
+        }
+      }
+    },
+    "apply_write_mkdir_fails": {
+      "calls": [
+        {
+          "mkdir": [
+            "<HOME>/Startup",
+            true,
+            true
+          ]
+        }
+      ],
+      "result": {
+        "display": "  ✗ 失败（退出码 1）：write <HOME>/Startup/deployfix-web.cmd\n      Read-only file system",
+        "result": {
+          "blocked": [],
+          "dry_run": false,
+          "failed": [
+            [
+              [
+                "write",
+                "<HOME>/Startup/deployfix-web.cmd"
+              ],
+              1,
+              "Read-only file system"
+            ]
+          ],
+          "mechanism": "startup-folder",
+          "name": "web",
+          "notes": [],
+          "ok": false,
+          "ran": [],
+          "wrote": []
+        }
+      }
+    },
+    "choose_posix": {
+      "calls": [],
+      "result": {
+        "mechanism": "xdg-autostart",
+        "reason": "POSIX：XDG autostart（`~/.config/autostart/`，免 root，桌面登录时启动）；要开机即跑（无需登录）用 `--mechanism systemd-user` 或系统级 unit（需 root）"
+      }
+    },
+    "choose_posix_sys_platform_only": {
+      "calls": [],
+      "result": {
+        "mechanism": "xdg-autostart",
+        "reason": "POSIX：XDG autostart（`~/.config/autostart/`，免 root，桌面登录时启动）；要开机即跑（无需登录）用 `--mechanism systemd-user` 或系统级 unit（需 root）"
+      }
+    },
+    "choose_prefer_nssm": {
+      "calls": [],
+      "result": {
+        "mechanism": "nssm",
+        "reason": "显式指定：nssm（需要管理员，且需先装 nssm）"
+      }
+    },
+    "choose_prefer_scheduled": {
+      "calls": [],
+      "result": {
+        "mechanism": "scheduled-task",
+        "reason": "显式指定：任务计划（`onlogon` 需要管理员；真机实测）"
+      }
+    },
+    "choose_prefer_scm": {
+      "calls": [],
+      "result": {
+        "mechanism": "scm",
+        "reason": "显式指定：SCM 服务（需要管理员）"
+      }
+    },
+    "choose_prefer_startup": {
+      "calls": [],
+      "result": {
+        "mechanism": "startup-folder",
+        "reason": "显式指定：启动文件夹（免管理员，登录时运行）"
+      }
+    },
+    "choose_prefer_systemd_user": {
+      "calls": [],
+      "result": {
+        "mechanism": "systemd-user",
+        "reason": "显式指定：用户级 systemd（免 root，需用户 systemd 会话）"
+      }
+    },
+    "choose_prefer_unknown": {
+      "calls": [],
+      "result": {
+        "mechanism": "",
+        "reason": "不认识的机制：upstart"
+      }
+    },
+    "choose_prefer_xdg": {
+      "calls": [],
+      "result": {
+        "mechanism": "xdg-autostart",
+        "reason": "显式指定：XDG autostart（免 root，桌面登录时运行）"
+      }
+    },
+    "choose_windows_elevated": {
+      "calls": [],
+      "result": {
+        "mechanism": "scm",
+        "reason": "已提权 → 用 SCM 服务（开机即跑，不需要有人登录）"
+      }
+    },
+    "choose_windows_not_elevated": {
+      "calls": [
+        {
+          "which": "nssm"
+        }
+      ],
+      "result": {
+        "mechanism": "startup-folder",
+        "reason": "未提权 → 启动文件夹（登录时自动运行，免管理员）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create"
+      }
+    },
+    "choose_windows_not_elevated_nssm_present": {
+      "calls": [
+        {
+          "which": "nssm"
+        }
+      ],
+      "result": {
+        "mechanism": "startup-folder",
+        "reason": "未提权 → 启动文件夹（登录时自动运行，免管理员）（本机有 nssm，但它同样需要管理员，这里用不了）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create"
+      }
+    },
+    "choose_windows_unknown_elevated": {
+      "calls": [
+        {
+          "which": "nssm"
+        }
+      ],
+      "result": {
+        "mechanism": "startup-folder",
+        "reason": "未提权 → 启动文件夹（登录时自动运行，免管理员）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create"
+      }
+    },
+    "constants_table": {
+      "calls": [],
+      "result": {
+        "MECHANISM_NSSM": "nssm",
+        "MECHANISM_SCHEDULED_TASK": "scheduled-task",
+        "MECHANISM_SCM": "scm",
+        "MECHANISM_STARTUP": "startup-folder",
+        "MECHANISM_SYSTEMD_USER": "systemd-user",
+        "MECHANISM_XDG_AUTOSTART": "xdg-autostart",
+        "SC_OPTION_NOTE": "sc.exe 要求 `选项=` 后面有空格（写成 binPath=\"…\" 会失败）",
+        "STARTUP_EVIDENCE": "真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行",
+        "TASK_PREFIX": "DeployFix"
+      }
+    },
+    "describe_posix": {
+      "calls": [
+        {
+          "which": "sc"
+        },
+        {
+          "which": "schtasks"
+        },
+        {
+          "which": "nssm"
+        },
+        {
+          "which": "systemctl"
+        }
+      ],
+      "result": {
+        "result": {
+          "default_mechanism": "xdg-autostart",
+          "elevated": null,
+          "platform": "posix",
+          "reason": "POSIX：XDG autostart（`~/.config/autostart/`，免 root，桌面登录时启动）；要开机即跑（无需登录）用 `--mechanism systemd-user` 或系统级 unit（需 root）",
+          "tools": {
+            "nssm": "",
+            "sc": "",
+            "schtasks": "",
+            "systemctl": "/usr/bin/systemctl"
+          },
+          "user_scope_dir": "<HOME>/.config/autostart"
+        }
+      }
+    },
+    "describe_posix_sys_only": {
+      "calls": [
+        {
+          "which": "sc"
+        },
+        {
+          "which": "schtasks"
+        },
+        {
+          "which": "nssm"
+        },
+        {
+          "which": "systemctl"
+        }
+      ],
+      "result": {
+        "result": {
+          "default_mechanism": "xdg-autostart",
+          "elevated": null,
+          "platform": "posix",
+          "reason": "POSIX：XDG autostart（`~/.config/autostart/`，免 root，桌面登录时启动）；要开机即跑（无需登录）用 `--mechanism systemd-user` 或系统级 unit（需 root）",
+          "tools": {
+            "nssm": "",
+            "sc": "",
+            "schtasks": "",
+            "systemctl": ""
+          },
+          "user_scope_dir": "<HOME>/mac-home/.config/autostart"
+        }
+      }
+    },
+    "describe_windows_elevated": {
+      "calls": [
+        {
+          "which": "sc"
+        },
+        {
+          "which": "schtasks"
+        },
+        {
+          "which": "nssm"
+        },
+        {
+          "which": "systemctl"
+        }
+      ],
+      "result": {
+        "result": {
+          "default_mechanism": "scm",
+          "elevated": true,
+          "platform": "windows",
+          "reason": "已提权 → 用 SCM 服务（开机即跑，不需要有人登录）",
+          "tools": {
+            "nssm": "",
+            "sc": "C:/Windows/System32/sc.exe",
+            "schtasks": "",
+            "systemctl": ""
+          },
+          "user_scope_dir": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup"
+        }
+      }
+    },
+    "describe_windows_not_elevated": {
+      "calls": [
+        {
+          "which": "nssm"
+        },
+        {
+          "which": "sc"
+        },
+        {
+          "which": "schtasks"
+        },
+        {
+          "which": "nssm"
+        },
+        {
+          "which": "systemctl"
+        }
+      ],
+      "result": {
+        "result": {
+          "default_mechanism": "startup-folder",
+          "elevated": false,
+          "platform": "windows",
+          "reason": "未提权 → 启动文件夹（登录时自动运行，免管理员）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create",
+          "tools": {
+            "nssm": "",
+            "sc": "C:/Windows/System32/sc.exe",
+            "schtasks": "C:/Windows/System32/schtasks.exe",
+            "systemctl": ""
+          },
+          "user_scope_dir": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup"
+        }
+      }
+    },
+    "describe_windows_paths_fallback": {
+      "calls": [
+        {
+          "which": "nssm"
+        },
+        {
+          "which": "sc"
+        },
+        {
+          "which": "schtasks"
+        },
+        {
+          "which": "nssm"
+        },
+        {
+          "which": "systemctl"
+        }
+      ],
+      "result": {
+        "result": {
+          "default_mechanism": "startup-folder",
+          "elevated": false,
+          "platform": "windows",
+          "reason": "未提权 → 启动文件夹（登录时自动运行，免管理员）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create",
+          "tools": {
+            "nssm": "",
+            "sc": "",
+            "schtasks": "",
+            "systemctl": ""
+          },
+          "user_scope_dir": "<HOME>/fallback/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup"
+        }
+      }
+    },
+    "describe_windows_platform_only_linux_sys": {
+      "calls": [
+        {
+          "which": "nssm"
+        },
+        {
+          "which": "sc"
+        },
+        {
+          "which": "schtasks"
+        },
+        {
+          "which": "nssm"
+        },
+        {
+          "which": "systemctl"
+        }
+      ],
+      "result": {
+        "result": {
+          "default_mechanism": "startup-folder",
+          "elevated": null,
+          "platform": "windows",
+          "reason": "未提权 → 启动文件夹（登录时自动运行，免管理员）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create",
+          "tools": {
+            "nssm": "",
+            "sc": "",
+            "schtasks": "",
+            "systemctl": ""
+          },
+          "user_scope_dir": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup"
+        }
+      }
+    },
+    "describe_windows_token_unknown": {
+      "calls": [
+        {
+          "which": "nssm"
+        },
+        {
+          "which": "sc"
+        },
+        {
+          "which": "schtasks"
+        },
+        {
+          "which": "nssm"
+        },
+        {
+          "which": "systemctl"
+        }
+      ],
+      "result": {
+        "result": {
+          "default_mechanism": "startup-folder",
+          "elevated": null,
+          "platform": "windows",
+          "reason": "未提权 → 启动文件夹（登录时自动运行，免管理员）（本机有 nssm，但它同样需要管理员，这里用不了）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create",
+          "tools": {
+            "nssm": "C:/nssm/nssm.exe",
+            "sc": "",
+            "schtasks": "",
+            "systemctl": ""
+          },
+          "user_scope_dir": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup"
+        }
+      }
+    },
+    "is_elevated_non_windows_is_unknown": {
+      "calls": [],
+      "result": {
+        "result": null
+      }
+    },
+    "is_elevated_windows_false": {
+      "calls": [],
+      "result": {
+        "result": false
+      }
+    },
+    "is_elevated_windows_info_fails": {
+      "calls": [],
+      "result": {
+        "result": null
+      }
+    },
+    "is_elevated_windows_open_fails": {
+      "calls": [],
+      "result": {
+        "result": null
+      }
+    },
+    "is_elevated_windows_true": {
+      "calls": [],
+      "result": {
+        "result": true
+      }
+    },
+    "is_windows_absent_falls_back_to_sys_linux": {
+      "calls": [],
+      "result": {
+        "result": false
+      }
+    },
+    "is_windows_empty_falls_back_to_sys_win32": {
+      "calls": [],
+      "result": {
+        "result": true
+      }
+    },
+    "is_windows_linux": {
+      "calls": [],
+      "result": {
+        "result": false
+      }
+    },
+    "is_windows_nt": {
+      "calls": [],
+      "result": {
+        "result": true
+      }
+    },
+    "is_windows_upper": {
+      "calls": [],
+      "result": {
+        "result": true
+      }
+    },
+    "is_windows_win32": {
+      "calls": [],
+      "result": {
+        "result": true
+      }
+    },
+    "is_windows_win_short": {
+      "calls": [],
+      "result": {
+        "result": true
+      }
+    },
+    "join_already_quoted": {
+      "calls": [],
+      "result": {
+        "result": "sc create web binPath= \"cmd /c run.cmd\" start= auto"
+      }
+    },
+    "join_sc_create": {
+      "calls": [],
+      "result": {
+        "result": "sc create web binPath= \"cmd /c run.cmd\" start= auto"
+      }
+    },
+    "join_single_part": {
+      "calls": [],
+      "result": {
+        "result": "\"nssm install web cmd\""
+      }
+    },
+    "name_helpers_dotted": {
+      "calls": [],
+      "result": {
+        "task": "DeployFix\\web.api",
+        "unit": "deployfix-web.api.service"
+      }
+    },
+    "name_helpers_empty": {
+      "calls": [],
+      "result": {
+        "task": "DeployFix",
+        "unit": "deployfix.service"
+      }
+    },
+    "name_helpers_plain": {
+      "calls": [],
+      "result": {
+        "task": "DeployFix\\web",
+        "unit": "deployfix-web.service"
+      }
+    },
+    "name_helpers_slashes_stripped": {
+      "calls": [],
+      "result": {
+        "task": "DeployFix\\Web",
+        "unit": "deployfix-\\Web/.service"
+      }
+    },
+    "name_helpers_unit_prefix_removed": {
+      "calls": [],
+      "result": {
+        "task": "DeployFix\\deployfix-web",
+        "unit": "deployfix-web.service"
+      }
+    },
+    "nssm_available_absent": {
+      "calls": [
+        {
+          "which": "nssm"
+        }
+      ],
+      "result": {
+        "result": false
+      }
+    },
+    "nssm_available_present": {
+      "calls": [
+        {
+          "which": "nssm"
+        }
+      ],
+      "result": {
+        "result": true
+      }
+    },
+    "paths_all_fallback_to_path_home": {
+      "calls": [],
+      "result": {
+        "autostart_dir": "<HOME>/only-home/.config/autostart",
+        "autostart_entry": "<HOME>/only-home/.config/autostart/deployfix-web.desktop",
+        "startup_dir": "<HOME>/only-home/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup",
+        "startup_entry": "<HOME>/only-home/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+        "user_unit": "<HOME>/only-home/.config/systemd/user/deployfix-web.service"
+      }
+    },
+    "paths_appdata_falls_back_to_home": {
+      "calls": [],
+      "result": {
+        "autostart_dir": "<HOME>/.config/autostart",
+        "autostart_entry": "<HOME>/.config/autostart/deployfix-web.desktop",
+        "startup_dir": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup",
+        "startup_entry": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+        "user_unit": "<HOME>/.config/systemd/user/deployfix-web.service"
+      }
+    },
+    "paths_appdata_from_env": {
+      "calls": [],
+      "result": {
+        "autostart_dir": "<HOME>/.config/autostart",
+        "autostart_entry": "<HOME>/.config/autostart/deployfix-web.desktop",
+        "startup_dir": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup",
+        "startup_entry": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+        "user_unit": "<HOME>/.config/systemd/user/deployfix-web.service"
+      }
+    },
+    "paths_appdata_param_wins": {
+      "calls": [],
+      "result": {
+        "autostart_dir": "<HOME>/.config/autostart",
+        "autostart_entry": "<HOME>/.config/autostart/deployfix-web.desktop",
+        "startup_dir": "<HOME>/custom/roaming/Microsoft/Windows/Start Menu/Programs/Startup",
+        "startup_entry": "<HOME>/custom/roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+        "user_unit": "<HOME>/.config/systemd/user/deployfix-web.service"
+      }
+    },
+    "paths_home_env_for_unit": {
+      "calls": [],
+      "result": {
+        "autostart_dir": "<HOME>/.config/autostart",
+        "autostart_entry": "<HOME>/.config/autostart/deployfix-web.desktop",
+        "startup_dir": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup",
+        "startup_entry": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+        "user_unit": "<HOME>/home-env/.config/systemd/user/deployfix-web.service"
+      }
+    },
+    "paths_home_param_only_autostart": {
+      "calls": [],
+      "result": {
+        "autostart_dir": "<HOME>/home-param/.config/autostart",
+        "autostart_entry": "<HOME>/home-param/.config/autostart/deployfix-web.desktop",
+        "startup_dir": "<HOME>/home-pty/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup",
+        "startup_entry": "<HOME>/home-pty/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+        "user_unit": "<HOME>/home-param/.config/systemd/user/deployfix-web.service"
+      }
+    },
+    "paths_name_stripped": {
+      "calls": [],
+      "result": {
+        "autostart_dir": "<HOME>/.config/autostart",
+        "autostart_entry": "<HOME>/.config/autostart/deployfix-web.desktop",
+        "startup_dir": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup",
+        "startup_entry": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+        "user_unit": "<HOME>/.config/systemd/user/deployfix-web.service"
+      }
+    },
+    "paths_xdg_from_env": {
+      "calls": [],
+      "result": {
+        "autostart_dir": "<HOME>/xdg-env/autostart",
+        "autostart_entry": "<HOME>/xdg-env/autostart/deployfix-web.desktop",
+        "startup_dir": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup",
+        "startup_entry": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+        "user_unit": "<HOME>/home-env/.config/systemd/user/deployfix-web.service"
+      }
+    },
+    "paths_xdg_param_wins": {
+      "calls": [],
+      "result": {
+        "autostart_dir": "<HOME>/xdg-param/autostart",
+        "autostart_entry": "<HOME>/xdg-param/autostart/deployfix-web.desktop",
+        "startup_dir": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup",
+        "startup_entry": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+        "user_unit": "<HOME>/.config/systemd/user/deployfix-web.service"
+      }
+    },
+    "plan_install_empty_command": {
+      "calls": [],
+      "result": {
+        "display": "机制：\n  理由：常驻命令不能为空",
+        "ok": false,
+        "plan": {
+          "command": "  ",
+          "elevated_steps": [],
+          "files": {},
+          "manual": "",
+          "mechanism": "",
+          "name": "web",
+          "ok": false,
+          "reason": "常驻命令不能为空",
+          "removals": [],
+          "requires_elevation": false,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": false
+      }
+    },
+    "plan_install_empty_name": {
+      "calls": [],
+      "result": {
+        "display": "机制：\n  理由：服务名不能为空",
+        "ok": false,
+        "plan": {
+          "command": "x",
+          "elevated_steps": [],
+          "files": {},
+          "manual": "",
+          "mechanism": "",
+          "name": "",
+          "ok": false,
+          "reason": "服务名不能为空",
+          "removals": [],
+          "requires_elevation": false,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": false
+      }
+    },
+    "plan_install_name_stripped": {
+      "calls": [],
+      "result": {
+        "display": "机制：scm\n  理由：已提权 → 用 SCM 服务（开机即跑，不需要有人登录）；sc.exe 要求 `选项=` 后面有空格（写成 binPath=\"…\" 会失败）\n  ⚠ 需要管理员，**不会替你执行**：sc create web binPath= x start= auto\n  ⚠ 需要管理员，**不会替你执行**：sc description web \"DeployFix: web\"\n  ⚠ 需要管理员，**不会替你执行**：sc start web\n      （系统级那步要管理员：把上面的命令整条复制到提权终端跑）",
+        "ok": true,
+        "plan": {
+          "command": "x",
+          "elevated_steps": [
+            [
+              "sc",
+              "create",
+              "web",
+              "binPath=",
+              "x",
+              "start=",
+              "auto"
+            ],
+            [
+              "sc",
+              "description",
+              "web",
+              "DeployFix: web"
+            ],
+            [
+              "sc",
+              "start",
+              "web"
+            ]
+          ],
+          "files": {},
+          "manual": "sc create web binPath= \"x\" start= auto",
+          "mechanism": "scm",
+          "name": "web",
+          "ok": true,
+          "reason": "已提权 → 用 SCM 服务（开机即跑，不需要有人登录）；sc.exe 要求 `选项=` 后面有空格（写成 binPath=\"…\" 会失败）",
+          "removals": [],
+          "requires_elevation": true,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": true
+      }
+    },
+    "plan_install_nssm_prefer": {
+      "calls": [],
+      "result": {
+        "display": "机制：nssm\n  理由：显式指定：nssm（需要管理员，且需先装 nssm）；nssm 需要自己下载安装（本项目不代下）\n  ⚠ 需要管理员，**不会替你执行**：nssm install web cmd /c run.cmd\n  ⚠ 需要管理员，**不会替你执行**：nssm set web AppDirectory C:/work\n  ⚠ 需要管理员，**不会替你执行**：nssm start web\n      （系统级那步要管理员：把上面的命令整条复制到提权终端跑）",
+        "ok": true,
+        "plan": {
+          "command": "cmd /c run.cmd",
+          "elevated_steps": [
+            [
+              "nssm",
+              "install",
+              "web",
+              "cmd",
+              "/c",
+              "run.cmd"
+            ],
+            [
+              "nssm",
+              "set",
+              "web",
+              "AppDirectory",
+              "C:/work"
+            ],
+            [
+              "nssm",
+              "start",
+              "web"
+            ]
+          ],
+          "files": {},
+          "manual": "nssm install web \"cmd /c run.cmd\"",
+          "mechanism": "nssm",
+          "name": "web",
+          "ok": true,
+          "reason": "显式指定：nssm（需要管理员，且需先装 nssm）；nssm 需要自己下载安装（本项目不代下）",
+          "removals": [],
+          "requires_elevation": true,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": true
+      }
+    },
+    "plan_install_nssm_prefer_workdir": {
+      "calls": [],
+      "result": {
+        "display": "机制：nssm\n  理由：显式指定：nssm（需要管理员，且需先装 nssm）；nssm 需要自己下载安装（本项目不代下）\n工作目录：C:/proj\n  ⚠ 需要管理员，**不会替你执行**：nssm install web cmd /c run.cmd\n  ⚠ 需要管理员，**不会替你执行**：nssm set web AppDirectory C:/proj\n  ⚠ 需要管理员，**不会替你执行**：nssm start web\n      （系统级那步要管理员：把上面的命令整条复制到提权终端跑）",
+        "ok": true,
+        "plan": {
+          "command": "cmd /c run.cmd",
+          "elevated_steps": [
+            [
+              "nssm",
+              "install",
+              "web",
+              "cmd",
+              "/c",
+              "run.cmd"
+            ],
+            [
+              "nssm",
+              "set",
+              "web",
+              "AppDirectory",
+              "C:/proj"
+            ],
+            [
+              "nssm",
+              "start",
+              "web"
+            ]
+          ],
+          "files": {},
+          "manual": "nssm install web \"cmd /c run.cmd\"",
+          "mechanism": "nssm",
+          "name": "web",
+          "ok": true,
+          "reason": "显式指定：nssm（需要管理员，且需先装 nssm）；nssm 需要自己下载安装（本项目不代下）",
+          "removals": [],
+          "requires_elevation": true,
+          "steps": [],
+          "workdir": "C:/proj"
+        },
+        "requires_elevation": true
+      }
+    },
+    "plan_install_nssm_quoted_command": {
+      "calls": [],
+      "result": {
+        "display": "机制：nssm\n  理由：显式指定：nssm（需要管理员，且需先装 nssm）；nssm 需要自己下载安装（本项目不代下）\n  ⚠ 需要管理员，**不会替你执行**：nssm install web C:/Program Files/x/run.exe --serve\n  ⚠ 需要管理员，**不会替你执行**：nssm set web AppDirectory C:/work\n  ⚠ 需要管理员，**不会替你执行**：nssm start web\n      （系统级那步要管理员：把上面的命令整条复制到提权终端跑）",
+        "ok": true,
+        "plan": {
+          "command": "C:/Program Files/x/run.exe --serve",
+          "elevated_steps": [
+            [
+              "nssm",
+              "install",
+              "web",
+              "C:/Program",
+              "Files/x/run.exe",
+              "--serve"
+            ],
+            [
+              "nssm",
+              "set",
+              "web",
+              "AppDirectory",
+              "C:/work"
+            ],
+            [
+              "nssm",
+              "start",
+              "web"
+            ]
+          ],
+          "files": {},
+          "manual": "nssm install web \"C:/Program Files/x/run.exe --serve\"",
+          "mechanism": "nssm",
+          "name": "web",
+          "ok": true,
+          "reason": "显式指定：nssm（需要管理员，且需先装 nssm）；nssm 需要自己下载安装（本项目不代下）",
+          "removals": [],
+          "requires_elevation": true,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": true
+      }
+    },
+    "plan_install_posix_default": {
+      "calls": [],
+      "result": {
+        "display": "机制：xdg-autostart\n  理由：POSIX：XDG autostart（`~/.config/autostart/`，免 root，桌面登录时启动）；要开机即跑（无需登录）用 `--mechanism systemd-user` 或系统级 unit（需 root）（桌面环境登录时启动；服务器/无桌面环境用 systemd-user 更合适）\n  （写入文件）<HOME>/.config/autostart/deployfix-web.desktop",
+        "ok": true,
+        "plan": {
+          "command": "sh run.sh",
+          "elevated_steps": [],
+          "files": {
+            "<HOME>/.config/autostart/deployfix-web.desktop": "[Desktop Entry]\nType=Application\nName=DeployFix: web\nExec=sh run.sh\nX-GNOME-Autostart-enabled=true\nTerminal=true\n"
+          },
+          "manual": "",
+          "mechanism": "xdg-autostart",
+          "name": "web",
+          "ok": true,
+          "reason": "POSIX：XDG autostart（`~/.config/autostart/`，免 root，桌面登录时启动）；要开机即跑（无需登录）用 `--mechanism systemd-user` 或系统级 unit（需 root）（桌面环境登录时启动；服务器/无桌面环境用 systemd-user 更合适）",
+          "removals": [],
+          "requires_elevation": false,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": false
+      }
+    },
+    "plan_install_scheduled_prefer": {
+      "calls": [],
+      "result": {
+        "display": "机制：scheduled-task\n  理由：显式指定：任务计划（`onlogon` 需要管理员；真机实测）；**真机实测：`/sc onlogon` 未提权会被拒（Access is denied）**，所以要管理员。免提权请用启动文件夹（默认）\n  ⚠ 需要管理员，**不会替你执行**：schtasks /create /tn DeployFix\\web /tr \"cmd /c run.cmd\" /sc onlogon /f\n  ⚠ 需要管理员，**不会替你执行**：schtasks /query /tn DeployFix\\web\n      （系统级那步要管理员：把上面的命令整条复制到提权终端跑）",
+        "ok": true,
+        "plan": {
+          "command": "cmd /c run.cmd",
+          "elevated_steps": [
+            [
+              "schtasks",
+              "/create",
+              "/tn",
+              "DeployFix\\web",
+              "/tr",
+              "cmd /c run.cmd",
+              "/sc",
+              "onlogon",
+              "/f"
+            ],
+            [
+              "schtasks",
+              "/query",
+              "/tn",
+              "DeployFix\\web"
+            ]
+          ],
+          "files": {},
+          "manual": "schtasks /create /tn DeployFix\\web /tr \"cmd /c run.cmd\" /sc onlogon /f",
+          "mechanism": "scheduled-task",
+          "name": "web",
+          "ok": true,
+          "reason": "显式指定：任务计划（`onlogon` 需要管理员；真机实测）；**真机实测：`/sc onlogon` 未提权会被拒（Access is denied）**，所以要管理员。免提权请用启动文件夹（默认）",
+          "removals": [],
+          "requires_elevation": true,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": true
+      }
+    },
+    "plan_install_scm_elevated": {
+      "calls": [],
+      "result": {
+        "display": "机制：scm\n  理由：已提权 → 用 SCM 服务（开机即跑，不需要有人登录）；sc.exe 要求 `选项=` 后面有空格（写成 binPath=\"…\" 会失败）\n  ⚠ 需要管理员，**不会替你执行**：sc create web binPath= \"cmd /c run.cmd\" start= auto\n  ⚠ 需要管理员，**不会替你执行**：sc description web \"DeployFix: web\"\n  ⚠ 需要管理员，**不会替你执行**：sc start web\n      （系统级那步要管理员：把上面的命令整条复制到提权终端跑）",
+        "ok": true,
+        "plan": {
+          "command": "cmd /c run.cmd",
+          "elevated_steps": [
+            [
+              "sc",
+              "create",
+              "web",
+              "binPath=",
+              "cmd /c run.cmd",
+              "start=",
+              "auto"
+            ],
+            [
+              "sc",
+              "description",
+              "web",
+              "DeployFix: web"
+            ],
+            [
+              "sc",
+              "start",
+              "web"
+            ]
+          ],
+          "files": {},
+          "manual": "sc create web binPath= \"cmd /c run.cmd\" start= auto",
+          "mechanism": "scm",
+          "name": "web",
+          "ok": true,
+          "reason": "已提权 → 用 SCM 服务（开机即跑，不需要有人登录）；sc.exe 要求 `选项=` 后面有空格（写成 binPath=\"…\" 会失败）",
+          "removals": [],
+          "requires_elevation": true,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": true
+      }
+    },
+    "plan_install_scm_prefer_with_description": {
+      "calls": [],
+      "result": {
+        "display": "机制：scm\n  理由：显式指定：SCM 服务（需要管理员）；sc.exe 要求 `选项=` 后面有空格（写成 binPath=\"…\" 会失败）\n  ⚠ 需要管理员，**不会替你执行**：sc create web binPath= \"cmd /c run.cmd\" start= auto\n  ⚠ 需要管理员，**不会替你执行**：sc description web \"妙手 Web\"\n  ⚠ 需要管理员，**不会替你执行**：sc start web\n      （系统级那步要管理员：把上面的命令整条复制到提权终端跑）",
+        "ok": true,
+        "plan": {
+          "command": "cmd /c run.cmd",
+          "elevated_steps": [
+            [
+              "sc",
+              "create",
+              "web",
+              "binPath=",
+              "cmd /c run.cmd",
+              "start=",
+              "auto"
+            ],
+            [
+              "sc",
+              "description",
+              "web",
+              "妙手 Web"
+            ],
+            [
+              "sc",
+              "start",
+              "web"
+            ]
+          ],
+          "files": {},
+          "manual": "sc create web binPath= \"cmd /c run.cmd\" start= auto",
+          "mechanism": "scm",
+          "name": "web",
+          "ok": true,
+          "reason": "显式指定：SCM 服务（需要管理员）；sc.exe 要求 `选项=` 后面有空格（写成 binPath=\"…\" 会失败）",
+          "removals": [],
+          "requires_elevation": true,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": true
+      }
+    },
+    "plan_install_startup_appdata_fallback": {
+      "calls": [
+        {
+          "which": "nssm"
+        }
+      ],
+      "result": {
+        "display": "机制：startup-folder\n  理由：未提权 → 启动文件夹（登录时自动运行，免管理员）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create（登录时运行；会带一个控制台窗口，正好当运行日志）\n  （写入文件）<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+        "ok": true,
+        "plan": {
+          "command": "cmd /c run.cmd",
+          "elevated_steps": [],
+          "files": {
+            "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd": "@echo off\r\nrem DeployFix 自启项：web（登录时运行；删掉本文件即取消）\r\ncmd /c run.cmd\r\n"
+          },
+          "manual": "",
+          "mechanism": "startup-folder",
+          "name": "web",
+          "ok": true,
+          "reason": "未提权 → 启动文件夹（登录时自动运行，免管理员）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create（登录时运行；会带一个控制台窗口，正好当运行日志）",
+          "removals": [],
+          "requires_elevation": false,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": false
+      }
+    },
+    "plan_install_startup_nssm_extra": {
+      "calls": [
+        {
+          "which": "nssm"
+        }
+      ],
+      "result": {
+        "display": "机制：startup-folder\n  理由：未提权 → 启动文件夹（登录时自动运行，免管理员）（本机有 nssm，但它同样需要管理员，这里用不了）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create（登录时运行；会带一个控制台窗口，正好当运行日志）\n  （写入文件）<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+        "ok": true,
+        "plan": {
+          "command": "cmd /c run.cmd",
+          "elevated_steps": [],
+          "files": {
+            "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd": "@echo off\r\nrem DeployFix 自启项：web（登录时运行；删掉本文件即取消）\r\ncmd /c run.cmd\r\n"
+          },
+          "manual": "",
+          "mechanism": "startup-folder",
+          "name": "web",
+          "ok": true,
+          "reason": "未提权 → 启动文件夹（登录时自动运行，免管理员）（本机有 nssm，但它同样需要管理员，这里用不了）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create（登录时运行；会带一个控制台窗口，正好当运行日志）",
+          "removals": [],
+          "requires_elevation": false,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": false
+      }
+    },
+    "plan_install_startup_win": {
+      "calls": [
+        {
+          "which": "nssm"
+        }
+      ],
+      "result": {
+        "display": "机制：startup-folder\n  理由：未提权 → 启动文件夹（登录时自动运行，免管理员）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create（登录时运行；会带一个控制台窗口，正好当运行日志）\n  （写入文件）<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+        "ok": true,
+        "plan": {
+          "command": "cmd /c run.cmd",
+          "elevated_steps": [],
+          "files": {
+            "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd": "@echo off\r\nrem DeployFix 自启项：web（登录时运行；删掉本文件即取消）\r\ncmd /c run.cmd\r\n"
+          },
+          "manual": "",
+          "mechanism": "startup-folder",
+          "name": "web",
+          "ok": true,
+          "reason": "未提权 → 启动文件夹（登录时自动运行，免管理员）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create（登录时运行；会带一个控制台窗口，正好当运行日志）",
+          "removals": [],
+          "requires_elevation": false,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": false
+      }
+    },
+    "plan_install_startup_workdir": {
+      "calls": [
+        {
+          "which": "nssm"
+        }
+      ],
+      "result": {
+        "display": "机制：startup-folder\n  理由：未提权 → 启动文件夹（登录时自动运行，免管理员）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create（登录时运行；会带一个控制台窗口，正好当运行日志）\n工作目录：C:/proj\n  （写入文件）<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+        "ok": true,
+        "plan": {
+          "command": "cmd /c run.cmd",
+          "elevated_steps": [],
+          "files": {
+            "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd": "@echo off\r\nrem DeployFix 自启项：web（登录时运行；删掉本文件即取消）\r\ncd /d \"C:/proj\"\r\ncmd /c run.cmd\r\n"
+          },
+          "manual": "",
+          "mechanism": "startup-folder",
+          "name": "web",
+          "ok": true,
+          "reason": "未提权 → 启动文件夹（登录时自动运行，免管理员）；真机实测：`schtasks /sc onlogon` 未提权会被拒（Access is denied），启动文件夹未提权可写且登录即运行；想装成真正的 Windows 服务/开机自启，请用管理员终端跑 sc create（登录时运行；会带一个控制台窗口，正好当运行日志）",
+          "removals": [],
+          "requires_elevation": false,
+          "steps": [],
+          "workdir": "C:/proj"
+        },
+        "requires_elevation": false
+      }
+    },
+    "plan_install_systemd_user_prefer": {
+      "calls": [],
+      "result": {
+        "display": "机制：systemd-user\n  理由：显式指定：用户级 systemd（免 root，需用户 systemd 会话）（免 root；只在当前用户会话内自启）\n  $ systemctl --user daemon-reload\n  $ systemctl --user enable --now deployfix-web.service\n  （写入文件）<HOME>/.config/systemd/user/deployfix-web.service",
+        "ok": true,
+        "plan": {
+          "command": "sh run.sh",
+          "elevated_steps": [],
+          "files": {
+            "<HOME>/.config/systemd/user/deployfix-web.service": "[Unit]\nDescription=妙手 Web\nAfter=default.target\n\n[Service]\nType=simple\nExecStart=sh run.sh\nRestart=on-failure\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n"
+          },
+          "manual": "写入 <HOME>/.config/systemd/user/deployfix-web.service 后：systemctl --user enable --now deployfix-web.service",
+          "mechanism": "systemd-user",
+          "name": "web",
+          "ok": true,
+          "reason": "显式指定：用户级 systemd（免 root，需用户 systemd 会话）（免 root；只在当前用户会话内自启）",
+          "removals": [],
+          "requires_elevation": false,
+          "steps": [
+            [
+              "systemctl",
+              "--user",
+              "daemon-reload"
+            ],
+            [
+              "systemctl",
+              "--user",
+              "enable",
+              "--now",
+              "deployfix-web.service"
+            ]
+          ],
+          "workdir": ""
+        },
+        "requires_elevation": false
+      }
+    },
+    "plan_install_systemd_user_workdir": {
+      "calls": [],
+      "result": {
+        "display": "机制：systemd-user\n  理由：显式指定：用户级 systemd（免 root，需用户 systemd 会话）（免 root；只在当前用户会话内自启）\n工作目录：/proj\n  $ systemctl --user daemon-reload\n  $ systemctl --user enable --now deployfix-web.service\n  （写入文件）<HOME>/.config/systemd/user/deployfix-web.service",
+        "ok": true,
+        "plan": {
+          "command": "sh run.sh",
+          "elevated_steps": [],
+          "files": {
+            "<HOME>/.config/systemd/user/deployfix-web.service": "[Unit]\nDescription=DeployFix: web\nAfter=default.target\n\n[Service]\nType=simple\nExecStart=sh run.sh\nWorkingDirectory=/proj\nRestart=on-failure\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n"
+          },
+          "manual": "写入 <HOME>/.config/systemd/user/deployfix-web.service 后：systemctl --user enable --now deployfix-web.service",
+          "mechanism": "systemd-user",
+          "name": "web",
+          "ok": true,
+          "reason": "显式指定：用户级 systemd（免 root，需用户 systemd 会话）（免 root；只在当前用户会话内自启）",
+          "removals": [],
+          "requires_elevation": false,
+          "steps": [
+            [
+              "systemctl",
+              "--user",
+              "daemon-reload"
+            ],
+            [
+              "systemctl",
+              "--user",
+              "enable",
+              "--now",
+              "deployfix-web.service"
+            ]
+          ],
+          "workdir": "/proj"
+        },
+        "requires_elevation": false
+      }
+    },
+    "plan_install_unknown_prefer": {
+      "calls": [],
+      "result": {
+        "display": "机制：\n  理由：不认识的机制：upstart",
+        "ok": false,
+        "plan": {
+          "command": "x",
+          "elevated_steps": [],
+          "files": {},
+          "manual": "",
+          "mechanism": "",
+          "name": "web",
+          "ok": false,
+          "reason": "不认识的机制：upstart",
+          "removals": [],
+          "requires_elevation": false,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": false
+      }
+    },
+    "plan_install_xdg_prefer": {
+      "calls": [],
+      "result": {
+        "display": "机制：xdg-autostart\n  理由：显式指定：XDG autostart（免 root，桌面登录时运行）（桌面环境登录时启动；服务器/无桌面环境用 systemd-user 更合适）\n  （写入文件）<HOME>/.config/autostart/deployfix-web.desktop",
+        "ok": true,
+        "plan": {
+          "command": "sh run.sh",
+          "elevated_steps": [],
+          "files": {
+            "<HOME>/.config/autostart/deployfix-web.desktop": "[Desktop Entry]\nType=Application\nName=DeployFix: web\nExec=sh run.sh\nX-GNOME-Autostart-enabled=true\nTerminal=true\n"
+          },
+          "manual": "",
+          "mechanism": "xdg-autostart",
+          "name": "web",
+          "ok": true,
+          "reason": "显式指定：XDG autostart（免 root，桌面登录时运行）（桌面环境登录时启动；服务器/无桌面环境用 systemd-user 更合适）",
+          "removals": [],
+          "requires_elevation": false,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": false
+      }
+    },
+    "plan_uninstall_empty_name": {
+      "calls": [],
+      "result": {
+        "display": "机制：startup-folder\n  理由：卸载：先清用户级（免提权），系统级只给命令（要管理员）\n  $ systemctl --user disable --now deployfix.service\n  （删除文件）<HOME>/.config/autostart/deployfix-.desktop\n  （删除文件）<HOME>/.config/systemd/user/deployfix.service",
+        "ok": true,
+        "plan": {
+          "command": "",
+          "elevated_steps": [],
+          "files": {},
+          "manual": "删除 <HOME>/.config/systemd/user/deployfix.service（然后 systemctl --user daemon-reload）",
+          "mechanism": "startup-folder",
+          "name": "",
+          "ok": true,
+          "reason": "卸载：先清用户级（免提权），系统级只给命令（要管理员）",
+          "removals": [
+            "<HOME>/.config/autostart/deployfix-.desktop",
+            "<HOME>/.config/systemd/user/deployfix.service"
+          ],
+          "requires_elevation": false,
+          "steps": [
+            [
+              "systemctl",
+              "--user",
+              "disable",
+              "--now",
+              "deployfix.service"
+            ]
+          ],
+          "workdir": ""
+        },
+        "requires_elevation": false
+      }
+    },
+    "plan_uninstall_posix": {
+      "calls": [],
+      "result": {
+        "display": "机制：startup-folder\n  理由：卸载：先清用户级（免提权），系统级只给命令（要管理员）\n  $ systemctl --user disable --now deployfix-web.service\n  （删除文件）<HOME>/.config/autostart/deployfix-web.desktop\n  （删除文件）<HOME>/.config/systemd/user/deployfix-web.service",
+        "ok": true,
+        "plan": {
+          "command": "",
+          "elevated_steps": [],
+          "files": {},
+          "manual": "删除 <HOME>/.config/systemd/user/deployfix-web.service（然后 systemctl --user daemon-reload）",
+          "mechanism": "startup-folder",
+          "name": "web",
+          "ok": true,
+          "reason": "卸载：先清用户级（免提权），系统级只给命令（要管理员）",
+          "removals": [
+            "<HOME>/.config/autostart/deployfix-web.desktop",
+            "<HOME>/.config/systemd/user/deployfix-web.service"
+          ],
+          "requires_elevation": false,
+          "steps": [
+            [
+              "systemctl",
+              "--user",
+              "disable",
+              "--now",
+              "deployfix-web.service"
+            ]
+          ],
+          "workdir": ""
+        },
+        "requires_elevation": false
+      }
+    },
+    "plan_uninstall_windows": {
+      "calls": [],
+      "result": {
+        "display": "机制：startup-folder\n  理由：卸载：先清用户级（免提权），系统级只给命令（要管理员）\n  （删除文件）<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd\n  ⚠ 需要管理员，**不会替你执行**：schtasks /delete /tn DeployFix\\web /f\n  ⚠ 需要管理员，**不会替你执行**：sc stop web\n  ⚠ 需要管理员，**不会替你执行**：sc delete web\n      （系统级那步要管理员：把上面的命令整条复制到提权终端跑）",
+        "ok": true,
+        "plan": {
+          "command": "",
+          "elevated_steps": [
+            [
+              "schtasks",
+              "/delete",
+              "/tn",
+              "DeployFix\\web",
+              "/f"
+            ],
+            [
+              "sc",
+              "stop",
+              "web"
+            ],
+            [
+              "sc",
+              "delete",
+              "web"
+            ]
+          ],
+          "files": {},
+          "manual": "sc delete web",
+          "mechanism": "startup-folder",
+          "name": "web",
+          "ok": true,
+          "reason": "卸载：先清用户级（免提权），系统级只给命令（要管理员）",
+          "removals": [
+            "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd"
+          ],
+          "requires_elevation": true,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": true
+      }
+    },
+    "plan_uninstall_windows_mechanism": {
+      "calls": [],
+      "result": {
+        "display": "机制：scm\n  理由：卸载：先清用户级（免提权），系统级只给命令（要管理员）\n  （删除文件）<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd\n  ⚠ 需要管理员，**不会替你执行**：schtasks /delete /tn DeployFix\\web /f\n  ⚠ 需要管理员，**不会替你执行**：sc stop web\n  ⚠ 需要管理员，**不会替你执行**：sc delete web\n      （系统级那步要管理员：把上面的命令整条复制到提权终端跑）",
+        "ok": true,
+        "plan": {
+          "command": "",
+          "elevated_steps": [
+            [
+              "schtasks",
+              "/delete",
+              "/tn",
+              "DeployFix\\web",
+              "/f"
+            ],
+            [
+              "sc",
+              "stop",
+              "web"
+            ],
+            [
+              "sc",
+              "delete",
+              "web"
+            ]
+          ],
+          "files": {},
+          "manual": "sc delete web",
+          "mechanism": "scm",
+          "name": "web",
+          "ok": true,
+          "reason": "卸载：先清用户级（免提权），系统级只给命令（要管理员）",
+          "removals": [
+            "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd"
+          ],
+          "requires_elevation": true,
+          "steps": [],
+          "workdir": ""
+        },
+        "requires_elevation": true
+      }
+    },
+    "split_first_backslash_is_literal": {
+      "calls": [],
+      "result": {
+        "result": [
+          "cmd\\",
+          "/c",
+          "x"
+        ]
+      }
+    },
+    "split_first_double_quoted": {
+      "calls": [],
+      "result": {
+        "result": [
+          "cmd",
+          "/c",
+          "\"run me.cmd\""
+        ]
+      }
+    },
+    "split_first_empty": {
+      "calls": [],
+      "result": {
+        "result": []
+      }
+    },
+    "split_first_only_spaces": {
+      "calls": [],
+      "result": {
+        "result": []
+      }
+    },
+    "split_first_plain": {
+      "calls": [],
+      "result": {
+        "result": [
+          "cmd",
+          "/c",
+          "run.cmd"
+        ]
+      }
+    },
+    "split_first_single_quoted": {
+      "calls": [],
+      "result": {
+        "result": [
+          "cmd",
+          "/c",
+          "'run me.cmd'"
+        ]
+      }
+    },
+    "split_first_unmatched_quote": {
+      "calls": [],
+      "result": {
+        "result": [
+          "cmd \"run me"
+        ]
+      }
+    },
+    "status_posix_active": {
+      "calls": [
+        {
+          "is_file": "<HOME>/.config/autostart/deployfix-web.desktop"
+        },
+        {
+          "run": [
+            "systemctl",
+            "--user",
+            "is-active",
+            "deployfix-web.service"
+          ]
+        },
+        {
+          "is_file": "<HOME>/.config/systemd/user/deployfix-web.service"
+        }
+      ],
+      "result": {
+        "result": {
+          "checks": {
+            "systemd-user": {
+              "detail": "<HOME>/.config/systemd/user/deployfix-web.service",
+              "exists": true,
+              "state": "active"
+            },
+            "xdg-autostart": {
+              "detail": "<HOME>/.config/autostart/deployfix-web.desktop",
+              "exists": false
+            }
+          },
+          "name": "web"
+        }
+      }
+    },
+    "status_posix_default_runner": {
+      "calls": [
+        {
+          "is_file": "<HOME>/.config/autostart/deployfix-web.desktop"
+        },
+        {
+          "run_text": [
+            [
+              "systemctl",
+              "--user",
+              "is-active",
+              "deployfix-web.service"
+            ],
+            120
+          ]
+        },
+        {
+          "is_file": "<HOME>/.config/systemd/user/deployfix-web.service"
+        }
+      ],
+      "result": {
+        "result": {
+          "checks": {
+            "systemd-user": {
+              "detail": "<HOME>/.config/systemd/user/deployfix-web.service",
+              "exists": false,
+              "state": "active"
+            },
+            "xdg-autostart": {
+              "detail": "<HOME>/.config/autostart/deployfix-web.desktop",
+              "exists": false
+            }
+          },
+          "name": "web"
+        }
+      }
+    },
+    "status_posix_desktop_present": {
+      "calls": [
+        {
+          "is_file": "<HOME>/.config/autostart/deployfix-web.desktop"
+        },
+        {
+          "run": [
+            "systemctl",
+            "--user",
+            "is-active",
+            "deployfix-web.service"
+          ]
+        },
+        {
+          "is_file": "<HOME>/.config/systemd/user/deployfix-web.service"
+        }
+      ],
+      "result": {
+        "result": {
+          "checks": {
+            "systemd-user": {
+              "detail": "<HOME>/.config/systemd/user/deployfix-web.service",
+              "exists": false,
+              "state": "active"
+            },
+            "xdg-autostart": {
+              "detail": "<HOME>/.config/autostart/deployfix-web.desktop",
+              "exists": true
+            }
+          },
+          "name": "web"
+        }
+      }
+    },
+    "status_posix_inactive": {
+      "calls": [
+        {
+          "is_file": "<HOME>/.config/autostart/deployfix-web.desktop"
+        },
+        {
+          "run": [
+            "systemctl",
+            "--user",
+            "is-active",
+            "deployfix-web.service"
+          ]
+        },
+        {
+          "is_file": "<HOME>/.config/systemd/user/deployfix-web.service"
+        }
+      ],
+      "result": {
+        "result": {
+          "checks": {
+            "systemd-user": {
+              "detail": "<HOME>/.config/systemd/user/deployfix-web.service",
+              "exists": false,
+              "state": "inactive"
+            },
+            "xdg-autostart": {
+              "detail": "<HOME>/.config/autostart/deployfix-web.desktop",
+              "exists": false
+            }
+          },
+          "name": "web"
+        }
+      }
+    },
+    "status_windows_all_present": {
+      "calls": [
+        {
+          "is_file": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd"
+        },
+        {
+          "run": [
+            "schtasks",
+            "/query",
+            "/tn",
+            "DeployFix\\web"
+          ]
+        },
+        {
+          "service_state": "web"
+        }
+      ],
+      "result": {
+        "result": {
+          "checks": {
+            "scheduled-task": {
+              "detail": "TaskName:  \\DeployFix\\web",
+              "exists": true
+            },
+            "scm": {
+              "detail": "4",
+              "exists": true,
+              "state": "RUNNING"
+            },
+            "startup-folder": {
+              "detail": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+              "exists": true
+            }
+          },
+          "name": "web"
+        }
+      }
+    },
+    "status_windows_detail_truncated": {
+      "calls": [
+        {
+          "is_file": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd"
+        },
+        {
+          "run": [
+            "schtasks",
+            "/query",
+            "/tn",
+            "DeployFix\\web"
+          ]
+        },
+        {
+          "service_state": "web"
+        }
+      ],
+      "result": {
+        "result": {
+          "checks": {
+            "scheduled-task": {
+              "detail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "exists": true
+            },
+            "scm": {
+              "detail": "",
+              "exists": false,
+              "state": ""
+            },
+            "startup-folder": {
+              "detail": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+              "exists": false
+            }
+          },
+          "name": "web"
+        }
+      }
+    },
+    "status_windows_nothing": {
+      "calls": [
+        {
+          "is_file": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd"
+        },
+        {
+          "run": [
+            "schtasks",
+            "/query",
+            "/tn",
+            "DeployFix\\web"
+          ]
+        },
+        {
+          "service_state": "web"
+        }
+      ],
+      "result": {
+        "result": {
+          "checks": {
+            "scheduled-task": {
+              "detail": "错误: 系统找不到指定的文件。",
+              "exists": false
+            },
+            "scm": {
+              "detail": "",
+              "exists": false,
+              "state": ""
+            },
+            "startup-folder": {
+              "detail": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+              "exists": false
+            }
+          },
+          "name": "web"
+        }
+      }
+    },
+    "status_windows_service_missing_keys": {
+      "calls": [
+        {
+          "is_file": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd"
+        },
+        {
+          "run": [
+            "schtasks",
+            "/query",
+            "/tn",
+            "DeployFix\\web"
+          ]
+        },
+        {
+          "service_state": "web"
+        }
+      ],
+      "result": {
+        "result": {
+          "checks": {
+            "scheduled-task": {
+              "detail": "",
+              "exists": true
+            },
+            "scm": {
+              "detail": "",
+              "exists": false,
+              "state": ""
+            },
+            "startup-folder": {
+              "detail": "<HOME>/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/deployfix-web.cmd",
+              "exists": false
+            }
+          },
+          "name": "web"
+        }
+      }
+    },
+    "texts_empty_name_and_command": {
+      "calls": [],
+      "result": {
+        "desktop": "[Desktop Entry]\nType=Application\nName=DeployFix: \nExec=\nX-GNOME-Autostart-enabled=true\nTerminal=true\n",
+        "script": "@echo off\r\nrem DeployFix 自启项：（登录时运行；删掉本文件即取消）\r\n\r\n",
+        "unit": "[Unit]\nDescription=DeployFix: \nAfter=default.target\n\n[Service]\nType=simple\nExecStart=\nRestart=on-failure\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n"
+      }
+    },
+    "texts_plain": {
+      "calls": [],
+      "result": {
+        "desktop": "[Desktop Entry]\nType=Application\nName=DeployFix: web\nExec=cmd /c run.cmd\nX-GNOME-Autostart-enabled=true\nTerminal=true\n",
+        "script": "@echo off\r\nrem DeployFix 自启项：web（登录时运行；删掉本文件即取消）\r\ncmd /c run.cmd\r\n",
+        "unit": "[Unit]\nDescription=DeployFix: web\nAfter=default.target\n\n[Service]\nType=simple\nExecStart=cmd /c run.cmd\nRestart=on-failure\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n"
+      }
+    },
+    "texts_with_description": {
+      "calls": [],
+      "result": {
+        "desktop": "[Desktop Entry]\nType=Application\nName=我的项目\nExec=sh run.sh\nX-GNOME-Autostart-enabled=true\nTerminal=true\n",
+        "script": "@echo off\r\nrem DeployFix 自启项：web（登录时运行；删掉本文件即取消）\r\nsh run.sh\r\n",
+        "unit": "[Unit]\nDescription=我的项目\nAfter=default.target\n\n[Service]\nType=simple\nExecStart=sh run.sh\nRestart=on-failure\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n"
+      }
+    },
+    "texts_with_workdir": {
+      "calls": [],
+      "result": {
+        "desktop": "[Desktop Entry]\nType=Application\nName=DeployFix: web\nExec=cmd /c run.cmd\nPath=C:/proj\nX-GNOME-Autostart-enabled=true\nTerminal=true\n",
+        "script": "@echo off\r\nrem DeployFix 自启项：web（登录时运行；删掉本文件即取消）\r\ncd /d \"C:/proj\"\r\ncmd /c run.cmd\r\n",
+        "unit": "[Unit]\nDescription=DeployFix: web\nAfter=default.target\n\n[Service]\nType=simple\nExecStart=cmd /c run.cmd\nWorkingDirectory=C:/proj\nRestart=on-failure\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n"
+      }
+    }
+  },
+  "note": "由 regen.py 跑参考实现（逐文件 `winservice.py` 544 行）生成；注入面：假 `Path`（读写两面）/ 假 `os`（environ+cwd，不记）/ 假 `sys`（platform）/假 `shutil.which` / 假 `deployfix.proc.run_text` / 假 `deployfix.winhost.service_state` / 假 `ctypes`（三态 token，不记）/ 假 runner / 假 writer。**一次真子进程、一次真连接、一次真写盘、一次真改注册表都没有**。异常分支只冻类名（掩码成 `<EXC>`）。敏感值已掩码，**不要手改**"
+}

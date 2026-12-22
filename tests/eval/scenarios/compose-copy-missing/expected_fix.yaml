@@ -1,0 +1,6 @@
+id: compose-copy-missing
+deploy: compose
+root_cause: "COPY 源文件缺失"
+fix: "创建 missing-asset.txt 并重建"
+occupy_ports: []
+requires: ["docker"]

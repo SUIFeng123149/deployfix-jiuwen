@@ -1,0 +1,73 @@
+{
+  "note": "核心数据模型的金标用例（python: src/deployfix/models.py，pydantic v2）。字段名即 payload JSON 的键（界面与 sessions.payload 都按它读），所以三组都要对账：字段清单、默认值 dump、JSON 往返。expected.json 由 regen.py 生成。",
+  "validate_cases": [
+    {
+      "id": "health_defaults",
+      "model": "HealthTarget",
+      "input": {},
+      "why": "全字段可选：默认 dump 要把每个键都写出来（None → null）"
+    },
+    {
+      "id": "health_full",
+      "model": "HealthTarget",
+      "input": {"compose_service": "backend", "port": 8080, "http_path": "/actuator/health",
+                "use_healthcheck": true, "service_unit": "myapp.service", "k8s_app": "web",
+                "k8s_namespace": "prod", "origin": "ports"}
+    },
+    {
+      "id": "health_extra_field_ignored",
+      "model": "HealthTarget",
+      "input": {"port": 9527, "not_a_field": "x"},
+      "why": "pydantic v2 默认 extra=ignore → 多余键被丢掉"
+    },
+    {
+      "id": "health_wrong_type",
+      "model": "HealthTarget",
+      "input": {"port": "not-a-number"}
+    },
+    {
+      "id": "profile_defaults",
+      "model": "ProjectProfile",
+      "input": {"root": "/tmp/proj"},
+      "why": "只有 root 必填；其余走默认（stack=unknown / deploy_method=unknown / 空列表）"
+    },
+    {
+      "id": "profile_full",
+      "model": "ProjectProfile",
+      "input": {"root": "D:\\test", "git_url": "https://gitee.com/a/b.git", "head_commit": "abc1234",
+                "stack": "java", "stacks": ["java", "node"], "deploy_method": "local",
+                "compose_file": "D:\\test\\docker-compose.yml", "dockerfile": null,
+                "local_hint": "maven", "local_steps": ["mvn package", "java -jar target/app.jar"],
+                "health_targets": [{"compose_service": "backend", "port": 8080, "origin": "ports"}],
+                "warnings": ["端口 8080 被占用"]}
+    },
+    {
+      "id": "profile_missing_root",
+      "model": "ProfileInput", 
+      "input": {"stack": "java"},
+      "why": "root 必填 → 验证报错"
+    },
+    {
+      "id": "env_defaults",
+      "model": "EnvFingerprint",
+      "input": {},
+      "why": "全字段可选 + 三个 dict 默认空对象 + env_kind 默认 bare"
+    },
+    {
+      "id": "env_full",
+      "model": "EnvFingerprint",
+      "input": {"system": "Linux", "machine": "x86_64", "platform": "Linux-6.6", "kernel": "6.6.87",
+                "docker_version": "29.7.2", "compose_version": "2.40.3", "kubectl_version": null,
+                "helm_version": null, "runtimes": {"node": "v22.11.0", "python": null},
+                "runtime_exec": {"node": "C:\\Program Files\\nodejs\\node.exe"},
+                "tools": {"npm": "10.9.0", "mvn": null}, "env_kind": "wsl",
+                "disk_free_gb": 23.5, "proxy_env": "http://127.0.0.1:7890",
+                "ports_in_use": [8080, 9527], "free_mem_mb": 8192, "cpu_count": 32}
+    },
+    {
+      "id": "env_wrong_list_type",
+      "model": "EnvFingerprint",
+      "input": {"ports_in_use": "8080"}
+    }
+  ]
+}

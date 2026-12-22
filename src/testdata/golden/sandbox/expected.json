@@ -1,0 +1,2289 @@
+{
+  "cases": {
+    "t2_confirm_once_approved_allows": {
+      "calls": [],
+      "result": {
+        "action": "auto",
+        "reason": "T2 同会话已批准过一次（confirm-once）"
+      }
+    },
+    "classify_known": {
+      "calls": [],
+      "result": [
+        1,
+        "规则命中 T1: ^docker\\s+compose\\s+(build|up|down|pull|run|"
+      ]
+    },
+    "classify_quotes_args_with_spaces": {
+      "calls": [],
+      "result": [
+        2,
+        "规则命中 T2: ^(chmod|chown|mv|cp|ln|mkdir|touch|tee)\\b"
+      ]
+    },
+    "compound_pipe_keeps_single_segment_tier": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "docker",
+          "ps",
+          "|",
+          "grep",
+          "web"
+        ],
+        "danger": false,
+        "display": "docker ps '|' grep web",
+        "family": "docker ps",
+        "reason": "T0",
+        "segments": [
+          [
+            "docker",
+            "ps"
+          ],
+          [
+            "grep",
+            "web"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "compound_semicolon": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "ls;",
+          "cat",
+          "/etc/passwd"
+        ],
+        "danger": false,
+        "display": "'ls;' cat /etc/passwd",
+        "family": "ls; cat",
+        "reason": "T0",
+        "segments": [
+          [
+            "ls"
+          ],
+          [
+            "cat",
+            "/etc/passwd"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "compound_takes_highest_tier": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "npm",
+          "install",
+          "&&",
+          "rm",
+          "-rf",
+          "/tmp/x"
+        ],
+        "danger": true,
+        "display": "npm install '&&' rm -rf /tmp/x",
+        "family": "npm install",
+        "reason": "危险模式命中，按 T3 处理",
+        "segments": [
+          [
+            "npm",
+            "install"
+          ],
+          [
+            "rm",
+            "-rf",
+            "/tmp/x"
+          ]
+        ],
+        "tier": 3
+      }
+    },
+    "decide_from_command_t3": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T3 危险操作：需要用户显式确认（需输入 danger）"
+      }
+    },
+    "deny_su_inside_compound": {
+      "calls": [],
+      "result": {
+        "action": "deny",
+        "reason": "禁止 sudo/su 提权操作：请改用项目内操作解决"
+      }
+    },
+    "deny_sudo": {
+      "calls": [],
+      "result": {
+        "action": "deny",
+        "reason": "禁止 sudo/su 提权操作：请改用项目内操作解决"
+      }
+    },
+    "dev_null_is_exempt": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "sh",
+          "-c",
+          "echo",
+          "/dev/null"
+        ],
+        "danger": false,
+        "display": "sh -c echo /dev/null",
+        "family": "sh echo",
+        "reason": "未知命令，默认按写入级 T2 处理",
+        "segments": [
+          [
+            "sh",
+            "-c",
+            "echo",
+            "/dev/null"
+          ]
+        ],
+        "tier": 2
+      }
+    },
+    "display_plain": {
+      "calls": [],
+      "result": "ls -la"
+    },
+    "display_quotes_when_needed": {
+      "calls": [],
+      "result": "cp 'a b.txt' c.txt"
+    },
+    "empty_command_is_an_error": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>: 空命令"
+      }
+    },
+    "family_docker_compose": {
+      "calls": [],
+      "result": "docker compose"
+    },
+    "family_docker_rm": {
+      "calls": [],
+      "result": "docker rm"
+    },
+    "family_empty": {
+      "calls": [],
+      "result": ""
+    },
+    "family_memory_auto_for_t1": {
+      "calls": [],
+      "result": {
+        "action": "auto",
+        "reason": "本会话已允许同类命令（docker compose）"
+      }
+    },
+    "family_memory_empty_family_is_not_remembered": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T1 项目内写操作（策略 confirm-always）"
+      }
+    },
+    "family_memory_not_for_dangerous_t1": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T1 项目内写操作（策略 confirm-always）"
+      }
+    },
+    "family_memory_not_for_t2": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T2 系统级/环境外写操作（confirm-always）"
+      }
+    },
+    "family_memory_not_for_t3": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T3 危险操作：需要用户显式确认（需输入 danger）"
+      }
+    },
+    "family_memory_t0": {
+      "calls": [],
+      "result": {
+        "action": "auto",
+        "reason": "本会话已允许同类命令（ls）"
+      }
+    },
+    "family_mvn_only": {
+      "calls": [],
+      "result": "mvn package"
+    },
+    "family_uses_basename": {
+      "calls": [],
+      "result": "docker compose"
+    },
+    "family_windows_flag_skipped": {
+      "calls": [],
+      "result": "netstat"
+    },
+    "keep_absolute_path_inside_root": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "cat",
+          "/proj/src/app.py"
+        ],
+        "danger": false,
+        "display": "cat /proj/src/app.py",
+        "family": "cat /proj/src/app.py",
+        "reason": "T0",
+        "segments": [
+          [
+            "cat",
+            "/proj/src/app.py"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "promote_absolute_path_outside_root": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "cp",
+          "/etc/hosts",
+          "backup.txt"
+        ],
+        "danger": false,
+        "display": "cp /etc/hosts backup.txt",
+        "family": "cp /etc/hosts",
+        "reason": "规则命中 T2: ^(chmod|chown|mv|cp|ln|mkdir|touch|tee)\\b",
+        "segments": [
+          [
+            "cp",
+            "/etc/hosts",
+            "backup.txt"
+          ]
+        ],
+        "tier": 2
+      }
+    },
+    "snapshot_backup_existing_file": {
+      "calls": [
+        {
+          "exist_ok": true,
+          "mkdir": "/sess/backup",
+          "parents": true
+        },
+        {
+          "exists": "/proj/app.py"
+        },
+        {
+          "copy2": [
+            "/proj/app.py",
+            "/sess/backup/13cce7fd-app.py"
+          ]
+        },
+        {
+          "mode": "a",
+          "open": "/sess/snapshots.jsonl"
+        }
+      ],
+      "result": [
+        {
+          "backup_path": "/sess/backup/13cce7fd-app.py",
+          "kind": "patch_backup",
+          "path": "/proj/app.py",
+          "payload": {},
+          "ts": "2026-01-02T03:04:05.123456+00:00"
+        },
+        {
+          "/sess/snapshots.jsonl": "{\"kind\": \"patch_backup\", \"path\": \"/proj/app.py\", \"backup_path\": \"/sess/backup/13cce7fd-app.py\", \"payload\": {}, \"ts\": \"2026-01-02T03:04:05.123456+00:00\"}\n"
+        }
+      ]
+    },
+    "snapshot_backup_new_file_has_no_copy": {
+      "calls": [
+        {
+          "exist_ok": true,
+          "mkdir": "/sess/backup",
+          "parents": true
+        },
+        {
+          "exists": "/proj/new.py"
+        },
+        {
+          "mode": "a",
+          "open": "/sess/snapshots.jsonl"
+        }
+      ],
+      "result": [
+        {
+          "backup_path": "/sess/backup/5f6f68df-new.py",
+          "kind": "patch_backup",
+          "path": "/proj/new.py",
+          "payload": {},
+          "ts": "2026-01-02T03:04:05.123456+00:00"
+        },
+        {
+          "/sess/snapshots.jsonl": "{\"kind\": \"patch_backup\", \"path\": \"/proj/new.py\", \"backup_path\": \"/sess/backup/5f6f68df-new.py\", \"payload\": {}, \"ts\": \"2026-01-02T03:04:05.123456+00:00\"}\n"
+        }
+      ]
+    },
+    "snapshot_backup_outside_project_root_uses_name": {
+      "calls": [
+        {
+          "exist_ok": true,
+          "mkdir": "/sess/backup",
+          "parents": true
+        },
+        {
+          "exists": "/other/notes.txt"
+        },
+        {
+          "copy2": [
+            "/other/notes.txt",
+            "/sess/backup/83348d28-notes.txt"
+          ]
+        },
+        {
+          "mode": "a",
+          "open": "/sess/snapshots.jsonl"
+        }
+      ],
+      "result": [
+        {
+          "backup_path": "/sess/backup/83348d28-notes.txt",
+          "kind": "patch_backup",
+          "path": "/other/notes.txt",
+          "payload": {},
+          "ts": "2026-01-02T03:04:05.123456+00:00"
+        }
+      ]
+    },
+    "snapshot_entries_empty_without_state_file": {
+      "calls": [
+        {
+          "exist_ok": true,
+          "mkdir": "/sess/backup",
+          "parents": true
+        },
+        {
+          "exists": "/sess/snapshots.jsonl"
+        }
+      ],
+      "result": [
+        []
+      ]
+    },
+    "snapshot_exec_pre_nonzero_rc_gives_none": {
+      "calls": [
+        {
+          "exist_ok": true,
+          "mkdir": "/sess/backup",
+          "parents": true
+        },
+        {
+          "run": [
+            "git",
+            "-C",
+            "/proj",
+            "rev-parse",
+            "HEAD"
+          ],
+          "timeout": 15
+        },
+        {
+          "run": [
+            "git",
+            "-C",
+            "/proj",
+            "status",
+            "--porcelain"
+          ],
+          "timeout": 15
+        },
+        {
+          "mode": "a",
+          "open": "/sess/snapshots.jsonl"
+        }
+      ],
+      "result": [
+        {
+          "backup_path": "",
+          "kind": "exec_pre",
+          "path": "",
+          "payload": {
+            "argv": [
+              "npm",
+              "install"
+            ],
+            "git_head": null,
+            "git_status": null
+          },
+          "ts": "2026-01-02T03:04:05.123456+00:00"
+        }
+      ]
+    },
+    "snapshot_exec_pre_ok": {
+      "calls": [
+        {
+          "exist_ok": true,
+          "mkdir": "/sess/backup",
+          "parents": true
+        },
+        {
+          "run": [
+            "git",
+            "-C",
+            "/proj",
+            "rev-parse",
+            "HEAD"
+          ],
+          "timeout": 15
+        },
+        {
+          "run": [
+            "git",
+            "-C",
+            "/proj",
+            "status",
+            "--porcelain"
+          ],
+          "timeout": 15
+        },
+        {
+          "mode": "a",
+          "open": "/sess/snapshots.jsonl"
+        }
+      ],
+      "result": [
+        {
+          "backup_path": "",
+          "kind": "exec_pre",
+          "path": "",
+          "payload": {
+            "argv": [
+              "npm",
+              "install"
+            ],
+            "git_head": "abc1234",
+            "git_status": "M app.py"
+          },
+          "ts": "2026-01-02T03:04:05.123456+00:00"
+        },
+        {
+          "/sess/snapshots.jsonl": "{\"kind\": \"exec_pre\", \"path\": \"\", \"backup_path\": \"\", \"payload\": {\"argv\": [\"npm\", \"install\"], \"git_head\": \"abc1234\", \"git_status\": \"M app.py\"}, \"ts\": \"2026-01-02T03:04:05.123456+00:00\"}\n"
+        }
+      ]
+    },
+    "snapshot_exec_pre_timeout_is_swallowed": {
+      "calls": [
+        {
+          "exist_ok": true,
+          "mkdir": "/sess/backup",
+          "parents": true
+        },
+        {
+          "run": [
+            "git",
+            "-C",
+            "/proj",
+            "rev-parse",
+            "HEAD"
+          ],
+          "timeout": 15
+        },
+        {
+          "mode": "a",
+          "open": "/sess/snapshots.jsonl"
+        }
+      ],
+      "result": [
+        {
+          "backup_path": "",
+          "kind": "exec_pre",
+          "path": "",
+          "payload": {
+            "argv": [
+              "make"
+            ]
+          },
+          "ts": "2026-01-02T03:04:05.123456+00:00"
+        }
+      ]
+    },
+    "snapshot_exec_pre_truncates_status_to_4000": {
+      "calls": [
+        {
+          "exist_ok": true,
+          "mkdir": "/sess/backup",
+          "parents": true
+        },
+        {
+          "run": [
+            "git",
+            "-C",
+            "/proj",
+            "rev-parse",
+            "HEAD"
+          ],
+          "timeout": 15
+        },
+        {
+          "run": [
+            "git",
+            "-C",
+            "/proj",
+            "status",
+            "--porcelain"
+          ],
+          "timeout": 15
+        },
+        {
+          "mode": "a",
+          "open": "/sess/snapshots.jsonl"
+        }
+      ],
+      "result": [
+        {
+          "backup_path": "",
+          "kind": "exec_pre",
+          "path": "",
+          "payload": {
+            "argv": [
+              "make",
+              "build"
+            ],
+            "git_head": null,
+            "git_status": "0123456789012345678901234567890123456789"
+          },
+          "ts": "2026-01-02T03:04:05.123456+00:00"
+        }
+      ]
+    },
+    "snapshot_full_cycle": {
+      "calls": [
+        {
+          "exist_ok": true,
+          "mkdir": "/sess/backup",
+          "parents": true
+        },
+        {
+          "exists": "/proj/app.py"
+        },
+        {
+          "copy2": [
+            "/proj/app.py",
+            "/sess/backup/13cce7fd-app.py"
+          ]
+        },
+        {
+          "mode": "a",
+          "open": "/sess/snapshots.jsonl"
+        },
+        {
+          "run": [
+            "git",
+            "-C",
+            "/proj",
+            "rev-parse",
+            "HEAD"
+          ],
+          "timeout": 15
+        },
+        {
+          "run": [
+            "git",
+            "-C",
+            "/proj",
+            "status",
+            "--porcelain"
+          ],
+          "timeout": 15
+        },
+        {
+          "mode": "a",
+          "open": "/sess/snapshots.jsonl"
+        },
+        {
+          "exists": "/proj/new.txt"
+        },
+        {
+          "mode": "a",
+          "open": "/sess/snapshots.jsonl"
+        },
+        {
+          "exists": "/sess/snapshots.jsonl"
+        },
+        {
+          "read": "/sess/snapshots.jsonl"
+        },
+        {
+          "exists": "/sess/snapshots.jsonl"
+        },
+        {
+          "read": "/sess/snapshots.jsonl"
+        },
+        {
+          "exists": "/sess/backup/71ddebcf-new.txt"
+        },
+        {
+          "exists": "/proj/new.txt"
+        },
+        {
+          "exists": "/sess/backup/13cce7fd-app.py"
+        },
+        {
+          "exist_ok": true,
+          "mkdir": "/proj",
+          "parents": true
+        },
+        {
+          "copy2": [
+            "/sess/backup/13cce7fd-app.py",
+            "/proj/app.py"
+          ]
+        }
+      ],
+      "result": [
+        {
+          "backup_path": "/sess/backup/13cce7fd-app.py",
+          "kind": "patch_backup",
+          "path": "/proj/app.py",
+          "payload": {},
+          "ts": "2026-01-02T03:04:05.123456+00:00"
+        },
+        {
+          "backup_path": "",
+          "kind": "exec_pre",
+          "path": "",
+          "payload": {
+            "argv": [
+              "docker",
+              "compose",
+              "up",
+              "-d"
+            ],
+            "git_head": "deadbee",
+            "git_status": ""
+          },
+          "ts": "2026-01-02T03:04:05.123456+00:00"
+        },
+        {
+          "backup_path": "/sess/backup/71ddebcf-new.txt",
+          "kind": "patch_backup",
+          "path": "/proj/new.txt",
+          "payload": {},
+          "ts": "2026-01-02T03:04:05.123456+00:00"
+        },
+        [
+          {
+            "backup_path": "/sess/backup/13cce7fd-app.py",
+            "kind": "patch_backup",
+            "path": "/proj/app.py",
+            "payload": {},
+            "ts": "2026-01-02T03:04:05.123456+00:00"
+          },
+          {
+            "backup_path": "",
+            "kind": "exec_pre",
+            "path": "",
+            "payload": {
+              "argv": [
+                "docker",
+                "compose",
+                "up",
+                "-d"
+              ],
+              "git_head": "deadbee",
+              "git_status": ""
+            },
+            "ts": "2026-01-02T03:04:05.123456+00:00"
+          },
+          {
+            "backup_path": "/sess/backup/71ddebcf-new.txt",
+            "kind": "patch_backup",
+            "path": "/proj/new.txt",
+            "payload": {},
+            "ts": "2026-01-02T03:04:05.123456+00:00"
+          }
+        ],
+        [
+          "/proj/app.py"
+        ],
+        {
+          "/sess/snapshots.jsonl": "{\"kind\": \"patch_backup\", \"path\": \"/proj/app.py\", \"backup_path\": \"/sess/backup/13cce7fd-app.py\", \"payload\": {}, \"ts\": \"2026-01-02T03:04:05.123456+00:00\"}\n{\"kind\": \"exec_pre\", \"path\": \"\", \"backup_path\": \"\", \"payload\": {\"argv\": [\"docker\", \"compose\", \"up\", \"-d\"], \"git_head\": \"deadbee\", \"git_status\": \"\"}, \"ts\": \"2026-01-02T03:04:05.123456+00:00\"}\n{\"kind\": \"patch_backup\", \"path\": \"/proj/new.txt\", \"backup_path\": \"/sess/backup/71ddebcf-new.txt\", \"payload\": {}, \"ts\": \"2026-01-02T03:04:05.123456+00:00\"}\n"
+        }
+      ]
+    },
+    "snapshot_now_is_contract": {
+      "calls": [
+        {
+          "exist_ok": true,
+          "mkdir": "/sess/backup",
+          "parents": true
+        },
+        {
+          "exists": "/proj/x.txt"
+        },
+        {
+          "mode": "a",
+          "open": "/sess/snapshots.jsonl"
+        }
+      ],
+      "result": [
+        {
+          "backup_path": "/sess/backup/47ddfe38-x.txt",
+          "kind": "patch_backup",
+          "path": "/proj/x.txt",
+          "payload": {},
+          "ts": "2026-03-04T05:06:07+00:00"
+        },
+        {
+          "/sess/snapshots.jsonl": "{\"kind\": \"patch_backup\", \"path\": \"/proj/x.txt\", \"backup_path\": \"/sess/backup/47ddfe38-x.txt\", \"payload\": {}, \"ts\": \"2026-03-04T05:06:07+00:00\"}\n"
+        }
+      ]
+    },
+    "snapshot_rollback_deletes_created_file": {
+      "calls": [
+        {
+          "exist_ok": true,
+          "mkdir": "/sess/backup",
+          "parents": true
+        },
+        {
+          "exists": "/proj/created.py"
+        },
+        {
+          "mode": "a",
+          "open": "/sess/snapshots.jsonl"
+        },
+        {
+          "exists": "/sess/snapshots.jsonl"
+        },
+        {
+          "read": "/sess/snapshots.jsonl"
+        },
+        {
+          "exists": "/sess/backup/1a876485-created.py"
+        },
+        {
+          "exists": "/proj/created.py"
+        }
+      ],
+      "result": [
+        {
+          "backup_path": "/sess/backup/1a876485-created.py",
+          "kind": "patch_backup",
+          "path": "/proj/created.py",
+          "payload": {},
+          "ts": "2026-01-02T03:04:05.123456+00:00"
+        },
+        []
+      ]
+    },
+    "snapshot_rollback_restores_backup": {
+      "calls": [
+        {
+          "exist_ok": true,
+          "mkdir": "/sess/backup",
+          "parents": true
+        },
+        {
+          "exists": "/proj/app.py"
+        },
+        {
+          "copy2": [
+            "/proj/app.py",
+            "/sess/backup/13cce7fd-app.py"
+          ]
+        },
+        {
+          "mode": "a",
+          "open": "/sess/snapshots.jsonl"
+        },
+        {
+          "exists": "/sess/snapshots.jsonl"
+        },
+        {
+          "read": "/sess/snapshots.jsonl"
+        },
+        {
+          "exists": "/sess/backup/13cce7fd-app.py"
+        },
+        {
+          "exist_ok": true,
+          "mkdir": "/proj",
+          "parents": true
+        },
+        {
+          "copy2": [
+            "/sess/backup/13cce7fd-app.py",
+            "/proj/app.py"
+          ]
+        }
+      ],
+      "result": [
+        {
+          "backup_path": "/sess/backup/13cce7fd-app.py",
+          "kind": "patch_backup",
+          "path": "/proj/app.py",
+          "payload": {},
+          "ts": "2026-01-02T03:04:05.123456+00:00"
+        },
+        {
+          "/sess/snapshots.jsonl": "{\"kind\": \"patch_backup\", \"path\": \"/proj/app.py\", \"backup_path\": \"/sess/backup/13cce7fd-app.py\", \"payload\": {}, \"ts\": \"2026-01-02T03:04:05.123456+00:00\"}\n"
+        },
+        [
+          "/proj/app.py"
+        ]
+      ]
+    },
+    "split_segments_basic": {
+      "calls": [],
+      "result": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    "split_segments_empty": {
+      "calls": [],
+      "result": []
+    },
+    "split_segments_keeps_quoted_operator": {
+      "calls": [],
+      "result": [
+        "echo 'a",
+        "b'"
+      ]
+    },
+    "string_command_posix_quoting": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "cp",
+          "a b.txt",
+          "c.txt"
+        ],
+        "danger": false,
+        "display": "cp 'a b.txt' c.txt",
+        "family": "cp a b.txt",
+        "reason": "规则命中 T2: ^(chmod|chown|mv|cp|ln|mkdir|touch|tee)\\b",
+        "segments": [
+          [
+            "cp",
+            "a b.txt",
+            "c.txt"
+          ]
+        ],
+        "tier": 2
+      }
+    },
+    "string_command_windows_keeps_backslashes": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "C:\\PROGRA~1\\Java\\bin\\java.exe",
+          "-jar",
+          "app.jar"
+        ],
+        "danger": false,
+        "display": "'C:\\PROGRA~1\\Java\\bin\\java.exe' -jar app.jar",
+        "family": "c:\\progra~1\\java\\bin\\java.exe app.jar",
+        "reason": "未知命令，默认按写入级 T2 处理",
+        "segments": [
+          [
+            "C:\\PROGRA~1\\Java\\bin\\java.exe",
+            "-jar",
+            "app.jar"
+          ]
+        ],
+        "tier": 2
+      }
+    },
+    "string_command_windows_quoted": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "C:\\Program Files\\nodejs\\node.exe",
+          "--version"
+        ],
+        "danger": false,
+        "display": "'C:\\Program Files\\nodejs\\node.exe' --version",
+        "family": "c:\\program files\\nodejs\\node.exe",
+        "reason": "未知命令，默认按写入级 T2 处理",
+        "segments": [
+          [
+            "C:\\Program Files\\nodejs\\node.exe",
+            "--version"
+          ]
+        ],
+        "tier": 2
+      }
+    },
+    "t0_auto_default": {
+      "calls": [],
+      "result": {
+        "action": "auto",
+        "reason": "T0 只读命令（策略 auto）"
+      }
+    },
+    "t0_cmd_c_dir": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "cmd",
+          "/c",
+          "dir"
+        ],
+        "danger": false,
+        "display": "cmd /c dir",
+        "family": "cmd dir",
+        "reason": "T0",
+        "segments": [
+          [
+            "cmd",
+            "/c",
+            "dir"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t0_confirm_setting": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T0 只读命令（策略 confirm-always）"
+      }
+    },
+    "t0_df": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "df",
+          "-h"
+        ],
+        "danger": false,
+        "display": "df -h",
+        "family": "df",
+        "reason": "T0",
+        "segments": [
+          [
+            "df",
+            "-h"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t0_docker_compose_ps": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "docker",
+          "compose",
+          "ps"
+        ],
+        "danger": false,
+        "display": "docker compose ps",
+        "family": "docker compose",
+        "reason": "T0",
+        "segments": [
+          [
+            "docker",
+            "compose",
+            "ps"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t0_docker_exec_ls": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "docker",
+          "exec",
+          "web",
+          "ls",
+          "/"
+        ],
+        "danger": false,
+        "display": "docker exec web ls /",
+        "family": "docker exec",
+        "reason": "T0",
+        "segments": [
+          [
+            "docker",
+            "exec",
+            "web",
+            "ls",
+            "/"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t0_docker_ps": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "docker",
+          "ps"
+        ],
+        "danger": false,
+        "display": "docker ps",
+        "family": "docker ps",
+        "reason": "T0",
+        "segments": [
+          [
+            "docker",
+            "ps"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t0_git_status": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "danger": false,
+        "display": "git status --porcelain",
+        "family": "git status",
+        "reason": "T0",
+        "segments": [
+          [
+            "git",
+            "status",
+            "--porcelain"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t0_helm_list": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "helm",
+          "list",
+          "-A"
+        ],
+        "danger": false,
+        "display": "helm list -A",
+        "family": "helm list",
+        "reason": "T0",
+        "segments": [
+          [
+            "helm",
+            "list",
+            "-A"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t0_journalctl": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "journalctl",
+          "-n",
+          "50"
+        ],
+        "danger": false,
+        "display": "journalctl -n 50",
+        "family": "journalctl 50",
+        "reason": "T0",
+        "segments": [
+          [
+            "journalctl",
+            "-n",
+            "50"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t0_kind_version": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "kind",
+          "version"
+        ],
+        "danger": false,
+        "display": "kind version",
+        "family": "kind version",
+        "reason": "T0",
+        "segments": [
+          [
+            "kind",
+            "version"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t0_kubectl_get": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "kubectl",
+          "get",
+          "pods",
+          "-A"
+        ],
+        "danger": false,
+        "display": "kubectl get pods -A",
+        "family": "kubectl get",
+        "reason": "T0",
+        "segments": [
+          [
+            "kubectl",
+            "get",
+            "pods",
+            "-A"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t0_ls": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "ls",
+          "-la"
+        ],
+        "danger": false,
+        "display": "ls -la",
+        "family": "ls",
+        "reason": "T0",
+        "segments": [
+          [
+            "ls",
+            "-la"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t0_powershell_get": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "powershell",
+          "-NoProfile",
+          "-Command",
+          "Get-Process"
+        ],
+        "danger": false,
+        "display": "powershell -NoProfile -Command Get-Process",
+        "family": "powershell get-process",
+        "reason": "T0",
+        "segments": [
+          [
+            "powershell",
+            "-NoProfile",
+            "-Command",
+            "Get-Process"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t0_tar_list": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "tar",
+          "-tzf",
+          "app.tar.gz"
+        ],
+        "danger": false,
+        "display": "tar -tzf app.tar.gz",
+        "family": "tar app.tar.gz",
+        "reason": "T0",
+        "segments": [
+          [
+            "tar",
+            "-tzf",
+            "app.tar.gz"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t0_version_flag": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "mvn",
+          "--version"
+        ],
+        "danger": false,
+        "display": "mvn --version",
+        "family": "mvn",
+        "reason": "T0",
+        "segments": [
+          [
+            "mvn",
+            "--version"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t1_auto": {
+      "calls": [],
+      "result": {
+        "action": "auto",
+        "reason": "T1 项目内写操作（策略 auto）"
+      }
+    },
+    "t1_compose_up": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "docker",
+          "compose",
+          "up",
+          "-d"
+        ],
+        "danger": false,
+        "display": "docker compose up -d",
+        "family": "docker compose",
+        "reason": "规则命中 T1: ^docker\\s+compose\\s+(build|up|down|pull|run|",
+        "segments": [
+          [
+            "docker",
+            "compose",
+            "up",
+            "-d"
+          ]
+        ],
+        "tier": 1
+      }
+    },
+    "t1_confirm_always": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T1 项目内写操作（策略 confirm-always）"
+      }
+    },
+    "t1_confirm_once_approved": {
+      "calls": [],
+      "result": {
+        "action": "auto",
+        "reason": "T1 同会话已批准过一次（confirm-once）"
+      }
+    },
+    "t1_confirm_once_first": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T1 项目内写操作（confirm-once）"
+      }
+    },
+    "t1_curl_head": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "curl",
+          "-sI",
+          "http://localhost:8080"
+        ],
+        "danger": false,
+        "display": "curl -sI http://localhost:8080",
+        "family": "curl http://localhost:8080",
+        "reason": "规则命中 T1: ^curl\\s+-[A-Za-z]*I[A-Za-z]*\\b|^curl\\s+-[A-Z",
+        "segments": [
+          [
+            "curl",
+            "-sI",
+            "http://localhost:8080"
+          ]
+        ],
+        "tier": 1
+      }
+    },
+    "t1_default_without_cfg": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T1 项目内写操作（策略 confirm-always）"
+      }
+    },
+    "t1_docker_build": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "docker",
+          "build",
+          "-t",
+          "app",
+          "."
+        ],
+        "danger": false,
+        "display": "docker build -t app .",
+        "family": "docker build",
+        "reason": "规则命中 T1: ^docker\\s+(build|run|exec|start)\\b",
+        "segments": [
+          [
+            "docker",
+            "build",
+            "-t",
+            "app",
+            "."
+          ]
+        ],
+        "tier": 1
+      }
+    },
+    "t1_git_add": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "git",
+          "add",
+          "."
+        ],
+        "danger": false,
+        "display": "git add .",
+        "family": "git add",
+        "reason": "规则命中 T1: ^git\\s+(add|commit|checkout\\s+[^-+])",
+        "segments": [
+          [
+            "git",
+            "add",
+            "."
+          ]
+        ],
+        "tier": 1
+      }
+    },
+    "t1_git_checkout_branch": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "git",
+          "checkout",
+          "main"
+        ],
+        "danger": false,
+        "display": "git checkout main",
+        "family": "git checkout",
+        "reason": "规则命中 T1: ^git\\s+(add|commit|checkout\\s+[^-+])",
+        "segments": [
+          [
+            "git",
+            "checkout",
+            "main"
+          ]
+        ],
+        "tier": 1
+      }
+    },
+    "t1_helm_install": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "helm",
+          "install",
+          "web",
+          "./chart"
+        ],
+        "danger": false,
+        "display": "helm install web ./chart",
+        "family": "helm install",
+        "reason": "规则命中 T1: ^helm\\s+(install|upgrade|uninstall|rollback|",
+        "segments": [
+          [
+            "helm",
+            "install",
+            "web",
+            "./chart"
+          ]
+        ],
+        "tier": 1
+      }
+    },
+    "t1_kubectl_apply": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "kubectl",
+          "apply",
+          "-f",
+          "k8s/"
+        ],
+        "danger": false,
+        "display": "kubectl apply -f k8s/",
+        "family": "kubectl apply",
+        "reason": "规则命中 T1: ^kubectl\\s+(apply|create|delete|scale|rollou",
+        "segments": [
+          [
+            "kubectl",
+            "apply",
+            "-f",
+            "k8s/"
+          ]
+        ],
+        "tier": 1
+      }
+    },
+    "t1_npm_install": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "npm",
+          "install"
+        ],
+        "danger": false,
+        "display": "npm install",
+        "family": "npm install",
+        "reason": "规则命中 T1: ^npm\\s+(install|ci|run|build)\\b",
+        "segments": [
+          [
+            "npm",
+            "install"
+          ]
+        ],
+        "tier": 1
+      }
+    },
+    "t1_pip_install": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "pip",
+          "install",
+          "requests"
+        ],
+        "danger": false,
+        "display": "pip install requests",
+        "family": "pip install",
+        "reason": "规则命中 T1: ^(pip|pip3)\\s+install\\b",
+        "segments": [
+          [
+            "pip",
+            "install",
+            "requests"
+          ]
+        ],
+        "tier": 1
+      }
+    },
+    "t1_python_m_pip": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "python3",
+          "-m",
+          "pip",
+          "install",
+          "x"
+        ],
+        "danger": false,
+        "display": "python3 -m pip install x",
+        "family": "python3 pip",
+        "reason": "规则命中 T1: ^python[0-9.]*\\s+-m\\s+pip\\s+install\\b",
+        "segments": [
+          [
+            "python3",
+            "-m",
+            "pip",
+            "install",
+            "x"
+          ]
+        ],
+        "tier": 1
+      }
+    },
+    "t2_auto_allows": {
+      "calls": [],
+      "result": {
+        "action": "auto",
+        "reason": "T2 系统级/环境外写操作（策略 auto）"
+      }
+    },
+    "t2_confirm_always_asks": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T2 系统级/环境外写操作（confirm-always）"
+      }
+    },
+    "t2_confirm_once_first_asks": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T2 系统级/环境外写操作（confirm-once）"
+      }
+    },
+    "t2_default_without_cfg_asks": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T2 系统级/环境外写操作（confirm-always）"
+      }
+    },
+    "t2_apt_get": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "apt-get",
+          "install",
+          "-y",
+          "curl"
+        ],
+        "danger": false,
+        "display": "apt-get install -y curl",
+        "family": "apt-get install",
+        "reason": "规则命中 T2: ^(apt|apt-get|yum|dnf|brew|snap|pacman)\\b",
+        "segments": [
+          [
+            "apt-get",
+            "install",
+            "-y",
+            "curl"
+          ]
+        ],
+        "tier": 2
+      }
+    },
+    "t2_curl": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "curl",
+          "-o",
+          "/tmp/x",
+          "http://example.test/x"
+        ],
+        "danger": false,
+        "display": "curl -o /tmp/x http://example.test/x",
+        "family": "curl /tmp/x",
+        "reason": "规则命中 T2: ^curl\\b|^wget\\b",
+        "segments": [
+          [
+            "curl",
+            "-o",
+            "/tmp/x",
+            "http://example.test/x"
+          ]
+        ],
+        "tier": 2
+      }
+    },
+    "t2_docker_rm": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "docker",
+          "rm",
+          "web"
+        ],
+        "danger": false,
+        "display": "docker rm web",
+        "family": "docker rm",
+        "reason": "规则命中 T2: ^docker\\s+(rm|rmi|restart|stop|kill|compose\\",
+        "segments": [
+          [
+            "docker",
+            "rm",
+            "web"
+          ]
+        ],
+        "tier": 2
+      }
+    },
+    "t2_git_reset": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "git",
+          "reset",
+          "--soft",
+          "HEAD~1"
+        ],
+        "danger": false,
+        "display": "git reset --soft 'HEAD~1'",
+        "family": "git reset",
+        "reason": "规则命中 T2: ^git\\s+(reset|checkout\\s+--|clean|stash\\s+po",
+        "segments": [
+          [
+            "git",
+            "reset",
+            "--soft",
+            "HEAD~1"
+          ]
+        ],
+        "tier": 2
+      }
+    },
+    "t2_mkdir": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "mkdir",
+          "-p",
+          "build"
+        ],
+        "danger": false,
+        "display": "mkdir -p build",
+        "family": "mkdir build",
+        "reason": "规则命中 T2: ^(chmod|chown|mv|cp|ln|mkdir|touch|tee)\\b",
+        "segments": [
+          [
+            "mkdir",
+            "-p",
+            "build"
+          ]
+        ],
+        "tier": 2
+      }
+    },
+    "t2_ssh": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "ssh",
+          "user@host"
+        ],
+        "danger": false,
+        "display": "ssh user@host",
+        "family": "ssh user@host",
+        "reason": "规则命中 T2: ^(ssh|scp|rsync)\\b",
+        "segments": [
+          [
+            "ssh",
+            "user@host"
+          ]
+        ],
+        "tier": 2
+      }
+    },
+    "t2_systemctl_restart": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "systemctl",
+          "restart",
+          "nginx"
+        ],
+        "danger": false,
+        "display": "systemctl restart nginx",
+        "family": "systemctl restart",
+        "reason": "规则命中 T2: ^(systemctl|service|journalctl\\s+-u|ps\\s+-u\\",
+        "segments": [
+          [
+            "systemctl",
+            "restart",
+            "nginx"
+          ]
+        ],
+        "tier": 2
+      }
+    },
+    "t2_tar_extract": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "tar",
+          "-xzf",
+          "app.tar.gz"
+        ],
+        "danger": false,
+        "display": "tar -xzf app.tar.gz",
+        "family": "tar app.tar.gz",
+        "reason": "T0",
+        "segments": [
+          [
+            "tar",
+            "-xzf",
+            "app.tar.gz"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "t2_unknown_default": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "mytool",
+          "--do",
+          "something"
+        ],
+        "danger": false,
+        "display": "mytool --do something",
+        "family": "mytool something",
+        "reason": "未知命令，默认按写入级 T2 处理",
+        "segments": [
+          [
+            "mytool",
+            "--do",
+            "something"
+          ]
+        ],
+        "tier": 2
+      }
+    },
+    "t3_chmod_777": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "chmod",
+          "777",
+          "/srv/app"
+        ],
+        "danger": true,
+        "display": "chmod 777 /srv/app",
+        "family": "chmod 777",
+        "reason": "危险模式命中，按 T3 处理",
+        "segments": [
+          [
+            "chmod",
+            "777",
+            "/srv/app"
+          ]
+        ],
+        "tier": 3
+      }
+    },
+    "t3_dd": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "dd",
+          "if=/dev/zero",
+          "of=/dev/sda"
+        ],
+        "danger": true,
+        "display": "dd if=/dev/zero of=/dev/sda",
+        "family": "dd if=/dev/zero",
+        "reason": "危险模式命中，按 T3 处理",
+        "segments": [
+          [
+            "dd",
+            "if=/dev/zero",
+            "of=/dev/sda"
+          ]
+        ],
+        "tier": 3
+      }
+    },
+    "t3_docker_system_prune": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "docker",
+          "system",
+          "prune",
+          "-a"
+        ],
+        "danger": true,
+        "display": "docker system prune -a",
+        "family": "docker system",
+        "reason": "危险模式命中，按 T3 处理",
+        "segments": [
+          [
+            "docker",
+            "system",
+            "prune",
+            "-a"
+          ]
+        ],
+        "tier": 3
+      }
+    },
+    "t3_find_root": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "find",
+          "/",
+          "-name",
+          "java"
+        ],
+        "danger": true,
+        "display": "find / -name java",
+        "family": "find /",
+        "reason": "危险模式命中，按 T3 处理",
+        "segments": [
+          [
+            "find",
+            "/",
+            "-name",
+            "java"
+          ]
+        ],
+        "tier": 3
+      }
+    },
+    "t3_git_reset_hard": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "git",
+          "reset",
+          "--hard",
+          "HEAD~3"
+        ],
+        "danger": true,
+        "display": "git reset --hard 'HEAD~3'",
+        "family": "git reset",
+        "reason": "危险模式命中，按 T3 处理",
+        "segments": [
+          [
+            "git",
+            "reset",
+            "--hard",
+            "HEAD~3"
+          ]
+        ],
+        "tier": 3
+      }
+    },
+    "t3_mkfs": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "mkfs.ext4",
+          "/dev/sdb1"
+        ],
+        "danger": true,
+        "display": "mkfs.ext4 /dev/sdb1",
+        "family": "mkfs.ext4 /dev/sdb1",
+        "reason": "危险模式命中，按 T3 处理",
+        "segments": [
+          [
+            "mkfs.ext4",
+            "/dev/sdb1"
+          ]
+        ],
+        "tier": 3
+      }
+    },
+    "t3_no_snapshot_denies": {
+      "calls": [],
+      "result": {
+        "action": "deny",
+        "reason": "T3 危险命令且会话尚未建立快照，已拒绝"
+      }
+    },
+    "t3_no_snapshot_denies_even_without_cfg": {
+      "calls": [],
+      "result": {
+        "action": "deny",
+        "reason": "T3 危险命令且会话尚未建立快照，已拒绝"
+      }
+    },
+    "t3_rm_fr_combined": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "rm",
+          "-fr",
+          "build"
+        ],
+        "danger": true,
+        "display": "rm -fr build",
+        "family": "rm build",
+        "reason": "危险模式命中，按 T3 处理",
+        "segments": [
+          [
+            "rm",
+            "-fr",
+            "build"
+          ]
+        ],
+        "tier": 3
+      }
+    },
+    "t3_rm_rf": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "rm",
+          "-rf",
+          "/tmp/x"
+        ],
+        "danger": true,
+        "display": "rm -rf /tmp/x",
+        "family": "rm /tmp/x",
+        "reason": "危险模式命中，按 T3 处理",
+        "segments": [
+          [
+            "rm",
+            "-rf",
+            "/tmp/x"
+          ]
+        ],
+        "tier": 3
+      }
+    },
+    "t3_rm_rf_inside_project_root_still_t3": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "rm",
+          "-rf",
+          "src"
+        ],
+        "danger": true,
+        "display": "rm -rf src",
+        "family": "rm src",
+        "reason": "危险模式命中，按 T3 处理",
+        "segments": [
+          [
+            "rm",
+            "-rf",
+            "src"
+          ]
+        ],
+        "tier": 3
+      }
+    },
+    "t3_rm_rf_root": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "rm",
+          "-rf",
+          "/"
+        ],
+        "danger": true,
+        "display": "rm -rf /",
+        "family": "rm /",
+        "reason": "危险模式命中，按 T3 处理",
+        "segments": [
+          [
+            "rm",
+            "-rf",
+            "/"
+          ]
+        ],
+        "tier": 3
+      }
+    },
+    "t3_with_snapshot_and_auto_setting": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T3 危险操作：需要用户显式确认（需输入 danger）"
+      }
+    },
+    "t3_with_snapshot_and_confirm_always": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T3 危险操作：需要用户显式确认（需输入 danger）"
+      }
+    },
+    "t3_with_snapshot_and_danger_setting": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T3 危险操作：需要用户显式确认（需输入 danger）"
+      }
+    },
+    "t3_with_snapshot_needs_explicit_confirm": {
+      "calls": [],
+      "result": {
+        "action": "user",
+        "reason": "T3 危险操作：需要用户显式确认（需输入 danger）"
+      }
+    },
+    "unbalanced_quote_is_an_error": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>: 命令解析失败: No closing quotation"
+      }
+    },
+    "windows_flag_is_not_a_path": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "cmd",
+          "/c",
+          "dir"
+        ],
+        "danger": false,
+        "display": "cmd /c dir",
+        "family": "cmd dir",
+        "reason": "T0",
+        "segments": [
+          [
+            "cmd",
+            "/c",
+            "dir"
+          ]
+        ],
+        "tier": 0
+      }
+    },
+    "windows_flag_without_project_root": {
+      "calls": [],
+      "result": {
+        "argv": [
+          "tasklist",
+          "/svc"
+        ],
+        "danger": false,
+        "display": "tasklist /svc",
+        "family": "tasklist",
+        "reason": "T0",
+        "segments": [
+          [
+            "tasklist",
+            "/svc"
+          ]
+        ],
+        "tier": 0
+      }
+    }
+  },
+  "constants": {
+    "compound": "\\s*(&&|\\|\\||;|\\|)\\s*",
+    "danger_patterns": [
+      "\\brm\\s+(-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*|-[a-zA-Z]*f[a-zA-Z]*r[a-zA-Z]*)\\b",
+      "\\brm\\s+-[a-zA-Z]*r[a-zA-Z]*\\s+/",
+      "^\\s*(dd|mkfs|fdisk|parted|shred|wipefs)\\b",
+      "^chmod\\s+(-[a-zA-Z]*R[a-zA-Z]*\\s+)?777\\b",
+      "^docker\\s+system\\s+prune\\b",
+      "^git\\s+(reset\\s+--hard|clean\\s+-(f|ff|fd|fdx))\\b",
+      "^\\s*find\\s+/[\\s/]"
+    ],
+    "path_exempt": [
+      "/dev/null",
+      "/dev/stderr",
+      "/dev/stdin",
+      "/dev/stdout",
+      "/dev/tty",
+      "/dev/urandom",
+      "/dev/zero"
+    ],
+    "policy": {
+      "AUTO": "auto",
+      "CONFIRM_ALWAYS": "confirm-always",
+      "CONFIRM_ONCE": "confirm-once",
+      "DANGER": "danger"
+    },
+    "rules": [
+      [
+        0,
+        "^(ls|cat|head|tail|wc|grep|find|stat|file|which|jq)\\b"
+      ],
+      [
+        0,
+        "^docker\\s+(ps|images|network\\s+ls|inspect|system\\s+df|version|info|logs)\\b"
+      ],
+      [
+        0,
+        "^docker\\s+compose\\s+(ps|config|logs|images|version)\\b"
+      ],
+      [
+        0,
+        "^git\\s+(status|log|diff|show|branch|rev-parse|stash\\s+list)\\b"
+      ],
+      [
+        0,
+        "^(ps|ss|free|uptime|uname|env|pwd|whoami|which|pip\\s+show|npm\\s+ls)\\b"
+      ],
+      [
+        0,
+        "^kubectl\\s+(get|describe|logs|top|events|version|cluster-info|api-resources|explain|diff|auth|wait|config\\s+(view|current-context))\\b"
+      ],
+      [
+        0,
+        "^helm\\s+(list|status|history|get|show|search|env|version|template|lint|repo\\s+(list|index))\\b"
+      ],
+      [
+        0,
+        "^kind\\s+(version|get)\\b"
+      ],
+      [
+        0,
+        "^journalctl\\b"
+      ],
+      [
+        0,
+        "^(dir|type|where|findstr|tasklist|taskkill\\s+/\\?|netstat|ipconfig|systeminfo|hostname|ver|vol|chcp|fc|comp|more|tree|attrib)\\b"
+      ],
+      [
+        0,
+        "^cmd\\s+/c\\s+(dir|type|where|findstr|tasklist|netstat|ipconfig|systeminfo|ver|vol|chcp|tree)\\b"
+      ],
+      [
+        0,
+        "^(?:powershell|pwsh)(?:\\.exe)?\\s+(-NoProfile\\s+)?(-Command\\s+)?(Get-|Test-Path|Resolve-Path|Select-String|Measure-Object|ConvertFrom-Json|Get-Content|Get-Item|Get-ChildItem)"
+      ],
+      [
+        0,
+        "^(df|du|id|groups|lsof|last|w|who|printenv|getent|dig|nslookup|host|ping|traceroute|openssl\\s+(x509|s_client\\s+-connect)|sha256sum|md5sum|shasum|cmp|diff|sort|uniq|cut|tr|awk|sed\\s+-n|realpath|readlink|basename|dirname|date|sleep|echo|printf)\\b"
+      ],
+      [
+        0,
+        "^(tar|zipinfo|unzip)\\s+-[A-Za-z]*[tlz][A-Za-z]*(\\s|$)"
+      ],
+      [
+        0,
+        "^docker\\s+(compose\\s+)?(port|top|stats|events|diff|history)\\b"
+      ],
+      [
+        0,
+        "^docker\\s+exec\\s+\\S+\\s+(ls|cat|head|tail|grep|env|pwd|which|ps|df|du|netstat|ss|date|id|whoami)\\b"
+      ],
+      [
+        0,
+        "^git\\s+(remote\\s+-v|tag|describe|ls-files|blame|shortlog|reflog|worktree\\s+list|config\\s+--get)\\b"
+      ],
+      [
+        0,
+        "^(npm|pnpm|yarn)\\s+(--version|-v|view|info|outdated|list|ls)\\b"
+      ],
+      [
+        0,
+        "^(node|npm|pnpm|yarn|python|python3|java|javac|mvn|gradle|go|rustc|cargo|docker-compose|docker|git|kubectl|helm|kind|ffmpeg|curl|wget|pwsh|powershell)\\s+(--version|-version|-V|version|--help|-h)\\b"
+      ],
+      [
+        0,
+        "^systemctl\\s+(status|show|list-units|list-unit-files|is-active|is-enabled|cat)\\b"
+      ],
+      [
+        1,
+        "^npm\\s+(install|ci|run|build)\\b"
+      ],
+      [
+        1,
+        "^(pip|pip3)\\s+install\\b"
+      ],
+      [
+        1,
+        "^python[0-9.]*\\s+-m\\s+pip\\s+install\\b"
+      ],
+      [
+        1,
+        "^docker\\s+compose\\s+(build|up|down|pull|run|exec)\\b"
+      ],
+      [
+        1,
+        "^docker\\s+(build|run|exec|start)\\b"
+      ],
+      [
+        1,
+        "^git\\s+(add|commit|checkout\\s+[^-+])"
+      ],
+      [
+        1,
+        "^(make|cmake|go\\s+build|go\\s+test|mvn|gradle|yarn|pnpm)\\b"
+      ],
+      [
+        1,
+        "^curl\\s+-[A-Za-z]*I[A-Za-z]*\\b|^curl\\s+-[A-Za-z]*s[A-Za-z]*\\b"
+      ],
+      [
+        1,
+        "^kubectl\\s+(apply|create|delete|scale|rollout|set|annotate|label|expose|port-forward|cp|edit|drain|cordon|uncordon|taint|rollout\\s+restart|config\\s+(set-context|use-context|set-cluster|set-credentials))\\b"
+      ],
+      [
+        1,
+        "^helm\\s+(install|upgrade|uninstall|rollback|create|package|push|dependency|repo\\s+(add|update))\\b"
+      ],
+      [
+        1,
+        "^kind\\s+(create|delete|load)\\b"
+      ],
+      [
+        2,
+        "^(apt|apt-get|yum|dnf|brew|snap|pacman)\\b"
+      ],
+      [
+        2,
+        "^(systemctl|service|journalctl\\s+-u|ps\\s+-u\\s|kill|pkill)\\b"
+      ],
+      [
+        2,
+        "^docker\\s+(rm|rmi|restart|stop|kill|compose\\s+rm)\\b"
+      ],
+      [
+        2,
+        "^curl\\b|^wget\\b"
+      ],
+      [
+        2,
+        "^git\\s+(reset|checkout\\s+--|clean|stash\\s+pop|revert)\\b"
+      ],
+      [
+        2,
+        "^(chmod|chown|mv|cp|ln|mkdir|touch|tee)\\b"
+      ],
+      [
+        2,
+        "^(tar|unzip|7z|gunzip|bunzip2|xz)\\s"
+      ],
+      [
+        2,
+        "^(ssh|scp|rsync)\\b"
+      ]
+    ],
+    "tier_keys": {
+      "0": "tier0",
+      "1": "tier1",
+      "2": "tier2",
+      "3": "tier3"
+    },
+    "win_flag": "^/[A-Za-z][A-Za-z0-9]{0,3}$",
+    "windows_cmds": [
+      "attrib",
+      "chcp",
+      "cmd",
+      "cmd.exe",
+      "comp",
+      "dir",
+      "fc",
+      "findstr",
+      "hostname",
+      "icacls",
+      "ipconfig",
+      "net",
+      "netstat",
+      "nslookup",
+      "openfiles",
+      "powershell",
+      "powershell.exe",
+      "pwsh",
+      "query",
+      "reg",
+      "robocopy",
+      "sc",
+      "schtasks",
+      "systeminfo",
+      "taskkill",
+      "tasklist",
+      "tree",
+      "type",
+      "ver",
+      "vol",
+      "where",
+      "where.exe",
+      "wmic",
+      "xcopy"
+    ]
+  },
+  "note": "由 regen.py 跑参考实现（`sandbox/analyzer.py` + `policy.py` + `snapshot.py`）生成；假 shellenv.sys.platform / 假文件树（读**写**两面）/ 假 subprocess.run / 假时钟。**不写盘、不起子进程、不执行任何命令**。判据逐字照抄，**T3 永不自动放行**。**不要手改**"
+}

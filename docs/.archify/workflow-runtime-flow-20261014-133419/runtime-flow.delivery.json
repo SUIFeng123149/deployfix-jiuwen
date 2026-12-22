@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "2a024d01-8264-4f20-ba19-47a410449cc0",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "D:\\.new_project\\deployfix\\docs\\.archify\\workflow-runtime-flow-20261014-133419\\candidate.json",
+  "output": "D:\\.new_project\\deployfix\\docs\\.archify\\workflow-runtime-flow-20261014-133419\\runtime-flow.html",
+  "specification": {
+    "sha256": "e473b0ec246e7da4eb62790e7339abbb457d310f128c8fc2a031294921ca1095",
+    "bytes": 4769
+  },
+  "artifact": {
+    "sha256": "5fcc28b0ee09b3991b94673761dc71bd72d3df62e8684aafb026735107c822bb",
+    "bytes": 765174
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "DeployFix 引擎协议 v1：握手 · 鉴权 · 会话生命周期",
+    "subtitle": "客户端壳 ↔ 引擎：NDJSON 帧、token 携带、会话起停与异常收场",
+    "locale": "zh-CN",
+    "output": ".archify/sequence-engine-protocol-20261014-144500/engine-protocol.html",
+    "quality_profile": "showcase",
+    "column_fit": "spread"
+  },
+  "participants": [
+    { "id": "shell", "type": "frontend", "label": "客户端壳", "sublabel": "deployfix-cli" },
+    { "id": "engine", "type": "backend", "label": "引擎 stdio", "sublabel": "agent --stdio" },
+    { "id": "worker", "type": "backend", "label": "SessionWorker", "sublabel": "线程+事件队列" },
+    { "id": "http", "type": "backend", "label": "HTTP 面", "sublabel": "127.0.0.1" },
+    { "id": "token", "type": "database", "label": "引擎令牌", "sublabel": "engine/token 0600" }
+  ],
+  "segments": [
+    { "from": 160, "to": 270, "label": "握手与能力" },
+    { "from": 290, "to": 410, "label": "HTTP 鉴权" },
+    { "from": 430, "to": 650, "label": "会话生命周期" },
+    { "from": 670, "to": 810, "label": "异常收场" }
+  ],
+  "messages": [
+    {
+      "from": "shell",
+      "to": "engine",
+      "y": 178,
+      "label": "hello {protocol:1, client}",
+      "variant": "default",
+      "note": "请求帧：jsonrpc=2.0，id 由客户端生成"
+    },
+    {
+      "from": "engine",
+      "to": "shell",
+      "y": 208,
+      "label": "result {protocol, agent, capabilities}",
+      "variant": "return"
+    },
+    {
+      "from": "engine",
+      "to": "shell",
+      "y": 238,
+      "label": "-32003 kind=protocol",
+      "variant": "emphasis",
+      "note": "hello 版本不兼容：required/supported/hint"
+    },
+    {
+      "from": "shell",
+      "to": "http",
+      "y": 308,
+      "label": "X-DeployFix-Token",
+      "variant": "security",
+      "note": "请求头为空再读 ?token="
+    },
+    {
+      "from": "http",
+      "to": "token",
+      "y": 338,
+      "label": "比对 token 文件",
+      "variant": "default",
+      "note": "0600，每次 start 重新生成"
+    },
+    {
+      "from": "http",
+      "to": "shell",
+      "y": 368,
+      "label": "capabilities",
+      "variant": "return"
+    },
+    {
+      "from": "shell",
+      "to": "engine",
+      "y": 448,
+      "label": "session.start {location, mission}",
+      "variant": "default",
+      "note": "text 走 classify_intent 判意图"
+    },
+    {
+      "from": "engine",
+      "to": "shell",
+      "y": 478,
+      "label": "result {session_id, intent}",
+      "variant": "return"
+    },
+    {
+      "from": "engine",
+      "to": "worker",
+      "y": 508,
+      "label": "SessionWorker 执行",
+      "variant": "default"
+    },
+    {
+      "from": "worker",
+      "to": "engine",
+      "y": 538,
+      "label": "event(type=state_changed)",
+      "variant": "dashed"
+    },
+    {
+      "from": "engine",
+      "to": "shell",
+      "y": 568,
+      "label": "approval.request {request_id}",
+      "variant": "dashed",
+      "note": "无 id 通知，带 tier/kind/danger"
+    },
+    {
+      "from": "shell",
+      "to": "engine",
+      "y": 598,
+      "label": "approval.resolve {allow:true}",
+      "variant": "default"
+    },
+    {
+      "from": "engine",
+      "to": "shell",
+      "y": 628,
+      "label": "event(type=session_done)",
+      "variant": "dashed",
+      "note": "payload.state=SUCCESS/ESCALATE"
+    },
+    {
+      "from": "shell",
+      "to": "engine",
+      "y": 698,
+      "label": "session.stop {session_id}",
+      "variant": "default"
+    },
+    {
+      "from": "engine",
+      "to": "shell",
+      "y": 728,
+      "label": "event(type=session_cancelled)",
+      "variant": "return"
+    },
+    {
+      "from": "engine",
+      "to": "shell",
+      "y": 758,
+      "label": "-32700/-32602 kind=protocol",
+      "variant": "emphasis",
+      "note": "半帧/超 8 MiB/参数不符"
+    }
+  ],
+  "activations": [
+    { "participant": "engine", "from": 170, "to": 246, "type": "backend" },
+    { "participant": "http", "from": 300, "to": 402, "type": "backend" },
+    { "participant": "worker", "from": 500, "to": 644, "type": "backend" },
+    { "participant": "engine", "from": 690, "to": 800, "type": "backend" }
+  ]
+}

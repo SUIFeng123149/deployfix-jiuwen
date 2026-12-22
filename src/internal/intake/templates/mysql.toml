@@ -1,0 +1,62 @@
+key = "mysql"
+title = "MySQL"
+description = "单节点 MySQL 8（utf8mb4 + 健康检查 + 数据卷）"
+aliases = ["mysql"]
+category = "database"
+service = "mysql"
+
+[[params]]
+key = "port"
+label = "宿主端口"
+default = "3306"
+
+[[params]]
+key = "password"
+label = "root 密码"
+default = "deployfix-pass"
+
+[[params]]
+key = "database"
+label = "初始库名"
+default = "app"
+
+[facts]
+ports = ["{port}"]
+health_url = ""
+mem_mb = 1024
+disk_gb = 2.0
+notes = ["数据落在命名卷 mysql-data（docker compose down 不删卷）"]
+
+[files]
+
+"docker-compose.yml" = '''# MySQL 8（由 deployfix 生成）
+services:
+  mysql:
+    image: {image}
+    ports:
+      - "{port}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: {password}
+      MYSQL_DATABASE: {database}
+      LANG: C.UTF-8
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+'''
+
+"README.md" = '''# MySQL 8
+
+- 启动：`docker compose up -d`
+- 连接：`mysql -h 127.0.0.1 -P {port} -uroot -p{password}`
+- 初始库：`{database}`（字符集 utf8mb4）
+- 数据持久化在命名卷 `mysql-data`
+'''

@@ -1,0 +1,3703 @@
+{
+  "cases": {
+    "apply_result_already_latest": {
+      "calls": [],
+      "result": {
+        "payload": {
+          "applied": true,
+          "cleaned": [],
+          "delegate": "",
+          "error": "",
+          "ok": true,
+          "package": "",
+          "pending": "",
+          "root": "",
+          "steps": [],
+          "version_after": "1.0.0",
+          "version_before": "1.0.0"
+        },
+        "summary": "✓ 已是最新（1.0.0）"
+      }
+    },
+    "apply_result_delegate": {
+      "calls": [],
+      "result": {
+        "payload": {
+          "applied": false,
+          "cleaned": [],
+          "delegate": "sudo dpkg -i /tmp/a.deb",
+          "error": "",
+          "ok": false,
+          "package": "",
+          "pending": "",
+          "root": "",
+          "steps": [
+            "已下载并校验"
+          ],
+          "version_after": "",
+          "version_before": ""
+        },
+        "summary": "⇢ 已下载并校验，需要你执行：sudo dpkg -i /tmp/a.deb"
+      }
+    },
+    "apply_result_empty": {
+      "calls": [],
+      "result": {
+        "payload": {
+          "applied": false,
+          "cleaned": [],
+          "delegate": "",
+          "error": "",
+          "ok": false,
+          "package": "",
+          "pending": "",
+          "root": "",
+          "steps": [],
+          "version_after": "",
+          "version_before": ""
+        },
+        "summary": "✓ 已是最新（）"
+      }
+    },
+    "apply_result_error": {
+      "calls": [],
+      "result": {
+        "payload": {
+          "applied": false,
+          "cleaned": [],
+          "delegate": "",
+          "error": "包里的版本（1.0.0）与期望（1.1.0）不一致，已放弃",
+          "ok": false,
+          "package": "",
+          "pending": "",
+          "root": "",
+          "steps": [],
+          "version_after": "",
+          "version_before": "0.9.0"
+        },
+        "summary": "✗ 未应用更新：包里的版本（1.0.0）与期望（1.1.0）不一致，已放弃"
+      }
+    },
+    "apply_result_updated": {
+      "calls": [],
+      "result": {
+        "payload": {
+          "applied": true,
+          "cleaned": [
+            "app.old-0.9.0"
+          ],
+          "delegate": "",
+          "error": "",
+          "ok": true,
+          "package": "",
+          "pending": "/root/.update/apply.cmd",
+          "root": "",
+          "steps": [],
+          "version_after": "1.1.0",
+          "version_before": "1.0.0"
+        },
+        "summary": "✓ 已更新 1.0.0 → 1.1.0"
+      }
+    },
+    "avail_formats_default_entry_counts": {
+      "calls": [],
+      "result": {
+        "results": [
+          [
+            "linux-arm64",
+            [
+              "appimage"
+            ]
+          ]
+        ]
+      }
+    },
+    "available_formats_set": {
+      "calls": [],
+      "result": {
+        "results": [
+          [
+            "linux-x86_64",
+            [
+              "zip"
+            ]
+          ],
+          [
+            "windows-x86_64",
+            []
+          ]
+        ]
+      }
+    },
+    "build_repo_builtin_generator": {
+      "calls": [
+        {
+          "is_file": "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb"
+        },
+        {
+          "rmtree": "/fake/apt/pool"
+        },
+        {
+          "rmtree": "/fake/apt/dists"
+        },
+        {
+          "mkdir": [
+            "/fake/apt",
+            true,
+            true
+          ]
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "mkdir": [
+            "/fake/apt/dists/stable/main/binary-amd64",
+            true,
+            true
+          ]
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "mkdir": [
+            "/fake/apt/pool/main/d",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb",
+            "/fake/apt/pool/main/d/deployfix_0.57.0_amd64.deb"
+          ]
+        },
+        {
+          "which": "dpkg-scanpackages"
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "stat": "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb"
+        },
+        {
+          "read_bytes": "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb"
+        },
+        {
+          "write_text": "/fake/apt/dists/stable/main/binary-amd64/Packages"
+        },
+        {
+          "read_bytes": "/fake/apt/dists/stable/main/binary-amd64/Packages"
+        },
+        {
+          "open": [
+            "/fake/apt/dists/stable/main/binary-amd64/Packages.gz",
+            "wb"
+          ]
+        },
+        {
+          "gzip": [
+            "",
+            "wb",
+            0
+          ]
+        },
+        {
+          "stat": "/fake/apt/dists/stable/main/binary-amd64/Packages.gz"
+        },
+        {
+          "read_bytes": "/fake/apt/dists/stable/main/binary-amd64/Packages.gz"
+        },
+        {
+          "read_bytes": "/fake/apt/dists/stable/main/binary-amd64/Packages.gz"
+        },
+        {
+          "read_bytes": "/fake/apt/dists/stable/main/binary-amd64/Packages.gz"
+        },
+        {
+          "read_bytes": "/fake/apt/dists/stable/main/binary-amd64/Packages.gz"
+        },
+        {
+          "gmtime": null
+        },
+        {
+          "strftime": "%a, %d %b %Y %H:%M:%S +0000"
+        },
+        {
+          "write_text": "/fake/apt/dists/stable/Release"
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "stat": "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb"
+        },
+        {
+          "write_text": "/fake/apt/README.txt"
+        },
+        {
+          "is_dir": "/fake/apt"
+        }
+      ],
+      "result": {
+        "fs": {
+          "binaries": {
+            "/fake/apt/dists/stable/main/binary-amd64/Packages.gz": "<274 字节>",
+            "/fake/apt/pool/main/d/deployfix_0.57.0_amd64.deb": "<17 字节>",
+            "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb": "<17 字节>"
+          },
+          "dirs": [
+            "/fake",
+            "/fake/apt",
+            "/fake/apt/dists",
+            "/fake/apt/dists/stable",
+            "/fake/apt/dists/stable/main",
+            "/fake/apt/dists/stable/main/binary-amd64",
+            "/fake/apt/pool",
+            "/fake/apt/pool/main",
+            "/fake/apt/pool/main/d"
+          ],
+          "files": {
+            "/fake/apt/README.txt": "DeployFix（妙手）APT 仓库\n=========================\n\n这个目录就是一个静态 apt 源，扔到任何 HTTP 服务器（或 file:// 路径）上即可。\n\n客户端配置（Debian/Ubuntu）\n---------------------------\n    echo \"deb [trusted=yes] https://example.com/deployfix/apt stable main\" \\\n      | sudo tee /etc/apt/sources.list.d/deployfix.list\n    sudo apt update\n    sudo apt install deployfix\n    # 之后升级就是发行版的老规矩：\n    sudo apt update && sudo apt upgrade\n\n**为什么是 `[trusted=yes]`**：这个仓库**没有 GPG 签名**（项目决定暂缓签名，见 ADR-8b）。\n`trusted=yes` 的含义是\"跳过签名校验\"，它**不影响索引哈希校验**\n（`Packages` 与 `Release` 里的 SHA256 对不上，apt 照样报错）。\n没有签名 = 传输完整性有保障、**来源真实性没有保障** —— 上线前必须补签名。\n\n内容\n----\n    包：deployfix（版本 0.57.0，架构 amd64）\n    索引：dists/stable/main/binary-amd64/Packages(.gz)\n    元数据：dists/stable/Release\n",
+            "/fake/apt/dists/stable/Release": "Origin: DeployFix\nLabel: DeployFix\nSuite: stable\nCodename: stable\nArchitectures: amd64\nComponents: main\nDescription: DeployFix（妙手）—— 开源项目部署排障与部署托底\nDate: Sat, 20 Sep 2026 12:00:00 +0000\nAcquire-By-Hash: no\nNotAutomatic: no\nMD5Sum:\n 1f307e59bf9e05c1604361996ac7657b              291 main/binary-amd64/Packages\n 296051acaa4f5d3edb1e4bf7343f098e              274 main/binary-amd64/Packages.gz\nSHA1:\n 83bd27360083fe644aaa3c88aa93d6dd29e46e0f              291 main/binary-amd64/Packages\n 4947ffdb2f75b16ad0a53236216c11860701d653              274 main/binary-amd64/Packages.gz\nSHA256:\n a8a8ea14c89f6a7e10d3ccbb663c1672f9d5c551830218a0155de65e893cb504              291 main/binary-amd64/Packages\n b62204649ed72f9efa20ee2139ca0cfb6f9f883542457d2b1523401b41a9891e              274 main/binary-amd64/Packages.gz\nSHA512:\n b452ed8cea61d40c47338beb3585a1185f526adde35ca87729a5ff73e9a210a292fa5641bccd94987519547350b53f35613084f34f7db1f1e467bcf0bdb4bac2              291 main/binary-amd64/Packages\n 9eed433afae7bbe7760a9dc7b75050407440987d54bda8321f721b0615899865224beb40f08267a27a6fd3563a9d3c94ee8cab396b8d3b8871e0956836bc08bc              274 main/binary-amd64/Packages.gz\n",
+            "/fake/apt/dists/stable/main/binary-amd64/Packages": "Package: deployfix\nVersion: 0.57.0\nArchitecture: amd64\nDescription: DeployFix 妙手\n 开源项目部署排障与部署托底\nFilename: pool/main/d/deployfix_0.57.0_amd64.deb\nSize: 17\nSHA256: 9f8bcae0c8ce8df0135bfe455a7536197c392a2a62a614b0f238d4bb02389936\nSection: utils\nPriority: optional\n"
+          }
+        },
+        "result": {
+          "arch": "amd64",
+          "component": "main",
+          "kind": "apt-repo",
+          "ok": true,
+          "packages": [
+            "deployfix"
+          ],
+          "path": "/fake/apt",
+          "signed": false,
+          "size_mb": 0.0,
+          "sources_line": "deb [trusted=yes] /fake/apt stable main",
+          "steps": [
+            "1 个包进 pool（amd64）",
+            "索引：dists/stable/main/binary-amd64/Packages（内置生成）",
+            "Release：dists/stable/Release（未签名 —— 用 [trusted=yes]）",
+            "用法：deb [trusted=yes] https://example.com/deployfix/apt stable main"
+          ],
+          "suite": "stable",
+          "versions": [
+            "0.57.0"
+          ]
+        }
+      }
+    },
+    "build_repo_missing_deb_is_exc": {
+      "calls": [
+        {
+          "is_file": "/fake/nope.deb"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "build_repo_no_debs_is_exc": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "build_repo_scanner_failure_is_exc": {
+      "calls": [
+        {
+          "is_file": "/fake/a.deb"
+        },
+        {
+          "rmtree": "/fake/apt5/pool"
+        },
+        {
+          "rmtree": "/fake/apt5/dists"
+        },
+        {
+          "mkdir": [
+            "/fake/apt5",
+            true,
+            true
+          ]
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/a.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "mkdir": [
+            "/fake/apt5/dists/stable/main/binary-amd64",
+            true,
+            true
+          ]
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/a.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "mkdir": [
+            "/fake/apt5/pool/main/a",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/fake/a.deb",
+            "/fake/apt5/pool/main/a/a_1_amd64.deb"
+          ]
+        },
+        {
+          "which": "dpkg-scanpackages"
+        },
+        {
+          "cwd": "/fake/apt5",
+          "run": [
+            "/usr/bin/dpkg-scanpackages",
+            "-m",
+            "pool",
+            "/dev/null"
+          ],
+          "timeout": null
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "build_repo_uses_scanner_when_available": {
+      "calls": [
+        {
+          "is_file": "/fake/a.deb"
+        },
+        {
+          "rmtree": "/fake/apt2/pool"
+        },
+        {
+          "rmtree": "/fake/apt2/dists"
+        },
+        {
+          "mkdir": [
+            "/fake/apt2",
+            true,
+            true
+          ]
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/a.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "mkdir": [
+            "/fake/apt2/dists/stable/main/binary-amd64",
+            true,
+            true
+          ]
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/a.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "mkdir": [
+            "/fake/apt2/pool/main/a",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/fake/a.deb",
+            "/fake/apt2/pool/main/a/a_1_amd64.deb"
+          ]
+        },
+        {
+          "which": "dpkg-scanpackages"
+        },
+        {
+          "cwd": "/fake/apt2",
+          "run": [
+            "/usr/bin/dpkg-scanpackages",
+            "-m",
+            "pool",
+            "/dev/null"
+          ],
+          "timeout": null
+        },
+        {
+          "write_text": "/fake/apt2/dists/stable/main/binary-amd64/Packages"
+        },
+        {
+          "read_bytes": "/fake/apt2/dists/stable/main/binary-amd64/Packages"
+        },
+        {
+          "open": [
+            "/fake/apt2/dists/stable/main/binary-amd64/Packages.gz",
+            "wb"
+          ]
+        },
+        {
+          "gzip": [
+            "",
+            "wb",
+            0
+          ]
+        },
+        {
+          "stat": "/fake/apt2/dists/stable/main/binary-amd64/Packages.gz"
+        },
+        {
+          "read_bytes": "/fake/apt2/dists/stable/main/binary-amd64/Packages.gz"
+        },
+        {
+          "read_bytes": "/fake/apt2/dists/stable/main/binary-amd64/Packages.gz"
+        },
+        {
+          "read_bytes": "/fake/apt2/dists/stable/main/binary-amd64/Packages.gz"
+        },
+        {
+          "read_bytes": "/fake/apt2/dists/stable/main/binary-amd64/Packages.gz"
+        },
+        {
+          "gmtime": null
+        },
+        {
+          "strftime": "%a, %d %b %Y %H:%M:%S +0000"
+        },
+        {
+          "write_text": "/fake/apt2/dists/stable/Release"
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/a.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/a.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "stat": "/fake/a.deb"
+        },
+        {
+          "write_text": "/fake/apt2/README.txt"
+        },
+        {
+          "is_dir": "/fake/apt2"
+        }
+      ],
+      "result": {
+        "fs": {
+          "binaries": {
+            "/fake/a.deb": "<3 字节>",
+            "/fake/apt2/dists/stable/main/binary-amd64/Packages.gz": "<94 字节>",
+            "/fake/apt2/pool/main/a/a_1_amd64.deb": "<3 字节>"
+          },
+          "dirs": [
+            "/fake",
+            "/fake/apt2",
+            "/fake/apt2/dists",
+            "/fake/apt2/dists/stable",
+            "/fake/apt2/dists/stable/main",
+            "/fake/apt2/dists/stable/main/binary-amd64",
+            "/fake/apt2/pool",
+            "/fake/apt2/pool/main",
+            "/fake/apt2/pool/main/a"
+          ],
+          "files": {
+            "/fake/apt2/README.txt": "DeployFix（妙手）APT 仓库\n=========================\n\n这个目录就是一个静态 apt 源，扔到任何 HTTP 服务器（或 file:// 路径）上即可。\n\n客户端配置（Debian/Ubuntu）\n---------------------------\n    echo \"deb [trusted=yes] https://example.com/deployfix/apt stable main\" \\\n      | sudo tee /etc/apt/sources.list.d/deployfix.list\n    sudo apt update\n    sudo apt install deployfix\n    # 之后升级就是发行版的老规矩：\n    sudo apt update && sudo apt upgrade\n\n**为什么是 `[trusted=yes]`**：这个仓库**没有 GPG 签名**（项目决定暂缓签名，见 ADR-8b）。\n`trusted=yes` 的含义是\"跳过签名校验\"，它**不影响索引哈希校验**\n（`Packages` 与 `Release` 里的 SHA256 对不上，apt 照样报错）。\n没有签名 = 传输完整性有保障、**来源真实性没有保障** —— 上线前必须补签名。\n\n内容\n----\n    包：a（版本 1，架构 amd64）\n    索引：dists/stable/main/binary-amd64/Packages(.gz)\n    元数据：dists/stable/Release\n",
+            "/fake/apt2/dists/stable/Release": "Origin: DeployFix\nLabel: DeployFix\nSuite: stable\nCodename: stable\nArchitectures: amd64\nComponents: main\nDescription: DeployFix（妙手）—— 开源项目部署排障与部署托底\nDate: Sat, 20 Sep 2026 12:00:00 +0000\nAcquire-By-Hash: no\nNotAutomatic: no\nMD5Sum:\n 55e7bb13d5a5c1f0840a840613c013d8               77 main/binary-amd64/Packages\n b9f0e96b4d59251ec64eb056eeb42279               94 main/binary-amd64/Packages.gz\nSHA1:\n d0b512e24b35430a9a0e28d09f7ceefc304d2d76               77 main/binary-amd64/Packages\n c636350c5b4cae1395facb0f88b6f5887ad84758               94 main/binary-amd64/Packages.gz\nSHA256:\n be43746eae3592846ceb7741bab7d04aefe791fab645a6adf102bf3b9d83910a               77 main/binary-amd64/Packages\n e87e7cdf17f2148ba51d12ccc220361310c36f38d84abeb2d66894f85c9c182d               94 main/binary-amd64/Packages.gz\nSHA512:\n fdc68e0be49e3a3d8fc49465ec8ccbb6925a9a8f9b4a275ff5a2c0423c2253911406c6953904e47261f0622bcf0aca14dfcf8e4a6d1b631dce1c0a34c1e43270               77 main/binary-amd64/Packages\n 55f5db1daaeea51939a66fb2fcb23c07855e8d4ecf21684b260297c98993a469e80e38fbc159b9779b6a820237d8c71db6b3b909a8066ee7e9d6e64293f2ec1f               94 main/binary-amd64/Packages.gz\n",
+            "/fake/apt2/dists/stable/main/binary-amd64/Packages": "Package: a\nVersion: 1\nFilename: pool/main/a/a_1_amd64.deb\nSize: 3\nSHA256: aa\n"
+          }
+        },
+        "result": {
+          "arch": "amd64",
+          "component": "main",
+          "kind": "apt-repo",
+          "ok": true,
+          "packages": [
+            "a"
+          ],
+          "path": "/fake/apt2",
+          "signed": false,
+          "size_mb": 0.0,
+          "sources_line": "deb [trusted=yes] /fake/apt2 stable main",
+          "steps": [
+            "1 个包进 pool（amd64）",
+            "索引：dists/stable/main/binary-amd64/Packages（dpkg-scanpackages）",
+            "Release：dists/stable/Release（未签名 —— 用 [trusted=yes]）",
+            "用法：deb [trusted=yes] https://example.com/deployfix/apt stable main"
+          ],
+          "suite": "stable",
+          "versions": [
+            "1"
+          ]
+        }
+      }
+    },
+    "check_update_broken_json_is_none": {
+      "calls": [
+        {
+          "read_text": "/fake/home/update.json"
+        },
+        {
+          "time": 1758370000.0
+        },
+        {
+          "http_get": [
+            "https://dl/versions.json",
+            3.0
+          ]
+        }
+      ],
+      "result": {
+        "fs": {
+          "binaries": {},
+          "dirs": [],
+          "files": {}
+        },
+        "info": null,
+        "state": null
+      }
+    },
+    "check_update_disabled_no_url": {
+      "calls": [],
+      "result": {
+        "fs": {
+          "binaries": {},
+          "dirs": [],
+          "files": {}
+        },
+        "info": null,
+        "state": null
+      }
+    },
+    "check_update_explicitly_disabled": {
+      "calls": [],
+      "result": {
+        "fs": {
+          "binaries": {},
+          "dirs": [],
+          "files": {}
+        },
+        "info": null,
+        "state": null
+      }
+    },
+    "check_update_failure_is_none": {
+      "calls": [
+        {
+          "read_text": "/fake/home/update.json"
+        },
+        {
+          "time": 1758370000.0
+        },
+        {
+          "http_get": [
+            "https://dl/versions.json",
+            3.0
+          ]
+        }
+      ],
+      "result": {
+        "fs": {
+          "binaries": {},
+          "dirs": [],
+          "files": {}
+        },
+        "info": null,
+        "state": null
+      }
+    },
+    "check_update_fetches_and_writes_state": {
+      "calls": [
+        {
+          "read_text": "/fake/home/update.json"
+        },
+        {
+          "time": 1758370000.0
+        },
+        {
+          "http_get": [
+            "https://dl/versions.json",
+            3.0
+          ]
+        },
+        {
+          "mkdir": [
+            "/fake/home",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": "/fake/home/update.json"
+        }
+      ],
+      "result": {
+        "fs": {
+          "binaries": {},
+          "dirs": [
+            "/fake",
+            "/fake/home"
+          ],
+          "files": {
+            "/fake/home/update.json": "{\n  \"checked_at\": 1758370000.0,\n  \"manifest_url\": \"https://dl/versions.json\",\n  \"latest\": \"0.57.0\",\n  \"formats\": [\n    \"zip\"\n  ],\n  \"update\": {\n    \"current\": \"0.56.54\",\n    \"available\": \"0.57.0\",\n    \"channel\": \"stable\",\n    \"platform\": \"linux-x86_64\",\n    \"url\": \"https://dl/a.zip\",\n    \"sha256\": \"aa\",\n    \"size_bytes\": 10,\n    \"notes\": \"\",\n    \"required\": false,\n    \"format\": \"zip\"\n  }\n}"
+          }
+        },
+        "info": {
+          "available": "0.57.0",
+          "channel": "stable",
+          "current": "0.56.54",
+          "format": "zip",
+          "notes": "",
+          "platform": "linux-x86_64",
+          "required": false,
+          "sha256": "aa",
+          "size_bytes": 10,
+          "url": "https://dl/a.zip"
+        },
+        "state": {
+          "checked_at": 1758370000.0,
+          "formats": [
+            "zip"
+          ],
+          "latest": "0.57.0",
+          "manifest_url": "https://dl/versions.json",
+          "update": {
+            "available": "0.57.0",
+            "channel": "stable",
+            "current": "0.56.54",
+            "format": "zip",
+            "notes": "",
+            "platform": "linux-x86_64",
+            "required": false,
+            "sha256": "aa",
+            "size_bytes": 10,
+            "url": "https://dl/a.zip"
+          }
+        }
+      }
+    },
+    "check_update_force_ignores_ttl": {
+      "calls": [
+        {
+          "read_text": "/fake/home/update.json"
+        },
+        {
+          "time": 1758370000.0
+        },
+        {
+          "http_get": [
+            "https://dl/versions.json",
+            3.0
+          ]
+        },
+        {
+          "mkdir": [
+            "/fake/home",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": "/fake/home/update.json"
+        }
+      ],
+      "result": {
+        "fs": {
+          "binaries": {},
+          "dirs": [
+            "/fake",
+            "/fake/home"
+          ],
+          "files": {
+            "/fake/home/update.json": "{\n  \"checked_at\": 1758370000.0,\n  \"manifest_url\": \"https://dl/versions.json\",\n  \"latest\": \"0.57.0\",\n  \"formats\": [],\n  \"update\": {\n    \"current\": \"0.56.54\",\n    \"available\": \"0.57.0\",\n    \"channel\": \"stable\",\n    \"platform\": \"linux-x86_64\",\n    \"url\": \"\",\n    \"sha256\": \"\",\n    \"size_bytes\": 0,\n    \"notes\": \"\",\n    \"required\": false,\n    \"format\": \"\"\n  }\n}"
+          }
+        },
+        "info": {
+          "available": "0.57.0",
+          "channel": "stable",
+          "current": "0.56.54",
+          "format": "",
+          "notes": "",
+          "platform": "linux-x86_64",
+          "required": false,
+          "sha256": "",
+          "size_bytes": 0,
+          "url": ""
+        },
+        "state": {
+          "checked_at": 1758370000.0,
+          "formats": [],
+          "latest": "0.57.0",
+          "manifest_url": "https://dl/versions.json",
+          "update": {
+            "available": "0.57.0",
+            "channel": "stable",
+            "current": "0.56.54",
+            "format": "",
+            "notes": "",
+            "platform": "linux-x86_64",
+            "required": false,
+            "sha256": "",
+            "size_bytes": 0,
+            "url": ""
+          }
+        }
+      }
+    },
+    "check_update_no_update_writes_state": {
+      "calls": [
+        {
+          "read_text": "/fake/home/update.json"
+        },
+        {
+          "time": 1758370000.0
+        },
+        {
+          "http_get": [
+            "https://dl/versions.json",
+            3.0
+          ]
+        },
+        {
+          "mkdir": [
+            "/fake/home",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": "/fake/home/update.json"
+        }
+      ],
+      "result": {
+        "fs": {
+          "binaries": {},
+          "dirs": [
+            "/fake",
+            "/fake/home"
+          ],
+          "files": {
+            "/fake/home/update.json": "{\n  \"checked_at\": 1758370000.0,\n  \"manifest_url\": \"https://dl/versions.json\",\n  \"latest\": \"0.57.0\",\n  \"formats\": [\n    \"zip\"\n  ],\n  \"update\": null\n}"
+          }
+        },
+        "info": null,
+        "state": {
+          "checked_at": 1758370000.0,
+          "formats": [
+            "zip"
+          ],
+          "latest": "0.57.0",
+          "manifest_url": "https://dl/versions.json",
+          "update": null
+        }
+      }
+    },
+    "check_update_ttl_expired_refetches": {
+      "calls": [
+        {
+          "read_text": "/fake/home/update.json"
+        },
+        {
+          "time": 1758370000.0
+        },
+        {
+          "http_get": [
+            "https://dl/versions.json",
+            3.0
+          ]
+        },
+        {
+          "mkdir": [
+            "/fake/home",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": "/fake/home/update.json"
+        }
+      ],
+      "result": {
+        "fs": {
+          "binaries": {},
+          "dirs": [
+            "/fake",
+            "/fake/home"
+          ],
+          "files": {
+            "/fake/home/update.json": "{\n  \"checked_at\": 1758370000.0,\n  \"manifest_url\": \"https://dl/versions.json\",\n  \"latest\": \"0.58.0\",\n  \"formats\": [\n    \"zip\"\n  ],\n  \"update\": {\n    \"current\": \"0.56.54\",\n    \"available\": \"0.58.0\",\n    \"channel\": \"stable\",\n    \"platform\": \"linux-x86_64\",\n    \"url\": \"https://dl/b.zip\",\n    \"sha256\": \"bb\",\n    \"size_bytes\": 0,\n    \"notes\": \"\",\n    \"required\": false,\n    \"format\": \"zip\"\n  }\n}"
+          }
+        },
+        "info": {
+          "available": "0.58.0",
+          "channel": "stable",
+          "current": "0.56.54",
+          "format": "zip",
+          "notes": "",
+          "platform": "linux-x86_64",
+          "required": false,
+          "sha256": "bb",
+          "size_bytes": 0,
+          "url": "https://dl/b.zip"
+        },
+        "state": {
+          "checked_at": 1758370000.0,
+          "formats": [
+            "zip"
+          ],
+          "latest": "0.58.0",
+          "manifest_url": "https://dl/versions.json",
+          "update": {
+            "available": "0.58.0",
+            "channel": "stable",
+            "current": "0.56.54",
+            "format": "zip",
+            "notes": "",
+            "platform": "linux-x86_64",
+            "required": false,
+            "sha256": "bb",
+            "size_bytes": 0,
+            "url": "https://dl/b.zip"
+          }
+        }
+      }
+    },
+    "check_update_ttl_uses_cache": {
+      "calls": [
+        {
+          "read_text": "/fake/home/update.json"
+        },
+        {
+          "time": 1758370000.0
+        }
+      ],
+      "result": {
+        "fs": {
+          "binaries": {},
+          "dirs": [],
+          "files": {
+            "/fake/home/update.json": "{\"checked_at\": 1758369999.0, \"latest\": \"0.57.0\", \"update\": {\"current\": \"0.56.54\", \"available\": \"0.57.0\", \"channel\": \"stable\", \"platform\": \"linux-x86_64\", \"url\": \"https://dl/a.zip\", \"sha256\": \"aa\", \"size_bytes\": 10, \"notes\": \"\", \"required\": false, \"format\": \"zip\"}}"
+          }
+        },
+        "info": {
+          "available": "0.57.0",
+          "channel": "stable",
+          "current": "0.56.54",
+          "format": "zip",
+          "notes": "",
+          "platform": "linux-x86_64",
+          "required": false,
+          "sha256": "aa",
+          "size_bytes": 10,
+          "url": "https://dl/a.zip"
+        },
+        "state": {
+          "checked_at": 1758369999.0,
+          "latest": "0.57.0",
+          "update": {
+            "available": "0.57.0",
+            "channel": "stable",
+            "current": "0.56.54",
+            "format": "zip",
+            "notes": "",
+            "platform": "linux-x86_64",
+            "required": false,
+            "sha256": "aa",
+            "size_bytes": 10,
+            "url": "https://dl/a.zip"
+          }
+        }
+      }
+    },
+    "clean_index_all_warnings_is_empty": {
+      "calls": [],
+      "result": {
+        "text": ""
+      }
+    },
+    "clean_index_crlf_and_multiple_packages": {
+      "calls": [],
+      "result": {
+        "text": "Package: a\nVersion: 1\n\nPackage: b\nVersion: 2\n"
+      }
+    },
+    "clean_index_drops_warnings": {
+      "calls": [],
+      "result": {
+        "text": "Package: deployfix\nVersion: 0.57.0\nFilename: pool/main/d/deployfix_0.57.0_amd64.deb\n"
+      }
+    },
+    "clean_index_empty": {
+      "calls": [],
+      "result": {
+        "text": ""
+      }
+    },
+    "constants": {
+      "calls": [],
+      "result": {
+        "APP_SUBDIR": "app",
+        "ARTIFACT_NAME": "DeployFix",
+        "DEB_PACKAGE_NAME": "deployfix",
+        "DEB_PAYLOAD_DIR": "/opt/deployfix",
+        "DEFAULT_CHANNEL": "stable",
+        "DEFAULT_COMPONENT": "main",
+        "DEFAULT_DESCRIPTION": "DeployFix（妙手）—— 开源项目部署排障与部署托底",
+        "DEFAULT_LABEL": "DeployFix",
+        "DEFAULT_ORIGIN": "DeployFix",
+        "DEFAULT_SUITE": "stable",
+        "DEFAULT_TTL_S": 86400,
+        "FORMATS": [
+          "zip",
+          "deb",
+          "appimage"
+        ],
+        "GATE_NETWORK": "DEPLOYFIX_RELEASE_ALLOW_NETWORK",
+        "GATE_SUBPROCESS": "DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS",
+        "GATE_WRITE": "DEPLOYFIX_RELEASE_ALLOW_WRITE",
+        "INSTALL_MANIFEST_NAME": "install.json",
+        "MANIFEST_NAME": "versions.json",
+        "MANIFEST_SCHEMA": 2,
+        "PENDING_DIR": ".update",
+        "REPO_KIND": "apt-repo",
+        "STATE_NAME": "update.json"
+      }
+    },
+    "control_fields_continuation": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/pool/deployfix_0.57.0_amd64.deb"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "fields": {
+          "Architecture": "amd64",
+          "Description": "DeployFix 妙手\n 开源项目部署排障与部署托底\n 第二行说明",
+          "Homepage": "https://example.com",
+          "Maintainer": "DeployFix <dev@example.com>",
+          "Package": "deployfix",
+          "Version": "0.57.0"
+        }
+      }
+    },
+    "control_fields_failure_is_exc": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/a.deb"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "control_fields_no_colon_lines_skipped": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/a.deb"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "fields": {
+          "Package": "x",
+          "Version": "1"
+        }
+      }
+    },
+    "control_fields_no_tool_is_exc": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "deb_file_name_canonical": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "name": "deployfix_0.57.0_amd64.deb"
+      }
+    },
+    "deb_file_name_not_a_deb_falls_back": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/build/weird-name.deb"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "name": "weird-name.deb"
+      }
+    },
+    "download_checksum_mismatch_deletes": {
+      "calls": [
+        {
+          "mkdir": [
+            "/fake/dl",
+            true,
+            true
+          ]
+        },
+        {
+          "http_download": [
+            "https://dl.example/dl/a.zip",
+            "/fake/dl/a.zip",
+            300.0
+          ]
+        },
+        {
+          "is_file": "/fake/dl/a.zip"
+        },
+        {
+          "read_bytes": "/fake/dl/a.zip"
+        },
+        {
+          "unlink": "/fake/dl/a.zip"
+        }
+      ],
+      "result": {
+        "detail": "sha256 不匹配：期望 00… 实际 4b9a4ac59f3c3aa3…",
+        "fs": {
+          "binaries": {},
+          "dirs": [
+            "/fake",
+            "/fake/dl"
+          ],
+          "files": {}
+        },
+        "path": null
+      }
+    },
+    "download_failure": {
+      "calls": [
+        {
+          "mkdir": [
+            "/fake/dl",
+            true,
+            true
+          ]
+        },
+        {
+          "http_download": [
+            "https://dl.example/dl/a.zip",
+            "/fake/dl/a.zip",
+            300.0
+          ]
+        }
+      ],
+      "result": {
+        "detail": "下载失败：FakeConnectError: 假的连接失败：https://dl.example/dl/a.zip",
+        "fs": {
+          "binaries": {},
+          "dirs": [
+            "/fake",
+            "/fake/dl"
+          ],
+          "files": {}
+        },
+        "path": null
+      }
+    },
+    "download_no_url": {
+      "calls": [],
+      "result": {
+        "detail": "更新信息里没有下载地址",
+        "fs": {
+          "binaries": {},
+          "dirs": [],
+          "files": {}
+        },
+        "path": null
+      }
+    },
+    "download_ok": {
+      "calls": [
+        {
+          "mkdir": [
+            "/fake/dl",
+            true,
+            true
+          ]
+        },
+        {
+          "http_download": [
+            "https://dl.example/dl/deployfix-client-linux-x86_64-0.57.0.zip",
+            "/fake/dl/deployfix-client-linux-x86_64-0.57.0.zip",
+            300.0
+          ]
+        },
+        {
+          "is_file": "/fake/dl/deployfix-client-linux-x86_64-0.57.0.zip"
+        },
+        {
+          "read_bytes": "/fake/dl/deployfix-client-linux-x86_64-0.57.0.zip"
+        }
+      ],
+      "result": {
+        "detail": "sha256 校验通过（4b9a4ac59f3c3aa3…）",
+        "fs": {
+          "binaries": {
+            "/fake/dl/deployfix-client-linux-x86_64-0.57.0.zip": "<9 字节>"
+          },
+          "dirs": [
+            "/fake",
+            "/fake/dl"
+          ],
+          "files": {}
+        },
+        "path": "/fake/dl/deployfix-client-linux-x86_64-0.57.0.zip"
+      }
+    },
+    "download_url_trailing_slash_uses_fallback_name": {
+      "calls": [
+        {
+          "mkdir": [
+            "/fake/dl",
+            true,
+            true
+          ]
+        },
+        {
+          "http_download": [
+            "https://dl.example/dl/",
+            "/fake/dl/dl",
+            300.0
+          ]
+        }
+      ],
+      "result": {
+        "detail": "下载失败：FakeConnectError: 假的连接失败：https://dl.example/dl/",
+        "fs": {
+          "binaries": {},
+          "dirs": [
+            "/fake",
+            "/fake/dl"
+          ],
+          "files": {}
+        },
+        "path": null
+      }
+    },
+    "dpkg_has_package_installed": {
+      "calls": [
+        {
+          "which": "dpkg"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg",
+            "-s",
+            "deployfix"
+          ],
+          "timeout": 10
+        }
+      ],
+      "result": {
+        "installed": true
+      }
+    },
+    "dpkg_has_package_no_tool": {
+      "calls": [
+        {
+          "which": "dpkg"
+        }
+      ],
+      "result": {
+        "installed": false
+      }
+    },
+    "dpkg_has_package_other_status": {
+      "calls": [
+        {
+          "which": "dpkg"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg",
+            "-s",
+            "deployfix"
+          ],
+          "timeout": 10
+        }
+      ],
+      "result": {
+        "installed": false
+      }
+    },
+    "dpkg_has_package_tool_raises": {
+      "calls": [
+        {
+          "which": "dpkg"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg",
+            "-s",
+            "deployfix"
+          ],
+          "timeout": 10
+        }
+      ],
+      "result": {
+        "installed": false
+      }
+    },
+    "fmt_of_names": {
+      "calls": [],
+      "result": {
+        "results": [
+          [
+            "/dl/deployfix-client-windows-x86_64-0.56.55.zip",
+            "zip"
+          ],
+          [
+            "/dl/deployfix_1.0_amd64.deb",
+            "deb"
+          ],
+          [
+            "/dl/DeployFix-1.2.3-x86_64.AppImage",
+            "appimage"
+          ],
+          [
+            "/dl/notes.txt",
+            ""
+          ],
+          [
+            "/dl/ARCHIVE.ZIP",
+            "zip"
+          ],
+          [
+            "/dl/appimage",
+            ""
+          ],
+          [
+            "",
+            ""
+          ]
+        ]
+      }
+    },
+    "form_appimage_env": {
+      "calls": [],
+      "result": {
+        "form": "appimage"
+      }
+    },
+    "form_deb_dpkg_not_installed": {
+      "calls": [
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "read_install_manifest": "/fake/default-root"
+        },
+        {
+          "is_file": "/opt/deployfix/DeployFix"
+        },
+        {
+          "which": "dpkg"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg",
+            "-s",
+            "deployfix"
+          ],
+          "timeout": 10
+        }
+      ],
+      "result": {
+        "form": ""
+      }
+    },
+    "form_deb_via_dpkg": {
+      "calls": [
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "read_install_manifest": "/fake/default-root"
+        },
+        {
+          "is_file": "/opt/deployfix/DeployFix"
+        },
+        {
+          "which": "dpkg"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg",
+            "-s",
+            "deployfix"
+          ],
+          "timeout": 10
+        }
+      ],
+      "result": {
+        "form": "deb"
+      }
+    },
+    "form_deb_via_payload_dir": {
+      "calls": [
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "read_install_manifest": "/fake/default-root"
+        },
+        {
+          "is_file": "/opt/deployfix/DeployFix"
+        }
+      ],
+      "result": {
+        "form": "deb"
+      }
+    },
+    "form_none_no_default_root": {
+      "calls": [
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "read_install_manifest": "<HOME>/.local/share/deployfix"
+        },
+        {
+          "is_file": "/opt/deployfix/DeployFix"
+        },
+        {
+          "which": "dpkg"
+        }
+      ],
+      "result": {
+        "form": ""
+      }
+    },
+    "form_none_source_run": {
+      "calls": [
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "read_install_manifest": "/fake/default-root"
+        },
+        {
+          "is_file": "/opt/deployfix/DeployFix"
+        },
+        {
+          "which": "dpkg"
+        }
+      ],
+      "result": {
+        "form": ""
+      }
+    },
+    "form_zip_via_default_root": {
+      "calls": [
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "read_install_manifest": "<HOME>/.local/share/deployfix"
+        }
+      ],
+      "result": {
+        "form": "zip"
+      }
+    },
+    "form_zip_via_root_manifest": {
+      "calls": [
+        {
+          "read_install_manifest": "/opt/custom/DeployFix"
+        }
+      ],
+      "result": {
+        "form": "zip"
+      }
+    },
+    "form_zip_via_running_root": {
+      "calls": [
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "read_install_manifest": "/fake/default-root"
+        },
+        {
+          "is_file": "/opt/deployfix/DeployFix"
+        },
+        {
+          "which": "dpkg"
+        }
+      ],
+      "result": {
+        "form": ""
+      }
+    },
+    "guess_arch_empty_when_no_field": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/a.deb"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "arch": ""
+      }
+    },
+    "guess_arch_mixed_is_exc": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/a.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/b.deb"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "guess_arch_single": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/a.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/b.deb"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "arch": "amd64"
+      }
+    },
+    "info_summary_big_size": {
+      "calls": [],
+      "result": {
+        "summary": "有新版本：1.0.0 → 1.0.1（2MB）［zip 形态］　https://dl/a.zip"
+      }
+    },
+    "info_summary_no_size_no_format": {
+      "calls": [],
+      "result": {
+        "summary": "有新版本：1.0.0 → 1.0.1"
+      }
+    },
+    "info_summary_plain": {
+      "calls": [],
+      "result": {
+        "summary": "有新版本：0.56.54 → 0.57.0　https://dl/a.zip"
+      }
+    },
+    "info_summary_required": {
+      "calls": [],
+      "result": {
+        "summary": "必须升级：0.40.0 → 0.57.0（2MB）［deb 形态］　https://dl/a.deb"
+      }
+    },
+    "inspect_repo_missing_dir": {
+      "calls": [
+        {
+          "is_dir": "/fake/nope"
+        },
+        {
+          "is_dir": "/fake/nope"
+        }
+      ],
+      "result": {
+        "payload": {
+          "exists": false,
+          "indices": [],
+          "path": "/fake/nope",
+          "problems": []
+        }
+      }
+    },
+    "inspect_repo_ok": {
+      "calls": [
+        {
+          "is_dir": "/fake/apt"
+        },
+        {
+          "is_dir": "/fake/apt"
+        },
+        {
+          "glob": [
+            "/fake/apt",
+            "dists/*/*/binary-*/Packages"
+          ]
+        },
+        {
+          "read_bytes": "/fake/apt/dists/stable/main/binary-amd64/Packages"
+        },
+        {
+          "stat": "/fake/apt/dists/stable/main/binary-amd64/Packages"
+        },
+        {
+          "glob": [
+            "/fake/apt",
+            "dists/*/Release"
+          ]
+        },
+        {
+          "read_text": "/fake/apt/dists/stable/Release"
+        },
+        {
+          "is_file": "/fake/apt/dists/stable/InRelease"
+        },
+        {
+          "is_file": "/fake/apt/dists/stable/Release.gpg"
+        },
+        {
+          "is_file": "/fake/apt/dists/stable/main/binary-amd64/Packages"
+        },
+        {
+          "read_bytes": "/fake/apt/dists/stable/main/binary-amd64/Packages"
+        }
+      ],
+      "result": {
+        "payload": {
+          "exists": true,
+          "indices": [
+            {
+              "path": "dists/stable/main/binary-amd64/Packages",
+              "sha256": "d6f20a1fc1c1c26a8d7f5c53f10d6eea9034275a478b116d644664179af3e736",
+              "size": 35
+            }
+          ],
+          "path": "/fake/apt",
+          "problems": [],
+          "release": "dists/stable/Release",
+          "signed": false
+        }
+      }
+    },
+    "inspect_repo_reports_problems": {
+      "calls": [
+        {
+          "is_dir": "/fake/apt"
+        },
+        {
+          "is_dir": "/fake/apt"
+        },
+        {
+          "glob": [
+            "/fake/apt",
+            "dists/*/*/binary-*/Packages"
+          ]
+        },
+        {
+          "read_bytes": "/fake/apt/dists/stable/main/binary-amd64/Packages"
+        },
+        {
+          "stat": "/fake/apt/dists/stable/main/binary-amd64/Packages"
+        },
+        {
+          "glob": [
+            "/fake/apt",
+            "dists/*/Release"
+          ]
+        },
+        {
+          "read_text": "/fake/apt/dists/stable/Release"
+        },
+        {
+          "is_file": "/fake/apt/dists/stable/InRelease"
+        },
+        {
+          "is_file": "/fake/apt/dists/stable/Release.gpg"
+        },
+        {
+          "is_file": "/fake/apt/dists/stable/main/binary-amd64/Packages"
+        },
+        {
+          "read_bytes": "/fake/apt/dists/stable/main/binary-amd64/Packages"
+        },
+        {
+          "is_file": "/fake/apt/dists/stable/main/binary-amd64/Gone"
+        }
+      ],
+      "result": {
+        "payload": {
+          "exists": true,
+          "indices": [
+            {
+              "path": "dists/stable/main/binary-amd64/Packages",
+              "sha256": "fbd04faf4057d3e61b3a4a4950dcad452a986af2790298b36a6e551f5e092006",
+              "size": 19
+            }
+          ],
+          "path": "/fake/apt",
+          "problems": [
+            "main/binary-amd64/Packages 的 SHA256 与 Release 不符",
+            "Release 提到 main/binary-amd64/Gone，但文件不在"
+          ],
+          "release": "dists/stable/Release",
+          "signed": false
+        }
+      }
+    },
+    "inspect_repo_signed_detection": {
+      "calls": [
+        {
+          "is_dir": "/fake/apt"
+        },
+        {
+          "is_dir": "/fake/apt"
+        },
+        {
+          "glob": [
+            "/fake/apt",
+            "dists/*/*/binary-*/Packages"
+          ]
+        },
+        {
+          "read_bytes": "/fake/apt/dists/stable/main/binary-amd64/Packages"
+        },
+        {
+          "stat": "/fake/apt/dists/stable/main/binary-amd64/Packages"
+        },
+        {
+          "glob": [
+            "/fake/apt",
+            "dists/*/Release"
+          ]
+        },
+        {
+          "read_text": "/fake/apt/dists/stable/Release"
+        },
+        {
+          "is_file": "/fake/apt/dists/stable/InRelease"
+        }
+      ],
+      "result": {
+        "payload": {
+          "exists": true,
+          "indices": [
+            {
+              "path": "dists/stable/main/binary-amd64/Packages",
+              "sha256": "fbd04faf4057d3e61b3a4a4950dcad452a986af2790298b36a6e551f5e092006",
+              "size": 19
+            }
+          ],
+          "path": "/fake/apt",
+          "problems": [],
+          "release": "dists/stable/Release",
+          "signed": true
+        }
+      }
+    },
+    "last_check_broken_state_is_empty": {
+      "calls": [
+        {
+          "read_text": "/fake/home/update.json"
+        }
+      ],
+      "result": {
+        "state": {}
+      }
+    },
+    "last_check_missing_state_is_empty": {
+      "calls": [
+        {
+          "read_text": "/fake/home/update.json"
+        }
+      ],
+      "result": {
+        "state": {}
+      }
+    },
+    "last_check_reads_state": {
+      "calls": [
+        {
+          "read_text": "/fake/home/update.json"
+        }
+      ],
+      "result": {
+        "state": {
+          "checked_at": 1758369000.0,
+          "formats": [
+            "zip"
+          ],
+          "latest": "0.57.0"
+        }
+      }
+    },
+    "manifest_from_dict_channel_default": {
+      "calls": [],
+      "result": {
+        "base_url": "",
+        "channel": "stable",
+        "min_version": "",
+        "packages": {},
+        "variants": {},
+        "version": ""
+      }
+    },
+    "manifest_from_dict_default_entry_paths": {
+      "calls": [],
+      "result": {
+        "base_url": "",
+        "channel": "stable",
+        "min_version": "",
+        "packages": {
+          "only_formats": {
+            "file_count": 0,
+            "format": "zip",
+            "sha256": "aa",
+            "size_bytes": 0,
+            "url": "https://dl/z.AppImage"
+          },
+          "with_sha": {
+            "file_count": 0,
+            "format": "zip",
+            "sha256": "22",
+            "size_bytes": 0,
+            "url": ""
+          },
+          "with_url": {
+            "file_count": 0,
+            "format": "zip",
+            "sha256": "11",
+            "size_bytes": 0,
+            "url": "https://dl/1.zip"
+          }
+        },
+        "variants": {
+          "only_formats": {
+            "appimage": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "aa",
+              "size_bytes": 0,
+              "url": "https://dl/z.AppImage"
+            },
+            "zip": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "zz",
+              "size_bytes": 0,
+              "url": "https://dl/z.zip"
+            }
+          }
+        },
+        "version": "1.0.0"
+      }
+    },
+    "manifest_read_broken_json_is_exc": {
+      "calls": [
+        {
+          "read_text": "/fake/in/versions.json"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "manifest_read_from_disk": {
+      "calls": [
+        {
+          "read_text": "/fake/in/versions.json"
+        }
+      ],
+      "result": {
+        "payload": {
+          "base_url": "",
+          "channel": "stable",
+          "packages": {
+            "linux-x86_64": {
+              "file_count": 1,
+              "format": "zip",
+              "name": "a.zip",
+              "sha256": "ab",
+              "size_bytes": 3,
+              "url": "https://dl/a.zip"
+            }
+          },
+          "released_at": "",
+          "schema": 2,
+          "version": "0.56.55"
+        }
+      }
+    },
+    "manifest_read_missing_is_exc": {
+      "calls": [
+        {
+          "read_text": "/fake/in/none.json"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "manifest_read_write_roundtrip": {
+      "calls": [
+        {
+          "mkdir": [
+            "/fake/out",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": "/fake/out/versions.json"
+        }
+      ],
+      "result": {
+        "fs": {
+          "binaries": {},
+          "dirs": [
+            "/fake",
+            "/fake/out"
+          ],
+          "files": {
+            "/fake/out/versions.json": "{\n  \"schema\": 2,\n  \"version\": \"0.57.0\",\n  \"channel\": \"beta\",\n  \"released_at\": \"\",\n  \"base_url\": \"https://dl/x\",\n  \"packages\": {\n    \"linux-x86_64\": {\n      \"url\": \"https://dl/x/a.zip\",\n      \"sha256\": \"ff\",\n      \"size_bytes\": 0,\n      \"file_count\": 0,\n      \"format\": \"zip\"\n    }\n  },\n  \"notes\": \"中文 note：修了「导出」\"\n}"
+          }
+        },
+        "path": "/fake/out/versions.json"
+      }
+    },
+    "manifest_to_dict_order": {
+      "calls": [],
+      "result": {
+        "payload": {
+          "base_url": "https://dl.example/dl",
+          "channel": "stable",
+          "min_version": "0.50.0",
+          "notes": "修了更新通道",
+          "packages": {
+            "linux-x86_64": {
+              "file_count": 0,
+              "format": "zip",
+              "formats": {
+                "deb": {
+                  "file_count": 0,
+                  "format": "deb",
+                  "sha256": "cc",
+                  "size_bytes": 0,
+                  "url": "https://dl/l.deb"
+                },
+                "zip": {
+                  "file_count": 0,
+                  "format": "zip",
+                  "sha256": "aa",
+                  "size_bytes": 0,
+                  "url": "https://dl/l.zip"
+                }
+              },
+              "sha256": "aa",
+              "size_bytes": 9,
+              "url": "https://dl/l.zip"
+            },
+            "windows-arm64": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "bb",
+              "size_bytes": 4,
+              "url": "https://dl/w.zip"
+            }
+          },
+          "released_at": "2026-09-20T12:00:00Z",
+          "schema": 2,
+          "version": "0.57.0"
+        }
+      }
+    },
+    "manifest_to_dict_variants_only": {
+      "calls": [],
+      "result": {
+        "payload": {
+          "base_url": "",
+          "channel": "stable",
+          "packages": {},
+          "released_at": "",
+          "schema": 2,
+          "version": "1.0.0"
+        }
+      }
+    },
+    "manifest_url_and_enabled": {
+      "calls": [],
+      "result": {
+        "enabled": true,
+        "url": "https://dl/versions.json"
+      }
+    },
+    "manifest_url_disabled_flag": {
+      "calls": [],
+      "result": {
+        "enabled": false,
+        "url": "https://dl/versions.json"
+      }
+    },
+    "manifest_url_empty": {
+      "calls": [],
+      "result": {
+        "enabled": false,
+        "url": ""
+      }
+    },
+    "manifest_url_no_section": {
+      "calls": [],
+      "result": {
+        "enabled": false,
+        "url": ""
+      }
+    },
+    "manifest_url_null_config": {
+      "calls": [],
+      "result": {
+        "enabled": false,
+        "url": ""
+      }
+    },
+    "newer_numeric_not_string": {
+      "calls": [],
+      "result": {
+        "results": [
+          [
+            "0.10.0",
+            "0.9.0",
+            true
+          ],
+          [
+            "0.9.0",
+            "0.10.0",
+            false
+          ],
+          [
+            "1.0.0",
+            "1.0.0",
+            false
+          ],
+          [
+            "1.0",
+            "1.0.0",
+            false
+          ],
+          [
+            "1.0.1",
+            "1.0",
+            true
+          ],
+          [
+            "v1.2.3",
+            "1.2.2",
+            true
+          ],
+          [
+            "2.0.0",
+            "10.0.0",
+            false
+          ],
+          [
+            "0.56.55",
+            "0.56.54",
+            true
+          ],
+          [
+            "1.2.0-rc1",
+            "1.2.0",
+            false
+          ]
+        ]
+      }
+    },
+    "newer_unparsable_is_false": {
+      "calls": [],
+      "result": {
+        "results": [
+          [
+            "",
+            "1.0.0",
+            false
+          ],
+          [
+            "1.0.0",
+            "",
+            false
+          ],
+          [
+            "abc",
+            "1.0.0",
+            false
+          ],
+          [
+            "1.0.0",
+            "abc",
+            false
+          ],
+          [
+            "",
+            "",
+            false
+          ]
+        ]
+      }
+    },
+    "package_for_alias_keys": {
+      "calls": [],
+      "result": {
+        "results": [
+          {
+            "entry": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "old",
+              "size_bytes": 0,
+              "url": "https://dl/old-mac.zip"
+            },
+            "format": "",
+            "found": true,
+            "platform": "macos-arm64"
+          },
+          {
+            "entry": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "old",
+              "size_bytes": 0,
+              "url": "https://dl/old-mac.zip"
+            },
+            "format": "",
+            "found": true,
+            "platform": "darwin-arm64"
+          },
+          {
+            "entry": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "new",
+              "size_bytes": 0,
+              "url": "https://dl/new-lin.zip"
+            },
+            "format": "",
+            "found": true,
+            "platform": "linux-arm64"
+          },
+          {
+            "entry": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "new",
+              "size_bytes": 0,
+              "url": "https://dl/new-lin.zip"
+            },
+            "format": "",
+            "found": true,
+            "platform": "linux-aarch64"
+          },
+          {
+            "entry": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "new",
+              "size_bytes": 0,
+              "url": "https://dl/new-mac.zip"
+            },
+            "format": "",
+            "found": true,
+            "platform": "macos-x86_64"
+          }
+        ]
+      }
+    },
+    "package_for_format_priority": {
+      "calls": [],
+      "result": {
+        "results": [
+          {
+            "entry": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "z",
+              "size_bytes": 0,
+              "url": "https://dl/a.zip"
+            },
+            "format": "deb",
+            "found": true,
+            "platform": "linux-x86_64"
+          },
+          {
+            "entry": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "z",
+              "size_bytes": 0,
+              "url": "https://dl/a.zip"
+            },
+            "format": "appimage",
+            "found": true,
+            "platform": "linux-x86_64"
+          },
+          {
+            "entry": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "z",
+              "size_bytes": 0,
+              "url": "https://dl/a.zip"
+            },
+            "format": "rpm",
+            "found": true,
+            "platform": "linux-x86_64"
+          },
+          {
+            "entry": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "z",
+              "size_bytes": 0,
+              "url": "https://dl/a.zip"
+            },
+            "format": "",
+            "found": true,
+            "platform": "linux-x86_64"
+          }
+        ]
+      }
+    },
+    "package_for_same_os_fallback": {
+      "calls": [],
+      "result": {
+        "results": [
+          {
+            "entry": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "w",
+              "size_bytes": 0,
+              "url": "https://dl/w.zip"
+            },
+            "format": "",
+            "found": true,
+            "platform": "windows"
+          },
+          {
+            "entry": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "w",
+              "size_bytes": 0,
+              "url": "https://dl/w.zip"
+            },
+            "format": "",
+            "found": true,
+            "platform": "windows-arm64"
+          },
+          {
+            "entry": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "l",
+              "size_bytes": 0,
+              "url": "https://dl/l.zip"
+            },
+            "format": "",
+            "found": true,
+            "platform": "linux-riscv64"
+          },
+          {
+            "entry": null,
+            "format": "",
+            "found": false,
+            "platform": "freebsd-x86_64"
+          },
+          {
+            "entry": null,
+            "format": "",
+            "found": false,
+            "platform": ""
+          }
+        ]
+      }
+    },
+    "package_for_variants_only_key": {
+      "calls": [],
+      "result": {
+        "results": [
+          {
+            "entry": null,
+            "format": "deb",
+            "found": false,
+            "platform": "linux-x86_64"
+          },
+          {
+            "entry": null,
+            "format": "zip",
+            "found": false,
+            "platform": "linux-x86_64"
+          },
+          {
+            "entry": null,
+            "format": "",
+            "found": false,
+            "platform": "linux-x86_64"
+          }
+        ]
+      }
+    },
+    "packages_entry_full": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/pool/deployfix_0.57.0_amd64.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/pool/deployfix_0.57.0_amd64.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "stat": "/fake/pool/deployfix_0.57.0_amd64.deb"
+        },
+        {
+          "read_bytes": "/fake/pool/deployfix_0.57.0_amd64.deb"
+        }
+      ],
+      "result": {
+        "entry": "Package: deployfix\nVersion: 0.57.0\nArchitecture: amd64\nMaintainer: DeployFix <dev@example.com>\nDescription: DeployFix 妙手\n 开源项目部署排障与部署托底\nFilename: pool/main/d/deployfix_0.57.0_amd64.deb\nSize: 9\nSHA256: 3adc870b6595ccbffaa9ccaa6fa5653652136fbeea99ffd754c52960bd0b9ea9\nSection: utils\nPriority: optional\n"
+      }
+    },
+    "packages_entry_keeps_section_and_priority": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/a.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/a.deb"
+          ],
+          "timeout": 300
+        },
+        {
+          "stat": "/fake/a.deb"
+        },
+        {
+          "read_bytes": "/fake/a.deb"
+        }
+      ],
+      "result": {
+        "entry": "Package: a\nVersion: 1\nArchitecture: amd64\nSection: admin\nPriority: required\nFilename: pool/main/a/a_1_amd64.deb\nSize: 1\nSHA256: 2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\n"
+      }
+    },
+    "packages_entry_missing_required_is_exc": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "cwd": null,
+          "run": [
+            "/usr/bin/dpkg-deb",
+            "-f",
+            "/fake/a.deb"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "pkg_entry_empty_data": {
+      "calls": [],
+      "result": {
+        "results": [
+          {
+            "payload": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "",
+              "size_bytes": 0,
+              "url": ""
+            },
+            "platform": "linux-x86_64",
+            "roundtrip": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "",
+              "size_bytes": 0,
+              "url": ""
+            }
+          },
+          {
+            "payload": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "",
+              "size_bytes": 0,
+              "url": "u"
+            },
+            "platform": "",
+            "roundtrip": {
+              "file_count": 0,
+              "format": "zip",
+              "sha256": "",
+              "size_bytes": 0,
+              "url": "u"
+            }
+          },
+          {
+            "payload": {
+              "file_count": 2,
+              "format": "zip",
+              "sha256": "",
+              "size_bytes": 7,
+              "url": ""
+            },
+            "platform": "linux-x86_64",
+            "roundtrip": {
+              "file_count": 2,
+              "format": "zip",
+              "sha256": "",
+              "size_bytes": 7,
+              "url": ""
+            }
+          }
+        ]
+      }
+    },
+    "pkg_entry_minimal_roundtrip": {
+      "calls": [],
+      "result": {
+        "results": [
+          {
+            "payload": {
+              "file_count": 3,
+              "format": "zip",
+              "sha256": "aa",
+              "size_bytes": 12,
+              "url": "https://dl/a.zip"
+            },
+            "platform": "linux-x86_64",
+            "roundtrip": {
+              "file_count": 3,
+              "format": "zip",
+              "sha256": "aa",
+              "size_bytes": 12,
+              "url": "https://dl/a.zip"
+            }
+          },
+          {
+            "payload": {
+              "file_count": 3,
+              "format": "zip",
+              "name": "a.zip",
+              "notes": "修了导出",
+              "sha256": "aa",
+              "size_bytes": 12,
+              "url": "https://dl/a.zip"
+            },
+            "platform": "linux-x86_64",
+            "roundtrip": {
+              "file_count": 3,
+              "format": "zip",
+              "name": "a.zip",
+              "notes": "修了导出",
+              "sha256": "aa",
+              "size_bytes": 12,
+              "url": "https://dl/a.zip"
+            }
+          },
+          {
+            "payload": {
+              "file_count": 0,
+              "format": "deb",
+              "sha256": "s",
+              "size_bytes": 0,
+              "url": "u"
+            },
+            "platform": "windows-x86_64",
+            "roundtrip": {
+              "file_count": 0,
+              "format": "deb",
+              "sha256": "s",
+              "size_bytes": 0,
+              "url": "u"
+            }
+          },
+          {
+            "payload": {
+              "file_count": 0,
+              "format": "appimage",
+              "name": "pkg.AppImage",
+              "sha256": "s",
+              "size_bytes": 0,
+              "url": "u"
+            },
+            "platform": "linux-arm64",
+            "roundtrip": {
+              "file_count": 0,
+              "format": "appimage",
+              "name": "pkg.AppImage",
+              "sha256": "s",
+              "size_bytes": 0,
+              "url": "u"
+            }
+          },
+          {
+            "payload": {
+              "file_count": 0,
+              "format": "deb",
+              "name": "x.deb",
+              "sha256": "s",
+              "size_bytes": 0,
+              "url": "u"
+            },
+            "platform": "linux-arm64",
+            "roundtrip": {
+              "file_count": 0,
+              "format": "deb",
+              "name": "x.deb",
+              "sha256": "s",
+              "size_bytes": 0,
+              "url": "u"
+            }
+          }
+        ]
+      }
+    },
+    "pool_path_bucket_letter": {
+      "calls": [],
+      "result": {
+        "path": "pool/main/d/deployfix_0.57.0_amd64.deb"
+      }
+    },
+    "pool_path_bucket_lib_for_digit": {
+      "calls": [],
+      "result": {
+        "path": "pool/main/7/7zip_1.0_amd64.deb"
+      }
+    },
+    "pool_path_bucket_lib_for_unknown": {
+      "calls": [],
+      "result": {
+        "path": "pool/main/lib/_weird.deb"
+      }
+    },
+    "pool_path_component_override": {
+      "calls": [],
+      "result": {
+        "path": "pool/contrib/d/DeployFix_1.0_arm64.deb"
+      }
+    },
+    "pool_path_from_bare_name": {
+      "calls": [],
+      "result": {
+        "path": "pool/main/d/deployfix_0.57.0_amd64.deb"
+      }
+    },
+    "publish_deb_merges_existing": {
+      "calls": [
+        {
+          "is_file": "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb"
+        },
+        {
+          "mkdir": [
+            "/fake/artifacts/release",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb",
+            "/fake/artifacts/release/deployfix-client-linux-x86_64-0.57.0.deb"
+          ]
+        },
+        {
+          "is_file": "/fake/artifacts/release/versions.json"
+        },
+        {
+          "read_text": "/fake/artifacts/release/versions.json"
+        },
+        {
+          "gmtime": null
+        },
+        {
+          "strftime": "%Y-%m-%dT%H:%M:%SZ"
+        },
+        {
+          "read_bytes": "/fake/artifacts/release/deployfix-client-linux-x86_64-0.57.0.deb"
+        },
+        {
+          "stat": "/fake/artifacts/release/deployfix-client-linux-x86_64-0.57.0.deb"
+        },
+        {
+          "mkdir": [
+            "/fake/artifacts/release",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": "/fake/artifacts/release/versions.json"
+        }
+      ],
+      "result": {
+        "fs": {
+          "binaries": {
+            "/fake/artifacts/release/deployfix-client-linux-x86_64-0.57.0.deb": "<9 字节>",
+            "/fake/build/deployfix-client-linux-x86_64-0.57.0.deb": "<9 字节>"
+          },
+          "dirs": [
+            "/fake",
+            "/fake/artifacts",
+            "/fake/artifacts/release"
+          ],
+          "files": {
+            "/fake/artifacts/release/versions.json": "{\n  \"schema\": 2,\n  \"version\": \"0.57.0\",\n  \"channel\": \"stable\",\n  \"released_at\": \"2026-09-20T12:00:00Z\",\n  \"base_url\": \"https://dl.example/dl\",\n  \"packages\": {\n    \"linux-x86_64\": {\n      \"url\": \"https://dl.example/dl/l.zip\",\n      \"sha256\": \"ll\",\n      \"size_bytes\": 8,\n      \"file_count\": 2,\n      \"format\": \"zip\",\n      \"name\": \"l.zip\",\n      \"formats\": {\n        \"deb\": {\n          \"url\": \"https://dl.example/dl/deployfix-client-linux-x86_64-0.57.0.deb\",\n          \"sha256\": \"3adc870b6595ccbffaa9ccaa6fa5653652136fbeea99ffd754c52960bd0b9ea9\",\n          \"size_bytes\": 9,\n          \"file_count\": 0,\n          \"format\": \"deb\",\n          \"name\": \"deployfix-client-linux-x86_64-0.57.0.deb\"\n        }\n      }\n    },\n    \"windows-x86_64\": {\n      \"url\": \"https://dl.example/dl/w.zip\",\n      \"sha256\": \"ww\",\n      \"size_bytes\": 7,\n      \"file_count\": 1,\n      \"format\": \"zip\",\n      \"name\": \"w.zip\"\n    }\n  },\n  \"notes\": \"上一版\"\n}"
+          }
+        },
+        "manifest": {
+          "base_url": "https://dl.example/dl",
+          "channel": "stable",
+          "notes": "上一版",
+          "packages": {
+            "linux-x86_64": {
+              "file_count": 2,
+              "format": "zip",
+              "formats": {
+                "deb": {
+                  "file_count": 0,
+                  "format": "deb",
+                  "name": "deployfix-client-linux-x86_64-0.57.0.deb",
+                  "sha256": "3adc870b6595ccbffaa9ccaa6fa5653652136fbeea99ffd754c52960bd0b9ea9",
+                  "size_bytes": 9,
+                  "url": "https://dl.example/dl/deployfix-client-linux-x86_64-0.57.0.deb"
+                }
+              },
+              "name": "l.zip",
+              "sha256": "ll",
+              "size_bytes": 8,
+              "url": "https://dl.example/dl/l.zip"
+            },
+            "windows-x86_64": {
+              "file_count": 1,
+              "format": "zip",
+              "name": "w.zip",
+              "sha256": "ww",
+              "size_bytes": 7,
+              "url": "https://dl.example/dl/w.zip"
+            }
+          },
+          "released_at": "2026-09-20T12:00:00Z",
+          "schema": 2,
+          "version": "0.57.0"
+        },
+        "path": "/fake/artifacts/release/versions.json",
+        "target": "/fake/artifacts/release/deployfix-client-linux-x86_64-0.57.0.deb"
+      }
+    },
+    "publish_min_version_and_channel": {
+      "calls": [
+        {
+          "is_file": "/fake/build/a.zip"
+        },
+        {
+          "mkdir": [
+            "/fake/artifacts/release",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/fake/build/a.zip",
+            "/fake/artifacts/release/a.zip"
+          ]
+        },
+        {
+          "is_file": "/fake/artifacts/release/versions.json"
+        },
+        {
+          "gmtime": null
+        },
+        {
+          "strftime": "%Y-%m-%dT%H:%M:%SZ"
+        },
+        {
+          "read_bytes": "/fake/artifacts/release/a.zip"
+        },
+        {
+          "stat": "/fake/artifacts/release/a.zip"
+        },
+        {
+          "mkdir": [
+            "/fake/artifacts/release",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": "/fake/artifacts/release/versions.json"
+        }
+      ],
+      "result": {
+        "fs": {
+          "binaries": {},
+          "dirs": [
+            "/fake",
+            "/fake/artifacts",
+            "/fake/artifacts/release"
+          ],
+          "files": {
+            "/fake/artifacts/release/a.zip": "zip-bytes",
+            "/fake/artifacts/release/versions.json": "{\n  \"schema\": 2,\n  \"version\": \"0.57.0\",\n  \"channel\": \"beta\",\n  \"released_at\": \"2026-09-20T12:00:00Z\",\n  \"base_url\": \"\",\n  \"packages\": {\n    \"windows-x86_64\": {\n      \"url\": \"a.zip\",\n      \"sha256\": \"4b9a4ac59f3c3aa32273260df6cf4bf358d1c46f8415126aa35b6380d0abb8f7\",\n      \"size_bytes\": 9,\n      \"file_count\": 0,\n      \"format\": \"zip\",\n      \"name\": \"a.zip\",\n      \"formats\": {\n        \"zip\": {\n          \"url\": \"a.zip\",\n          \"sha256\": \"4b9a4ac59f3c3aa32273260df6cf4bf358d1c46f8415126aa35b6380d0abb8f7\",\n          \"size_bytes\": 9,\n          \"file_count\": 0,\n          \"format\": \"zip\",\n          \"name\": \"a.zip\"\n        }\n      }\n    }\n  },\n  \"min_version\": \"0.50.0\"\n}",
+            "/fake/build/a.zip": "zip-bytes"
+          }
+        },
+        "manifest": {
+          "base_url": "",
+          "channel": "beta",
+          "min_version": "0.50.0",
+          "packages": {
+            "windows-x86_64": {
+              "file_count": 0,
+              "format": "zip",
+              "formats": {
+                "zip": {
+                  "file_count": 0,
+                  "format": "zip",
+                  "name": "a.zip",
+                  "sha256": "4b9a4ac59f3c3aa32273260df6cf4bf358d1c46f8415126aa35b6380d0abb8f7",
+                  "size_bytes": 9,
+                  "url": "a.zip"
+                }
+              },
+              "name": "a.zip",
+              "sha256": "4b9a4ac59f3c3aa32273260df6cf4bf358d1c46f8415126aa35b6380d0abb8f7",
+              "size_bytes": 9,
+              "url": "a.zip"
+            }
+          },
+          "released_at": "2026-09-20T12:00:00Z",
+          "schema": 2,
+          "version": "0.57.0"
+        },
+        "path": "/fake/artifacts/release/versions.json",
+        "target": "/fake/artifacts/release/a.zip"
+      }
+    },
+    "publish_missing_artifact_is_exc": {
+      "calls": [
+        {
+          "is_file": "/fake/build/nope.zip"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "publish_no_merge_existing": {
+      "calls": [
+        {
+          "is_file": "/fake/build/a.zip"
+        },
+        {
+          "mkdir": [
+            "/fake/artifacts/release",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/fake/build/a.zip",
+            "/fake/artifacts/release/a.zip"
+          ]
+        },
+        {
+          "gmtime": null
+        },
+        {
+          "strftime": "%Y-%m-%dT%H:%M:%SZ"
+        },
+        {
+          "read_bytes": "/fake/artifacts/release/a.zip"
+        },
+        {
+          "stat": "/fake/artifacts/release/a.zip"
+        },
+        {
+          "mkdir": [
+            "/fake/artifacts/release",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": "/fake/artifacts/release/versions.json"
+        }
+      ],
+      "result": {
+        "fs": {
+          "binaries": {},
+          "dirs": [
+            "/fake",
+            "/fake/artifacts",
+            "/fake/artifacts/release"
+          ],
+          "files": {
+            "/fake/artifacts/release/a.zip": "zip-bytes",
+            "/fake/artifacts/release/versions.json": "{\n  \"schema\": 2,\n  \"version\": \"0.57.0\",\n  \"channel\": \"stable\",\n  \"released_at\": \"2026-09-20T12:00:00Z\",\n  \"base_url\": \"\",\n  \"packages\": {\n    \"linux-x86_64\": {\n      \"url\": \"a.zip\",\n      \"sha256\": \"4b9a4ac59f3c3aa32273260df6cf4bf358d1c46f8415126aa35b6380d0abb8f7\",\n      \"size_bytes\": 9,\n      \"file_count\": 0,\n      \"format\": \"zip\",\n      \"name\": \"a.zip\",\n      \"formats\": {\n        \"zip\": {\n          \"url\": \"a.zip\",\n          \"sha256\": \"4b9a4ac59f3c3aa32273260df6cf4bf358d1c46f8415126aa35b6380d0abb8f7\",\n          \"size_bytes\": 9,\n          \"file_count\": 0,\n          \"format\": \"zip\",\n          \"name\": \"a.zip\"\n        }\n      }\n    }\n  }\n}",
+            "/fake/build/a.zip": "zip-bytes"
+          }
+        },
+        "manifest": {
+          "base_url": "",
+          "channel": "stable",
+          "packages": {
+            "linux-x86_64": {
+              "file_count": 0,
+              "format": "zip",
+              "formats": {
+                "zip": {
+                  "file_count": 0,
+                  "format": "zip",
+                  "name": "a.zip",
+                  "sha256": "4b9a4ac59f3c3aa32273260df6cf4bf358d1c46f8415126aa35b6380d0abb8f7",
+                  "size_bytes": 9,
+                  "url": "a.zip"
+                }
+              },
+              "name": "a.zip",
+              "sha256": "4b9a4ac59f3c3aa32273260df6cf4bf358d1c46f8415126aa35b6380d0abb8f7",
+              "size_bytes": 9,
+              "url": "a.zip"
+            }
+          },
+          "released_at": "2026-09-20T12:00:00Z",
+          "schema": 2,
+          "version": "0.57.0"
+        },
+        "path": "/fake/artifacts/release/versions.json",
+        "target": "/fake/artifacts/release/a.zip"
+      }
+    },
+    "publish_unknown_format_is_exc": {
+      "calls": [
+        {
+          "is_file": "/fake/build/a.rpm"
+        },
+        {
+          "mkdir": [
+            "/fake/artifacts/release",
+            true,
+            true
+          ]
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "publish_zip_sets_default_package": {
+      "calls": [
+        {
+          "is_file": "/fake/build/deployfix-client-linux-x86_64-0.57.0.zip"
+        },
+        {
+          "mkdir": [
+            "/fake/artifacts/release",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/fake/build/deployfix-client-linux-x86_64-0.57.0.zip",
+            "/fake/artifacts/release/deployfix-client-linux-x86_64-0.57.0.zip"
+          ]
+        },
+        {
+          "is_file": "/fake/artifacts/release/versions.json"
+        },
+        {
+          "gmtime": null
+        },
+        {
+          "strftime": "%Y-%m-%dT%H:%M:%SZ"
+        },
+        {
+          "read_bytes": "/fake/artifacts/release/deployfix-client-linux-x86_64-0.57.0.zip"
+        },
+        {
+          "stat": "/fake/artifacts/release/deployfix-client-linux-x86_64-0.57.0.zip"
+        },
+        {
+          "mkdir": [
+            "/fake/artifacts/release",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": "/fake/artifacts/release/versions.json"
+        }
+      ],
+      "result": {
+        "fs": {
+          "binaries": {
+            "/fake/artifacts/release/deployfix-client-linux-x86_64-0.57.0.zip": "<11 字节>",
+            "/fake/build/deployfix-client-linux-x86_64-0.57.0.zip": "<11 字节>"
+          },
+          "dirs": [
+            "/fake",
+            "/fake/artifacts",
+            "/fake/artifacts/release"
+          ],
+          "files": {
+            "/fake/artifacts/release/versions.json": "{\n  \"schema\": 2,\n  \"version\": \"0.57.0\",\n  \"channel\": \"stable\",\n  \"released_at\": \"2026-09-20T12:00:00Z\",\n  \"base_url\": \"https://dl.example/dl\",\n  \"packages\": {\n    \"linux-x86_64\": {\n      \"url\": \"https://dl.example/dl/deployfix-client-linux-x86_64-0.57.0.zip\",\n      \"sha256\": \"117523be701b259a72e2f4b2f923237b8e74a2077937057b3aee229f60800732\",\n      \"size_bytes\": 11,\n      \"file_count\": 412,\n      \"format\": \"zip\",\n      \"name\": \"deployfix-client-linux-x86_64-0.57.0.zip\",\n      \"notes\": \"本轮修了更新通道\",\n      \"formats\": {\n        \"zip\": {\n          \"url\": \"https://dl.example/dl/deployfix-client-linux-x86_64-0.57.0.zip\",\n          \"sha256\": \"117523be701b259a72e2f4b2f923237b8e74a2077937057b3aee229f60800732\",\n          \"size_bytes\": 11,\n          \"file_count\": 412,\n          \"format\": \"zip\",\n          \"name\": \"deployfix-client-linux-x86_64-0.57.0.zip\",\n          \"notes\": \"本轮修了更新通道\"\n        }\n      }\n    }\n  },\n  \"notes\": \"本轮修了更新通道\"\n}"
+          }
+        },
+        "manifest": {
+          "base_url": "https://dl.example/dl",
+          "channel": "stable",
+          "notes": "本轮修了更新通道",
+          "packages": {
+            "linux-x86_64": {
+              "file_count": 412,
+              "format": "zip",
+              "formats": {
+                "zip": {
+                  "file_count": 412,
+                  "format": "zip",
+                  "name": "deployfix-client-linux-x86_64-0.57.0.zip",
+                  "notes": "本轮修了更新通道",
+                  "sha256": "117523be701b259a72e2f4b2f923237b8e74a2077937057b3aee229f60800732",
+                  "size_bytes": 11,
+                  "url": "https://dl.example/dl/deployfix-client-linux-x86_64-0.57.0.zip"
+                }
+              },
+              "name": "deployfix-client-linux-x86_64-0.57.0.zip",
+              "notes": "本轮修了更新通道",
+              "sha256": "117523be701b259a72e2f4b2f923237b8e74a2077937057b3aee229f60800732",
+              "size_bytes": 11,
+              "url": "https://dl.example/dl/deployfix-client-linux-x86_64-0.57.0.zip"
+            }
+          },
+          "released_at": "2026-09-20T12:00:00Z",
+          "schema": 2,
+          "version": "0.57.0"
+        },
+        "path": "/fake/artifacts/release/versions.json",
+        "target": "/fake/artifacts/release/deployfix-client-linux-x86_64-0.57.0.zip"
+      }
+    },
+    "readme_has_sources_line": {
+      "calls": [],
+      "result": {
+        "text": "DeployFix（妙手）APT 仓库\n=========================\n\n这个目录就是一个静态 apt 源，扔到任何 HTTP 服务器（或 file:// 路径）上即可。\n\n客户端配置（Debian/Ubuntu）\n---------------------------\n    echo \"deb [trusted=yes] https://example.com/deployfix/apt stable main\" \\\n      | sudo tee /etc/apt/sources.list.d/deployfix.list\n    sudo apt update\n    sudo apt install deployfix\n    # 之后升级就是发行版的老规矩：\n    sudo apt update && sudo apt upgrade\n\n**为什么是 `[trusted=yes]`**：这个仓库**没有 GPG 签名**（项目决定暂缓签名，见 ADR-8b）。\n`trusted=yes` 的含义是\"跳过签名校验\"，它**不影响索引哈希校验**\n（`Packages` 与 `Release` 里的 SHA256 对不上，apt 照样报错）。\n没有签名 = 传输完整性有保障、**来源真实性没有保障** —— 上线前必须补签名。\n\n内容\n----\n    包：deployfix（版本 0.57.0，架构 amd64）\n    索引：dists/stable/main/binary-amd64/Packages(.gz)\n    元数据：dists/stable/Release\n"
+      }
+    },
+    "release_text_custom_metadata": {
+      "calls": [
+        {
+          "gmtime": null
+        },
+        {
+          "strftime": "%a, %d %b %Y %H:%M:%S +0000"
+        }
+      ],
+      "result": {
+        "text": "Origin: Acme\nLabel: Acme\nSuite: stable\nCodename: stable\nArchitectures: amd64\nComponents: main\nDescription: 自定义说明\nDate: Sat, 20 Sep 2026 12:00:00 +0000\nAcquire-By-Hash: no\nNotAutomatic: no\nMD5Sum:\n 00                0 main/binary-amd64/Packages\n"
+      }
+    },
+    "release_text_no_blank_line_before_hashes": {
+      "calls": [
+        {
+          "gmtime": null
+        },
+        {
+          "strftime": "%a, %d %b %Y %H:%M:%S +0000"
+        }
+      ],
+      "result": {
+        "text": "Origin: DeployFix\nLabel: DeployFix\nSuite: stable\nCodename: stable\nArchitectures: amd64\nComponents: main\nDescription: DeployFix（妙手）—— 开源项目部署排障与部署托底\nDate: Sat, 20 Sep 2026 12:00:00 +0000\nAcquire-By-Hash: no\nNotAutomatic: no\nMD5Sum:\n dddddddddddddddddddddddddddddddd             1234 main/binary-amd64/Packages\n 22222222222222222222222222222222              456 main/binary-amd64/Packages.gz\nSHA1:\n bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb             1234 main/binary-amd64/Packages\n ffffffffffffffffffffffffffffffffffffffff              456 main/binary-amd64/Packages.gz\nSHA256:\n aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa             1234 main/binary-amd64/Packages\n eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee              456 main/binary-amd64/Packages.gz\nSHA512:\n cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc             1234 main/binary-amd64/Packages\n 11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111              456 main/binary-amd64/Packages.gz\n"
+      }
+    },
+    "release_text_no_hashes": {
+      "calls": [
+        {
+          "gmtime": null
+        },
+        {
+          "strftime": "%a, %d %b %Y %H:%M:%S +0000"
+        }
+      ],
+      "result": {
+        "text": "Origin: DeployFix\nLabel: DeployFix\nSuite: stable\nCodename: stable\nArchitectures: amd64\nComponents: main\nDescription: DeployFix（妙手）—— 开源项目部署排障与部署托底\nDate: Sat, 20 Sep 2026 12:00:00 +0000\nAcquire-By-Hash: no\nNotAutomatic: no\n"
+      }
+    },
+    "release_text_size_right_aligned": {
+      "calls": [
+        {
+          "gmtime": null
+        },
+        {
+          "strftime": "%a, %d %b %Y %H:%M:%S +0000"
+        }
+      ],
+      "result": {
+        "text": "Origin: DeployFix\nLabel: DeployFix\nSuite: testing\nCodename: testing\nArchitectures: arm64\nComponents: contrib\nDescription: DeployFix（妙手）—— 开源项目部署排障与部署托底\nDate: Sat, 20 Sep 2026 12:00:00 +0000\nAcquire-By-Hash: no\nNotAutomatic: no\nSHA256:\n abababababababababababababababababababababababababababababababab                7 contrib/binary-arm64/Packages\n"
+      }
+    },
+    "running_root_found_by_parent_walk": {
+      "calls": [
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        }
+      ],
+      "result": {
+        "root": null
+      }
+    },
+    "running_root_from_env_override": {
+      "calls": [
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        }
+      ],
+      "result": {
+        "root": null
+      }
+    },
+    "running_root_not_found": {
+      "calls": [
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        },
+        {
+          "is_file": "/fake/bin/install.json"
+        },
+        {
+          "is_file": "/fake/install.json"
+        }
+      ],
+      "result": {
+        "root": null
+      }
+    },
+    "sha256_file_binary": {
+      "calls": [
+        {
+          "read_bytes": "/fake/payload.bin"
+        }
+      ],
+      "result": {
+        "digest": "6481030b2791260d7819fc36f9751262a4eeaafe2b5d8f591d822b771056266f"
+      }
+    },
+    "sha256_file_missing_is_exc": {
+      "calls": [
+        {
+          "read_bytes": "/fake/nope.bin"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "sha256_file_text": {
+      "calls": [
+        {
+          "read_bytes": "/fake/payload.txt"
+        }
+      ],
+      "result": {
+        "digest": "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03"
+      }
+    },
+    "stage_and_probe_no_exe_is_exc": {
+      "calls": [
+        {
+          "is_dir": "/fake/pkg/empty"
+        },
+        {
+          "is_file": "/fake/pkg/empty/DeployFix.exe"
+        },
+        {
+          "is_file": "/fake/pkg/empty/DeployFix"
+        },
+        {
+          "is_dir": "/fake/pkg/empty/_internal"
+        },
+        {
+          "is_file": "/fake/pkg/empty/client-bundle.json"
+        }
+      ],
+      "result": {
+        "note": "更新包打不开：FileNotFoundError: [Errno 2] No such file or directory: '/fake/pkg/empty'",
+        "staging": null,
+        "version": ""
+      }
+    },
+    "stage_and_probe_zip_ok": {
+      "calls": [
+        {
+          "is_dir": "/fake/pkg/payload"
+        },
+        {
+          "is_file": "/fake/pkg/payload/DeployFix.exe"
+        },
+        {
+          "is_file": "/fake/pkg/payload/DeployFix"
+        },
+        {
+          "is_dir": "/fake/pkg/payload/_internal"
+        },
+        {
+          "is_file": "/fake/pkg/payload/client-bundle.json"
+        }
+      ],
+      "result": {
+        "note": "更新包打不开：FileNotFoundError: [Errno 2] No such file or directory: '/fake/pkg/payload'",
+        "staging": null,
+        "version": ""
+      }
+    },
+    "update_from_manifest_empty_version": {
+      "calls": [],
+      "result": {
+        "info": null,
+        "summary": null
+      }
+    },
+    "update_from_manifest_format_pick": {
+      "calls": [],
+      "result": {
+        "info": {
+          "available": "1.1.0",
+          "channel": "stable",
+          "current": "1.0.0",
+          "format": "zip",
+          "notes": "",
+          "platform": "linux-x86_64",
+          "required": false,
+          "sha256": "z",
+          "size_bytes": 0,
+          "url": "https://dl/a.zip"
+        },
+        "summary": "有新版本：1.0.0 → 1.1.0［zip 形态］　https://dl/a.zip"
+      }
+    },
+    "update_from_manifest_newer": {
+      "calls": [],
+      "result": {
+        "info": {
+          "available": "0.57.0",
+          "channel": "stable",
+          "current": "0.56.54",
+          "format": "zip",
+          "notes": "清单级说明",
+          "platform": "linux-x86_64",
+          "required": false,
+          "sha256": "abcdef0123456789aa",
+          "size_bytes": 2097152,
+          "url": "https://dl/x/a.zip"
+        },
+        "summary": "有新版本：0.56.54 → 0.57.0（2MB）［zip 形态］　https://dl/x/a.zip"
+      }
+    },
+    "update_from_manifest_no_package": {
+      "calls": [],
+      "result": {
+        "info": {
+          "available": "2.0.0",
+          "channel": "stable",
+          "current": "1.0.0",
+          "format": "",
+          "notes": "",
+          "platform": "freebsd-x86_64",
+          "required": false,
+          "sha256": "",
+          "size_bytes": 0,
+          "url": ""
+        },
+        "summary": "有新版本：1.0.0 → 2.0.0"
+      }
+    },
+    "update_from_manifest_not_newer": {
+      "calls": [],
+      "result": {
+        "info": null,
+        "summary": null
+      }
+    },
+    "update_from_manifest_required": {
+      "calls": [],
+      "result": {
+        "info": {
+          "available": "0.57.0",
+          "channel": "stable",
+          "current": "0.40.0",
+          "format": "zip",
+          "notes": "只有包级说明",
+          "platform": "windows-x86_64",
+          "required": true,
+          "sha256": "ff",
+          "size_bytes": 0,
+          "url": "https://dl/w.zip"
+        },
+        "summary": "必须升级：0.40.0 → 0.57.0［zip 形态］　https://dl/w.zip"
+      }
+    },
+    "verify_empty_expected_rejects": {
+      "calls": [
+        {
+          "is_file": "/fake/payload.txt"
+        }
+      ],
+      "result": {
+        "detail": "清单里没有 sha256：拒绝安装未校验的包",
+        "ok": false
+      }
+    },
+    "verify_mismatch": {
+      "calls": [
+        {
+          "is_file": "/fake/payload.txt"
+        },
+        {
+          "read_bytes": "/fake/payload.txt"
+        }
+      ],
+      "result": {
+        "detail": "sha256 不匹配：期望 0000000000000000… 实际 5891b5b522d5df08…",
+        "ok": false
+      }
+    },
+    "verify_missing_file": {
+      "calls": [
+        {
+          "is_file": "/fake/nope.zip"
+        }
+      ],
+      "result": {
+        "detail": "文件不存在：/fake/nope.zip",
+        "ok": false
+      }
+    },
+    "verify_ok": {
+      "calls": [
+        {
+          "is_file": "/fake/payload.txt"
+        },
+        {
+          "read_bytes": "/fake/payload.txt"
+        }
+      ],
+      "result": {
+        "detail": "sha256 不匹配：期望 1f1aa8a7499aeae1… 实际 5891b5b522d5df08…",
+        "ok": false
+      }
+    },
+    "version_parse_basic": {
+      "calls": [],
+      "result": {
+        "results": [
+          [
+            "1.2.3",
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          [
+            "v1.2.3",
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          [
+            "V0.56.55",
+            [
+              0,
+              56,
+              55
+            ]
+          ],
+          [
+            "1.2.0-rc1",
+            [
+              1,
+              2,
+              0
+            ]
+          ],
+          [
+            "1.2.3.4",
+            [
+              1,
+              2,
+              3,
+              4
+            ]
+          ],
+          [
+            "10.0.0",
+            [
+              10,
+              0,
+              0
+            ]
+          ]
+        ]
+      }
+    },
+    "version_parse_edges": {
+      "calls": [],
+      "result": {
+        "results": [
+          [
+            "",
+            []
+          ],
+          [
+            "v",
+            []
+          ],
+          [
+            "abc",
+            []
+          ],
+          [
+            "1.",
+            [
+              1
+            ]
+          ],
+          [
+            ".1",
+            []
+          ],
+          [
+            "1..2",
+            [
+              1
+            ]
+          ],
+          [
+            "1.2.x",
+            [
+              1,
+              2
+            ]
+          ],
+          [
+            "  1.2.3  ",
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          [
+            "1_2_3",
+            [
+              1
+            ]
+          ],
+          [
+            "0",
+            [
+              0
+            ]
+          ]
+        ]
+      }
+    }
+  },
+  "note": "由 regen.py 跑参考实现（`release.py` 1186 行 + `release_repo.py` 440 行）生成；注入面：假文件系统（三个 Path 命名空间 + shutil 的 copy2/rmtree/move）/ 假 HTTP（url + timeout + 落点）/ 假子进程（argv + 超时 + cwd）/ 假 which / 假 gzip（mtime=0 的字节确定性照旧）/ 假时钟（节流窗口 + 冻结发布时间）/ 假 environ / 假进程自身信息（sys.executable / sys.argv）。**一次真子进程、一次真连接、一次真写盘都没有**。异常分支只冻类名（掩码成 `<EXC>`）。敏感值已掩码，**不要手改**"
+}

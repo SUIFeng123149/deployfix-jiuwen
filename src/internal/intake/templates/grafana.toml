@@ -1,0 +1,55 @@
+key = "grafana"
+title = "Grafana"
+description = "监控可视化面板（默认 admin/admin，可接 Prometheus 数据源）"
+aliases = ["grafana", "监控面板"]
+category = "monitor"
+service = "grafana"
+
+[[params]]
+key = "port"
+label = "宿主端口"
+default = "3000"
+
+[[params]]
+key = "password"
+label = "admin 密码"
+default = "deployfix-pass"
+
+[facts]
+ports = ["{port}"]
+health_url = "http://localhost:{port}/api/health"
+mem_mb = 512
+disk_gb = 1.0
+notes = ["访问 http://localhost:{port}，账号 admin / {password}"]
+
+[files]
+
+"docker-compose.yml" = '''# Grafana（由 deployfix 生成）
+services:
+  grafana:
+    image: {image}
+    ports:
+      - "{port}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: {password}
+    volumes:
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  grafana-data:
+'''
+
+"README.md" = '''# Grafana
+
+- 启动：`docker compose up -d`
+- 访问：http://localhost:{port}（admin / {password}）
+- 接数据源：Configuration → Data sources → 添加 Prometheus 等
+- 数据持久化在命名卷 `grafana-data`
+'''

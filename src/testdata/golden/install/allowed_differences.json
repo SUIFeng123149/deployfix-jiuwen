@@ -1,0 +1,6 @@
+{
+  "constants": {
+    "go_result": "v0.56.178：启动器 VBS 的窗口样式由 0（SW_HIDE）改成 1（SW_SHOWNORMAL）",
+    "reason": "SW_HIDE 会让 WebView2 的 controller 建在「窗口不可见」那一刻 ⇒ Chromium 认定 document.visibilityState == \"hidden\" 并永不合成画面，用户看到「开始菜单双击没反应 / 托盘叫回来全白」。真机取证 2026-12-03：VBS style=0 时 visibilityState 恒 hidden、PrintWindow 全白；style=1 时 visible 且完整渲染。Go 侧换成内嵌 WebView2 之后，进程内兜底救不回来（实测：垫可见窗口消费 STARTUPINFO、进程内再 ShowWindow 都仍是 hidden）。1 与 0 一样不闪黑窗（exe 是 GUI 子系统，没有控制台可闪）。参考实现保留 0 是因为 pywebview 那条路没有这个问题，它靠应用侧 _ensure_window_shown 兜底。"
+  }
+}

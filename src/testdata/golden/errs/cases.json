@@ -1,0 +1,45 @@
+{
+  "note": "错误归一化与签名的金标用例（python: src/deployfix/errors/{normalizer,signature}.py）。sig_hash 是 KB `error_sigs` 表的主键 —— 跨语言必须逐字一致。expected.json 由 regen.py 生成。",
+  "normalize_cases": [
+    {"id": "empty", "text": "", "why": "空输入 → 空串"},
+    {"id": "plain", "text": "  build failed  ", "why": "首尾空白要 strip"},
+    {"id": "ansi_colors", "text": "\u001b[31mERROR\u001b[0m: boom \u001b[1;33mwarn\u001b[0m", "why": "ANSI 颜色要先剥掉"},
+    {"id": "timestamp_iso", "text": "2026-09-18T10:00:00Z build failed", "why": "时间戳 → TS"},
+    {"id": "timestamp_with_millis", "text": "2026-09-18 10:00:00.123 error", "why": "空格分隔 + 毫秒"},
+    {"id": "uuid", "text": "request 550e8400-e29b-41d4-a716-446655440000 failed"},
+    {"id": "hex_token", "text": "commit deadbeefcafe1234 not found"},
+    {"id": "ip_port", "text": "connect to 127.0.0.1:8080 refused"},
+    {"id": "version", "text": "node v20.11.0 unsupported", "why": "版本号 → VER"},
+    {"id": "posix_path", "text": "cannot open /home/user/project/src/main.py"},
+    {"id": "win_path", "text": "cannot open D:\\projects\\demo\\pom.xml"},
+    {"id": "win_path_relative", "text": "missing .\\target\\app.jar"},
+    {"id": "unc_path", "text": "denied \\\\server\\share\\file.txt"},
+    {"id": "chinese_path", "text": "无法打开 /home/用户/项目/主文件.py", "why": "Python 的 \\w 是 Unicode 语义 → 中文路径也要整段吃掉（Go 侧要换 \\p{L}）"},
+    {"id": "chinese_then_hex", "text": "错误abc12345678 结束", "why": "\\b 词边界在中国字旁边：Python 的 \\b 是 Unicode 语义"},
+    {"id": "mask_order_version_before_path", "text": "path /opt/app-1.2.3/bin 缺失"},
+    {"id": "collapse_spaces_and_tabs", "text": "a\t\tb    c"},
+    {"id": "collapse_many_blank_lines", "text": "a\n\n\n\n\nb", "why": "3+ 空行折成 2 个换行"},
+    {"id": "keep_two_newlines", "text": "a\n\nb"},
+    {"id": "mixed_windows_error", "text": "\u001b[31m错误: 系统找不到指定的文件。\u001b[0m\r\n  at C:\\Users\\a\\b.py:12\r\n  \r\n  \r\n"}
+  ],
+  "error_lines_cases": [
+    {"id": "lines_basic", "text": "ok line\nERROR: boom\nfine\nnpm ERR! failed\n", "limit": 5},
+    {"id": "lines_limit", "text": "error 1\nerror 2\nerror 3\nerror 4\n", "limit": 2},
+    {"id": "lines_chinese_keywords", "text": "正常输出\n错误: 端口被占用\n失败: 构建未通过\n", "limit": 5},
+    {"id": "lines_long_truncated", "text_prefix": "error ", "repeat_char": "x", "repeat_times": 400, "limit": 5, "why": "超长行按**字符**截到 300"},
+    {"id": "lines_none", "text": "all good\nnothing wrong\n", "limit": 5}
+  ],
+  "signature_cases": [
+    {"id": "sig_npm_eresolve", "text": "npm ERR! code ERESOLVE\nnpm ERR! could not resolve dependency tree"},
+    {"id": "sig_python_exception", "text": "Traceback (most recent call last):\n  File \"/app/main.py\", line 1\nModuleNotFoundError: No module named 'requests'"},
+    {"id": "sig_docker_exit", "text": "docker compose up failed [exit=1]"},
+    {"id": "sig_generic_error_prefix", "text": "Error: something went badly wrong here"},
+    {"id": "sig_msg_head_too_short", "text": "Error: ab", "why": "msg_head 长度 ≤3 时被丢弃 → 走到文本指纹"},
+    {"id": "sig_exit_zero_is_falsy", "text": "build finished [exit=0]", "why": "Python 的 `if v` 把 exit_code=0 当假值 → 不进 sig_head"},
+    {"id": "sig_text_only", "text": "weird failure without any code or module", "why": "无结构化线索 → 文本指纹（有序 token 集合哈希）"},
+    {"id": "sig_chinese_text", "text": "错误：端口 8080 被占用，无法启动服务"},
+    {"id": "sig_paths_and_ips", "text": "connect to 127.0.0.1:8080 at D:\\a\\b failed"},
+    {"id": "sig_raw_truncated", "text_prefix": "Error: ", "repeat_char": "长", "repeat_times": 600, "why": "raw_text 按字符截到 500"},
+    {"id": "sig_token_len_filter", "text": "ab abc abcd 中文 abcde", "why": "token 长度 ≤2 被丢掉（按字符）"}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "note": "子进程输出解码 + 容错 run 的金标用例。字节样本由 regen 从 text+encoding（或 hex / parts）派生，并把真实字节记进 expected.json —— Go 侧只认那里面的 hex，避免两边各写一套派生逻辑。",
+  "decode_cases": [
+    {"id": "utf8_chinese", "text": "中文输出 ✓", "encoding": "utf-8", "why": "UTF-8 中文 + ✓"},
+    {"id": "gbk_chinese", "text": "系统找不到指定的文件。", "encoding": "gbk", "why": "GBK 中文（中文 Windows interop 的真实现场）"},
+    {"id": "gbk_unc_warning", "text": "CMD.EXE 的当前目录是 UNC 路径，不支持。", "encoding": "gbk", "why": "cmd.exe 的 UNC 警告（实测抄下来的那句）"},
+    {"id": "big5_chinese", "text": "中文輸出", "encoding": "big5", "why": "Big5 中文（第三个候选编码）"},
+    {"id": "ascii_only", "text": "hello world\n", "encoding": "ascii", "why": "纯 ASCII"},
+    {"id": "empty", "hex": "", "why": "空输出"},
+    {"id": "invalid_all_encodings", "hex": "d3fffe0067617262616765", "why": "非法字节流：任何编码都不成立 → 必须降级替换，绝不抛"},
+    {"id": "utf8_bom", "hex": "efbbbfe4b8ade69687", "why": "UTF-8 BOM 会被保留成 U+FEFF（与 Python decode('utf-8') 一致）"},
+    {"id": "utf8_then_gbk_tail", "parts": [{"text": "第一部分:", "encoding": "utf-8"}, {"text": "第二部分", "encoding": "gbk"}], "why": "合法 UTF-8 + GBK 尾巴：整体 UTF-8 解码失败 → 往后退（按**整块**解码，先成功的编码赢）"},
+    {"id": "gbk_then_utf8_tail", "parts": [{"text": "中文", "encoding": "gbk"}, {"text": " ok ✓", "encoding": "utf-8"}], "why": "GBK 头 + UTF-8 尾：UTF-8 失败 → GBK 是否成功由参考实现说话（失败会继续退到 big5）"},
+    {"id": "latin1_bytes", "hex": "e9e8", "why": "Latin-1 风格字节（utf-8 失败；后面几个编码成立与否由参考实现说话）"},
+    {"id": "nul_and_controls", "hex": "6100620963", "why": "NUL 与控制字符原样保留"}
+  ],
+  "run_cases": [
+    {"id": "run_utf8_stdout", "args": ["python3", "-c", "import sys; sys.stdout.write('中文 ok ✓')"], "why": "UTF-8 子进程输出"},
+    {"id": "run_gbk_stdout", "args": ["python3", "-c", "import sys; sys.stdout.buffer.write('系统找不到指定的文件。'.encode('gbk'))"], "why": "**核心回归**：GBK stdout 不得抛 UnicodeDecodeError"},
+    {"id": "run_gbk_stderr", "args": ["python3", "-c", "import sys; sys.stderr.buffer.write('错误: 拒绝访问'.encode('gbk'))"], "why": "GBK stderr 同样要能读懂"},
+    {"id": "run_binary_stdout", "args": ["python3", "-c", "import sys; sys.stdout.buffer.write(b'\\xff\\xfe\\x00abc')"], "why": "二进制垃圾 → 替换字符，不抛"},
+    {"id": "run_exit_code", "args": ["python3", "-c", "print('before exit'); raise SystemExit(7)"], "why": "退出码原样传递"},
+    {"id": "run_stdin_roundtrip", "args": ["python3", "-c", "import sys; sys.stdout.write(sys.stdin.read().upper())"], "input_text": "中文输入 ok", "why": "input_text 以 UTF-8 喂给子进程"},
+    {"id": "run_cwd_basename", "args": ["python3", "-c", "import os; print(os.path.basename(os.getcwd()))"], "cwd_marker": "df-proc-cwd", "why": "cwd 生效（用固定 basename 保证可复现）"},
+    {"id": "run_env_probe", "args": ["python3", "-c", "import os; print(os.environ.get('DF_PROC_PROBE', 'MISSING'))"], "env_probe": "hello", "why": "env 生效"},
+    {"id": "run_timeout", "args": ["python3", "-c", "import time; time.sleep(5)"], "timeout": 0.4, "why": "超时要杀掉子进程并按超时归类"},
+    {"id": "run_check_true_failure", "args": ["python3", "-c", "raise SystemExit(3)"], "check": true, "why": "check=True 时非零退出要报错且带 returncode"}
+  ]
+}

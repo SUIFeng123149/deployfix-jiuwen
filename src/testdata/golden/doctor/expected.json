@@ -1,0 +1,1086 @@
+{
+  "cases": {
+    "any_ok_empty": {
+      "calls": [],
+      "result": false
+    },
+    "any_ok_false": {
+      "calls": [],
+      "result": false
+    },
+    "any_ok_missing_key": {
+      "calls": [],
+      "result": true
+    },
+    "any_ok_true": {
+      "calls": [],
+      "result": true
+    },
+    "any_ok_truthy_non_bool": {
+      "calls": [],
+      "result": true
+    },
+    "constants_basic": {
+      "calls": [],
+      "result": {
+        "default_embed_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "default_timeout_s": 20.0,
+        "detail_limit": 180,
+        "embed_api_detail": "API 模式（运行时需网络与 DEPLOYFIX_EMBED_KEY）",
+        "embed_cache_env": "DEPLOYFIX_EMBED_CACHE",
+        "embed_missing_detail": "模型未下载（首次检索时经 hf-mirror 自动下载，约百 MB）",
+        "embed_model_dir_prefix": "models--",
+        "gates": {
+          "network": "DEPLOYFIX_DOCTOR_ALLOW_NETWORK"
+        },
+        "gateway_retries": 1,
+        "no_provider_name": "(无)",
+        "no_providers_detail": "未配置任何 provider（运行 deployfix init 生成配置）",
+        "ollama_precheck_prefix": "前置检查: ",
+        "other_detail_limit": 160,
+        "ping_message": "ping：请只回复 OK",
+        "reply_limit": 40,
+        "reply_prefix": "回复: "
+      }
+    },
+    "embedding_api_mode": {
+      "calls": [],
+      "result": {
+        "detail": "API 模式（运行时需网络与 DEPLOYFIX_EMBED_KEY）",
+        "mode": "api",
+        "model": "m/x",
+        "ok": true
+      }
+    },
+    "embedding_cache_env_override": {
+      "calls": [
+        {
+          "model_cache_dir": true
+        },
+        {
+          "is_dir": "/opt/df-cache"
+        },
+        {
+          "iterdir": "/opt/df-cache"
+        }
+      ],
+      "result": {
+        "detail": "模型已缓存（/opt/df-cache）",
+        "mode": "local",
+        "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "ok": true
+      }
+    },
+    "embedding_home_real": {
+      "calls": [
+        {
+          "model_cache_dir": true
+        },
+        {
+          "is_dir": "<HOME>/deployfix-data/models"
+        },
+        {
+          "iterdir": "<HOME>/deployfix-data/models"
+        }
+      ],
+      "result": {
+        "detail": "模型已缓存（<HOME>/deployfix-data/models）",
+        "mode": "local",
+        "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "ok": true
+      }
+    },
+    "embedding_iterdir_order": {
+      "calls": [
+        {
+          "model_cache_dir": true
+        },
+        {
+          "is_dir": "<HOME>/deployfix-data/models"
+        },
+        {
+          "iterdir": "<HOME>/deployfix-data/models"
+        }
+      ],
+      "result": {
+        "detail": "模型已缓存（<HOME>/deployfix-data/models）",
+        "mode": "local",
+        "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "ok": true
+      }
+    },
+    "embedding_local_cached": {
+      "calls": [
+        {
+          "model_cache_dir": true
+        },
+        {
+          "is_dir": "<HOME>/deployfix-data/models"
+        },
+        {
+          "iterdir": "<HOME>/deployfix-data/models"
+        }
+      ],
+      "result": {
+        "detail": "模型已缓存（<HOME>/deployfix-data/models）",
+        "mode": "local",
+        "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "ok": true
+      }
+    },
+    "embedding_local_cached_other_model": {
+      "calls": [
+        {
+          "model_cache_dir": true
+        },
+        {
+          "is_dir": "<HOME>/deployfix-data/models"
+        },
+        {
+          "iterdir": "<HOME>/deployfix-data/models"
+        }
+      ],
+      "result": {
+        "detail": "模型未下载（首次检索时经 hf-mirror 自动下载，约百 MB）",
+        "mode": "local",
+        "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "ok": false
+      }
+    },
+    "embedding_local_dir_missing": {
+      "calls": [
+        {
+          "model_cache_dir": true
+        },
+        {
+          "is_dir": "<HOME>/deployfix-data/models"
+        }
+      ],
+      "result": {
+        "detail": "模型未下载（首次检索时经 hf-mirror 自动下载，约百 MB）",
+        "mode": "local",
+        "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "ok": false
+      }
+    },
+    "embedding_mode_missing": {
+      "calls": [
+        {
+          "model_cache_dir": true
+        },
+        {
+          "is_dir": "<HOME>/deployfix-data/models"
+        },
+        {
+          "iterdir": "<HOME>/deployfix-data/models"
+        }
+      ],
+      "result": {
+        "detail": "模型已缓存（<HOME>/deployfix-data/models）",
+        "mode": "local",
+        "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "ok": true
+      }
+    },
+    "embedding_model_null": {
+      "calls": [
+        {
+          "model_cache_dir": true
+        },
+        {
+          "is_dir": "<HOME>/deployfix-data/models"
+        },
+        {
+          "iterdir": "<HOME>/deployfix-data/models"
+        }
+      ],
+      "result": {
+        "detail": "模型已缓存（<HOME>/deployfix-data/models）",
+        "mode": "local",
+        "model": "None",
+        "ok": true
+      }
+    },
+    "run_llm_error": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": [
+                {
+                  "model": "gpt-x",
+                  "name": "api"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "is_ollama_provider": [
+            "api",
+            "https://api.example.com/v1"
+          ]
+        },
+        {
+          "gateway": [
+            {
+              "base_url": "https://api.example.com/v1",
+              "model": "gpt-x",
+              "name": "api",
+              "priority": 1
+            },
+            20.0,
+            1
+          ]
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "ping：请只回复 OK",
+                "role": "user"
+              }
+            ],
+            0
+          ]
+        },
+        {
+          "monotonic": 2.0
+        }
+      ],
+      "result": [
+        {
+          "detail": "HTTP 503: upstream unavailable",
+          "model": "gpt-x",
+          "ms": 2000,
+          "name": "api",
+          "ok": false
+        }
+      ]
+    },
+    "run_llm_error_truncated_180": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": [
+                {
+                  "model": "gpt-x",
+                  "name": "api"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "is_ollama_provider": [
+            "api",
+            "https://api.example.com/v1"
+          ]
+        },
+        {
+          "gateway": [
+            {
+              "base_url": "https://api.example.com/v1",
+              "model": "gpt-x",
+              "name": "api",
+              "priority": 1
+            },
+            20.0,
+            1
+          ]
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "ping：请只回复 OK",
+                "role": "user"
+              }
+            ],
+            0
+          ]
+        },
+        {
+          "monotonic": 0.25
+        }
+      ],
+      "result": [
+        {
+          "detail": "HTTP 503: upstream unavailable; upstream unavailable; upstream unavailable; upstream unavailable; upstream unavailable; upstream unavailable; upstream unavailable; upstream unavail",
+          "model": "gpt-x",
+          "ms": 250,
+          "name": "api",
+          "ok": false
+        }
+      ]
+    },
+    "run_ms_truncates": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": [
+                {
+                  "model": "gpt-x",
+                  "name": "api"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "is_ollama_provider": [
+            "api",
+            "https://api.example.com/v1"
+          ]
+        },
+        {
+          "gateway": [
+            {
+              "base_url": "https://api.example.com/v1",
+              "model": "gpt-x",
+              "name": "api",
+              "priority": 1
+            },
+            20.0,
+            1
+          ]
+        },
+        {
+          "monotonic": 10.0
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "ping：请只回复 OK",
+                "role": "user"
+              }
+            ],
+            0
+          ]
+        },
+        {
+          "monotonic": 10.0019
+        }
+      ],
+      "result": [
+        {
+          "detail": "回复: 'OK'",
+          "model": "gpt-x",
+          "ms": 1,
+          "name": "api",
+          "ok": true
+        }
+      ]
+    },
+    "run_no_providers": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": []
+            }
+          }
+        }
+      ],
+      "result": [
+        {
+          "detail": "未配置任何 provider（运行 deployfix init 生成配置）",
+          "model": "",
+          "ms": 0,
+          "name": "(无)",
+          "ok": false
+        }
+      ]
+    },
+    "run_ollama_precheck": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": [
+                {
+                  "model": "qwen:7b",
+                  "name": "ollama"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "is_ollama_provider": [
+            "ollama",
+            "http://localhost:11434"
+          ]
+        },
+        {
+          "ollama_model_status": [
+            "ollama",
+            "http://localhost:11434"
+          ]
+        }
+      ],
+      "result": [
+        {
+          "detail": "前置检查: 模型未拉取（请运行 ollama pull qwen:7b）",
+          "model": "qwen:7b",
+          "ms": 0,
+          "name": "ollama",
+          "ok": false
+        }
+      ]
+    },
+    "run_ollama_ready_then_chat": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": [
+                {
+                  "model": "qwen:7b",
+                  "name": "ollama"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "is_ollama_provider": [
+            "ollama",
+            "http://localhost:11434"
+          ]
+        },
+        {
+          "ollama_model_status": [
+            "ollama",
+            "http://localhost:11434"
+          ]
+        },
+        {
+          "gateway": [
+            {
+              "base_url": "http://localhost:11434",
+              "model": "qwen:7b",
+              "name": "ollama",
+              "priority": 1
+            },
+            20.0,
+            1
+          ]
+        },
+        {
+          "monotonic": 5.0
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "ping：请只回复 OK",
+                "role": "user"
+              }
+            ],
+            0
+          ]
+        },
+        {
+          "monotonic": 5.25
+        }
+      ],
+      "result": [
+        {
+          "detail": "回复: 'OK'",
+          "model": "qwen:7b",
+          "ms": 250,
+          "name": "ollama",
+          "ok": true
+        }
+      ]
+    },
+    "run_ollama_substring_url": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": [
+                {
+                  "model": "gpt-x",
+                  "name": "api"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "is_ollama_provider": [
+            "api",
+            "https://api.example.com/11434/v1"
+          ]
+        },
+        {
+          "ollama_model_status": [
+            "api",
+            "https://api.example.com/11434/v1"
+          ]
+        }
+      ],
+      "result": [
+        {
+          "detail": "前置检查: 无任何本地模型（请运行 ollama pull gpt-x）",
+          "model": "gpt-x",
+          "ms": 0,
+          "name": "api",
+          "ok": false
+        }
+      ]
+    },
+    "run_other_error": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": [
+                {
+                  "model": "gpt-x",
+                  "name": "api"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "is_ollama_provider": [
+            "api",
+            "https://api.example.com/v1"
+          ]
+        },
+        {
+          "gateway": [
+            {
+              "base_url": "https://api.example.com/v1",
+              "model": "gpt-x",
+              "name": "api",
+              "priority": 1
+            },
+            20.0,
+            1
+          ]
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "ping：请只回复 OK",
+                "role": "user"
+              }
+            ],
+            0
+          ]
+        },
+        {
+          "monotonic": 0.125
+        }
+      ],
+      "result": [
+        {
+          "detail": "ValueError: bad json",
+          "model": "gpt-x",
+          "ms": 125,
+          "name": "api",
+          "ok": false
+        }
+      ]
+    },
+    "run_other_error_truncated_160": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": [
+                {
+                  "model": "gpt-x",
+                  "name": "api"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "is_ollama_provider": [
+            "api",
+            "https://api.example.com/v1"
+          ]
+        },
+        {
+          "gateway": [
+            {
+              "base_url": "https://api.example.com/v1",
+              "model": "gpt-x",
+              "name": "api",
+              "priority": 1
+            },
+            20.0,
+            1
+          ]
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "ping：请只回复 OK",
+                "role": "user"
+              }
+            ],
+            0
+          ]
+        },
+        {
+          "monotonic": 0.5
+        }
+      ],
+      "result": [
+        {
+          "detail": "KeyError: Cannot parse response: invalid token; invalid token; invalid token; invalid token; invalid token; invalid token; invalid token; invalid token; invalid token; in",
+          "model": "gpt-x",
+          "ms": 500,
+          "name": "api",
+          "ok": false
+        }
+      ]
+    },
+    "run_provider_with_api_key_not_recorded": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": [
+                {
+                  "model": "gpt-x",
+                  "name": "api"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "is_ollama_provider": [
+            "api",
+            "https://api.example.com/v1"
+          ]
+        },
+        {
+          "gateway": [
+            {
+              "base_url": "https://api.example.com/v1",
+              "model": "gpt-x",
+              "name": "api",
+              "priority": 1
+            },
+            20.0,
+            1
+          ]
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "ping：请只回复 OK",
+                "role": "user"
+              }
+            ],
+            0
+          ]
+        },
+        {
+          "monotonic": 0.5
+        }
+      ],
+      "result": [
+        {
+          "detail": "回复: 'OK'",
+          "model": "gpt-x",
+          "ms": 500,
+          "name": "api",
+          "ok": true
+        }
+      ]
+    },
+    "run_providers_error": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": "not-a-list"
+            }
+          }
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "run_reply_repr_quotes": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": [
+                {
+                  "model": "gpt-x",
+                  "name": "api"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "is_ollama_provider": [
+            "api",
+            "https://api.example.com/v1"
+          ]
+        },
+        {
+          "gateway": [
+            {
+              "base_url": "https://api.example.com/v1",
+              "model": "gpt-x",
+              "name": "api",
+              "priority": 1
+            },
+            20.0,
+            1
+          ]
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "ping：请只回复 OK",
+                "role": "user"
+              }
+            ],
+            0
+          ]
+        },
+        {
+          "monotonic": 0.0005
+        }
+      ],
+      "result": [
+        {
+          "detail": "回复: \"it's OK\"",
+          "model": "gpt-x",
+          "ms": 0,
+          "name": "api",
+          "ok": true
+        }
+      ]
+    },
+    "run_reply_truncated_40": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": [
+                {
+                  "model": "gpt-x",
+                  "name": "api"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "is_ollama_provider": [
+            "api",
+            "https://api.example.com/v1"
+          ]
+        },
+        {
+          "gateway": [
+            {
+              "base_url": "https://api.example.com/v1",
+              "model": "gpt-x",
+              "name": "api",
+              "priority": 1
+            },
+            20.0,
+            1
+          ]
+        },
+        {
+          "monotonic": 1.0
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "ping：请只回复 OK",
+                "role": "user"
+              }
+            ],
+            0
+          ]
+        },
+        {
+          "monotonic": 1.0009
+        }
+      ],
+      "result": [
+        {
+          "detail": "回复: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'",
+          "model": "gpt-x",
+          "ms": 0,
+          "name": "api",
+          "ok": true
+        }
+      ]
+    },
+    "run_single_ok": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": [
+                {
+                  "model": "gpt-x",
+                  "name": "api"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "is_ollama_provider": [
+            "api",
+            "https://api.example.com/v1"
+          ]
+        },
+        {
+          "gateway": [
+            {
+              "base_url": "https://api.example.com/v1",
+              "model": "gpt-x",
+              "name": "api",
+              "priority": 1
+            },
+            20.0,
+            1
+          ]
+        },
+        {
+          "monotonic": 100.0
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "ping：请只回复 OK",
+                "role": "user"
+              }
+            ],
+            0
+          ]
+        },
+        {
+          "monotonic": 112.5
+        }
+      ],
+      "result": [
+        {
+          "detail": "回复: 'OK'",
+          "model": "gpt-x",
+          "ms": 12500,
+          "name": "api",
+          "ok": true
+        }
+      ]
+    },
+    "run_timeout_is_passed_through": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": [
+                {
+                  "model": "gpt-x",
+                  "name": "api"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "is_ollama_provider": [
+            "api",
+            "https://api.example.com/v1"
+          ]
+        },
+        {
+          "gateway": [
+            {
+              "base_url": "https://api.example.com/v1",
+              "model": "gpt-x",
+              "name": "api",
+              "priority": 1
+            },
+            3.5,
+            1
+          ]
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "ping：请只回复 OK",
+                "role": "user"
+              }
+            ],
+            0
+          ]
+        },
+        {
+          "monotonic": 0.001
+        }
+      ],
+      "result": [
+        {
+          "detail": "回复: 'OK'",
+          "model": "gpt-x",
+          "ms": 1,
+          "name": "api",
+          "ok": true
+        }
+      ]
+    },
+    "run_two_providers_one_fails": {
+      "calls": [
+        {
+          "providers_from_config": {
+            "llm": {
+              "providers": [
+                {
+                  "model": "m1",
+                  "name": "a"
+                },
+                {
+                  "model": "m2",
+                  "name": "b"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "is_ollama_provider": [
+            "a",
+            "https://a.example.com/v1"
+          ]
+        },
+        {
+          "gateway": [
+            {
+              "base_url": "https://a.example.com/v1",
+              "model": "m1",
+              "name": "a",
+              "priority": 1
+            },
+            20.0,
+            1
+          ]
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "ping：请只回复 OK",
+                "role": "user"
+              }
+            ],
+            0
+          ]
+        },
+        {
+          "monotonic": 1.0
+        },
+        {
+          "is_ollama_provider": [
+            "b",
+            "https://b.example.com/v1"
+          ]
+        },
+        {
+          "gateway": [
+            {
+              "base_url": "https://b.example.com/v1",
+              "model": "m2",
+              "name": "b",
+              "priority": 2
+            },
+            20.0,
+            1
+          ]
+        },
+        {
+          "monotonic": 1.0
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "ping：请只回复 OK",
+                "role": "user"
+              }
+            ],
+            0
+          ]
+        },
+        {
+          "monotonic": 3.0
+        }
+      ],
+      "result": [
+        {
+          "detail": "回复: 'OK'",
+          "model": "m1",
+          "ms": 1000,
+          "name": "a",
+          "ok": true
+        },
+        {
+          "detail": "HTTP 401: invalid api key",
+          "model": "m2",
+          "ms": 2000,
+          "name": "b",
+          "ok": false
+        }
+      ]
+    }
+  },
+  "note": "由 regen.py 跑参考实现（逐文件：`doctor.py` 90 行 + `llm/gateway.py` 的 `_providers_from_config`/`is_ollama_provider`/`ollama_model_status`/`LLMGateway` + `rag/store.py` 的 `model_cache_dir`）生成；注入面：假 provider 链、假 `LLMGateway`、假时钟、假 environ/home、假目录清单、假 `Path`（is_dir/iterdir 进 calls）。**一次真子进程、一次真连接、一次真写盘都没有**。异常分支只冻类名（掩码成 `<EXC>`）；provider 摘要里**没有 api_key**。敏感值已掩码，**不要手改**"
+}

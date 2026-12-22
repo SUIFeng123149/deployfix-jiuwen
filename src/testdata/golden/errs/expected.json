@@ -1,0 +1,219 @@
+{
+  "error_lines": {
+    "lines_basic": {
+      "lines": [
+        "ERROR: boom",
+        "npm ERR! failed"
+      ]
+    },
+    "lines_chinese_keywords": {
+      "lines": [
+        "错误: 端口被占用",
+        "失败: 构建未通过"
+      ]
+    },
+    "lines_limit": {
+      "lines": [
+        "error 1",
+        "error 2"
+      ]
+    },
+    "lines_long_truncated": {
+      "lines": [
+        "error xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ]
+    },
+    "lines_none": {
+      "lines": []
+    }
+  },
+  "normalize": {
+    "ansi_colors": {
+      "text": "ERROR: boom warn"
+    },
+    "chinese_path": {
+      "text": "无法打开 PATH"
+    },
+    "chinese_then_hex": {
+      "text": "错误abc12345678 结束"
+    },
+    "collapse_many_blank_lines": {
+      "text": "a\n\nb"
+    },
+    "collapse_spaces_and_tabs": {
+      "text": "a b c"
+    },
+    "empty": {
+      "text": ""
+    },
+    "hex_token": {
+      "text": "commit HEX not found"
+    },
+    "ip_port": {
+      "text": "connect to IP:8080 refused"
+    },
+    "keep_two_newlines": {
+      "text": "a\n\nb"
+    },
+    "mask_order_version_before_path": {
+      "text": "path PATH 缺失"
+    },
+    "mixed_windows_error": {
+      "text": "错误: 系统找不到指定的文件。\r\n at WINPATH:12"
+    },
+    "plain": {
+      "text": "build failed"
+    },
+    "posix_path": {
+      "text": "cannot open PATH"
+    },
+    "timestamp_iso": {
+      "text": "TS build failed"
+    },
+    "timestamp_with_millis": {
+      "text": "TS error"
+    },
+    "unc_path": {
+      "text": "denied WINPATH"
+    },
+    "uuid": {
+      "text": "request UUID failed"
+    },
+    "version": {
+      "text": "node vVER unsupported"
+    },
+    "win_path": {
+      "text": "cannot open WINPATH"
+    },
+    "win_path_relative": {
+      "text": "missing WINPATH"
+    }
+  },
+  "note": "由 regen.py 从 src/deployfix/errors/{normalizer,signature}.py 生成，**不要手改**",
+  "signature": {
+    "sig_chinese_text": {
+      "kind": "text",
+      "normalized_text": "错误：端口 8080 被占用，无法启动服务",
+      "raw_text": "错误：端口 8080 被占用，无法启动服务",
+      "sig_hash": "315bf8640d",
+      "structured": {},
+      "structured_canon": "{}"
+    },
+    "sig_docker_exit": {
+      "kind": "structured",
+      "normalized_text": "docker compose up failed [exit=1]",
+      "raw_text": "docker compose up failed [exit=1]",
+      "sig_hash": "c63e9476e7",
+      "structured": {
+        "code": null,
+        "exception": null,
+        "exit_code": 1,
+        "module": "docker",
+        "msg_head": null
+      },
+      "structured_canon": "{\"code\":null,\"exception\":null,\"exit_code\":1,\"module\":\"docker\",\"msg_head\":null}"
+    },
+    "sig_exit_zero_is_falsy": {
+      "kind": "structured",
+      "normalized_text": "build finished [exit=0]",
+      "raw_text": "build finished [exit=0]",
+      "sig_hash": "da39a3ee5e",
+      "structured": {
+        "code": null,
+        "exception": null,
+        "exit_code": 0,
+        "module": null,
+        "msg_head": null
+      },
+      "structured_canon": "{\"code\":null,\"exception\":null,\"exit_code\":0,\"module\":null,\"msg_head\":null}"
+    },
+    "sig_generic_error_prefix": {
+      "kind": "structured",
+      "normalized_text": "Error: something went badly wrong here",
+      "raw_text": "Error: something went badly wrong here",
+      "sig_hash": "0078d970fe",
+      "structured": {
+        "code": null,
+        "exception": null,
+        "exit_code": null,
+        "module": null,
+        "msg_head": "something went badly wrong here"
+      },
+      "structured_canon": "{\"code\":null,\"exception\":null,\"exit_code\":null,\"module\":null,\"msg_head\":\"something went badly wrong here\"}"
+    },
+    "sig_msg_head_too_short": {
+      "kind": "text",
+      "normalized_text": "Error: ab",
+      "raw_text": "Error: ab",
+      "sig_hash": "11f9578d05",
+      "structured": {},
+      "structured_canon": "{}"
+    },
+    "sig_npm_eresolve": {
+      "kind": "structured",
+      "normalized_text": "npm ERR! code ERESOLVE\nnpm ERR! could not resolve dependency tree",
+      "raw_text": "npm ERR! code ERESOLVE\nnpm ERR! could not resolve dependency tree",
+      "sig_hash": "fcc5a14f68",
+      "structured": {
+        "code": "ERESOLVE",
+        "exception": null,
+        "exit_code": null,
+        "module": "npm",
+        "msg_head": null
+      },
+      "structured_canon": "{\"code\":\"ERESOLVE\",\"exception\":null,\"exit_code\":null,\"module\":\"npm\",\"msg_head\":null}"
+    },
+    "sig_paths_and_ips": {
+      "kind": "text",
+      "normalized_text": "connect to IP:8080 at WINPATH",
+      "raw_text": "connect to 127.0.0.1:8080 at D:\\a\\b failed",
+      "sig_hash": "fc4f9c4a19",
+      "structured": {},
+      "structured_canon": "{}"
+    },
+    "sig_python_exception": {
+      "kind": "structured",
+      "normalized_text": "Traceback (most recent call last):\n File \"PATH\", line 1\nModuleNotFoundError: No module named 'requests'",
+      "raw_text": "Traceback (most recent call last):\n  File \"/app/main.py\", line 1\nModuleNotFoundError: No module named 'requests'",
+      "sig_hash": "8f93bc42dc",
+      "structured": {
+        "code": null,
+        "exception": "ModuleNotFoundError",
+        "exit_code": null,
+        "module": null,
+        "msg_head": "No module named 'requests'"
+      },
+      "structured_canon": "{\"code\":null,\"exception\":\"ModuleNotFoundError\",\"exit_code\":null,\"module\":null,\"msg_head\":\"No module named 'requests'\"}"
+    },
+    "sig_raw_truncated": {
+      "kind": "structured",
+      "normalized_text": "Error: 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长",
+      "raw_text": "Error: 长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长",
+      "sig_hash": "bcd82a1f7b",
+      "structured": {
+        "code": null,
+        "exception": null,
+        "exit_code": null,
+        "module": null,
+        "msg_head": "长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长"
+      },
+      "structured_canon": "{\"code\":null,\"exception\":null,\"exit_code\":null,\"module\":null,\"msg_head\":\"长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长\"}"
+    },
+    "sig_text_only": {
+      "kind": "text",
+      "normalized_text": "weird failure without any code or module",
+      "raw_text": "weird failure without any code or module",
+      "sig_hash": "6ea77a6bd0",
+      "structured": {},
+      "structured_canon": "{}"
+    },
+    "sig_token_len_filter": {
+      "kind": "text",
+      "normalized_text": "ab abc abcd 中文 abcde",
+      "raw_text": "ab abc abcd 中文 abcde",
+      "sig_hash": "07eb851051",
+      "structured": {},
+      "structured_canon": "{}"
+    }
+  }
+}

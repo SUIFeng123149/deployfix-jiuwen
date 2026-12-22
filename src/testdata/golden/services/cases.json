@@ -1,0 +1,32 @@
+{
+  "note": "服务定义与资源表金标（python: src/deployfix/services/registry.py + 三个 TOML）。三个 TOML 会被逐字节拷进 Go 包做 embed，sha256 写在 expected.json 里防漂移。expected.json 由 regen.py 生成。",
+  "accessor_cases": [
+    {"id": "spec_mysql", "fn": "service_spec", "key": "mysql"},
+    {"id": "spec_redis", "fn": "service_spec", "key": "redis"},
+    {"id": "spec_flink", "fn": "service_spec", "key": "flink", "why": "脚手架专用（dep=False）也有 spec"},
+    {"id": "spec_unknown", "fn": "service_spec", "key": "nope"},
+    {"id": "spec_upper_and_spaces", "fn": "service_spec", "key": "  MySQL  ", "why": "key 要先 strip+lower"},
+    {"id": "port_rabbitmq", "fn": "primary_port", "key": "rabbitmq", "why": "多端口取第一个"},
+    {"id": "port_unknown", "fn": "primary_port", "key": "nope"},
+    {"id": "image_mysql", "fn": "spec_image", "key": "mysql"},
+    {"id": "image_flink_spec", "fn": "spec_image", "key": "flink"},
+    {"id": "image_for_flink", "fn": "image_for", "key": "flink", "why": "image_for 只查 versions.toml"},
+    {"id": "image_for_unknown", "fn": "image_for", "key": "nope"},
+    {"id": "choices_flink", "fn": "version_choices", "key": "flink"},
+    {"id": "choices_mysql", "fn": "version_choices", "key": "mysql", "why": "单版本组件没有 versions 段"},
+    {"id": "default_version_flink", "fn": "default_version", "key": "flink"},
+    {"id": "default_version_mysql", "fn": "default_version", "key": "mysql"}
+  ],
+  "placeholder_cases": [
+    {"id": "ph_basic", "text": "mysqladmin ping -h {HOST}", "values": {"HOST": "localhost"}},
+    {"id": "ph_unknown_left", "text": "run {KNOWN} and {UNKNOWN}", "values": {"KNOWN": "x"}},
+    {"id": "ph_no_values", "text": "keep {THIS} as is"},
+    {"id": "ph_int_value", "text": "port={PORT}", "values": {"PORT": 8080}},
+    {"id": "ph_mongo_probe_kept", "text": "db.runCommand({ping:1}).ok", "why": "`{ping:1}` 不是 IDENT → 必须原样保留（不能用 format_map）"},
+    {"id": "ph_compose_var_kept", "text": "image: ${TAG} and $TAG", "why": "`${VAR}` 也不能被动"},
+    {"id": "ph_mssql_password", "text": "-P {MSSQL_SA_PASSWORD} -Q", "values": {"MSSQL_SA_PASSWORD": "p@ss"}},
+    {"id": "ph_multiple_same", "text": "{A}-{A}-{B}", "values": {"A": 1, "B": 2}},
+    {"id": "ph_lowercase_ident_only", "text": "{a_b} {A1} {_x}", "values": {"a_b": "l", "A1": "u", "_x": "z"}},
+    {"id": "ph_non_ident_forms", "text": "{1a} {a-b} {} {a b}", "why": "不是合法 IDENT 的都不动"}
+  ]
+}

@@ -1,0 +1,6 @@
+id: compose-pull-nonexistent
+deploy: compose
+root_cause: "镜像 tag 不存在，拉取失败"
+fix: "改为存在的镜像（busybox:1.36）"
+occupy_ports: []
+requires: ["docker"]

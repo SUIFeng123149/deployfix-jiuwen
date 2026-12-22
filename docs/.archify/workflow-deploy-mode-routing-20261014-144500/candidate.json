@@ -1,0 +1,94 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "部署形态识别与分流",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-deploy-mode-routing-20261014-144500/deploy-mode-routing.html"
+  },
+  "lanes": [
+    { "id": "intake", "label": "接入与识别" },
+    { "id": "container", "label": "容器运行时" },
+    { "id": "host", "label": "宿主运行时" },
+    { "id": "cluster", "label": "集群运行时" },
+    { "id": "local", "label": "本机直跑 local" }
+  ],
+  "groups": [],
+  "mainPath": ["preflight", "compose", "dockerfile", "script", "systemd", "helm", "k8s", "local", "deps"],
+  "semanticChecks": {
+    "allowedRoots": ["preflight"],
+    "allowedTerminals": ["deps"],
+    "requiredEdges": [
+      { "from": "preflight", "to": "compose" },
+      { "from": "compose", "to": "dockerfile" },
+      { "from": "dockerfile", "to": "script" },
+      { "from": "script", "to": "systemd" },
+      { "from": "systemd", "to": "helm" },
+      { "from": "helm", "to": "k8s" },
+      { "from": "k8s", "to": "local" },
+      { "from": "local", "to": "deps" }
+    ]
+  },
+  "nodes": [
+    { "id": "preflight", "lane": "intake", "col": 0, "type": "backend", "label": "接入预检", "sublabel": "只读探测源码目录", "width": 140 },
+    { "id": "compose", "lane": "container", "col": 1, "type": "cloud", "label": "① compose", "sublabel": "4 文件名·7 目录", "tag": "稳定窗口 30s", "width": 150 },
+    { "id": "dockerfile", "lane": "container", "col": 2, "type": "cloud", "label": "② dockerfile", "sublabel": "Dockerfile 变体", "tag": "存活 10s·EXPOSE", "width": 150 },
+    { "id": "script", "lane": "host", "col": 3, "type": "backend", "label": "③ script", "sublabel": "根目录·deploy·scripts", "tag": "无目标即声明未验证", "width": 155 },
+    { "id": "systemd", "lane": "host", "col": 4, "type": "backend", "label": "④ systemd", "sublabel": "*.service 递归", "tag": "is-active·端口", "width": 150 },
+    { "id": "helm", "lane": "cluster", "col": 4, "type": "messagebus", "label": "⑤ helm", "sublabel": "Chart.yaml+values", "tag": "release=deployed", "width": 150 },
+    { "id": "k8s", "lane": "cluster", "col": 5, "type": "messagebus", "label": "⑥ k8s", "sublabel": "kind 工作负载", "tag": "Pod Ready", "width": 140 },
+    { "id": "local", "lane": "local", "col": 5, "type": "backend", "label": "⑦ local", "sublabel": "9 类构建标记", "tag": "端口+进程双验证", "width": 155, "yOffset": -50 },
+    { "id": "deps", "lane": "local", "col": 5, "type": "database", "label": "依赖编排", "sublabel": "仅 local 启用", "tag": "16 类依赖", "width": 140, "yOffset": 50 }
+  ],
+  "edges": [
+    { "from": "preflight", "to": "compose", "label": "按优先级", "role": "main", "variant": "emphasis" },
+    { "from": "compose", "to": "dockerfile", "label": "未命中", "role": "main" },
+    { "from": "dockerfile", "to": "script", "label": "未命中", "role": "main" },
+    { "from": "script", "to": "systemd", "label": "未命中", "role": "main" },
+    { "from": "systemd", "to": "helm", "label": "未命中", "role": "main", "fromSide": "bottom", "toSide": "top" },
+    { "from": "helm", "to": "k8s", "label": "未命中", "role": "main" },
+    { "from": "k8s", "to": "local", "label": "未命中", "role": "main", "fromSide": "bottom", "toSide": "top" },
+    { "from": "local", "to": "deps", "label": "命中后编排", "role": "branch", "variant": "dashed", "fromSide": "bottom", "toSide": "top" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "识别优先级：逐档判定，命中即停",
+      "items": [
+        "compose > dockerfile > script > systemd > helm > k8s > local（引擎的判定顺序就是这个）",
+        "compose：4 个文件名 docker-compose.yml/.yaml、compose.yml/.yaml；根目录优先，再看 7 个常见子目录",
+        "dockerfile：Dockerfile / Containerfile / Dockerfile.dev|prod|build",
+        "script：按平台取默认脚本名，根目录优先，再看 deploy、scripts",
+        "systemd：*.service 在根目录与 8 个部署目录里递归找",
+        "helm：Chart.yaml 必须同目录有 values.yaml 或 templates/",
+        "k8s：k8s/manifests 一类目录的 yaml 里含 kind: Deployment|StatefulSet|DaemonSet|ReplicaSet|Pod",
+        "local：9 类构建标记，maven > gradle > node > python > go > rust > dotnet > php > make",
+        "七档全不命中 → unknown：不拦、放行（宁可放行，别凭空造冲突）"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "每一档的验证判据：跑过 ≠ 验证过",
+      "items": [
+        "compose：up -d 后等稳定窗口（默认 30s）—— 全 Up、重启计数不增长、无 unhealthy，再探端口/HTTP",
+        "dockerfile：build 后跑 10s 存活窗口；镜像 EXPOSE 的端口映射到宿主再做端口/HTTP 探测",
+        "script：只在有端口目标时探测；无任何可观测目标 → 如实声明「未验证」，不假装成功",
+        "systemd：is-active 等于 active；宿主没 systemd → 降级，改以端口为准",
+        "helm：helm list -A 里 release 状态为 deployed（装上 chart 不等于应用健康）",
+        "k8s：kubectl 看 Pod 就绪；没装 kubectl → 降级提示而不是判失败",
+        "local：端口是权威；没端口才看后台进程；两者都没有 → 直接判失败（防空转）"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "local 形态下唯一的额外分支：依赖编排",
+      "items": [
+        "只在 local 启用：compose / dockerfile / k8s 的依赖活在各自网络里，不编排",
+        "静态探测 application.yml / pom.xml / requirements.txt / package.json，识别 16 类依赖",
+        "生成 deployfix-deps.yml 并起容器，宿主机连 localhost:<端口> 就能用",
+        "组件表 23 个 = 16 类依赖 + 7 个脚手架专用"
+      ]
+    }
+  ]
+}

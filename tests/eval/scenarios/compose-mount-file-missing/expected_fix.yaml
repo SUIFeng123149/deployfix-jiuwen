@@ -1,0 +1,6 @@
+id: compose-mount-file-missing
+deploy: compose
+root_cause: "挂载目录里缺少 run.json，入口命令失败容器退出"
+fix: "创建 config/run.json"
+occupy_ports: []
+requires: ["docker"]

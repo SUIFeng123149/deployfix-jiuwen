@@ -1,0 +1,277 @@
+{
+  "home": "/home/tester",
+  "note": "【releaseapply 域用例表（P4 第十一块：更新/应用链）】一条用例 = 一个 fn + 假件声明；`fn` 必须与 regen.py 的 DISPATCH 里的 _register 名字一一对应（对不上 regen 当场抛「未知 fn」，Go 侧 golden_apply_test 落到 default 也当场红）。\n\n用例对象形状：{ \"id\": \"唯一标识（Go 侧按它取期望值）\", \"fn\": \"分派名\", ...这一条要喂给分派函数的输入字段 }。\n\n**假件字段（这一域的注入面 —— 少写一个字段就等于少证明一条判据）**：\n- `fs.files` / `fs.binaries` / `fs.dirs`：虚拟文件表（`binaries` 是文本形态，假件按 UTF-8 编码 —— `\\u007fELF` 那一档就是靠它）；\n- `fs.glob`：`[[root, pattern, [命中路径…]]]`（**递归查找按 `[root, \"**/\" + pat]` 记**）；\n- `fs.unwritable`：这些路径上的 `rename` / `rmtree` / `write_text` 抛 `PermissionError`（\"挪不动旧安装\"那一档）；\n- `environ`：`os.environ`（`APPIMAGE` 那一档靠它）；\n- `extracts`：`{包路径: {相对路径: 文本}}` —— 假 `ci.extract_zip` 按它填虚拟表；\n- `installs`：`{staging: 版本号}` —— 假 `ci.install` 回什么版本；`install_fail`：这些 staging 上安装抛 `ClientInstallError`；\n- `debs`：`{包路径: control 文本}` —— 假 `lp.inspect_deb` 的返回；`deb_fail`：读元数据失败；\n- `runner` + `output`：假 runner（参考实现那两处是 `runner(argv)[1]`）；\n- `package` / `root` / `current` / `staging` / `expect_version` / `keep` / `exe_rel`：这一条要喂给分派函数的入参。\n\n**一次真子进程、一次真连接、一次真写盘都没有。** `expected.json` 由 regen.py 生成，**绝对不许手改**；不一致就改 Go（`internal/release/apply.go`）或走 `allowed_differences.json`（必须写理由）。",
+  "cases": [
+    {
+      "id": "script_text_nested",
+      "fn": "deferred_script_text",
+      "exe_rel": "DeployFix/DeployFix.exe"
+    },
+    {
+      "id": "script_text_deep",
+      "fn": "deferred_script_text",
+      "exe_rel": "dist/DeployFix/DeployFix.exe"
+    },
+    {
+      "id": "is_deferred_inside",
+      "fn": "is_deferred_package",
+      "root": "/fake/root",
+      "package": "/fake/root/.update/payload/DeployFix/DeployFix.exe"
+    },
+    {
+      "id": "is_deferred_outside",
+      "fn": "is_deferred_package",
+      "root": "/fake/root",
+      "package": "/fake/other/pkg.zip"
+    },
+    {
+      "id": "cleanup_pending_yes",
+      "fn": "cleanup_pending",
+      "root": "/fake/root",
+      "fs": {
+        "dirs": ["/fake/root", "/fake/root/.update"],
+        "files": {
+          "/fake/root/.update/apply.cmd": "@echo off\r\n",
+          "/fake/root/.update/payload/DeployFix/DeployFix.exe": "new"
+        }
+      }
+    },
+    {
+      "id": "cleanup_pending_no",
+      "fn": "cleanup_pending",
+      "root": "/fake/root",
+      "fs": {"dirs": ["/fake/root"]}
+    },
+    {
+      "id": "cleanup_backups_two_sorted",
+      "fn": "cleanup_backups",
+      "root": "/fake/root",
+      "fs": {
+        "dirs": ["/fake/root", "/fake/root/app.old-0.1.0", "/fake/root/app.old-0.2.0"],
+        "files": {
+          "/fake/root/app.old-0.1.0/DeployFix/DeployFix.exe": "a",
+          "/fake/root/app.old-0.2.0/DeployFix/DeployFix.exe": "b"
+        },
+        "glob": [
+          ["/fake/root", "app.old-*", ["/fake/root/app.old-0.2.0", "/fake/root/app.old-0.1.0"]]
+        ]
+      }
+    },
+    {
+      "id": "cleanup_backups_keep",
+      "fn": "cleanup_backups",
+      "root": "/fake/root",
+      "keep": "app.old-0.2.0",
+      "fs": {
+        "dirs": ["/fake/root", "/fake/root/app.old-0.1.0", "/fake/root/app.old-0.2.0"],
+        "glob": [
+          ["/fake/root", "app.old-*", ["/fake/root/app.old-0.1.0", "/fake/root/app.old-0.2.0"]]
+        ]
+      }
+    },
+    {
+      "id": "prepare_deferred_ok",
+      "fn": "prepare_deferred_apply",
+      "root": "/fake/root",
+      "staging": "/fake/stage",
+      "fs": {
+        "dirs": ["/fake/root", "/fake/stage", "/fake/stage/DeployFix"],
+        "files": {"/fake/stage/DeployFix/DeployFix.exe": "new"}
+      }
+    },
+    {
+      "id": "prepare_deferred_no_exe",
+      "fn": "prepare_deferred_apply",
+      "root": "/fake/root",
+      "staging": "/fake/stage",
+      "fs": {
+        "dirs": ["/fake/root", "/fake/stage"],
+        "files": {"/fake/stage/README.txt": "not an artifact"},
+        "glob": [
+          ["/fake/stage", "**/DeployFix.exe", []],
+          ["/fake/stage", "**/DeployFix", []]
+        ]
+      }
+    },
+    {
+      "id": "stage_probe_zip_ok",
+      "fn": "stage_and_probe",
+      "package": "/fake/pkg.zip",
+      "runner": true,
+      "output": "DeployFix 0.57.0\n",
+      "fs": {
+        "binaries": {"/fake/pkg.zip": "PK\u0003\u0004zip"}
+      },
+      "extracts": {
+        "/fake/pkg.zip": {
+          "DeployFix/DeployFix.exe": "new",
+          "DeployFix/_internal/base_library.zip": "lib"
+        }
+      }
+    },
+    {
+      "id": "stage_probe_zip_no_exe",
+      "fn": "stage_and_probe",
+      "package": "/fake/pkg.zip",
+      "runner": true,
+      "output": "whatever",
+      "fs": {
+        "binaries": {"/fake/pkg.zip": "PK\u0003\u0004zip"},
+        "glob": [
+          ["/fake/deployfix-update-stage", "**/DeployFix.exe", []],
+          ["/fake/deployfix-update-stage", "**/DeployFix", []]
+        ]
+      },
+      "extracts": {"/fake/pkg.zip": {"docs/README.txt": "hi"}}
+    },
+    {
+      "id": "apply_update_no_manifest",
+      "fn": "apply_update",
+      "root": "/fake/root",
+      "package": "/fake/pkg.zip",
+      "fs": {"dirs": ["/fake/root"]}
+    },
+    {
+      "id": "apply_update_no_manifest_appimage",
+      "fn": "apply_update",
+      "root": "/fake/root",
+      "package": "/fake/pkg.zip",
+      "environ": {"APPIMAGE": "/home/tester/Apps/DeployFix.AppImage"},
+      "fs": {"dirs": ["/fake/root"]}
+    },
+    {
+      "id": "apply_update_already_latest",
+      "fn": "apply_update",
+      "root": "/fake/root",
+      "package": "/fake/pkg.zip",
+      "runner": true,
+      "output": "DeployFix 0.57.0\n",
+      "fs": {
+        "dirs": ["/fake/root"],
+        "files": {"/fake/root/install.json": "{\"schema\": 1, \"version\": \"0.57.0\"}"},
+        "glob": [["/fake/root", "app.old-*", []]]
+      },
+      "extracts": {"/fake/pkg.zip": {"DeployFix/DeployFix.exe": "new"}}
+    },
+    {
+      "id": "apply_update_ok",
+      "fn": "apply_update",
+      "root": "/fake/root",
+      "package": "/fake/pkg.zip",
+      "runner": true,
+      "output": "DeployFix 0.57.0\n",
+      "fs": {
+        "dirs": ["/fake/root", "/fake/root/app", "/fake/root/app/DeployFix"],
+        "files": {
+          "/fake/root/install.json": "{\"schema\": 1, \"version\": \"0.56.0\"}",
+          "/fake/root/app/DeployFix/DeployFix.exe": "old"
+        },
+        "glob": [["/fake/root", "app.old-*", ["/fake/root/app.old-0.56.0"]]]
+      },
+      "extracts": {"/fake/pkg.zip": {"DeployFix/DeployFix.exe": "new"}},
+      "installs": {"/fake/deployfix-update-stage": "0.57.0"}
+    },
+    {
+      "id": "apply_update_rename_blocked",
+      "fn": "apply_update",
+      "root": "/fake/root",
+      "package": "/fake/pkg.zip",
+      "runner": true,
+      "output": "DeployFix 0.57.0\n",
+      "fs": {
+        "dirs": ["/fake/root", "/fake/root/app", "/fake/root/app/DeployFix"],
+        "files": {
+          "/fake/root/install.json": "{\"schema\": 1, \"version\": \"0.56.0\"}",
+          "/fake/root/app/DeployFix/DeployFix.exe": "old"
+        },
+        "unwritable": ["/fake/root/app"]
+      },
+      "extracts": {"/fake/pkg.zip": {"DeployFix/DeployFix.exe": "new"}}
+    },
+    {
+      "id": "apply_update_install_fail",
+      "fn": "apply_update",
+      "root": "/fake/root",
+      "package": "/fake/pkg.zip",
+      "runner": true,
+      "output": "DeployFix 0.57.0\n",
+      "fs": {
+        "dirs": ["/fake/root", "/fake/root/app", "/fake/root/app/DeployFix"],
+        "files": {
+          "/fake/root/install.json": "{\"schema\": 1, \"version\": \"0.56.0\"}",
+          "/fake/root/app/DeployFix/DeployFix.exe": "old"
+        },
+        "glob": [["/fake/root", "app.old-*", []]]
+      },
+      "extracts": {"/fake/pkg.zip": {"DeployFix/DeployFix.exe": "new"}},
+      "install_fail": ["/fake/deployfix-update-stage"]
+    },
+    {
+      "id": "apply_update_expect_mismatch",
+      "fn": "apply_update",
+      "root": "/fake/root",
+      "package": "/fake/pkg.zip",
+      "expect_version": "0.57.0",
+      "runner": true,
+      "output": "DeployFix 0.58.0\n",
+      "fs": {
+        "dirs": ["/fake/root", "/fake/root/app"],
+        "files": {"/fake/root/install.json": "{\"schema\": 1, \"version\": \"0.56.0\"}"}
+      },
+      "extracts": {"/fake/pkg.zip": {"DeployFix/DeployFix.exe": "new"}}
+    },
+    {
+      "id": "appimage_ok",
+      "fn": "apply_appimage_update",
+      "current": "/fake/DeployFix.AppImage",
+      "package": "/fake/pkg.AppImage",
+      "runner": true,
+      "output": "DeployFix 0.57.0\n",
+      "fs": {
+        "binaries": {
+          "/fake/DeployFix.AppImage": "\u007fELFold-appimage",
+          "/fake/pkg.AppImage": "\u007fELFnew-appimage"
+        }
+      }
+    },
+    {
+      "id": "appimage_not_elf",
+      "fn": "apply_appimage_update",
+      "current": "/fake/DeployFix.AppImage",
+      "package": "/fake/pkg.AppImage",
+      "runner": true,
+      "output": "DeployFix 0.57.0\n",
+      "fs": {
+        "binaries": {
+          "/fake/DeployFix.AppImage": "\u007fELFold-appimage",
+          "/fake/pkg.AppImage": "MZ-not-elf"
+        }
+      }
+    },
+    {
+      "id": "deb_ok",
+      "fn": "apply_deb_update",
+      "package": "/fake/a.deb",
+      "fs": {"binaries": {"/fake/a.deb": "!<arch>\ndebian-binary   "}},
+      "debs": {
+        "/fake/a.deb": "Package: deployfix\nVersion: 0.57.0\nArchitecture: amd64\n"
+      }
+    },
+    {
+      "id": "deb_not_ar",
+      "fn": "apply_deb_update",
+      "package": "/fake/a.deb",
+      "fs": {"binaries": {"/fake/a.deb": "not-a-deb-at-all"}}
+    },
+    {
+      "id": "deb_expect_mismatch",
+      "fn": "apply_deb_update",
+      "package": "/fake/a.deb",
+      "expect_version": "0.57.0",
+      "fs": {"binaries": {"/fake/a.deb": "!<arch>\ndebian-binary   "}},
+      "debs": {
+        "/fake/a.deb": "Package: deployfix\nVersion: 0.58.0\n"
+      }
+    }
+  ]
+}

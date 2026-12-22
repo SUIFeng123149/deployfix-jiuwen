@@ -1,0 +1,6 @@
+id: local-python-http-missing-config
+deploy: local
+root_cause: "app.py 启动即读 config.json，缺失则异常退出"
+fix: "创建 config.json（如 {\"name\": \"demo\"}）后后台启动并验证 5088"
+occupy_ports: []
+requires: []

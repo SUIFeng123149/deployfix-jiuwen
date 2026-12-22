@@ -1,0 +1,256 @@
+{
+  "duration": {
+    "dur_bad_text": "—",
+    "dur_date_only": "0s",
+    "dur_exactly_3600": "1h00m",
+    "dur_exactly_60": "1m00s",
+    "dur_fractional": "2s",
+    "dur_hours": "3h05m",
+    "dur_minutes": "12m34s",
+    "dur_missing": "—",
+    "dur_naive_no_tz": "5s",
+    "dur_negative_clamped": "0s",
+    "dur_partial": "—",
+    "dur_seconds": "42s",
+    "dur_seconds_zero": "0s",
+    "dur_z_and_offset_mixed": "0s",
+    "dur_z_suffix": "30s"
+  },
+  "note": "由 regen.py 从 src/deployfix/core/session.py 生成，**不要手改**",
+  "schema": {
+    "commands": {
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "session_id",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          2,
+          "argv",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          3,
+          "tier",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          4,
+          "approval",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          5,
+          "exit_code",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          6,
+          "ts",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          7,
+          "end_reason",
+          "TEXT",
+          0,
+          null,
+          0
+        ]
+      ],
+      "ddl": "CREATE TABLE commands ( id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, argv TEXT, tier INTEGER, approval TEXT, exit_code INTEGER, ts TEXT , end_reason TEXT)"
+    },
+    "patches": {
+      "columns": [
+        [
+          0,
+          "id",
+          "INTEGER",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "session_id",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          2,
+          "path",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          3,
+          "approved",
+          "INTEGER",
+          0,
+          null,
+          0
+        ],
+        [
+          4,
+          "ts",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          5,
+          "diff",
+          "TEXT",
+          0,
+          null,
+          0
+        ]
+      ],
+      "ddl": "CREATE TABLE patches ( id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, path TEXT, approved INTEGER, ts TEXT , diff TEXT)"
+    },
+    "sessions": {
+      "columns": [
+        [
+          0,
+          "id",
+          "TEXT",
+          0,
+          null,
+          1
+        ],
+        [
+          1,
+          "state",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          2,
+          "project_root",
+          "TEXT",
+          1,
+          null,
+          0
+        ],
+        [
+          3,
+          "deploy_method",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          4,
+          "iteration",
+          "INTEGER",
+          0,
+          "0",
+          0
+        ],
+        [
+          5,
+          "summary",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          6,
+          "payload",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          7,
+          "created_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          8,
+          "updated_at",
+          "TEXT",
+          0,
+          null,
+          0
+        ],
+        [
+          9,
+          "tokens",
+          "TEXT",
+          0,
+          null,
+          0
+        ]
+      ],
+      "ddl": "CREATE TABLE sessions ( id TEXT PRIMARY KEY, state TEXT NOT NULL, project_root TEXT NOT NULL, deploy_method TEXT, iteration INTEGER DEFAULT 0, summary TEXT, payload TEXT, created_at TEXT, updated_at TEXT , tokens TEXT)"
+    }
+  },
+  "sequence": {
+    "broken_payload_json_is_tolerated": {
+      "bundle": "{\"commands\":[],\"facts\":{},\"get\":{\"s6\":{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"id\":\"s6\",\"iteration\":0,\"project_root\":\"/tmp/p6\",\"state\":\"DIAGNOSE\",\"summary\":null,\"tokens\":null,\"updated_at\":\"<TS>\"}},\"list\":[{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"id\":\"s6\",\"iteration\":0,\"project_root\":\"/tmp/p6\",\"stack\":\"\",\"state\":\"DIAGNOSE\",\"tokens\":null,\"updated_at\":\"<TS>\"}],\"patches\":[]}",
+      "reopen_bundle": "{\"commands\":[],\"facts\":{},\"get\":{\"s6\":{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"id\":\"s6\",\"iteration\":0,\"project_root\":\"/tmp/p6\",\"state\":\"DIAGNOSE\",\"summary\":null,\"tokens\":null,\"updated_at\":\"<TS>\"}},\"list\":[{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"id\":\"s6\",\"iteration\":0,\"project_root\":\"/tmp/p6\",\"stack\":\"\",\"state\":\"DIAGNOSE\",\"tokens\":null,\"updated_at\":\"<TS>\"}],\"patches\":[]}"
+    },
+    "get_missing_and_list_order": {
+      "bundle": "{\"commands\":[],\"facts\":{},\"get\":{\"nope\":null,\"s5a\":{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"facts\":{\"stack\":\"z-last\"},\"id\":\"s5a\",\"iteration\":0,\"project_root\":\"/tmp/a\",\"stack\":\"z-last\",\"state\":\"DIAGNOSE\",\"summary\":null,\"tokens\":null,\"updated_at\":\"<TS>\"},\"s5b\":{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"facts\":{\"stack\":\"y-mid\"},\"id\":\"s5b\",\"iteration\":0,\"project_root\":\"/tmp/b\",\"stack\":\"y-mid\",\"state\":\"DIAGNOSE\",\"summary\":null,\"tokens\":null,\"updated_at\":\"<TS>\"},\"s5c\":{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"facts\":{},\"id\":\"s5c\",\"iteration\":0,\"project_root\":\"/tmp/c\",\"stack\":\"\",\"state\":\"DIAGNOSE\",\"summary\":null,\"tokens\":null,\"updated_at\":\"<TS>\"}},\"list\":[{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"id\":\"s5a\",\"iteration\":0,\"project_root\":\"/tmp/a\",\"stack\":\"z-last\",\"state\":\"DIAGNOSE\",\"tokens\":null,\"updated_at\":\"<TS>\"},{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"id\":\"s5b\",\"iteration\":0,\"project_root\":\"/tmp/b\",\"stack\":\"y-mid\",\"state\":\"DIAGNOSE\",\"tokens\":null,\"updated_at\":\"<TS>\"},{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"id\":\"s5c\",\"iteration\":0,\"project_root\":\"/tmp/c\",\"stack\":\"\",\"state\":\"DIAGNOSE\",\"tokens\":null,\"updated_at\":\"<TS>\"}],\"patches\":[]}",
+      "reopen_bundle": "{\"commands\":[],\"facts\":{},\"get\":{\"nope\":null,\"s5a\":{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"facts\":{\"stack\":\"z-last\"},\"id\":\"s5a\",\"iteration\":0,\"project_root\":\"/tmp/a\",\"stack\":\"z-last\",\"state\":\"DIAGNOSE\",\"summary\":null,\"tokens\":null,\"updated_at\":\"<TS>\"},\"s5b\":{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"facts\":{\"stack\":\"y-mid\"},\"id\":\"s5b\",\"iteration\":0,\"project_root\":\"/tmp/b\",\"stack\":\"y-mid\",\"state\":\"DIAGNOSE\",\"summary\":null,\"tokens\":null,\"updated_at\":\"<TS>\"},\"s5c\":{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"facts\":{},\"id\":\"s5c\",\"iteration\":0,\"project_root\":\"/tmp/c\",\"stack\":\"\",\"state\":\"DIAGNOSE\",\"summary\":null,\"tokens\":null,\"updated_at\":\"<TS>\"}},\"list\":[{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"id\":\"s5a\",\"iteration\":0,\"project_root\":\"/tmp/a\",\"stack\":\"z-last\",\"state\":\"DIAGNOSE\",\"tokens\":null,\"updated_at\":\"<TS>\"},{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"id\":\"s5b\",\"iteration\":0,\"project_root\":\"/tmp/b\",\"stack\":\"y-mid\",\"state\":\"DIAGNOSE\",\"tokens\":null,\"updated_at\":\"<TS>\"},{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"id\":\"s5c\",\"iteration\":0,\"project_root\":\"/tmp/c\",\"stack\":\"\",\"state\":\"DIAGNOSE\",\"tokens\":null,\"updated_at\":\"<TS>\"}],\"patches\":[]}"
+    },
+    "lifecycle": {
+      "bundle": "{\"commands\":[{\"approval\":\"auto\",\"argv\":\"[\\\"docker\\\", \\\"compose\\\", \\\"up\\\", \\\"-d\\\"]\",\"exit_code\":0,\"tier\":1,\"ts\":\"<TS>\"},{\"approval\":\"denied\",\"argv\":\"[\\\"mvn\\\", \\\"package\\\"]\",\"exit_code\":null,\"tier\":2,\"ts\":\"<TS>\"}],\"facts\":{\"facts_updated_at\":\"<TS>\",\"port\":8080,\"stack\":\"node\"},\"get\":{\"s1\":{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"facts\":{\"facts_updated_at\":\"<TS>\",\"port\":8080,\"stack\":\"node\"},\"id\":\"s1\",\"iteration\":3,\"project_root\":\"/tmp/proj\",\"stack\":\"node\",\"state\":\"EXECUTE\",\"summary\":\"摘要正文\",\"tokens\":\"{\\\"prompt\\\": 100, \\\"completion\\\": 20}\",\"updated_at\":\"<TS>\"}},\"list\":[{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"id\":\"s1\",\"iteration\":3,\"project_root\":\"/tmp/proj\",\"stack\":\"node\",\"state\":\"EXECUTE\",\"tokens\":\"{\\\"prompt\\\": 100, \\\"completion\\\": 20}\",\"updated_at\":\"<TS>\"}],\"patches\":[{\"approved\":1,\"diff\":\"@@ -1 +1 @@\",\"path\":\"docker-compose.yml\",\"ts\":\"<TS>\"},{\"approved\":0,\"diff\":\"\",\"path\":\"app.py\",\"ts\":\"<TS>\"}]}",
+      "reopen_bundle": "{\"commands\":[{\"approval\":\"auto\",\"argv\":\"[\\\"docker\\\", \\\"compose\\\", \\\"up\\\", \\\"-d\\\"]\",\"exit_code\":0,\"tier\":1,\"ts\":\"<TS>\"},{\"approval\":\"denied\",\"argv\":\"[\\\"mvn\\\", \\\"package\\\"]\",\"exit_code\":null,\"tier\":2,\"ts\":\"<TS>\"}],\"facts\":{\"facts_updated_at\":\"<TS>\",\"port\":8080,\"stack\":\"node\"},\"get\":{\"s1\":{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"facts\":{\"facts_updated_at\":\"<TS>\",\"port\":8080,\"stack\":\"node\"},\"id\":\"s1\",\"iteration\":3,\"project_root\":\"/tmp/proj\",\"stack\":\"node\",\"state\":\"EXECUTE\",\"summary\":\"摘要正文\",\"tokens\":\"{\\\"prompt\\\": 100, \\\"completion\\\": 20}\",\"updated_at\":\"<TS>\"}},\"list\":[{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"id\":\"s1\",\"iteration\":3,\"project_root\":\"/tmp/proj\",\"stack\":\"node\",\"state\":\"EXECUTE\",\"tokens\":\"{\\\"prompt\\\": 100, \\\"completion\\\": 20}\",\"updated_at\":\"<TS>\"}],\"patches\":[{\"approved\":1,\"diff\":\"@@ -1 +1 @@\",\"path\":\"docker-compose.yml\",\"ts\":\"<TS>\"},{\"approved\":0,\"diff\":\"\",\"path\":\"app.py\",\"ts\":\"<TS>\"}]}"
+    },
+    "payload_merge_and_flatten": {
+      "bundle": "{\"commands\":[],\"facts\":{},\"get\":{\"s3\":{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"facts\":{\"facts_updated_at\":\"<TS>\",\"list\":[1,\"二\"],\"nested\":{\"a\":[1,2,{\"b\":null}]},\"nested2\":{\"x\":1},\"stack\":\"go\"},\"id\":\"s3\",\"iteration\":0,\"project_root\":\"/tmp/proj3\",\"stack\":\"go\",\"state\":\"DIAGNOSE\",\"summary\":null,\"tokens\":null,\"updated_at\":\"<TS>\"}},\"list\":[{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"id\":\"s3\",\"iteration\":0,\"project_root\":\"/tmp/proj3\",\"stack\":\"go\",\"state\":\"DIAGNOSE\",\"tokens\":null,\"updated_at\":\"<TS>\"}],\"patches\":[]}",
+      "reopen_bundle": "{\"commands\":[],\"facts\":{},\"get\":{\"s3\":{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"facts\":{\"facts_updated_at\":\"<TS>\",\"list\":[1,\"二\"],\"nested\":{\"a\":[1,2,{\"b\":null}]},\"nested2\":{\"x\":1},\"stack\":\"go\"},\"id\":\"s3\",\"iteration\":0,\"project_root\":\"/tmp/proj3\",\"stack\":\"go\",\"state\":\"DIAGNOSE\",\"summary\":null,\"tokens\":null,\"updated_at\":\"<TS>\"}},\"list\":[{\"created_at\":\"<TS>\",\"deploy_method\":\"local\",\"id\":\"s3\",\"iteration\":0,\"project_root\":\"/tmp/proj3\",\"stack\":\"go\",\"state\":\"DIAGNOSE\",\"tokens\":null,\"updated_at\":\"<TS>\"}],\"patches\":[]}"
+    },
+    "summary_truncated_at_2000_chars": {
+      "bundle": "{\"commands\":[],\"facts\":{},\"get\":{\"s2\":{\"created_at\":\"<TS>\",\"deploy_method\":\"container\",\"facts\":{\"stack\":\"python\"},\"id\":\"s2\",\"iteration\":0,\"project_root\":\"/tmp/proj2\",\"stack\":\"python\",\"state\":\"DIAGNOSE\",\"summary\":\"中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中\",\"tokens\":null,\"updated_at\":\"<TS>\"}},\"list\":[{\"created_at\":\"<TS>\",\"deploy_method\":\"container\",\"id\":\"s2\",\"iteration\":0,\"project_root\":\"/tmp/proj2\",\"stack\":\"python\",\"state\":\"DIAGNOSE\",\"tokens\":null,\"updated_at\":\"<TS>\"}],\"patches\":[]}",
+      "reopen_bundle": "{\"commands\":[],\"facts\":{},\"get\":{\"s2\":{\"created_at\":\"<TS>\",\"deploy_method\":\"container\",\"facts\":{\"stack\":\"python\"},\"id\":\"s2\",\"iteration\":0,\"project_root\":\"/tmp/proj2\",\"stack\":\"python\",\"state\":\"DIAGNOSE\",\"summary\":\"中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中\",\"tokens\":null,\"updated_at\":\"<TS>\"}},\"list\":[{\"created_at\":\"<TS>\",\"deploy_method\":\"container\",\"id\":\"s2\",\"iteration\":0,\"project_root\":\"/tmp/proj2\",\"stack\":\"python\",\"state\":\"DIAGNOSE\",\"tokens\":null,\"updated_at\":\"<TS>\"}],\"patches\":[]}"
+    },
+    "tokens_and_delete": {
+      "bundle": "{\"commands\":[],\"facts\":{},\"get\":{\"s4\":null},\"list\":[],\"patches\":[]}",
+      "reopen_bundle": "{\"commands\":[],\"facts\":{},\"get\":{\"s4\":null},\"list\":[],\"patches\":[]}"
+    }
+  },
+  "ts_regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\+00:00|Z)$"
+}

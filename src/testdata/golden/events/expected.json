@@ -1,0 +1,59 @@
+{
+  "note": "由 regen.py 从 src/deployfix/core/events.py 生成，**不要手改**",
+  "scenario": {
+    "handler_error_propagates": {
+      "error": "RuntimeError:handler boom",
+      "log": [
+        "h1:only",
+        "boom:only"
+      ]
+    },
+    "order_and_duplicates": {
+      "error": null,
+      "log": [
+        "h1:state_changed",
+        "h2:state_changed",
+        "h1:state_changed",
+        "h1:log",
+        "h2:log",
+        "h1:log"
+      ]
+    },
+    "payload_is_ordered_object": {
+      "error": null,
+      "log": [
+        "h1:tool_call:name,cmd,tier"
+      ]
+    },
+    "subscribe_mid_dispatch_not_in_this_round": {
+      "error": null,
+      "log": [
+        "h1:first",
+        "h1:second",
+        "h3:second"
+      ]
+    },
+    "unsubscribe_absent_is_silent": {
+      "error": null,
+      "log": [
+        "h1:only"
+      ]
+    },
+    "unsubscribe_mid_dispatch_is_snapshot": {
+      "error": null,
+      "log": [
+        "h2:first",
+        "h1:first",
+        "h1:second"
+      ]
+    },
+    "unsubscribe_self_stops_future_rounds": {
+      "error": null,
+      "log": [
+        "h1:first",
+        "h2:first",
+        "h2:second"
+      ]
+    }
+  }
+}

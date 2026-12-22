@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "ef305103-c88e-4fb3-b339-681b63e9e319",
+  "status": "current",
+  "command": "deliver",
+  "type": "lifecycle",
+  "input": "D:\\.new_project\\deployfix\\docs\\.archify\\lifecycle-engine-lifecycle-20261014-150000\\candidate.json",
+  "output": "D:\\.new_project\\deployfix\\docs\\.archify\\lifecycle-engine-lifecycle-20261014-150000\\engine-lifecycle.html",
+  "specification": {
+    "sha256": "9e141c095d93da1780a6e356b98fddfa0327a53879c7c27758ca71dd8b0e7de9",
+    "bytes": 3987
+  },
+  "artifact": {
+    "sha256": "f143db6175d22b42ad93cc245a135419284c57ea12dbba861e6072527cc03a1a",
+    "bytes": 766378
+  }
+}

@@ -1,0 +1,6 @@
+id: local-java-http-missing-config
+deploy: local
+root_cause: "应用启动先读 config.txt，缺失则 exit(1)"
+fix: "创建 config.txt 后 mvn package，再 java -jar 后台启动（需 background:true）并验证 5089"
+occupy_ports: []
+requires: []

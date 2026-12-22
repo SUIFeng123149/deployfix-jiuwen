@@ -1,0 +1,160 @@
+{
+  "home": "/home/tester",
+  "note": "【doctor 域用例表（P4 第九块 · C 轨）】一条用例 = 一个 fn + 假件声明；`fn` 必须与 regen.py 的 DISPATCH 的 _register 名字一一对应（constants / run / any_ok / embedding）。用例对象形状：{ \"id\": …, \"fn\": …, \"config\": 传给 run/embedding_status 的配置, \"providers\": [{name,base_url,model,priority[,api_key]}] 假 provider 链, \"providers_error\": 让 _providers_from_config 抛异常, \"ollama_status\": {\"<name>\": 状态串}, \"chat\": {\"<name>\": {\"reply\": …} | {\"error\": {\"kind\": \"llm\"|\"other\", \"type\": 类名, \"message\": …}}}, \"monotonic\": 假时钟按序消费的值, \"timeout_s\": 一次体检的超时, \"rows\": any_ok 的输入, \"environ\": 假环境变量, \"home\": 假 home, \"fs_dirs\": 存在的目录, \"listing\": {\"<目录>\": [条目名]} }。用例里的 <LIVE_HOME> 换成固定 /home/tester；<REAL_HOME> 换成跑 regen 这台机器的真 home（掩码必须被真值喂过）。**一次真子进程、一次真连接、一次真写盘都没有**：provider 链 / LLMGateway / 时钟 / environ / home / 目录清单 / Path 全是注入的假件；假 `is_ollama_provider` 与假 `model_cache_dir` **转调真实现**（判定只有一份）。provider 摘要里**没有 api_key**（用例里刻意放了 sk-should-never-appear，真机验收断言金标里找不到它）。**expected.json 由 regen.py 生成，绝对不许手改**；不一致就改 Go 或走 allowed_differences.json（必须写理由）。",
+  "cases": [
+    {"id": "constants_basic", "fn": "constants"},
+
+    {"id": "any_ok_true", "fn": "any_ok", "rows": [{"ok": false}, {"ok": true}]},
+    {"id": "any_ok_false", "fn": "any_ok", "rows": [{"ok": false}, {"ok": false}]},
+    {"id": "any_ok_empty", "fn": "any_ok", "rows": []},
+    {"id": "any_ok_missing_key", "fn": "any_ok", "rows": [{}, {"ok": true}]},
+    {"id": "any_ok_truthy_non_bool", "fn": "any_ok", "rows": [{"ok": 1}]},
+
+    {"id": "run_no_providers", "fn": "run",
+     "config": {"llm": {"providers": []}},
+     "providers": []},
+
+    {"id": "run_single_ok", "fn": "run",
+     "config": {"llm": {"providers": [{"name": "api", "model": "gpt-x"}]}},
+     "providers": [{"name": "api", "base_url": "https://api.example.com/v1", "model": "gpt-x", "priority": 1}],
+     "chat": {"api": {"reply": "OK"}},
+     "monotonic": [100.0, 112.5]},
+
+    {"id": "run_provider_with_api_key_not_recorded", "fn": "run",
+     "config": {"llm": {"providers": [{"name": "api", "model": "gpt-x"}]}},
+     "providers": [{"name": "api", "base_url": "https://api.example.com/v1", "model": "gpt-x",
+                    "priority": 1, "api_key": "sk-should-never-appear"}],
+     "chat": {"api": {"reply": "OK"}},
+     "monotonic": [0.0, 0.5]},
+
+    {"id": "run_reply_repr_quotes", "fn": "run",
+     "config": {"llm": {"providers": [{"name": "api", "model": "gpt-x"}]}},
+     "providers": [{"name": "api", "base_url": "https://api.example.com/v1", "model": "gpt-x", "priority": 1}],
+     "chat": {"api": {"reply": "it's OK"}},
+     "monotonic": [0.0, 0.0005]},
+
+    {"id": "run_reply_truncated_40", "fn": "run",
+     "config": {"llm": {"providers": [{"name": "api", "model": "gpt-x"}]}},
+     "providers": [{"name": "api", "base_url": "https://api.example.com/v1", "model": "gpt-x", "priority": 1}],
+     "chat": {"api": {"reply": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}},
+     "monotonic": [1.0, 1.0009]},
+
+    {"id": "run_ms_truncates", "fn": "run",
+     "config": {"llm": {"providers": [{"name": "api", "model": "gpt-x"}]}},
+     "providers": [{"name": "api", "base_url": "https://api.example.com/v1", "model": "gpt-x", "priority": 1}],
+     "chat": {"api": {"reply": "OK"}},
+     "monotonic": [10.0, 10.0019]},
+
+    {"id": "run_llm_error", "fn": "run",
+     "config": {"llm": {"providers": [{"name": "api", "model": "gpt-x"}]}},
+     "providers": [{"name": "api", "base_url": "https://api.example.com/v1", "model": "gpt-x", "priority": 1}],
+     "chat": {"api": {"error": {"kind": "llm", "message": "HTTP 503: upstream unavailable"}}},
+     "monotonic": [0.0, 2.0]},
+
+    {"id": "run_llm_error_truncated_180", "fn": "run",
+     "config": {"llm": {"providers": [{"name": "api", "model": "gpt-x"}]}},
+     "providers": [{"name": "api", "base_url": "https://api.example.com/v1", "model": "gpt-x", "priority": 1}],
+     "chat": {"api": {"error": {"kind": "llm", "message": "HTTP 503: upstream unavailable; upstream unavailable; upstream unavailable; upstream unavailable; upstream unavailable; upstream unavailable; upstream unavailable; upstream unavailable; upstream unavailable; upstream unavailable; "}}},
+     "monotonic": [0.0, 0.25]},
+
+    {"id": "run_other_error", "fn": "run",
+     "config": {"llm": {"providers": [{"name": "api", "model": "gpt-x"}]}},
+     "providers": [{"name": "api", "base_url": "https://api.example.com/v1", "model": "gpt-x", "priority": 1}],
+     "chat": {"api": {"error": {"kind": "other", "type": "ValueError", "message": "bad json"}}},
+     "monotonic": [0.0, 0.125]},
+
+    {"id": "run_other_error_truncated_160", "fn": "run",
+     "config": {"llm": {"providers": [{"name": "api", "model": "gpt-x"}]}},
+     "providers": [{"name": "api", "base_url": "https://api.example.com/v1", "model": "gpt-x", "priority": 1}],
+     "chat": {"api": {"error": {"kind": "other", "type": "KeyError", "message": "Cannot parse response: invalid token; invalid token; invalid token; invalid token; invalid token; invalid token; invalid token; invalid token; invalid token; invalid token; invalid token; invalid token; "}}},
+     "monotonic": [0.0, 0.5]},
+
+    {"id": "run_two_providers_one_fails", "fn": "run",
+     "config": {"llm": {"providers": [{"name": "a", "model": "m1"}, {"name": "b", "model": "m2"}]}},
+     "providers": [{"name": "a", "base_url": "https://a.example.com/v1", "model": "m1", "priority": 1},
+                   {"name": "b", "base_url": "https://b.example.com/v1", "model": "m2", "priority": 2}],
+     "chat": {"a": {"reply": "OK"},
+              "b": {"error": {"kind": "llm", "message": "HTTP 401: invalid api key"}}},
+     "monotonic": [0.0, 1.0, 1.0, 3.0]},
+
+    {"id": "run_ollama_precheck", "fn": "run",
+     "config": {"llm": {"providers": [{"name": "ollama", "model": "qwen:7b"}]}},
+     "providers": [{"name": "ollama", "base_url": "http://localhost:11434", "model": "qwen:7b", "priority": 1}],
+     "ollama_status": {"ollama": "模型未拉取（请运行 ollama pull qwen:7b）"}},
+
+    {"id": "run_ollama_ready_then_chat", "fn": "run",
+     "config": {"llm": {"providers": [{"name": "ollama", "model": "qwen:7b"}]}},
+     "providers": [{"name": "ollama", "base_url": "http://localhost:11434", "model": "qwen:7b", "priority": 1}],
+     "ollama_status": {"ollama": ""},
+     "chat": {"ollama": {"reply": "OK"}},
+     "monotonic": [5.0, 5.25]},
+
+    {"id": "run_ollama_substring_url", "fn": "run",
+     "config": {"llm": {"providers": [{"name": "api", "model": "gpt-x"}]}},
+     "providers": [{"name": "api", "base_url": "https://api.example.com/11434/v1", "model": "gpt-x", "priority": 1}],
+     "ollama_status": {"api": "无任何本地模型（请运行 ollama pull gpt-x）"}},
+
+    {"id": "run_providers_error", "fn": "run",
+     "config": {"llm": {"providers": "not-a-list"}},
+     "providers_error": "llm.providers 不是表数组"},
+
+    {"id": "run_timeout_is_passed_through", "fn": "run",
+     "config": {"llm": {"providers": [{"name": "api", "model": "gpt-x"}]}},
+     "providers": [{"name": "api", "base_url": "https://api.example.com/v1", "model": "gpt-x", "priority": 1}],
+     "chat": {"api": {"reply": "OK"}},
+     "timeout_s": 3.5,
+     "monotonic": [0.0, 0.001]},
+
+    {"id": "embedding_api_mode", "fn": "embedding",
+     "config": {"embedding": {"mode": "api", "model": "m/x"}},
+     "fs_dirs": []},
+
+    {"id": "embedding_local_cached", "fn": "embedding",
+     "config": {"embedding": {"mode": "local", "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"}},
+     "home": "<LIVE_HOME>",
+     "fs_dirs": ["<LIVE_HOME>/deployfix-data/models"],
+     "listing": {"<LIVE_HOME>/deployfix-data/models": ["models--sentence-transformers--paraphrase-multilingual-MiniLM-L12-v2"]}},
+
+    {"id": "embedding_local_cached_other_model", "fn": "embedding",
+     "config": {"embedding": {"mode": "local", "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"}},
+     "home": "<LIVE_HOME>",
+     "fs_dirs": ["<LIVE_HOME>/deployfix-data/models"],
+     "listing": {"<LIVE_HOME>/deployfix-data/models": ["models--other--thing"]}},
+
+    {"id": "embedding_local_dir_missing", "fn": "embedding",
+     "config": {"embedding": {"mode": "local", "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"}},
+     "home": "<LIVE_HOME>",
+     "fs_dirs": []},
+
+    {"id": "embedding_cache_env_override", "fn": "embedding",
+     "config": {"embedding": {"mode": "local", "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"}},
+     "environ": {"DEPLOYFIX_EMBED_CACHE": "/opt/df-cache"},
+     "home": "<LIVE_HOME>",
+     "fs_dirs": ["/opt/df-cache"],
+     "listing": {"/opt/df-cache": ["models--sentence-transformers--paraphrase-multilingual-MiniLM-L12-v2"]}},
+
+    {"id": "embedding_model_null", "fn": "embedding",
+     "config": {"embedding": {"model": null}},
+     "home": "<LIVE_HOME>",
+     "fs_dirs": ["<LIVE_HOME>/deployfix-data/models"],
+     "listing": {"<LIVE_HOME>/deployfix-data/models": ["models--org--None"]}},
+
+    {"id": "embedding_mode_missing", "fn": "embedding",
+     "config": {"embedding": {}},
+     "home": "<LIVE_HOME>",
+     "fs_dirs": ["<LIVE_HOME>/deployfix-data/models"],
+     "listing": {"<LIVE_HOME>/deployfix-data/models": ["models--sentence-transformers--paraphrase-multilingual-MiniLM-L12-v2"]}},
+
+    {"id": "embedding_home_real", "fn": "embedding",
+     "config": {"embedding": {"mode": "local", "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"}},
+     "home": "<REAL_HOME>",
+     "fs_dirs": ["<REAL_HOME>/deployfix-data/models"],
+     "listing": {"<REAL_HOME>/deployfix-data/models": ["models--sentence-transformers--paraphrase-multilingual-MiniLM-L12-v2"]}},
+
+    {"id": "embedding_iterdir_order", "fn": "embedding",
+     "config": {"embedding": {"mode": "local", "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"}},
+     "home": "<LIVE_HOME>",
+     "fs_dirs": ["<LIVE_HOME>/deployfix-data/models"],
+     "listing": {"<LIVE_HOME>/deployfix-data/models": ["models--a--x", "models--sentence-transformers--paraphrase-multilingual-MiniLM-L12-v2"]}}
+  ]
+}

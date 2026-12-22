@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "妙手（DeployFix）Go 实现分层结构",
+    "subtitle": "68 个 internal 包按依赖方向分七层，三个进程入口与回归底板复用同一套地基层",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": ".archify/architecture-go-layers-20261014-135423/go-layers.html"
+  },
+  "components": [
+    { "id": "cmd_client", "type": "frontend", "label": "deployfix-client", "sublabel": "客户端壳", "pos": [40, 30], "size": [195, 64] },
+    { "id": "cmd_engine", "type": "backend", "label": "deployfix", "sublabel": "引擎与命令树", "pos": [375, 30], "size": [185, 64] },
+    { "id": "cmd_setup", "type": "external", "label": "deployfix-setup", "sublabel": "单文件安装器", "pos": [690, 30], "size": [185, 64] },
+
+    { "id": "webstatic", "type": "frontend", "label": "引擎内界面", "sublabel": "go:embed 单页", "pos": [40, 180], "size": [195, 64] },
+    { "id": "httpapi", "type": "backend", "label": "HTTP 对外面", "sublabel": "56 条路由", "pos": [375, 180], "size": [185, 64] },
+    { "id": "cli", "type": "backend", "label": "命令树", "sublabel": "手写分发", "pos": [690, 180], "size": [185, 64] },
+    { "id": "dist", "type": "external", "label": "安装与发行", "sublabel": "打包与更新", "pos": [980, 180], "size": [185, 64] },
+
+    { "id": "kb", "type": "database", "label": "知识库", "sublabel": "签名与 trigram", "pos": [40, 330], "size": [195, 64] },
+    { "id": "agent", "type": "backend", "label": "Agent 循环", "sublabel": "11 态状态机", "pos": [375, 330], "size": [185, 64] },
+    { "id": "llm", "type": "cloud", "label": "LLM 网关", "sublabel": "多 provider 链", "pos": [690, 330], "size": [185, 64] },
+
+    { "id": "intake", "type": "backend", "label": "接入与形态识别", "sublabel": "7 类按优先级", "pos": [40, 480], "size": [195, 64] },
+    { "id": "tools", "type": "backend", "label": "工具层", "sublabel": "13 个工具", "pos": [375, 480], "size": [185, 64] },
+    { "id": "sandbox", "type": "security", "label": "沙箱与审批", "sublabel": "T0 到 T3", "pos": [690, 480], "size": [185, 64] },
+    { "id": "envprep", "type": "backend", "label": "环境预检与工具链", "sublabel": "指纹与四级对齐", "pos": [980, 480], "size": [185, 64] },
+
+    { "id": "winhost", "type": "backend", "label": "Windows 宿主", "sublabel": "6 类能力", "pos": [40, 630], "size": [195, 64] },
+    { "id": "procs", "type": "backend", "label": "部署后登记", "sublabel": "进程与项目", "pos": [375, 630], "size": [185, 64] },
+    { "id": "remote", "type": "cloud", "label": "远程目标", "sublabel": "SSH 探测", "pos": [690, 630], "size": [185, 64] },
+    { "id": "shells", "type": "frontend", "label": "客户端窗口", "sublabel": "原生壳与托盘", "pos": [980, 630], "size": [185, 64] },
+
+    { "id": "proc", "type": "backend", "label": "子进程入口", "sublabel": "容错解码", "pos": [40, 780], "size": [195, 64] },
+    { "id": "store", "type": "database", "label": "SQLite 三表", "sublabel": "会话与审计", "pos": [375, 780], "size": [185, 64] },
+    { "id": "events", "type": "messagebus", "label": "事件总线", "sublabel": "SSE 桥", "pos": [690, 780], "size": [185, 64] },
+    { "id": "config", "type": "backend", "label": "配置事实源", "sublabel": "白名单校验", "pos": [980, 780], "size": [185, 64] },
+
+    { "id": "ops", "type": "security", "label": "回归与自检", "sublabel": "8 策略与 6 探针", "pos": [40, 930], "size": [195, 64] },
+    { "id": "golden", "type": "database", "label": "冻结契约快照", "sublabel": "76 域指纹", "pos": [375, 930], "size": [185, 64] },
+    { "id": "accept", "type": "external", "label": "真机验收程序", "sublabel": "60 个程序", "pos": [690, 930], "size": [185, 64] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "① 进程入口 · src/cmd 三个 main", "wraps": ["cmd_client", "cmd_engine", "cmd_setup"], "pad": 22 },
+    { "kind": "region", "label": "② 对外与分发", "wraps": ["webstatic", "httpapi", "cli", "dist"], "pad": 22 },
+    { "kind": "region", "label": "③ 决策与智能", "wraps": ["agent", "llm", "kb"], "pad": 22 },
+    { "kind": "region", "label": "④ 接入与执行", "wraps": ["intake", "tools", "sandbox", "envprep"], "pad": 22 },
+    { "kind": "region", "label": "⑤ 平台与登记", "wraps": ["winhost", "procs", "remote", "shells"], "pad": 22 },
+    { "kind": "region", "label": "⑥ 地基 · 共享原语", "wraps": ["proc", "store", "events", "config"], "pad": 22 },
+    { "kind": "region", "label": "⑦ 回归与验收底板", "wraps": ["ops", "golden", "accept"], "pad": 22 }
+  ],
+  "connections": [
+    { "from": "cmd_client", "to": "cmd_engine", "label": "拉起引擎" },
+    { "from": "cmd_engine", "to": "httpapi", "label": "Serve 前台" },
+    { "from": "cmd_setup", "to": "dist", "label": "内嵌载荷" },
+    { "from": "httpapi", "to": "webstatic", "label": "embed 界面" },
+    { "from": "cmd_engine", "to": "cli", "label": "命令分发" },
+    { "from": "httpapi", "to": "agent", "label": "会话与审批桥" },
+    { "from": "agent", "to": "llm", "label": "模型决策" },
+    { "from": "agent", "to": "kb", "label": "案例沉淀", "fromSide": "left", "toSide": "right" },
+    { "from": "agent", "to": "tools", "label": "工具分发" },
+    { "from": "agent", "to": "sandbox", "label": "写操作审批", "variant": "security" },
+    { "from": "tools", "to": "proc", "label": "子进程入口" },
+    { "from": "sandbox", "to": "store", "label": "审计与快照" },
+    { "from": "procs", "to": "store", "label": "登记落盘" },
+    { "from": "ops", "to": "golden", "label": "同源判据" },
+    { "from": "golden", "to": "accept", "label": "指纹守卫" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "分层与依赖方向",
+      "items": [
+        "对外面只向下调用，不反向依赖业务包",
+        "地基层是唯一共享原语面，不引用业务包",
+        "68 个 internal 包 + 3 个 cmd main 构成全部实现"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "已被守卫的契约",
+      "items": [
+        "76 个冻结快照域逐文件 sha256，改动即红灯",
+        "56 条路由有代码与文档双向一致性测试",
+        "60 个真机验收程序，双层测试闸门兜底"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "刻意不引入的依赖",
+      "items": [
+        "HTTP 用标准库 ServeMux，无 Web 框架",
+        "命令树手写；SQLite 纯 Go 无 cgo",
+        "直接依赖仅 6 个，单文件交付因此可行"
+      ]
+    }
+  ]
+}

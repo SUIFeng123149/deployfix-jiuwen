@@ -1,0 +1,6 @@
+{
+  "apply_step_raises": {
+    "go_result": "ok",
+    "reason": "参考实现里 runner（`apply_plan` 的形参 → 默认 `_default_run` → `proc.run_text`）抛 OSError 会**直接冒出 `apply_plan`**（那两处 `except OSError` 只包住写盘与删除两段），金标因此记成 `{\"error\": \"<EXC>\"}`；Go 的 `Runner` 是 `func(argv []string) (int, string)` —— **没有 error 通道**，起不来只能折成 `(1, 文本)`（`internal/proc` 的 ENOENT/超时都在那一档，见 `gatedRun`）。给 Go 侧硬造一个 error 通道就是给参考实现里不存在的接缝发明判据（D29）。断言：`internal/winservice/guard_test.go` 的 `TestRunnerAndProcRunHaveNoErrorChannel`（go/parser 结构面，只扫代码不扫注释）+ 真机验收 `acceptance/46` ⑤.3（真起一个不存在的命令 → `(1, 文本)`，不是 panic、也不是静默成功）。"
+  }
+}

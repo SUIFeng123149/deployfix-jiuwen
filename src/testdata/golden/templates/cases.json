@@ -1,0 +1,214 @@
+{
+  "note": "组件模板 / 脚手架（intake/scaffold.py）金标的**用例**。每条用例声明：跑哪个 fn、给它什么输入、以及要注入哪些'读机器'的假件（fs / secrets_store / compose / gateway / yaml）。expected.json 由 regen.py 跑参考实现生成，**不要手改**。",
+  "load_cases": [
+    {"id": "load_real", "fn": "load_templates"},
+    {"id": "load_real_twice", "fn": "load_templates", "repeat": 2},
+    {
+      "id": "load_fake_dir_two_files", "fn": "load_templates", "dir": "/tpl",
+      "fs": {
+        "dirs": ["/tpl"],
+        "read": {
+          "/tpl/a.toml": "key = \"aa\"\ntitle = \"AA\"\naliases = [\"aaa\"]\nservice = \"redis\"\n\n[facts]\nports = [\"{port}\"]\n\n[files]\n\n\"docker-compose.yml\" = '''image: {image}\n'''\n",
+          "/tpl/b.toml": "key = \"bb\"\n\n[files]\n\n\"x.txt\" = '''y\n'''\n"
+        }
+      }
+    },
+    {"id": "load_fake_dir_empty", "fn": "load_templates", "dir": "/tpl", "fs": {"dirs": ["/tpl"]}},
+    {"id": "load_fake_dir_missing", "fn": "load_templates", "dir": "/nope", "fs": {}}
+  ],
+  "toml_cases": [
+    {
+      "id": "toml_declarative", "fn": "template_from_toml", "source": "/tpl/x.toml", "rendered": true,
+      "data": {
+        "key": "xx", "title": "XX", "aliases": ["xxx"], "description": "d", "category": "c",
+        "params": [{"key": "port", "label": "端口", "default": "9"}],
+        "facts": {"images": ["img:1"], "ports": ["{port}"], "health_url": "http://h/{port}", "mem_mb": 128, "disk_gb": 0.5},
+        "files": {"docker-compose.yml": "svc {image} {port}", "extra.txt": "plain"}
+      }
+    },
+    {
+      "id": "toml_service_image_injected", "fn": "template_from_toml", "source": "/tpl/s.toml", "rendered": true,
+      "data": {"key": "yy", "service": "redis", "facts": {"ports": ["{port}"]}, "files": {"a": "{image}"}}
+    },
+    {
+      "id": "toml_service_explicit_images_win", "fn": "template_from_toml", "source": "/tpl/s.toml", "rendered": true,
+      "data": {"key": "yu", "service": "redis", "facts": {"images": ["mine:1"], "ports": ["1"]}, "files": {"a": "{image}"}}
+    },
+    {
+      "id": "toml_hook_flink", "fn": "template_from_toml", "source": "/tpl/f.toml", "rendered": true,
+      "data": {"key": "zz", "hook": "flink"}
+    },
+    {
+      "id": "toml_unknown_hook", "fn": "template_from_toml", "source": "/tpl/x.toml",
+      "data": {"hook": "nope"}
+    },
+    {
+      "id": "toml_unknown_service", "fn": "template_from_toml", "source": "/tpl/x.toml",
+      "data": {"service": "nope"}
+    },
+    {
+      "id": "toml_no_files_no_hook", "fn": "template_from_toml", "source": "/tpl/x.toml", "rendered": true,
+      "data": {"key": "qq"}
+    },
+    {
+      "id": "toml_defaults_from_stem", "fn": "template_from_toml", "source": "/tpl/x.toml",
+      "data": {"key": ""}
+    },
+    {
+      "id": "toml_non_digit_port_skipped", "fn": "template_from_toml", "source": "/tpl/x.toml", "rendered": true,
+      "data": {"key": "ip", "facts": {"ports": [9, "abc"]}, "files": {"a": "b"}}
+    },
+    {
+      "id": "toml_params_full", "fn": "template_from_toml", "source": "/tpl/x.toml",
+      "data": {
+        "key": "pf",
+        "params": [
+          {"key": "a", "label": "A", "default": "1", "choices": ["1", "2"], "type": "select", "required": true, "hint": "h"},
+          {"key": "b", "kind": "number", "secret": true, "env": "B_ENV", "save_hint": "sh"},
+          {"key": "c"}
+        ]
+      }
+    }
+  ],
+  "registry_cases": [
+    {"id": "registry_real", "fn": "registry"}
+  ],
+  "catalog_cases": [
+    {"id": "catalog_real", "fn": "catalog"}
+  ],
+  "preview_cases": [
+    {"id": "preview_elasticsearch", "fn": "preview", "template": "elasticsearch"},
+    {"id": "preview_flink", "fn": "preview", "template": "flink"},
+    {"id": "preview_flink_230", "fn": "preview", "template": "flink", "params": {"version": "2.3.0", "ui_port": "8082"}},
+    {"id": "preview_grafana", "fn": "preview", "template": "grafana"},
+    {"id": "preview_kafka", "fn": "preview", "template": "kafka"},
+    {"id": "preview_minio", "fn": "preview", "template": "minio"},
+    {"id": "preview_minio_custom", "fn": "preview", "template": "minio", "params": {"user": "bob", "password": "${MINIO_ROOT_PASSWORD}", "console_port": "9002"}},
+    {"id": "preview_mongo", "fn": "preview", "template": "mongo"},
+    {"id": "preview_mysql", "fn": "preview", "template": "mysql"},
+    {"id": "preview_nacos", "fn": "preview", "template": "nacos"},
+    {"id": "preview_nginx", "fn": "preview", "template": "nginx"},
+    {"id": "preview_ollama", "fn": "preview", "template": "ollama"},
+    {"id": "preview_portainer", "fn": "preview", "template": "portainer"},
+    {"id": "preview_postgres", "fn": "preview", "template": "postgres"},
+    {"id": "preview_qdrant", "fn": "preview", "template": "qdrant"},
+    {"id": "preview_rabbitmq", "fn": "preview", "template": "rabbitmq"},
+    {"id": "preview_redis", "fn": "preview", "template": "redis"},
+    {"id": "preview_wordpress", "fn": "preview", "template": "wordpress"}
+  ],
+  "match_cases": [
+    {"id": "match_deploy_redis", "fn": "match", "text": "帮我部署一个 redis"},
+    {"id": "match_mongodb_word", "fn": "match", "text": "我要用 mongodb"},
+    {"id": "match_two_components", "fn": "match", "text": "起一个 apache kafka 和 nginx"},
+    {"id": "match_uppercase_word_boundary", "fn": "match", "text": "DBCLIENT"},
+    {"id": "match_cjk_alias", "fn": "match", "text": "缓存服务"},
+    {"id": "match_cjk_prefix_not_enough", "fn": "match", "text": "缓存"},
+    {"id": "match_digits_only", "fn": "match", "text": "12345"},
+    {"id": "match_empty", "fn": "match", "text": ""},
+    {"id": "match_cjk_no_word_boundary", "fn": "match", "text": "flink实时计算"},
+    {"id": "match_two_cjk", "fn": "match", "text": "部署 MySQL 8 和 WordPress 博客系统"},
+    {"id": "match_alias_case_insensitive", "fn": "match", "text": "Postgres 还是 postgresql？"},
+    {"id": "match_same_template_two_aliases", "fn": "match", "text": "apache kafka 消息队列"},
+    {"id": "find_none", "fn": "find", "text": "nothing here at all"},
+    {"id": "find_redis", "fn": "find", "text": "来个缓存服务"}
+  ],
+  "validate_cases": [
+    {"id": "validate_ok", "fn": "validate_templates", "templates": [{"key": "aaaa", "aliases": ["bbbb"]}, {"key": "cccc", "aliases": ["dddd"]}]},
+    {"id": "validate_duplicate_key", "fn": "validate_templates", "templates": [{"key": "aaaa", "aliases": ["bbbb"]}, {"key": "aaaa", "aliases": ["cccc"]}]},
+    {"id": "validate_empty_alias", "fn": "validate_templates", "templates": [{"key": "aaaa", "aliases": ["  "]}]},
+    {"id": "validate_short_ascii", "fn": "validate_templates", "templates": [{"key": "aaaa", "aliases": ["bb"]}]},
+    {"id": "validate_short_cjk", "fn": "validate_templates", "templates": [{"key": "aaaa", "aliases": ["中"]}]},
+    {"id": "validate_alias_conflict", "fn": "validate_templates", "templates": [{"key": "aaaa", "aliases": ["bbbb"]}, {"key": "cccc", "aliases": ["bbbb"]}]},
+    {"id": "validate_key_alias_conflict", "fn": "validate_templates", "templates": [{"key": "aaa"}, {"key": "bbb", "aliases": ["aaa"]}]},
+    {"id": "validate_substring_conflict", "fn": "validate_templates", "templates": [{"key": "aaaa", "aliases": ["cache"]}, {"key": "cccc", "aliases": ["cachesrv"]}]},
+    {"id": "validate_same_template_overlap_ok", "fn": "validate_templates", "templates": [{"key": "aaaa", "aliases": ["redis", "redisserver"]}]}
+  ],
+  "params_cases": [
+    {"id": "param_public_plain", "fn": "param_public", "param": {"key": "port", "label": "宿主端口", "default": "8080"}},
+    {"id": "param_public_choices_becomes_select", "fn": "param_public", "param": {"key": "version", "label": "版本", "default": "1", "choices": ["1", "2"]}},
+    {"id": "param_public_secret_hides_default", "fn": "param_public", "param": {"key": "password", "label": "密码", "default": "abcd", "secret": true}},
+    {"id": "param_public_secret_env_explicit", "fn": "param_public", "param": {"key": "password", "secret": true, "env": "MINIO_ROOT_PASSWORD"}},
+    {"id": "param_public_secret_uses_own_save_hint", "fn": "param_public", "param": {"key": "password", "secret": true, "save_hint": "自定义提醒"}},
+    {"id": "param_public_required_and_hint", "fn": "param_public", "param": {"key": "user", "required": true, "hint": "改一下"}},
+    {"id": "param_public_kind_number", "fn": "param_public", "param": {"key": "n", "kind": "number"}},
+    {"id": "validate_params_ok", "fn": "validate_params", "template": "minio", "values": {"user": "bob", "password": "s3cret"}},
+    {"id": "validate_params_required_blank", "fn": "validate_params", "template": "minio", "values": {"user": "  "}},
+    {"id": "validate_params_choice_invalid", "fn": "validate_params", "template": "flink", "values": {"version": "9.9.9"}},
+    {"id": "validate_params_null_values", "fn": "validate_params", "template": "minio", "values": null},
+    {"id": "split_params_secret", "fn": "split_params", "template": "minio", "values": {"password": "s3cret", "user": "bob"}},
+    {"id": "split_params_public_only", "fn": "split_params", "template": "mysql", "values": {"password": "p"}}
+  ],
+  "workspace_cases": [
+    {"id": "workspace_default_no_config", "fn": "default_workspace"},
+    {"id": "workspace_config_empty", "fn": "default_workspace", "config": {}},
+    {"id": "workspace_config_override", "fn": "default_workspace", "config": {"scaffold": {"workspace": "/tmp/ws"}}},
+    {"id": "workspace_config_blank_falls_back", "fn": "default_workspace", "config": {"scaffold": {"workspace": ""}}},
+    {"id": "workspace_config_tilde", "fn": "default_workspace", "config": {"scaffold": {"workspace": "~/my ws"}}}
+  ],
+  "meta_cases": [
+    {"id": "meta_read_ok", "fn": "read_meta", "root": "/ws/proj",
+     "fs": {"read": {"/ws/proj/.deployfix-scaffold.json": "{\"component\": \"mysql\", \"ports\": [3306]}"}}},
+    {"id": "meta_read_empty_object", "fn": "read_meta", "root": "/ws/proj",
+     "fs": {"read": {"/ws/proj/.deployfix-scaffold.json": "{}"}}},
+    {"id": "meta_read_missing", "fn": "read_meta", "root": "/ws/proj", "fs": {}},
+    {"id": "meta_read_broken", "fn": "read_meta", "root": "/ws/proj",
+     "fs": {"read": {"/ws/proj/.deployfix-scaffold.json": "{\"component\":"}}},
+    {"id": "meta_read_not_dict", "fn": "read_meta", "root": "/ws/proj",
+     "fs": {"read": {"/ws/proj/.deployfix-scaffold.json": "[1, 2]"}}}
+  ],
+  "generate_cases": [
+    {"id": "generate_mysql_public", "fn": "generate_project", "template": "mysql", "out_dir": "/ws/mysql",
+     "fs": {"dirs": ["/ws", "/ws/mysql"]}},
+    {"id": "generate_minio_secret", "fn": "generate_project", "template": "minio", "out_dir": "/ws/minio",
+     "params": {"user": "bob", "password": "s3cret"}, "compose": ["docker", "compose"],
+     "fs": {"dirs": ["/ws"]}},
+    {"id": "generate_minio_secret_reused", "fn": "generate_project", "template": "minio", "out_dir": "/ws/minio",
+     "params": {"user": "bob"}, "compose": ["docker-compose"], "secrets_store": {"MINIO_ROOT_PASSWORD": "stored-pass"},
+     "fs": {"dirs": ["/ws"]}},
+    {"id": "generate_minio_no_secret", "fn": "generate_project", "template": "minio", "out_dir": "/ws/minio",
+     "params": {"user": "bob"}, "fs": {"dirs": ["/ws"]}},
+    {"id": "generate_minio_compose_probe_failed", "fn": "generate_project", "template": "minio", "out_dir": "/ws/minio",
+     "params": {"password": "s3cret"}, "compose": "raise", "fs": {"dirs": ["/ws"]}},
+    {"id": "generate_root_not_empty", "fn": "generate_project", "template": "mysql", "out_dir": "/ws/mysql",
+     "fs": {"dirs": ["/ws", "/ws/mysql"], "files": ["/ws/mysql/keep.txt"]}},
+    {"id": "generate_root_not_empty_force", "fn": "generate_project", "template": "mysql", "out_dir": "/ws/mysql",
+     "force": true, "fs": {"dirs": ["/ws", "/ws/mysql"], "files": ["/ws/mysql/keep.txt"]}},
+    {"id": "generate_tilde_out_dir", "fn": "generate_project", "template": "redis", "out_dir": "~/proj",
+     "fs": {"dirs": ["/home/tester"]}},
+    {"id": "generate_config_workspace", "fn": "generate_project", "template": "redis",
+     "config": {"scaffold": {"workspace": "/ws/custom"}}, "fs": {"dirs": ["/ws", "/ws/custom"]}}
+  ],
+  "llm_cases": [
+    {"id": "llm_fenced_ok", "fn": "generate_with_llm", "text": "给我一个静态站点", "out_dir": "/ws/site",
+     "gateway": {"content": "这是最小 compose：\n```yaml\nservices:\n  web:\n    image: nginx:1.27\n    ports:\n      - \"8080:80\"\n```\n说明完毕"},
+     "yaml": {"services": {"web": {"image": "nginx:1.27", "ports": ["8080:80"]}}}, "fs": {"dirs": ["/ws"]}},
+    {"id": "llm_plain_without_fence", "fn": "generate_with_llm", "text": "postgres 单机", "out_dir": "/ws/pg",
+     "gateway": {"content": "services:\n  db:\n    image: postgres:16\n"},
+     "yaml": {"services": {"db": {"image": "postgres:16"}}}, "fs": {"dirs": ["/ws"]}},
+    {"id": "llm_port_from_dict_entry", "fn": "generate_with_llm", "text": "一个服务", "out_dir": "/ws/d",
+     "gateway": {"content": "```yaml\nservices:\n  a:\n    image: x:1\n    ports:\n      - published: 9000\n```"},
+     "yaml": {"services": {"a": {"image": "x:1", "ports": [{"published": 9000}]}}}, "fs": {"dirs": ["/ws"]}},
+    {"id": "llm_no_yaml_block", "fn": "generate_with_llm", "text": "说不清", "out_dir": "/ws/x",
+     "gateway": {"content": "我不太确定，请你补充信息"}, "fs": {"dirs": ["/ws"]}},
+    {"id": "llm_gateway_raises", "fn": "generate_with_llm", "text": "随便", "out_dir": "/ws/x",
+     "gateway": {"raise": "OSError: 网关不可用"}, "fs": {"dirs": ["/ws"]}},
+    {"id": "llm_yaml_raises", "fn": "generate_with_llm", "text": "随便", "out_dir": "/ws/x",
+     "gateway": {"content": "```yaml\nservices: {}\n```"}, "yaml_raise": true, "fs": {"dirs": ["/ws"]}},
+    {"id": "llm_yaml_not_dict", "fn": "generate_with_llm", "text": "随便", "out_dir": "/ws/x",
+     "gateway": {"content": "```yaml\n- a\n- b\n```"}, "yaml": ["a", "b"], "fs": {"dirs": ["/ws"]}},
+    {"id": "llm_no_services_key", "fn": "generate_with_llm", "text": "随便", "out_dir": "/ws/x",
+     "gateway": {"content": "```yaml\nfoo: 1\n```"}, "yaml": {"foo": 1}, "fs": {"dirs": ["/ws"]}},
+    {"id": "llm_services_not_dict", "fn": "generate_with_llm", "text": "随便", "out_dir": "/ws/x",
+     "gateway": {"content": "```yaml\nservices: nope\n```"}, "yaml": {"services": "nope"}, "fs": {"dirs": ["/ws"]}},
+    {"id": "llm_root_not_empty", "fn": "generate_with_llm", "text": "站点", "out_dir": "/ws/site",
+     "gateway": {"content": "```yaml\nservices:\n  web:\n    image: nginx:1.27\n```"},
+     "yaml": {"services": {"web": {"image": "nginx:1.27"}}},
+     "fs": {"dirs": ["/ws", "/ws/site"], "files": ["/ws/site/keep.txt"]}},
+    {"id": "llm_empty_text_slug_app", "fn": "generate_with_llm", "text": "", "out_dir": "/ws/app",
+     "gateway": {"content": "```yaml\nservices:\n  a:\n    image: x:1\n```"},
+     "yaml": {"services": {"a": {"image": "x:1"}}}, "fs": {"dirs": ["/ws"]}},
+    {"id": "llm_text_truncated_to_600", "fn": "generate_with_llm", "text": "AAAAAAAAAABBBBBBBBBBCCCCCCCCCCDDDDDDDDDDEEEEEEEEEEFFFFFFFFFFGGGGGGGGGGHHHHHHHHHHIIIIIIIIIIJJJJJJJJJJKKKKKKKKKKLLLLLLLLLLMMMMMMMMMMNNNNNNNNNNOOOOOOOOOOPPPPPPPPPPRRRRRRRRRRSSSSSSSSSSTTTTTTTTTTUUUUUUUUUUVVVVVVVVVVWWWWWWWWWWXXXXXXXXXXYYYYYYYYYYZZZZZZZZZZAAAAAAAAAABBBBBBBBBBCCCCCCCCCCDDDDDDDDDDEEEEEEEEEEFFFFFFFFFFGGGGGGGGGGHHHHHHHHHHIIIIIIIIIIJJJJJJJJJJKKKKKKKKKKLLLLLLLLLLMMMMMMMMMMNNNNNNNNNNOOOOOOOOOOPPPPPPPPPPRRRRRRRRRRSSSSSSSSSSTTTTTTTTTTUUUUUUUUUUVVVVVVVVVVWWWWWWWWWWXXXXXXXXXXYYYYYYYYYYZZZZZZZZZZAAAAAAAAAABBBBBBBBBBCCCCCCCCCCDDDDDDDDDDEEEEEEEEEEFFFFFFFFFFGGGGGGGGGGHHHHHHHHHHIIIIIIIIIIJJJJJJJJJJKKKKKKKKKKLLLLLLLLLLMMMMMMMMMMNNNNNNNNNNOOOOOOOOOOPPPPPPPPPPRRRRRRRRRRSSSSSSSSSSTTTTTTTTTTUUUUUUUUUUVVVVVVVVVVWWWWWWWWWWXXXXXXXXXXYYYYYYYYYYZZZZZZZZZZAAAAAAAAAABBBBBBBBBBCCCCCCCCCCDDDDDDDDDDEEEEEEEEEEFFFFFFFFFFGGGGGGGGGGHHHHHHHHHHIIIIIIIIIIJJJJJJJJJJKKKKKKKKKKLLLLLLLLLL",
+     "out_dir": "/ws/long", "gateway": {"content": "```yaml\nservices:\n  a:\n    image: x:1\n```"},
+     "yaml": {"services": {"a": {"image": "x:1"}}}, "fs": {"dirs": ["/ws"]}}
+  ]
+}

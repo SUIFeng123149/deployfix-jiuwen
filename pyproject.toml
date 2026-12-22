@@ -1,0 +1,151 @@
+[project]
+name = "deployfix"
+version = "0.56.193"
+description = "妙手（DeployFix）— 开源项目部署排障助手 + 部署托底（bring-up）"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "typer>=0.12",
+    "rich>=13.7",
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
+    "httpx[socks]>=0.27",
+    "tomli>=2.0; python_version < '3.11'",   # 3.10 下 tomllib 的兼容替身
+    "fastapi>=0.110",                        # Web 薄层
+    "uvicorn>=0.29",
+]
+# 可选：向量检索（chromadb + fastembed/ONNX，约 55MB）。
+# v0.13.1 起**默认不装**：默认走纯 BM25（SQLite FTS5 trigram，中文可命中），
+# 安装包体积与首启体验优先（见 docs/client-roadmap.md §3.3）。
+# 需要向量检索：pip install 'deployfix[vector]'，并把 [kb] vector 设为 true。
+[project.optional-dependencies]
+vector = [
+    "chromadb>=0.5",
+    "fastembed>=0.4",                        # ONNX 本地 embedding/rerank（免 torch）
+]
+# 可选：客户端壳的原生窗口与托盘（ADR-8 选 A：Python 壳）。
+# **默认不装**也完全可用——壳自带三档降级链（pywebview 原生窗口 → 系统浏览器 → 只打印 URL），
+# 只是少一层体验（见 docs/client-shell.md §2）。Windows 上 pywebview 走系统自带 WebView2。
+# 想开原生窗口/托盘：pip install 'deployfix[client]'。
+client = [
+    "pywebview>=5.3",                        # Windows=WebView2；无依赖时壳自动退浏览器
+    "pystray>=0.19.5",                       # 托盘（菜单：打开界面/导出诊断包/退出）
+]
+
+[project.scripts]
+deployfix = "deployfix.cli.main:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    # 钉上界：ruff 的**默认规则集会随版本变化**（v0.11.6 实测：ruff 0.16.4 默认集比历史默认宽得多，
+    # 一次性"冒出"169 项）。升级 ruff 时必须同步复核 [tool.ruff.lint].select 并跑 `uv run ruff check`。
+    "ruff>=0.16,<0.17",
+    # 开发环境显式带上"可选向量依赖"：测试要覆盖 vector=true 的路径（用户按需安装的 extras）。
+    # 与 [project.optional-dependencies].vector 保持同版本区间（两处一起改）。
+    "chromadb>=0.5",
+    "fastembed>=0.4",
+    # 打包工具（P1 交付物 2 的第二片）：把客户端壳打成单目录可执行产物。
+    # **必须在目标平台本机构建**（PyInstaller 不交叉编译）——Windows 的 妙手/妙手.exe
+    # 只能在 Windows 上构建，见 docs/client-packaging.md。
+    "pyinstaller>=6.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# ⚠ 2026-10-07 布局变更：**Go 源码搬进了 `src/`**（`src/go.mod`，模块名 `deployfix/src`），
+#   Python 参考实现归档到 `python-reference/`（tar + `extract.sh`）。
+#   所以这里**不再声明 `[tool.hatch.build.targets.wheel]` 的 `src/deployfix`** ——
+#   那条路径已经不存在了；Python 侧现在只剩「仓库根的 `tests/`」与
+#   「`src/testdata/golden/**` 里退役的 `regen.py`」，都不需要打成 wheel。
+#   Go 侧的构建/发版一律走 `src/`（见 `docs/dev/golden-snapshots.md` 与 `python-reference/README.md`）。
+
+# 依赖索引固定为国内镜像（与既有 uv.lock 一致）：避免每次重解时源漂移导致
+# 锁文件 2800+ 行无意义变更（官方源在部分网络下不可达）
+[[tool.uv.index]]
+url = "https://mirrors.aliyun.com/pypi/simple/"
+default = true
+
+[tool.pytest.ini_options]
+# ⚠ 2026-10-23（架构审查 R5-②）：`tests/` 里 **123 个** `.py` 中，只有 **8 个**在提交闸门里跑
+#   （`_scratch/verify_remote.sh` 点名的守卫生：docs_map / docs_links / strict_audit /
+#   ui_source_of_truth / ui_views / web_theme / settings_form / template_options —— 它们的
+#   判据对象是仓库里的文档、界面静态文件与元数据，与 Python 参考实现无关）。
+#   其余约 115 个是**参考实现时代的测试**：它们 `import deployfix`，而那个包已随
+#   `python-reference/` 归档 —— **裸 `pytest` 跑不动它们**（先要 `bash python-reference/extract.sh`）。
+#   所以：裸 `pytest` = "全部 123 个（需先解包参考实现）"，**不是**提交闸门；闸门只认上面那 8 个。
+testpaths = ["tests"]
+# ⚠ 原来是 `pythonpath = ["src"]`（Python 包在 `src/deployfix/`）。现在 `src/` 装的是 Go，
+#   那条路径会让 `import deployfix` 命中一个**空命名空间包**（比直接报错更难查）。
+#   `deployfix` 从哪来：按需解包出来的参考实现，由 `python-reference/extract.sh` 写进
+#   venv 的 editable `.pth`（或 `export DEPLOYFIX_REF=...` / `PYTHONPATH`）。
+#   ⇒ 跑这批 Python 测试前先 `bash python-reference/extract.sh /tmp/pyref`。
+pythonpath = []
+# -q：安静模式。
+# 本机被 ROS2 与用户级 site-packages "污染"（dash、ament_*、launch_testing 等注册了 pytest
+# 插件且缺依赖），pytest 启动时自动加载它们会直接崩溃。以下入口与本项目无关，全部禁用。
+# 若未来又出现 pytest 启动崩溃：把报错插件的入口名追加进本列表（或搜索页面确认方式用
+# `uv run --env-file .env pytest` 彻底关闭自动加载）。
+addopts = "-q -p no:dash -p no:ament_copyright -p no:ament_flake8 -p no:ament_lint -p no:ament_pep257 -p no:ament_xmllint -p no:launch_testing -p no:launch_ros"
+# 测试分层（v0.14.1）：全量套件已 750+ 项、约 7 分钟 —— 迭代时跑快层，提交/打 tag 前跑全量。
+#   uv run pytest -m "not slow"                      # 快层（秒级~1 分钟）：日常改代码
+#   uv run pytest -m "not slow and not network"      # 再加"不依赖外网"的约束（离线/内网环境）
+#   uv run pytest                                    # 全量（提交闸门，与项目既有纪律一致）
+markers = [
+    "slow: 单测本身就要跑真实子进程/全量识别（单条 >2s），提交闸门仍要跑",
+    "network: 需要外网或本机 LLM/Ollama（离线环境用 -m 'not network' 跳过）",
+    "integration: 需要 Docker/真实引擎进程等外部依赖",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+# 评测场景是**被测夹具**（含故意写坏的语法/配置），不参与本项目 lint。
+extend-exclude = ["tests/eval/scenarios"]
+
+[tool.ruff.lint]
+# 显式固定规则集：**不依赖 ruff 默认值**（默认集随版本漂移，见 dependency-groups 注释）。
+# 覆盖原则：能抓到真 bug / 有明确收益，且全部修复到全绿。
+select = [
+    "E4", "E9", "W",   # pycodestyle：缩进/语法/转义序列
+    "E731",            # 不要用 lambda 赋值，用 def
+    "F",               # pyflakes：未用导入、未定义名、重定义、f-string 无占位符
+    "I",               # isort：导入顺序
+    "UP",              # pyupgrade：语法现代化
+    "B",               # flake8-bugbear：常见陷阱（zip strict / raise from / 循环变量）
+    "C4",              # flake8-comprehensions
+    "SIM",             # flake8-simplify
+    "PIE",             # flake8-pie
+    "ISC",             # 隐式字符串拼接（易吞逗号）
+    "PERF",            # perflint
+    "FLY",             # flynt
+    "TRY201",          # raise 不带参数时省略冗余变量
+    "BLE",             # 裸 except 必须写明理由
+    "S110",            # try/except/pass 必须写明理由
+    "PLW1510",         # subprocess.run 显式写 check=
+    # ruff 自有规则（**不含** RUF001/002/003 中文全角标点歧义告警——本项目文档与提示词大量中文）
+    "RUF007", "RUF012", "RUF015", "RUF022", "RUF059", "RUF100",
+]
+ignore = [
+    # try/except 在循环体内逐项容错是本项目有意为之（单点失败不影响整体），不换微性能。
+    "PERF203",
+]
+
+[tool.ruff.lint.isort]
+# ⚠ 2026-10-12：**必须显式声明 first-party**，否则 `from deployfix import …` 被判成第三方、
+#   与 `pytest` / `httpx` 并组重排 ⇒ 全树 `I001`（HEAD `36e230c` 上实测 **78 项 / 69 文件**，
+#   闸门 `ruff_rc=1`，见 `_scratch/verify_remote.log`）。
+#   为什么 ruff 自己认不出来：它的 `src` 自动探测（默认 `[repo, repo/src]`）找的是**同名包目录**，
+#   而 2026-10-07 布局变更（`DECISIONS` **D72**）后 **`src/` 装的是 Go**（`src/go.mod`，模块名
+#   `deployfix/src`），Python 包只剩归档态的 `python-reference/src/deployfix`（不在探测路径里）。
+#   ⇒ 显式点名，**而不是**去改 `src` 探测路径（那会让 ruff 去遍历 Go 树）。
+known-first-party = ["deployfix"]
+
+[tool.ruff.lint.per-file-ignores]
+# ⚠ 2026-10-12：这里原来是 `"src/deployfix/cli/main.py" = ["B008"]`（typer.Option 默认参数）。
+#   `D72` 布局变更后该路径**已不存在**，而归档后的 `python-reference/` 又不在
+#   `ruff check tests src/testdata` 的扫描面里 ⇒ 这是一条**静默失效的死配置**，删除（不是禁用）。
+# 测试夹具：允许魔术数字与断言外的辅助写法。
+"tests/**" = ["B008"]

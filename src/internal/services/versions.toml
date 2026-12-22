@@ -1,0 +1,35 @@
+# 组件版本/镜像的**唯一维护点**（v0.10.0）
+#
+# 升级某个组件的镜像只需改这里：`services/registry.py` 从这里取镜像，
+# 依赖编排（deps/）与脚手架模板（intake/templates/*.toml 的 `{image}`）都跟着变。
+# 一致性由 tests/test_scaffold.py 的契约测试守住，别在别处再写死镜像。
+
+[images]
+mysql = "mysql:8.0"
+mariadb = "mariadb:11"
+postgres = "postgres:16"
+pgvector = "pgvector/pgvector:pg16"
+mssql = "mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04"
+oracle = "gvenzl/oracle-free:23-slim"
+redis = "redis:7-alpine"
+memcached = "memcached:1.6-alpine"
+rabbitmq = "rabbitmq:3-management-alpine"
+kafka = "apache/kafka:3.9.0"
+mongo = "mongo:7"
+elasticsearch = "elasticsearch:8.14.1"
+opensearch = "opensearchproject/opensearch:2.15"
+clickhouse = "clickhouse/clickhouse-server:24.8"
+minio = "minio/minio:RELEASE.2024-12-18T13-15-44Z"
+qdrant = "qdrant/qdrant:v1.12.4"
+nginx = "nginx:1.27-alpine"
+# 脚手架专用组件（dep=False，不参与依赖编排；tag 均经实际拉取验证存在）
+ollama = "ollama/ollama:0.5.7"
+portainer = "portainer/portainer-ce:2.21.5"
+grafana = "grafana/grafana:11.4.0"
+nacos = "nacos/nacos-server:v2.4.3"
+wordpress = "wordpress:6.7.1-php8.3-apache"
+
+# 需要多版本可选的组件（脚手架会作为 choices 呈现；镜像 tag 由钩子按版本拼）
+[flink]
+versions = ["1.20.5", "2.3.0"]
+default = "1.20.5"

@@ -1,0 +1,5462 @@
+{
+  "cases": {
+    "compose_path_for_root": {
+      "calls": [],
+      "result": {
+        "path": "/proj/deployfix-deps.yml"
+      }
+    },
+    "constants": {
+      "calls": [],
+      "result": {
+        "DEP_KEYS": [
+          "mysql",
+          "mariadb",
+          "postgres",
+          "pgvector",
+          "mssql",
+          "oracle",
+          "redis",
+          "memcached",
+          "rabbitmq",
+          "kafka",
+          "mongo",
+          "elasticsearch",
+          "opensearch",
+          "clickhouse",
+          "minio",
+          "qdrant"
+        ],
+        "DEP_KINDS": [
+          [
+            "mysql",
+            [
+              "mysql",
+              3306
+            ]
+          ],
+          [
+            "mariadb",
+            [
+              "mariadb",
+              3306
+            ]
+          ],
+          [
+            "postgres",
+            [
+              "postgres",
+              5432
+            ]
+          ],
+          [
+            "pgvector",
+            [
+              "pgvector",
+              5432
+            ]
+          ],
+          [
+            "mssql",
+            [
+              "mssql",
+              1433
+            ]
+          ],
+          [
+            "oracle",
+            [
+              "oracle",
+              1521
+            ]
+          ],
+          [
+            "redis",
+            [
+              "redis",
+              6379
+            ]
+          ],
+          [
+            "memcached",
+            [
+              "memcached",
+              11211
+            ]
+          ],
+          [
+            "rabbitmq",
+            [
+              "rabbitmq",
+              5672
+            ]
+          ],
+          [
+            "kafka",
+            [
+              "kafka",
+              9092
+            ]
+          ],
+          [
+            "mongo",
+            [
+              "mongo",
+              27017
+            ]
+          ],
+          [
+            "elasticsearch",
+            [
+              "elasticsearch",
+              9200
+            ]
+          ],
+          [
+            "opensearch",
+            [
+              "opensearch",
+              9200
+            ]
+          ],
+          [
+            "clickhouse",
+            [
+              "clickhouse",
+              8123
+            ]
+          ],
+          [
+            "minio",
+            [
+              "minio",
+              9000
+            ]
+          ],
+          [
+            "qdrant",
+            [
+              "qdrant",
+              6333
+            ]
+          ]
+        ],
+        "JDBC_KIND": [
+          [
+            "mysql",
+            "mysql"
+          ],
+          [
+            "postgresql",
+            "postgres"
+          ],
+          [
+            "mariadb",
+            "mariadb"
+          ],
+          [
+            "sqlserver",
+            "mssql"
+          ],
+          [
+            "clickhouse",
+            "clickhouse"
+          ]
+        ],
+        "LOCAL_SUBDIRS": [
+          "backend",
+          "server",
+          "api",
+          "frontend",
+          "web",
+          "client",
+          "app"
+        ],
+        "_URL_PORTS": [
+          [
+            "mongo",
+            27017
+          ],
+          [
+            "elasticsearch",
+            9200
+          ],
+          [
+            "kafka",
+            9092
+          ],
+          [
+            "minio",
+            9000
+          ]
+        ]
+      }
+    },
+    "dd_failure": {
+      "calls": [
+        {
+          "exists": "/proj/deployfix-deps.yml"
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "cwd": null,
+          "env": null,
+          "run": [
+            "docker",
+            "compose",
+            "-f",
+            "/proj/deployfix-deps.yml",
+            "down"
+          ],
+          "timeout": 180
+        }
+      ],
+      "result": {
+        "text": "下线失败: no such service"
+      }
+    },
+    "dd_no_file": {
+      "calls": [
+        {
+          "exists": "/proj/deployfix-deps.yml"
+        }
+      ],
+      "result": {
+        "text": "无 deployfix-deps.yml"
+      }
+    },
+    "dd_ok": {
+      "calls": [
+        {
+          "exists": "/proj/deployfix-deps.yml"
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "cwd": null,
+          "env": null,
+          "run": [
+            "docker",
+            "compose",
+            "-f",
+            "/proj/deployfix-deps.yml",
+            "down"
+          ],
+          "timeout": 180
+        }
+      ],
+      "result": {
+        "text": "依赖栈已下线"
+      }
+    },
+    "dd_raise": {
+      "calls": [
+        {
+          "exists": "/proj/deployfix-deps.yml"
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "cwd": null,
+          "env": null,
+          "run": [
+            "docker",
+            "compose",
+            "-f",
+            "/proj/deployfix-deps.yml",
+            "down"
+          ],
+          "timeout": 180
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "dd_stderr_truncated": {
+      "calls": [
+        {
+          "exists": "/proj/deployfix-deps.yml"
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "cwd": null,
+          "env": null,
+          "run": [
+            "docker",
+            "compose",
+            "-f",
+            "/proj/deployfix-deps.yml",
+            "down"
+          ],
+          "timeout": 180
+        }
+      ],
+      "result": {
+        "text": "下线失败: FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+      }
+    },
+    "dedupe_keeps_first": {
+      "calls": [],
+      "result": {
+        "deps": [
+          {
+            "database": "x",
+            "host": "",
+            "host_is_local": true,
+            "kind": "a",
+            "password": "",
+            "port": 1,
+            "source": "s1",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "y",
+            "host": "",
+            "host_is_local": true,
+            "kind": "a",
+            "password": "",
+            "port": 1,
+            "source": "",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "detect_deep_subdir_backend": {
+      "calls": [
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "rglob": [
+            "/proj/backend",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj/backend",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj/backend",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/backend/application.yml"
+        },
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_file": "/proj/pom.xml"
+        },
+        {
+          "is_file": "/proj/backend/pom.xml"
+        },
+        {
+          "read_text": "/proj/backend/pom.xml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "m",
+            "host": "localhost",
+            "host_is_local": true,
+            "kind": "mariadb",
+            "password": "",
+            "port": 3306,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "kafka",
+            "password": "",
+            "port": 9092,
+            "source": "pom.xml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "detect_java_pom_hint_only": {
+      "calls": [
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_file": "/proj/pom.xml"
+        },
+        {
+          "read_text": "/proj/pom.xml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "kafka",
+            "password": "",
+            "port": 9092,
+            "source": "pom.xml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "detect_java_spring_plus_pom_merge": {
+      "calls": [
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        },
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_file": "/proj/pom.xml"
+        },
+        {
+          "read_text": "/proj/pom.xml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "app",
+            "host": "localhost",
+            "host_is_local": true,
+            "kind": "mysql",
+            "password": "",
+            "port": 3306,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "redis",
+            "password": "",
+            "port": 6379,
+            "source": "pom.xml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "detect_no_files": {
+      "calls": [
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_file": "/proj/pom.xml"
+        }
+      ],
+      "result": {
+        "deps": []
+      }
+    },
+    "detect_node": {
+      "calls": [
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "is_file": "/proj/backend/package.json"
+        },
+        {
+          "is_file": "/proj/server/package.json"
+        },
+        {
+          "is_file": "/proj/api/package.json"
+        },
+        {
+          "is_file": "/proj/frontend/package.json"
+        },
+        {
+          "is_file": "/proj/web/package.json"
+        },
+        {
+          "is_file": "/proj/client/package.json"
+        },
+        {
+          "is_file": "/proj/app/package.json"
+        },
+        {
+          "read_text": "/proj/package.json"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "postgres",
+            "password": "",
+            "port": 5432,
+            "source": "package.json",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "detect_non_local_empty": {
+      "calls": [],
+      "result": {
+        "deps": []
+      }
+    },
+    "detect_python_requirements": {
+      "calls": [
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "is_file": "/proj/backend/requirements.txt"
+        },
+        {
+          "is_file": "/proj/server/requirements.txt"
+        },
+        {
+          "is_file": "/proj/api/requirements.txt"
+        },
+        {
+          "is_file": "/proj/frontend/requirements.txt"
+        },
+        {
+          "is_file": "/proj/web/requirements.txt"
+        },
+        {
+          "is_file": "/proj/client/requirements.txt"
+        },
+        {
+          "is_file": "/proj/app/requirements.txt"
+        },
+        {
+          "read_text": "/proj/requirements.txt"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "mongo",
+            "password": "",
+            "port": 27017,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "redis",
+            "password": "",
+            "port": 6379,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "detect_real_home_placeholder": {
+      "calls": [
+        {
+          "is_dir": "<HOME>/proj/backend"
+        },
+        {
+          "is_dir": "<HOME>/proj/server"
+        },
+        {
+          "is_dir": "<HOME>/proj/api"
+        },
+        {
+          "is_dir": "<HOME>/proj/frontend"
+        },
+        {
+          "is_dir": "<HOME>/proj/web"
+        },
+        {
+          "is_dir": "<HOME>/proj/client"
+        },
+        {
+          "is_dir": "<HOME>/proj/app"
+        },
+        {
+          "is_dir": "<HOME>/proj"
+        },
+        {
+          "rglob": [
+            "<HOME>/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "<HOME>/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "<HOME>/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "is_file": "<HOME>/proj/backend/requirements.txt"
+        },
+        {
+          "is_file": "<HOME>/proj/server/requirements.txt"
+        },
+        {
+          "is_file": "<HOME>/proj/api/requirements.txt"
+        },
+        {
+          "is_file": "<HOME>/proj/frontend/requirements.txt"
+        },
+        {
+          "is_file": "<HOME>/proj/web/requirements.txt"
+        },
+        {
+          "is_file": "<HOME>/proj/client/requirements.txt"
+        },
+        {
+          "is_file": "<HOME>/proj/app/requirements.txt"
+        },
+        {
+          "read_text": "<HOME>/proj/requirements.txt"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "mysql",
+            "password": "",
+            "port": 3306,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "detect_stack_unknown_spring_only": {
+      "calls": [
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "g",
+            "host": "localhost",
+            "host_is_local": true,
+            "kind": "mysql",
+            "password": "",
+            "port": 3306,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "ed_all_remote": {
+      "calls": [],
+      "result": {
+        "ready": []
+      }
+    },
+    "ed_mixed_local_remote": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  redis:\n    image: redis:7-alpine\n    container_name: deployfix-redis\n    restart: unless-stopped\n    ports:\n    - 6379:6379\n"
+          ]
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "cwd": null,
+          "env": null,
+          "run": [
+            "docker",
+            "compose",
+            "-f",
+            "/proj/deployfix-deps.yml",
+            "up",
+            "-d"
+          ],
+          "timeout": 300
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "port_reachable": [
+            6379,
+            2.0
+          ]
+        }
+      ],
+      "result": {
+        "ready": [
+          "redis:6379（redis）"
+        ]
+      }
+    },
+    "ed_no_deps": {
+      "calls": [],
+      "result": {
+        "ready": []
+      }
+    },
+    "ed_ok_single": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  redis:\n    image: redis:7-alpine\n    container_name: deployfix-redis\n    restart: unless-stopped\n    ports:\n    - 6380:6379\n"
+          ]
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "cwd": null,
+          "env": null,
+          "run": [
+            "docker",
+            "compose",
+            "-f",
+            "/proj/deployfix-deps.yml",
+            "up",
+            "-d"
+          ],
+          "timeout": 300
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "port_reachable": [
+            6380,
+            2.0
+          ]
+        }
+      ],
+      "result": {
+        "ready": [
+          "redis:6380（redis）"
+        ]
+      }
+    },
+    "ed_port_never_ready": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  postgres:\n    image: postgres:16\n    container_name: deployfix-postgres\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: deployfix-pass\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5432:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+          ]
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "cwd": null,
+          "env": null,
+          "run": [
+            "docker",
+            "compose",
+            "-f",
+            "/proj/deployfix-deps.yml",
+            "up",
+            "-d"
+          ],
+          "timeout": 300
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 2.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 4.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 6.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 8.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 10.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 12.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 14.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 16.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 18.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 20.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 22.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 24.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 26.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 28.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 30.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 32.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 34.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 36.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 38.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 40.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 42.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 44.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 46.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 48.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 50.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 52.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 54.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 56.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 58.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 60.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 62.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 64.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 66.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 68.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 70.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 72.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 74.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 76.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 78.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 80.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 82.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 84.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 86.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 88.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 90.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 92.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 94.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 96.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 98.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 100.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 102.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 104.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 106.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 108.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 110.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 112.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 114.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 116.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 118.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 120.0
+        }
+      ],
+      "result": {
+        "ready": [
+          "postgres:5432（等待超时，请查 deployfix-deps.yml）"
+        ]
+      }
+    },
+    "ed_standalone_compose": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  redis:\n    image: redis:7-alpine\n    container_name: deployfix-redis\n    restart: unless-stopped\n    ports:\n    - 6379:6379\n"
+          ]
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "cwd": null,
+          "env": null,
+          "run": [
+            "docker-compose",
+            "-f",
+            "/proj/deployfix-deps.yml",
+            "up",
+            "-d"
+          ],
+          "timeout": 300
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "port_reachable": [
+            6379,
+            2.0
+          ]
+        }
+      ],
+      "result": {
+        "ready": [
+          "redis:6379（redis）"
+        ]
+      }
+    },
+    "ed_two_deps": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: deployfix-root\n      MYSQL_DATABASE: shop\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  redis:\n    image: redis:7-alpine\n    container_name: deployfix-redis\n    restart: unless-stopped\n    ports:\n    - 6379:6379\n"
+          ]
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "cwd": null,
+          "env": null,
+          "run": [
+            "docker",
+            "compose",
+            "-f",
+            "/proj/deployfix-deps.yml",
+            "up",
+            "-d"
+          ],
+          "timeout": 300
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "port_reachable": [
+            3306,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 2.0
+        },
+        {
+          "port_reachable": [
+            3306,
+            2.0
+          ]
+        },
+        {
+          "monotonic": 2.0
+        },
+        {
+          "monotonic": 2.0
+        },
+        {
+          "port_reachable": [
+            6379,
+            2.0
+          ]
+        }
+      ],
+      "result": {
+        "ready": [
+          "mysql:3306（shop）",
+          "redis:6379（redis）"
+        ]
+      }
+    },
+    "ed_up_failure": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  redis:\n    image: redis:7-alpine\n    container_name: deployfix-redis\n    restart: unless-stopped\n    ports:\n    - 6379:6379\n"
+          ]
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "cwd": null,
+          "env": null,
+          "run": [
+            "docker",
+            "compose",
+            "-f",
+            "/proj/deployfix-deps.yml",
+            "up",
+            "-d"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "ready": [
+          "依赖栈启动失败: Error response from daemon: port is already allocated"
+        ]
+      }
+    },
+    "ed_up_raise": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  redis:\n    image: redis:7-alpine\n    container_name: deployfix-redis\n    restart: unless-stopped\n    ports:\n    - 6379:6379\n"
+          ]
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "cwd": null,
+          "env": null,
+          "run": [
+            "docker",
+            "compose",
+            "-f",
+            "/proj/deployfix-deps.yml",
+            "up",
+            "-d"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "ed_up_stderr_truncated": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  redis:\n    image: redis:7-alpine\n    container_name: deployfix-redis\n    restart: unless-stopped\n    ports:\n    - 6379:6379\n"
+          ]
+        },
+        {
+          "resolve_compose": true
+        },
+        {
+          "cwd": null,
+          "env": null,
+          "run": [
+            "docker",
+            "compose",
+            "-f",
+            "/proj/deployfix-deps.yml",
+            "up",
+            "-d"
+          ],
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "ready": [
+          "依赖栈启动失败: EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE"
+        ]
+      }
+    },
+    "gen_all_sixteen": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: deployfix-root\n      MYSQL_DATABASE: app\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mariadb:\n    image: mariadb:11\n    container_name: deployfix-mariadb\n    restart: unless-stopped\n    environment:\n      MARIADB_ROOT_PASSWORD: deployfix-root\n      MARIADB_DATABASE: app\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  postgres:\n    image: postgres:16\n    container_name: deployfix-postgres\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: deployfix-pass\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5432:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  pgvector:\n    image: pgvector/pgvector:pg16\n    container_name: deployfix-pgvector\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: deployfix-pass\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5432:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mssql:\n    image: mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04\n    container_name: deployfix-mssql\n    restart: unless-stopped\n    environment:\n      ACCEPT_EULA: Y\n      MSSQL_SA_PASSWORD: DeployfixPass1!\n      MSSQL_PID: Developer\n    ports:\n    - 1433:1433\n    healthcheck:\n      test:\n      - CMD\n      - /opt/mssql-tools18/bin/sqlcmd\n      - -S\n      - localhost\n      - -U\n      - sa\n      - -P\n      - DeployfixPass1!\n      - -C\n      - -Q\n      - SELECT 1\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  oracle:\n    image: gvenzl/oracle-free:23-slim\n    container_name: deployfix-oracle\n    restart: unless-stopped\n    environment:\n      ORACLE_PASSWORD: oracle-pass-2024\n      ORACLE_DATABASE: FREEPDB1\n    ports:\n    - 1521:1521\n    healthcheck:\n      test:\n      - CMD\n      - healthcheck.sh\n      - --basic\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  redis:\n    image: redis:7-alpine\n    container_name: deployfix-redis\n    restart: unless-stopped\n    ports:\n    - 6379:6379\n  memcached:\n    image: memcached:1.6-alpine\n    container_name: deployfix-memcached\n    restart: unless-stopped\n    ports:\n    - 11211:11211\n  rabbitmq:\n    image: rabbitmq:3-management-alpine\n    container_name: deployfix-rabbitmq\n    restart: unless-stopped\n    environment:\n      RABBITMQ_DEFAULT_USER: guest\n      RABBITMQ_DEFAULT_PASS: guest\n    ports:\n    - 5672:5672\n    - 5673:15672\n  kafka:\n    image: apache/kafka:3.9.0\n    container_name: deployfix-kafka\n    restart: unless-stopped\n    environment:\n      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw\n      KAFKA_NODE_ID: '1'\n      KAFKA_PROCESS_ROLES: broker,controller\n      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093\n      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092\n      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT\n      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@deployfix-kafka:9093\n      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER\n      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'\n      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'\n      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'\n      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: '0'\n    ports:\n    - 9092:9092\n    healthcheck:\n      test:\n      - CMD\n      - /opt/kafka/bin/kafka-broker-api-versions.sh\n      - --bootstrap-server\n      - localhost:9092\n      interval: 10s\n      timeout: 10s\n      retries: 30\n  mongo:\n    image: mongo:7\n    container_name: deployfix-mongo\n    restart: unless-stopped\n    environment:\n      MONGO_INITDB_ROOT_USERNAME: root\n      MONGO_INITDB_ROOT_PASSWORD: deployfix-pass\n    ports:\n    - 27017:27017\n    healthcheck:\n      test:\n      - CMD\n      - mongosh\n      - --quiet\n      - --eval\n      - db.runCommand({ping:1}).ok\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  elasticsearch:\n    image: elasticsearch:8.14.1\n    container_name: deployfix-elasticsearch\n    restart: unless-stopped\n    environment:\n      discovery.type: single-node\n      xpack.security.enabled: 'false'\n      xpack.security.enrollment.enabled: 'false'\n      ES_JAVA_OPTS: -Xms512m -Xmx512m\n    ports:\n    - 9200:9200\n    healthcheck:\n      test:\n      - CMD\n      - curl\n      - -sf\n      - http://localhost:9200/_cluster/health\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  opensearch:\n    image: opensearchproject/opensearch:2.15\n    container_name: deployfix-opensearch\n    restart: unless-stopped\n    environment:\n      discovery.type: single-node\n      plugins.security.disabled: 'true'\n      DISABLE_INSTALL_DEMO_CONFIG: 'true'\n      DISABLE_SECURITY_PLUGIN: 'true'\n      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m\n    ports:\n    - 9200:9200\n    healthcheck:\n      test:\n      - CMD\n      - curl\n      - -sf\n      - http://localhost:9200/_cluster/health\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  clickhouse:\n    image: clickhouse/clickhouse-server:24.8\n    container_name: deployfix-clickhouse\n    restart: unless-stopped\n    environment:\n      CLICKHOUSE_DB: app\n    ports:\n    - 8123:8123\n    - 8124:9000\n    healthcheck:\n      test:\n      - CMD\n      - clickhouse-client\n      - --query\n      - SELECT 1\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  minio:\n    image: minio/minio:RELEASE.2024-12-18T13-15-44Z\n    container_name: deployfix-minio\n    restart: unless-stopped\n    environment:\n      MINIO_ROOT_USER: minioadmin\n      MINIO_ROOT_PASSWORD: minioadmin\n    ports:\n    - 9000:9000\n    - 9001:9001\n    healthcheck:\n      test:\n      - CMD\n      - curl\n      - -sf\n      - http://localhost:9000/minio/health/live\n      interval: 10s\n      timeout: 5s\n      retries: 12\n  qdrant:\n    image: qdrant/qdrant:v1.12.4\n    container_name: deployfix-qdrant\n    restart: unless-stopped\n    ports:\n    - 6333:6333\n    - 6334:6334\n"
+          ]
+        }
+      ],
+      "result": {
+        "path": "/proj/deployfix-deps.yml",
+        "service_order": [
+          "mysql",
+          "mariadb",
+          "postgres",
+          "pgvector",
+          "mssql",
+          "oracle",
+          "redis",
+          "memcached",
+          "rabbitmq",
+          "kafka",
+          "mongo",
+          "elasticsearch",
+          "opensearch",
+          "clickhouse",
+          "minio",
+          "qdrant"
+        ],
+        "text": "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: deployfix-root\n      MYSQL_DATABASE: app\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mariadb:\n    image: mariadb:11\n    container_name: deployfix-mariadb\n    restart: unless-stopped\n    environment:\n      MARIADB_ROOT_PASSWORD: deployfix-root\n      MARIADB_DATABASE: app\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  postgres:\n    image: postgres:16\n    container_name: deployfix-postgres\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: deployfix-pass\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5432:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  pgvector:\n    image: pgvector/pgvector:pg16\n    container_name: deployfix-pgvector\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: deployfix-pass\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5432:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mssql:\n    image: mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04\n    container_name: deployfix-mssql\n    restart: unless-stopped\n    environment:\n      ACCEPT_EULA: Y\n      MSSQL_SA_PASSWORD: DeployfixPass1!\n      MSSQL_PID: Developer\n    ports:\n    - 1433:1433\n    healthcheck:\n      test:\n      - CMD\n      - /opt/mssql-tools18/bin/sqlcmd\n      - -S\n      - localhost\n      - -U\n      - sa\n      - -P\n      - DeployfixPass1!\n      - -C\n      - -Q\n      - SELECT 1\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  oracle:\n    image: gvenzl/oracle-free:23-slim\n    container_name: deployfix-oracle\n    restart: unless-stopped\n    environment:\n      ORACLE_PASSWORD: oracle-pass-2024\n      ORACLE_DATABASE: FREEPDB1\n    ports:\n    - 1521:1521\n    healthcheck:\n      test:\n      - CMD\n      - healthcheck.sh\n      - --basic\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  redis:\n    image: redis:7-alpine\n    container_name: deployfix-redis\n    restart: unless-stopped\n    ports:\n    - 6379:6379\n  memcached:\n    image: memcached:1.6-alpine\n    container_name: deployfix-memcached\n    restart: unless-stopped\n    ports:\n    - 11211:11211\n  rabbitmq:\n    image: rabbitmq:3-management-alpine\n    container_name: deployfix-rabbitmq\n    restart: unless-stopped\n    environment:\n      RABBITMQ_DEFAULT_USER: guest\n      RABBITMQ_DEFAULT_PASS: guest\n    ports:\n    - 5672:5672\n    - 5673:15672\n  kafka:\n    image: apache/kafka:3.9.0\n    container_name: deployfix-kafka\n    restart: unless-stopped\n    environment:\n      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw\n      KAFKA_NODE_ID: '1'\n      KAFKA_PROCESS_ROLES: broker,controller\n      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093\n      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092\n      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT\n      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@deployfix-kafka:9093\n      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER\n      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'\n      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'\n      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'\n      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: '0'\n    ports:\n    - 9092:9092\n    healthcheck:\n      test:\n      - CMD\n      - /opt/kafka/bin/kafka-broker-api-versions.sh\n      - --bootstrap-server\n      - localhost:9092\n      interval: 10s\n      timeout: 10s\n      retries: 30\n  mongo:\n    image: mongo:7\n    container_name: deployfix-mongo\n    restart: unless-stopped\n    environment:\n      MONGO_INITDB_ROOT_USERNAME: root\n      MONGO_INITDB_ROOT_PASSWORD: deployfix-pass\n    ports:\n    - 27017:27017\n    healthcheck:\n      test:\n      - CMD\n      - mongosh\n      - --quiet\n      - --eval\n      - db.runCommand({ping:1}).ok\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  elasticsearch:\n    image: elasticsearch:8.14.1\n    container_name: deployfix-elasticsearch\n    restart: unless-stopped\n    environment:\n      discovery.type: single-node\n      xpack.security.enabled: 'false'\n      xpack.security.enrollment.enabled: 'false'\n      ES_JAVA_OPTS: -Xms512m -Xmx512m\n    ports:\n    - 9200:9200\n    healthcheck:\n      test:\n      - CMD\n      - curl\n      - -sf\n      - http://localhost:9200/_cluster/health\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  opensearch:\n    image: opensearchproject/opensearch:2.15\n    container_name: deployfix-opensearch\n    restart: unless-stopped\n    environment:\n      discovery.type: single-node\n      plugins.security.disabled: 'true'\n      DISABLE_INSTALL_DEMO_CONFIG: 'true'\n      DISABLE_SECURITY_PLUGIN: 'true'\n      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m\n    ports:\n    - 9200:9200\n    healthcheck:\n      test:\n      - CMD\n      - curl\n      - -sf\n      - http://localhost:9200/_cluster/health\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  clickhouse:\n    image: clickhouse/clickhouse-server:24.8\n    container_name: deployfix-clickhouse\n    restart: unless-stopped\n    environment:\n      CLICKHOUSE_DB: app\n    ports:\n    - 8123:8123\n    - 8124:9000\n    healthcheck:\n      test:\n      - CMD\n      - clickhouse-client\n      - --query\n      - SELECT 1\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  minio:\n    image: minio/minio:RELEASE.2024-12-18T13-15-44Z\n    container_name: deployfix-minio\n    restart: unless-stopped\n    environment:\n      MINIO_ROOT_USER: minioadmin\n      MINIO_ROOT_PASSWORD: minioadmin\n    ports:\n    - 9000:9000\n    - 9001:9001\n    healthcheck:\n      test:\n      - CMD\n      - curl\n      - -sf\n      - http://localhost:9000/minio/health/live\n      interval: 10s\n      timeout: 5s\n      retries: 12\n  qdrant:\n    image: qdrant/qdrant:v1.12.4\n    container_name: deployfix-qdrant\n    restart: unless-stopped\n    ports:\n    - 6333:6333\n    - 6334:6334\n"
+      }
+    },
+    "gen_empty": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services: {}\n"
+          ]
+        }
+      ],
+      "result": {
+        "path": "/proj/deployfix-deps.yml",
+        "service_order": [],
+        "text": "services: {}\n"
+      }
+    },
+    "gen_kafka_two_instances": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  kafka:\n    image: apache/kafka:3.9.0\n    container_name: deployfix-kafka\n    restart: unless-stopped\n    environment:\n      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw\n      KAFKA_NODE_ID: '1'\n      KAFKA_PROCESS_ROLES: broker,controller\n      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093\n      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092\n      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT\n      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@deployfix-kafka:9093\n      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER\n      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'\n      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'\n      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'\n      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: '0'\n    ports:\n    - 9092:9092\n    healthcheck:\n      test:\n      - CMD\n      - /opt/kafka/bin/kafka-broker-api-versions.sh\n      - --bootstrap-server\n      - localhost:9092\n      interval: 10s\n      timeout: 10s\n      retries: 30\n  kafka1:\n    image: apache/kafka:3.9.0\n    container_name: deployfix-kafka1\n    restart: unless-stopped\n    environment:\n      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw\n      KAFKA_NODE_ID: '1'\n      KAFKA_PROCESS_ROLES: broker,controller\n      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093\n      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9093\n      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT\n      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@deployfix-kafka:9093\n      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER\n      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'\n      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'\n      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'\n      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: '0'\n    ports:\n    - 9093:9092\n    healthcheck:\n      test:\n      - CMD\n      - /opt/kafka/bin/kafka-broker-api-versions.sh\n      - --bootstrap-server\n      - localhost:9092\n      interval: 10s\n      timeout: 10s\n      retries: 30\n"
+          ]
+        }
+      ],
+      "result": {
+        "path": "/proj/deployfix-deps.yml",
+        "service_order": [
+          "kafka",
+          "kafka1"
+        ],
+        "text": "services:\n  kafka:\n    image: apache/kafka:3.9.0\n    container_name: deployfix-kafka\n    restart: unless-stopped\n    environment:\n      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw\n      KAFKA_NODE_ID: '1'\n      KAFKA_PROCESS_ROLES: broker,controller\n      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093\n      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092\n      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT\n      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@deployfix-kafka:9093\n      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER\n      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'\n      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'\n      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'\n      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: '0'\n    ports:\n    - 9092:9092\n    healthcheck:\n      test:\n      - CMD\n      - /opt/kafka/bin/kafka-broker-api-versions.sh\n      - --bootstrap-server\n      - localhost:9092\n      interval: 10s\n      timeout: 10s\n      retries: 30\n  kafka1:\n    image: apache/kafka:3.9.0\n    container_name: deployfix-kafka1\n    restart: unless-stopped\n    environment:\n      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw\n      KAFKA_NODE_ID: '1'\n      KAFKA_PROCESS_ROLES: broker,controller\n      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093\n      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9093\n      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT\n      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@deployfix-kafka:9093\n      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER\n      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'\n      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'\n      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'\n      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: '0'\n    ports:\n    - 9093:9092\n    healthcheck:\n      test:\n      - CMD\n      - /opt/kafka/bin/kafka-broker-api-versions.sh\n      - --bootstrap-server\n      - localhost:9092\n      interval: 10s\n      timeout: 10s\n      retries: 30\n"
+      }
+    },
+    "gen_long_value_folding": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n      MYSQL_DATABASE: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n        bbbbbbbbbbbbbbbbbbbb\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+          ]
+        }
+      ],
+      "result": {
+        "path": "/proj/deployfix-deps.yml",
+        "service_order": [
+          "mysql"
+        ],
+        "text": "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n      MYSQL_DATABASE: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n        bbbbbbbbbbbbbbbbbbbb\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+      }
+    },
+    "gen_multi_port_services": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  minio:\n    image: minio/minio:RELEASE.2024-12-18T13-15-44Z\n    container_name: deployfix-minio\n    restart: unless-stopped\n    environment:\n      MINIO_ROOT_USER: minioadmin\n      MINIO_ROOT_PASSWORD: minioadmin\n    ports:\n    - 9002:9000\n    - 9003:9001\n    healthcheck:\n      test:\n      - CMD\n      - curl\n      - -sf\n      - http://localhost:9000/minio/health/live\n      interval: 10s\n      timeout: 5s\n      retries: 12\n  clickhouse:\n    image: clickhouse/clickhouse-server:24.8\n    container_name: deployfix-clickhouse\n    restart: unless-stopped\n    environment:\n      CLICKHOUSE_DB: app\n    ports:\n    - 8124:8123\n    - 8125:9000\n    healthcheck:\n      test:\n      - CMD\n      - clickhouse-client\n      - --query\n      - SELECT 1\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  qdrant:\n    image: qdrant/qdrant:v1.12.4\n    container_name: deployfix-qdrant\n    restart: unless-stopped\n    ports:\n    - 6334:6333\n    - 6335:6334\n"
+          ]
+        }
+      ],
+      "result": {
+        "path": "/proj/deployfix-deps.yml",
+        "service_order": [
+          "minio",
+          "clickhouse",
+          "qdrant"
+        ],
+        "text": "services:\n  minio:\n    image: minio/minio:RELEASE.2024-12-18T13-15-44Z\n    container_name: deployfix-minio\n    restart: unless-stopped\n    environment:\n      MINIO_ROOT_USER: minioadmin\n      MINIO_ROOT_PASSWORD: minioadmin\n    ports:\n    - 9002:9000\n    - 9003:9001\n    healthcheck:\n      test:\n      - CMD\n      - curl\n      - -sf\n      - http://localhost:9000/minio/health/live\n      interval: 10s\n      timeout: 5s\n      retries: 12\n  clickhouse:\n    image: clickhouse/clickhouse-server:24.8\n    container_name: deployfix-clickhouse\n    restart: unless-stopped\n    environment:\n      CLICKHOUSE_DB: app\n    ports:\n    - 8124:8123\n    - 8125:9000\n    healthcheck:\n      test:\n      - CMD\n      - clickhouse-client\n      - --query\n      - SELECT 1\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  qdrant:\n    image: qdrant/qdrant:v1.12.4\n    container_name: deployfix-qdrant\n    restart: unless-stopped\n    ports:\n    - 6334:6333\n    - 6335:6334\n"
+      }
+    },
+    "gen_mysql_three_instances": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: deployfix-root\n      MYSQL_DATABASE: a\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mysql1:\n    image: mysql:8.0\n    container_name: deployfix-mysql1\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: deployfix-root\n      MYSQL_DATABASE: b\n    ports:\n    - 3307:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mysql2:\n    image: mysql:8.0\n    container_name: deployfix-mysql2\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: deployfix-root\n      MYSQL_DATABASE: c\n    ports:\n    - 3308:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+          ]
+        }
+      ],
+      "result": {
+        "path": "/proj/deployfix-deps.yml",
+        "service_order": [
+          "mysql",
+          "mysql1",
+          "mysql2"
+        ],
+        "text": "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: deployfix-root\n      MYSQL_DATABASE: a\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mysql1:\n    image: mysql:8.0\n    container_name: deployfix-mysql1\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: deployfix-root\n      MYSQL_DATABASE: b\n    ports:\n    - 3307:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mysql2:\n    image: mysql:8.0\n    container_name: deployfix-mysql2\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: deployfix-root\n      MYSQL_DATABASE: c\n    ports:\n    - 3308:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+      }
+    },
+    "gen_mysql_two_instances": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: deployfix-root\n      MYSQL_DATABASE: a\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mysql1:\n    image: mysql:8.0\n    container_name: deployfix-mysql1\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: deployfix-root\n      MYSQL_DATABASE: b\n    ports:\n    - 3307:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+          ]
+        }
+      ],
+      "result": {
+        "path": "/proj/deployfix-deps.yml",
+        "service_order": [
+          "mysql",
+          "mysql1"
+        ],
+        "text": "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: deployfix-root\n      MYSQL_DATABASE: a\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mysql1:\n    image: mysql:8.0\n    container_name: deployfix-mysql1\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: deployfix-root\n      MYSQL_DATABASE: b\n    ports:\n    - 3307:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+      }
+    },
+    "gen_out_in_subdir": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj/ops",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/ops/deployfix-deps.yml",
+            "services:\n  redis:\n    image: redis:7-alpine\n    container_name: deployfix-redis\n    restart: unless-stopped\n    ports:\n    - 6380:6379\n"
+          ]
+        }
+      ],
+      "result": {
+        "path": "/proj/ops/deployfix-deps.yml",
+        "service_order": [
+          "redis"
+        ],
+        "text": "services:\n  redis:\n    image: redis:7-alpine\n    container_name: deployfix-redis\n    restart: unless-stopped\n    ports:\n    - 6380:6379\n"
+      }
+    },
+    "gen_quote_variants": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: 'false'\n      MYSQL_DATABASE: app\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mariadb:\n    image: mariadb:11\n    container_name: deployfix-mariadb\n    restart: unless-stopped\n    environment:\n      MARIADB_ROOT_PASSWORD: '1:30'\n      MARIADB_DATABASE: app\n    ports:\n    - 3307:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  postgres:\n    image: postgres:16\n    container_name: deployfix-postgres\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: '.inf'\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5432:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  pgvector:\n    image: pgvector/pgvector:pg16\n    container_name: deployfix-pgvector\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: '2024-01-01'\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5433:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mssql:\n    image: mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04\n    container_name: deployfix-mssql\n    restart: unless-stopped\n    environment:\n      ACCEPT_EULA: Y\n      MSSQL_SA_PASSWORD: Y\n      MSSQL_PID: Developer\n    ports:\n    - 1433:1433\n    healthcheck:\n      test:\n      - CMD\n      - /opt/mssql-tools18/bin/sqlcmd\n      - -S\n      - localhost\n      - -U\n      - sa\n      - -P\n      - Y\n      - -C\n      - -Q\n      - SELECT 1\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  oracle:\n    image: gvenzl/oracle-free:23-slim\n    container_name: deployfix-oracle\n    restart: unless-stopped\n    environment:\n      ORACLE_PASSWORD: n\n      ORACLE_DATABASE: FREEPDB1\n    ports:\n    - 1521:1521\n    healthcheck:\n      test:\n      - CMD\n      - healthcheck.sh\n      - --basic\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  minio:\n    image: minio/minio:RELEASE.2024-12-18T13-15-44Z\n    container_name: deployfix-minio\n    restart: unless-stopped\n    environment:\n      MINIO_ROOT_USER: minioadmin\n      MINIO_ROOT_PASSWORD: 1e3\n    ports:\n    - 9000:9000\n    - 9001:9001\n    healthcheck:\n      test:\n      - CMD\n      - curl\n      - -sf\n      - http://localhost:9000/minio/health/live\n      interval: 10s\n      timeout: 5s\n      retries: 12\n  mongo:\n    image: mongo:7\n    container_name: deployfix-mongo\n    restart: unless-stopped\n    environment:\n      MONGO_INITDB_ROOT_USERNAME: root\n      MONGO_INITDB_ROOT_PASSWORD: 0o17\n    ports:\n    - 27017:27017\n    healthcheck:\n      test:\n      - CMD\n      - mongosh\n      - --quiet\n      - --eval\n      - db.runCommand({ping:1}).ok\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  rabbitmq:\n    image: rabbitmq:3-management-alpine\n    container_name: deployfix-rabbitmq\n    restart: unless-stopped\n    environment:\n      RABBITMQ_DEFAULT_USER: guest\n      RABBITMQ_DEFAULT_PASS: 'a: b'\n    ports:\n    - 5672:5672\n    - 5673:15672\n  mysql1:\n    image: mysql:8.0\n    container_name: deployfix-mysql1\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: '@x'\n      MYSQL_DATABASE: app\n    ports:\n    - 3309:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mariadb1:\n    image: mariadb:11\n    container_name: deployfix-mariadb1\n    restart: unless-stopped\n    environment:\n      MARIADB_ROOT_PASSWORD: \"a\\tb\"\n      MARIADB_DATABASE: app\n    ports:\n    - 3310:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  postgres1:\n    image: postgres:16\n    container_name: deployfix-postgres1\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: 'line1\n\n        line2'\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5435:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  pgvector1:\n    image: pgvector/pgvector:pg16\n    container_name: deployfix-pgvector1\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: deployfix-pass\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5436:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mssql1:\n    image: mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04\n    container_name: deployfix-mssql1\n    restart: unless-stopped\n    environment:\n      ACCEPT_EULA: Y\n      MSSQL_SA_PASSWORD: a#b\n      MSSQL_PID: Developer\n    ports:\n    - 1435:1433\n    healthcheck:\n      test:\n      - CMD\n      - /opt/mssql-tools18/bin/sqlcmd\n      - -S\n      - localhost\n      - -U\n      - sa\n      - -P\n      - a#b\n      - -C\n      - -Q\n      - SELECT 1\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  oracle1:\n    image: gvenzl/oracle-free:23-slim\n    container_name: deployfix-oracle1\n    restart: unless-stopped\n    environment:\n      ORACLE_PASSWORD: '  lead'\n      ORACLE_DATABASE: FREEPDB1\n    ports:\n    - 1523:1521\n    healthcheck:\n      test:\n      - CMD\n      - healthcheck.sh\n      - --basic\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  minio1:\n    image: minio/minio:RELEASE.2024-12-18T13-15-44Z\n    container_name: deployfix-minio1\n    restart: unless-stopped\n    environment:\n      MINIO_ROOT_USER: minioadmin\n      MINIO_ROOT_PASSWORD: 'trail  '\n    ports:\n    - 9002:9000\n    - 9003:9001\n    healthcheck:\n      test:\n      - CMD\n      - curl\n      - -sf\n      - http://localhost:9000/minio/health/live\n      interval: 10s\n      timeout: 5s\n      retries: 12\n  mongo1:\n    image: mongo:7\n    container_name: deployfix-mongo1\n    restart: unless-stopped\n    environment:\n      MONGO_INITDB_ROOT_USERNAME: root\n      MONGO_INITDB_ROOT_PASSWORD: '0x10'\n    ports:\n    - 27019:27017\n    healthcheck:\n      test:\n      - CMD\n      - mongosh\n      - --quiet\n      - --eval\n      - db.runCommand({ping:1}).ok\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+          ]
+        }
+      ],
+      "result": {
+        "path": "/proj/deployfix-deps.yml",
+        "service_order": [
+          "mysql",
+          "mariadb",
+          "postgres",
+          "pgvector",
+          "mssql",
+          "oracle",
+          "minio",
+          "mongo",
+          "rabbitmq",
+          "mysql1",
+          "mariadb1",
+          "postgres1",
+          "pgvector1",
+          "mssql1",
+          "oracle1",
+          "minio1",
+          "mongo1"
+        ],
+        "text": "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: 'false'\n      MYSQL_DATABASE: app\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mariadb:\n    image: mariadb:11\n    container_name: deployfix-mariadb\n    restart: unless-stopped\n    environment:\n      MARIADB_ROOT_PASSWORD: '1:30'\n      MARIADB_DATABASE: app\n    ports:\n    - 3307:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  postgres:\n    image: postgres:16\n    container_name: deployfix-postgres\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: '.inf'\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5432:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  pgvector:\n    image: pgvector/pgvector:pg16\n    container_name: deployfix-pgvector\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: '2024-01-01'\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5433:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mssql:\n    image: mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04\n    container_name: deployfix-mssql\n    restart: unless-stopped\n    environment:\n      ACCEPT_EULA: Y\n      MSSQL_SA_PASSWORD: Y\n      MSSQL_PID: Developer\n    ports:\n    - 1433:1433\n    healthcheck:\n      test:\n      - CMD\n      - /opt/mssql-tools18/bin/sqlcmd\n      - -S\n      - localhost\n      - -U\n      - sa\n      - -P\n      - Y\n      - -C\n      - -Q\n      - SELECT 1\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  oracle:\n    image: gvenzl/oracle-free:23-slim\n    container_name: deployfix-oracle\n    restart: unless-stopped\n    environment:\n      ORACLE_PASSWORD: n\n      ORACLE_DATABASE: FREEPDB1\n    ports:\n    - 1521:1521\n    healthcheck:\n      test:\n      - CMD\n      - healthcheck.sh\n      - --basic\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  minio:\n    image: minio/minio:RELEASE.2024-12-18T13-15-44Z\n    container_name: deployfix-minio\n    restart: unless-stopped\n    environment:\n      MINIO_ROOT_USER: minioadmin\n      MINIO_ROOT_PASSWORD: 1e3\n    ports:\n    - 9000:9000\n    - 9001:9001\n    healthcheck:\n      test:\n      - CMD\n      - curl\n      - -sf\n      - http://localhost:9000/minio/health/live\n      interval: 10s\n      timeout: 5s\n      retries: 12\n  mongo:\n    image: mongo:7\n    container_name: deployfix-mongo\n    restart: unless-stopped\n    environment:\n      MONGO_INITDB_ROOT_USERNAME: root\n      MONGO_INITDB_ROOT_PASSWORD: 0o17\n    ports:\n    - 27017:27017\n    healthcheck:\n      test:\n      - CMD\n      - mongosh\n      - --quiet\n      - --eval\n      - db.runCommand({ping:1}).ok\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  rabbitmq:\n    image: rabbitmq:3-management-alpine\n    container_name: deployfix-rabbitmq\n    restart: unless-stopped\n    environment:\n      RABBITMQ_DEFAULT_USER: guest\n      RABBITMQ_DEFAULT_PASS: 'a: b'\n    ports:\n    - 5672:5672\n    - 5673:15672\n  mysql1:\n    image: mysql:8.0\n    container_name: deployfix-mysql1\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: '@x'\n      MYSQL_DATABASE: app\n    ports:\n    - 3309:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mariadb1:\n    image: mariadb:11\n    container_name: deployfix-mariadb1\n    restart: unless-stopped\n    environment:\n      MARIADB_ROOT_PASSWORD: \"a\\tb\"\n      MARIADB_DATABASE: app\n    ports:\n    - 3310:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  postgres1:\n    image: postgres:16\n    container_name: deployfix-postgres1\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: 'line1\n\n        line2'\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5435:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  pgvector1:\n    image: pgvector/pgvector:pg16\n    container_name: deployfix-pgvector1\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: deployfix-pass\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5436:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  mssql1:\n    image: mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04\n    container_name: deployfix-mssql1\n    restart: unless-stopped\n    environment:\n      ACCEPT_EULA: Y\n      MSSQL_SA_PASSWORD: a#b\n      MSSQL_PID: Developer\n    ports:\n    - 1435:1433\n    healthcheck:\n      test:\n      - CMD\n      - /opt/mssql-tools18/bin/sqlcmd\n      - -S\n      - localhost\n      - -U\n      - sa\n      - -P\n      - a#b\n      - -C\n      - -Q\n      - SELECT 1\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  oracle1:\n    image: gvenzl/oracle-free:23-slim\n    container_name: deployfix-oracle1\n    restart: unless-stopped\n    environment:\n      ORACLE_PASSWORD: '  lead'\n      ORACLE_DATABASE: FREEPDB1\n    ports:\n    - 1523:1521\n    healthcheck:\n      test:\n      - CMD\n      - healthcheck.sh\n      - --basic\n      interval: 10s\n      timeout: 5s\n      retries: 30\n  minio1:\n    image: minio/minio:RELEASE.2024-12-18T13-15-44Z\n    container_name: deployfix-minio1\n    restart: unless-stopped\n    environment:\n      MINIO_ROOT_USER: minioadmin\n      MINIO_ROOT_PASSWORD: 'trail  '\n    ports:\n    - 9002:9000\n    - 9003:9001\n    healthcheck:\n      test:\n      - CMD\n      - curl\n      - -sf\n      - http://localhost:9000/minio/health/live\n      interval: 10s\n      timeout: 5s\n      retries: 12\n  mongo1:\n    image: mongo:7\n    container_name: deployfix-mongo1\n    restart: unless-stopped\n    environment:\n      MONGO_INITDB_ROOT_USERNAME: root\n      MONGO_INITDB_ROOT_PASSWORD: '0x10'\n    ports:\n    - 27019:27017\n    healthcheck:\n      test:\n      - CMD\n      - mongosh\n      - --quiet\n      - --eval\n      - db.runCommand({ping:1}).ok\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+      }
+    },
+    "gen_remote_host_still_generated": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  redis:\n    image: redis:7-alpine\n    container_name: deployfix-redis\n    restart: unless-stopped\n    ports:\n    - 6380:6379\n"
+          ]
+        }
+      ],
+      "result": {
+        "path": "/proj/deployfix-deps.yml",
+        "service_order": [
+          "redis"
+        ],
+        "text": "services:\n  redis:\n    image: redis:7-alpine\n    container_name: deployfix-redis\n    restart: unless-stopped\n    ports:\n    - 6380:6379\n"
+      }
+    },
+    "gen_single_mysql": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: '123456'\n      MYSQL_DATABASE: harmony_music\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+          ]
+        }
+      ],
+      "result": {
+        "path": "/proj/deployfix-deps.yml",
+        "service_order": [
+          "mysql"
+        ],
+        "text": "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: '123456'\n      MYSQL_DATABASE: harmony_music\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+      }
+    },
+    "gen_tricky_strings": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: p#ss word\n      MYSQL_DATABASE: 'my: db'\n      MYSQL_USER: app\n      MYSQL_PASSWORD: p#ss word\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+          ]
+        }
+      ],
+      "result": {
+        "path": "/proj/deployfix-deps.yml",
+        "service_order": [
+          "mysql"
+        ],
+        "text": "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: p#ss word\n      MYSQL_DATABASE: 'my: db'\n      MYSQL_USER: app\n      MYSQL_PASSWORD: p#ss word\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+      }
+    },
+    "gen_unicode": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/deployfix-deps.yml",
+            "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: 密码-pass\n      MYSQL_DATABASE: 中文库\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  postgres:\n    image: postgres:16\n    container_name: deployfix-postgres\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: 🎉emoji\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5432:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+          ]
+        }
+      ],
+      "result": {
+        "path": "/proj/deployfix-deps.yml",
+        "service_order": [
+          "mysql",
+          "postgres"
+        ],
+        "text": "services:\n  mysql:\n    image: mysql:8.0\n    container_name: deployfix-mysql\n    restart: unless-stopped\n    environment:\n      MYSQL_ROOT_PASSWORD: 密码-pass\n      MYSQL_DATABASE: 中文库\n    ports:\n    - 3306:3306\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - mysqladmin ping -h localhost\n      interval: 5s\n      timeout: 3s\n      retries: 20\n  postgres:\n    image: postgres:16\n    container_name: deployfix-postgres\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: 🎉emoji\n      POSTGRES_USER: postgres\n      POSTGRES_DB: app\n    ports:\n    - 5432:5432\n    healthcheck:\n      test:\n      - CMD\n      - sh\n      - -c\n      - pg_isready -U postgres\n      interval: 5s\n      timeout: 3s\n      retries: 20\n"
+      }
+    },
+    "gen_unknown_kind": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "gen_unwritable_out": {
+      "calls": [
+        {
+          "mkdir": [
+            "/proj",
+            true,
+            true
+          ]
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "host_is_local_variants": {
+      "calls": [],
+      "result": {
+        "results": [
+          [
+            "",
+            true
+          ],
+          [
+            "localhost",
+            true
+          ],
+          [
+            "LOCALHOST",
+            true
+          ],
+          [
+            "LocalHost",
+            true
+          ],
+          [
+            "127.0.0.1",
+            true
+          ],
+          [
+            "0.0.0.0",
+            true
+          ],
+          [
+            "::1",
+            true
+          ],
+          [
+            "[::1]",
+            true
+          ],
+          [
+            "127.0.0.2",
+            true
+          ],
+          [
+            "127.0.0.3",
+            false
+          ],
+          [
+            "db.internal",
+            false
+          ],
+          [
+            "Db.INTERNAL",
+            false
+          ],
+          [
+            "10.0.0.1",
+            false
+          ],
+          [
+            "host.docker.internal",
+            false
+          ]
+        ]
+      }
+    },
+    "kv_colon_and_hash_in_value": {
+      "calls": [],
+      "result": {
+        "kv": [
+          [
+            "a",
+            "b: c"
+          ],
+          [
+            "b",
+            "x#y"
+          ]
+        ]
+      }
+    },
+    "kv_comment_blank_quoted": {
+      "calls": [],
+      "result": {
+        "kv": [
+          [
+            "key",
+            "quoted"
+          ],
+          [
+            "k2",
+            "double"
+          ]
+        ]
+      }
+    },
+    "kv_deep_nesting": {
+      "calls": [],
+      "result": {
+        "kv": [
+          [
+            "x.y.z.deep",
+            "v"
+          ]
+        ]
+      }
+    },
+    "kv_empty_raw": {
+      "calls": [],
+      "result": {
+        "kv": []
+      }
+    },
+    "kv_empty_value_pushes_stack": {
+      "calls": [],
+      "result": {
+        "kv": [
+          [
+            "spring.kafka.bootstrap-servers",
+            "h:1"
+          ]
+        ]
+      }
+    },
+    "kv_key_charset": {
+      "calls": [],
+      "result": {
+        "kv": [
+          [
+            "my-app.name_1",
+            "v"
+          ],
+          [
+            "A.B-C",
+            "2"
+          ]
+        ]
+      }
+    },
+    "kv_no_separator": {
+      "calls": [],
+      "result": {
+        "kv": []
+      }
+    },
+    "kv_overwrite_keeps_position": {
+      "calls": [],
+      "result": {
+        "kv": [
+          [
+            "a",
+            "3"
+          ],
+          [
+            "b",
+            "2"
+          ]
+        ]
+      }
+    },
+    "kv_properties_flat": {
+      "calls": [],
+      "result": {
+        "kv": [
+          [
+            "spring.datasource.url",
+            "jdbc:postgresql://127.0.0.1:5433/db?x=1"
+          ],
+          [
+            "spring.datasource.username",
+            "u"
+          ]
+        ]
+      }
+    },
+    "kv_sibling_dedent": {
+      "calls": [],
+      "result": {
+        "kv": [
+          [
+            "a.b",
+            "1"
+          ],
+          [
+            "a.c",
+            "2"
+          ],
+          [
+            "d",
+            "3"
+          ]
+        ]
+      }
+    },
+    "kv_trailing_space_and_crlf": {
+      "calls": [],
+      "result": {
+        "kv": [
+          [
+            "k",
+            "v"
+          ],
+          [
+            "k2",
+            "v2"
+          ]
+        ]
+      }
+    },
+    "kv_yaml_nested": {
+      "calls": [],
+      "result": {
+        "kv": [
+          [
+            "spring.datasource.url",
+            "jdbc:mysql://localhost:3306/app"
+          ],
+          [
+            "spring.datasource.username",
+            "root"
+          ]
+        ]
+      }
+    },
+    "merge_dedupe_key_differs_by_db": {
+      "calls": [],
+      "result": {
+        "deps": [
+          {
+            "database": "a",
+            "host": "",
+            "host_is_local": true,
+            "kind": "mysql",
+            "password": "",
+            "port": 3306,
+            "source": "",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "merge_exact_wins": {
+      "calls": [],
+      "result": {
+        "deps": [
+          {
+            "database": "app",
+            "host": "",
+            "host_is_local": true,
+            "kind": "mysql",
+            "password": "",
+            "port": 3306,
+            "source": "",
+            "user": "root",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "redis",
+            "password": "",
+            "port": 6379,
+            "source": "pom.xml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "merge_hint_only": {
+      "calls": [],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "kafka",
+            "password": "",
+            "port": 9092,
+            "source": "",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "node_bad_json": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/package.json"
+        },
+        {
+          "is_file": "/proj/server/package.json"
+        },
+        {
+          "is_file": "/proj/api/package.json"
+        },
+        {
+          "is_file": "/proj/frontend/package.json"
+        },
+        {
+          "is_file": "/proj/web/package.json"
+        },
+        {
+          "is_file": "/proj/client/package.json"
+        },
+        {
+          "is_file": "/proj/app/package.json"
+        },
+        {
+          "read_text": "/proj/package.json"
+        }
+      ],
+      "result": {
+        "deps": []
+      }
+    },
+    "node_deps_falsy_list": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/package.json"
+        },
+        {
+          "is_file": "/proj/server/package.json"
+        },
+        {
+          "is_file": "/proj/api/package.json"
+        },
+        {
+          "is_file": "/proj/frontend/package.json"
+        },
+        {
+          "is_file": "/proj/web/package.json"
+        },
+        {
+          "is_file": "/proj/client/package.json"
+        },
+        {
+          "is_file": "/proj/app/package.json"
+        },
+        {
+          "read_text": "/proj/package.json"
+        }
+      ],
+      "result": {
+        "deps": []
+      }
+    },
+    "node_deps_not_mapping": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/package.json"
+        },
+        {
+          "is_file": "/proj/server/package.json"
+        },
+        {
+          "is_file": "/proj/api/package.json"
+        },
+        {
+          "is_file": "/proj/frontend/package.json"
+        },
+        {
+          "is_file": "/proj/web/package.json"
+        },
+        {
+          "is_file": "/proj/client/package.json"
+        },
+        {
+          "is_file": "/proj/app/package.json"
+        },
+        {
+          "read_text": "/proj/package.json"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "node_dev_dependencies": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/package.json"
+        },
+        {
+          "is_file": "/proj/server/package.json"
+        },
+        {
+          "is_file": "/proj/api/package.json"
+        },
+        {
+          "is_file": "/proj/frontend/package.json"
+        },
+        {
+          "is_file": "/proj/web/package.json"
+        },
+        {
+          "is_file": "/proj/client/package.json"
+        },
+        {
+          "is_file": "/proj/app/package.json"
+        },
+        {
+          "read_text": "/proj/package.json"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "rabbitmq",
+            "password": "",
+            "port": 5672,
+            "source": "package.json",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "qdrant",
+            "password": "",
+            "port": 6333,
+            "source": "package.json",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "node_json_array": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/package.json"
+        },
+        {
+          "is_file": "/proj/server/package.json"
+        },
+        {
+          "is_file": "/proj/api/package.json"
+        },
+        {
+          "is_file": "/proj/frontend/package.json"
+        },
+        {
+          "is_file": "/proj/web/package.json"
+        },
+        {
+          "is_file": "/proj/client/package.json"
+        },
+        {
+          "is_file": "/proj/app/package.json"
+        },
+        {
+          "read_text": "/proj/package.json"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "node_missing": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/package.json"
+        },
+        {
+          "is_file": "/proj/server/package.json"
+        },
+        {
+          "is_file": "/proj/api/package.json"
+        },
+        {
+          "is_file": "/proj/frontend/package.json"
+        },
+        {
+          "is_file": "/proj/web/package.json"
+        },
+        {
+          "is_file": "/proj/client/package.json"
+        },
+        {
+          "is_file": "/proj/app/package.json"
+        },
+        {
+          "read_text": "/proj/package.json"
+        }
+      ],
+      "result": {
+        "deps": []
+      }
+    },
+    "node_needle_order": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/package.json"
+        },
+        {
+          "is_file": "/proj/server/package.json"
+        },
+        {
+          "is_file": "/proj/api/package.json"
+        },
+        {
+          "is_file": "/proj/frontend/package.json"
+        },
+        {
+          "is_file": "/proj/web/package.json"
+        },
+        {
+          "is_file": "/proj/client/package.json"
+        },
+        {
+          "is_file": "/proj/app/package.json"
+        },
+        {
+          "read_text": "/proj/package.json"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "mssql",
+            "password": "",
+            "port": 1433,
+            "source": "package.json",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "mssql",
+            "password": "",
+            "port": 1433,
+            "source": "package.json",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "oracle",
+            "password": "",
+            "port": 1521,
+            "source": "package.json",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "mongo",
+            "password": "",
+            "port": 27017,
+            "source": "package.json",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "redis",
+            "password": "",
+            "port": 6379,
+            "source": "package.json",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "node_root_mysql2_pg_redis": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/package.json"
+        },
+        {
+          "is_file": "/proj/server/package.json"
+        },
+        {
+          "is_file": "/proj/api/package.json"
+        },
+        {
+          "is_file": "/proj/frontend/package.json"
+        },
+        {
+          "is_file": "/proj/web/package.json"
+        },
+        {
+          "is_file": "/proj/client/package.json"
+        },
+        {
+          "is_file": "/proj/app/package.json"
+        },
+        {
+          "read_text": "/proj/package.json"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "mysql",
+            "password": "",
+            "port": 3306,
+            "source": "package.json",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "postgres",
+            "password": "",
+            "port": 5432,
+            "source": "package.json",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "redis",
+            "password": "",
+            "port": 6379,
+            "source": "package.json",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "node_subdir_package": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/package.json"
+        },
+        {
+          "is_file": "/proj/server/package.json"
+        },
+        {
+          "is_file": "/proj/api/package.json"
+        },
+        {
+          "is_file": "/proj/frontend/package.json"
+        },
+        {
+          "is_file": "/proj/web/package.json"
+        },
+        {
+          "is_file": "/proj/client/package.json"
+        },
+        {
+          "is_file": "/proj/app/package.json"
+        },
+        {
+          "read_text": "/proj/package.json"
+        },
+        {
+          "read_text": "/proj/web/package.json"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "kafka",
+            "password": "",
+            "port": 9092,
+            "source": "package.json",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "pom_missing": {
+      "calls": [
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_file": "/proj/pom.xml"
+        },
+        {
+          "is_file": "/proj/backend/pom.xml"
+        }
+      ],
+      "result": {
+        "deps": []
+      }
+    },
+    "pom_multi_needles": {
+      "calls": [
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_file": "/proj/pom.xml"
+        },
+        {
+          "read_text": "/proj/pom.xml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "redis",
+            "password": "",
+            "port": 6379,
+            "source": "pom.xml",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "clickhouse",
+            "password": "",
+            "port": 8123,
+            "source": "pom.xml",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "memcached",
+            "password": "",
+            "port": 11211,
+            "source": "pom.xml",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "qdrant",
+            "password": "",
+            "port": 6333,
+            "source": "pom.xml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "pom_path_is_dir_not_file": {
+      "calls": [
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_file": "/proj/pom.xml"
+        }
+      ],
+      "result": {
+        "deps": []
+      }
+    },
+    "pom_root_mysql": {
+      "calls": [
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_file": "/proj/pom.xml"
+        },
+        {
+          "read_text": "/proj/pom.xml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "mysql",
+            "password": "",
+            "port": 3306,
+            "source": "pom.xml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "pom_subdir_redis": {
+      "calls": [
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_file": "/proj/pom.xml"
+        },
+        {
+          "is_file": "/proj/backend/pom.xml"
+        },
+        {
+          "read_text": "/proj/backend/pom.xml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "redis",
+            "password": "",
+            "port": 6379,
+            "source": "pom.xml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "pom_two_subdirs_order": {
+      "calls": [
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_file": "/proj/pom.xml"
+        },
+        {
+          "is_file": "/proj/backend/pom.xml"
+        },
+        {
+          "read_text": "/proj/backend/pom.xml"
+        },
+        {
+          "is_file": "/proj/server/pom.xml"
+        },
+        {
+          "read_text": "/proj/server/pom.xml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "postgres",
+            "password": "",
+            "port": 5432,
+            "source": "pom.xml",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "kafka",
+            "password": "",
+            "port": 9092,
+            "source": "pom.xml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "pom_unreadable": {
+      "calls": [
+        {
+          "is_dir": "/proj/backend"
+        },
+        {
+          "is_dir": "/proj/server"
+        },
+        {
+          "is_dir": "/proj/api"
+        },
+        {
+          "is_dir": "/proj/frontend"
+        },
+        {
+          "is_dir": "/proj/web"
+        },
+        {
+          "is_dir": "/proj/client"
+        },
+        {
+          "is_dir": "/proj/app"
+        },
+        {
+          "is_file": "/proj/pom.xml"
+        }
+      ],
+      "result": {
+        "deps": []
+      }
+    },
+    "req_multi_needles": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/requirements.txt"
+        },
+        {
+          "is_file": "/proj/server/requirements.txt"
+        },
+        {
+          "is_file": "/proj/api/requirements.txt"
+        },
+        {
+          "is_file": "/proj/frontend/requirements.txt"
+        },
+        {
+          "is_file": "/proj/web/requirements.txt"
+        },
+        {
+          "is_file": "/proj/client/requirements.txt"
+        },
+        {
+          "is_file": "/proj/app/requirements.txt"
+        },
+        {
+          "read_text": "/proj/requirements.txt"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "mssql",
+            "password": "",
+            "port": 1433,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "oracle",
+            "password": "",
+            "port": 1521,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "rabbitmq",
+            "password": "",
+            "port": 5672,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "minio",
+            "password": "",
+            "port": 9000,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "opensearch",
+            "password": "",
+            "port": 9200,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "clickhouse",
+            "password": "",
+            "port": 8123,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "clickhouse",
+            "password": "",
+            "port": 8123,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "kafka",
+            "password": "",
+            "port": 9092,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "kafka",
+            "password": "",
+            "port": 9092,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "req_root_missing_subdir_present": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/requirements.txt"
+        },
+        {
+          "is_file": "/proj/server/requirements.txt"
+        },
+        {
+          "is_file": "/proj/api/requirements.txt"
+        },
+        {
+          "is_file": "/proj/frontend/requirements.txt"
+        },
+        {
+          "is_file": "/proj/web/requirements.txt"
+        },
+        {
+          "is_file": "/proj/client/requirements.txt"
+        },
+        {
+          "is_file": "/proj/app/requirements.txt"
+        },
+        {
+          "read_text": "/proj/requirements.txt"
+        },
+        {
+          "read_text": "/proj/server/requirements.txt"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "memcached",
+            "password": "",
+            "port": 11211,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "qdrant",
+            "password": "",
+            "port": 6333,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "req_root_pymysql": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/requirements.txt"
+        },
+        {
+          "is_file": "/proj/server/requirements.txt"
+        },
+        {
+          "is_file": "/proj/api/requirements.txt"
+        },
+        {
+          "is_file": "/proj/frontend/requirements.txt"
+        },
+        {
+          "is_file": "/proj/web/requirements.txt"
+        },
+        {
+          "is_file": "/proj/client/requirements.txt"
+        },
+        {
+          "is_file": "/proj/app/requirements.txt"
+        },
+        {
+          "read_text": "/proj/requirements.txt"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "mysql",
+            "password": "",
+            "port": 3306,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "req_subdir_dir_only": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/requirements.txt"
+        },
+        {
+          "is_file": "/proj/server/requirements.txt"
+        },
+        {
+          "is_file": "/proj/api/requirements.txt"
+        },
+        {
+          "is_file": "/proj/frontend/requirements.txt"
+        },
+        {
+          "is_file": "/proj/web/requirements.txt"
+        },
+        {
+          "is_file": "/proj/client/requirements.txt"
+        },
+        {
+          "is_file": "/proj/app/requirements.txt"
+        },
+        {
+          "read_text": "/proj/requirements.txt"
+        }
+      ],
+      "result": {
+        "deps": []
+      }
+    },
+    "req_subdir_file_exists": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/requirements.txt"
+        },
+        {
+          "is_file": "/proj/server/requirements.txt"
+        },
+        {
+          "is_file": "/proj/api/requirements.txt"
+        },
+        {
+          "is_file": "/proj/frontend/requirements.txt"
+        },
+        {
+          "is_file": "/proj/web/requirements.txt"
+        },
+        {
+          "is_file": "/proj/client/requirements.txt"
+        },
+        {
+          "is_file": "/proj/app/requirements.txt"
+        },
+        {
+          "read_text": "/proj/requirements.txt"
+        },
+        {
+          "read_text": "/proj/backend/requirements.txt"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "postgres",
+            "password": "",
+            "port": 5432,
+            "source": "requirements.txt",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "req_unreadable": {
+      "calls": [
+        {
+          "is_file": "/proj/backend/requirements.txt"
+        },
+        {
+          "is_file": "/proj/server/requirements.txt"
+        },
+        {
+          "is_file": "/proj/api/requirements.txt"
+        },
+        {
+          "is_file": "/proj/frontend/requirements.txt"
+        },
+        {
+          "is_file": "/proj/web/requirements.txt"
+        },
+        {
+          "is_file": "/proj/client/requirements.txt"
+        },
+        {
+          "is_file": "/proj/app/requirements.txt"
+        },
+        {
+          "read_text": "/proj/requirements.txt"
+        }
+      ],
+      "result": {
+        "deps": []
+      }
+    },
+    "sb_clickhouse": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-clickhouse",
+          "environment": {
+            "CLICKHOUSE_DB": "app"
+          },
+          "healthcheck": {
+            "interval": "5s",
+            "retries": 20,
+            "test": [
+              "CMD",
+              "clickhouse-client",
+              "--query",
+              "SELECT 1"
+            ],
+            "timeout": "3s"
+          },
+          "image": "clickhouse/clickhouse-server:24.8",
+          "ports": [
+            "8123:8123",
+            "8124:9000"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_elasticsearch": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-elasticsearch",
+          "environment": {
+            "ES_JAVA_OPTS": "-Xms512m -Xmx512m",
+            "discovery.type": "single-node",
+            "xpack.security.enabled": "false",
+            "xpack.security.enrollment.enabled": "false"
+          },
+          "healthcheck": {
+            "interval": "10s",
+            "retries": 30,
+            "test": [
+              "CMD",
+              "curl",
+              "-sf",
+              "http://localhost:9200/_cluster/health"
+            ],
+            "timeout": "5s"
+          },
+          "image": "elasticsearch:8.14.1",
+          "ports": [
+            "9200:9200"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_kafka_default_host_base": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-kafka",
+          "environment": {
+            "CLUSTER_ID": "4L6g3nShT-eMCtK--X86sw",
+            "KAFKA_ADVERTISED_LISTENERS": "PLAINTEXT://localhost:9092",
+            "KAFKA_CONTROLLER_LISTENER_NAMES": "CONTROLLER",
+            "KAFKA_CONTROLLER_QUORUM_VOTERS": "1@deployfix-kafka:9093",
+            "KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS": "0",
+            "KAFKA_LISTENERS": "PLAINTEXT://:9092,CONTROLLER://:9093",
+            "KAFKA_LISTENER_SECURITY_PROTOCOL_MAP": "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT",
+            "KAFKA_NODE_ID": "1",
+            "KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR": "1",
+            "KAFKA_PROCESS_ROLES": "broker,controller",
+            "KAFKA_TRANSACTION_STATE_LOG_MIN_ISR": "1",
+            "KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR": "1"
+          },
+          "healthcheck": {
+            "interval": "10s",
+            "retries": 30,
+            "test": [
+              "CMD",
+              "/opt/kafka/bin/kafka-broker-api-versions.sh",
+              "--bootstrap-server",
+              "localhost:9092"
+            ],
+            "timeout": "10s"
+          },
+          "image": "apache/kafka:3.9.0",
+          "ports": [
+            "9092:9092"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_kafka_host_base": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-kafka1",
+          "environment": {
+            "CLUSTER_ID": "4L6g3nShT-eMCtK--X86sw",
+            "KAFKA_ADVERTISED_LISTENERS": "PLAINTEXT://localhost:9093",
+            "KAFKA_CONTROLLER_LISTENER_NAMES": "CONTROLLER",
+            "KAFKA_CONTROLLER_QUORUM_VOTERS": "1@deployfix-kafka:9093",
+            "KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS": "0",
+            "KAFKA_LISTENERS": "PLAINTEXT://:9092,CONTROLLER://:9093",
+            "KAFKA_LISTENER_SECURITY_PROTOCOL_MAP": "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT",
+            "KAFKA_NODE_ID": "1",
+            "KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR": "1",
+            "KAFKA_PROCESS_ROLES": "broker,controller",
+            "KAFKA_TRANSACTION_STATE_LOG_MIN_ISR": "1",
+            "KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR": "1"
+          },
+          "healthcheck": {
+            "interval": "10s",
+            "retries": 30,
+            "test": [
+              "CMD",
+              "/opt/kafka/bin/kafka-broker-api-versions.sh",
+              "--bootstrap-server",
+              "localhost:9092"
+            ],
+            "timeout": "10s"
+          },
+          "image": "apache/kafka:3.9.0",
+          "ports": [
+            "9093:9092"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_mariadb_app_user": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-mariadb",
+          "environment": {
+            "MARIADB_DATABASE": "shop",
+            "MARIADB_PASSWORD": "pw",
+            "MARIADB_ROOT_PASSWORD": "pw",
+            "MARIADB_USER": "app"
+          },
+          "healthcheck": {
+            "interval": "5s",
+            "retries": 20,
+            "test": [
+              "CMD",
+              "sh",
+              "-c",
+              "mysqladmin ping -h localhost"
+            ],
+            "timeout": "3s"
+          },
+          "image": "mariadb:11",
+          "ports": [
+            "3306:3306"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_mariadb_defaults": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-mariadb",
+          "environment": {
+            "MARIADB_DATABASE": "app",
+            "MARIADB_ROOT_PASSWORD": "deployfix-root"
+          },
+          "healthcheck": {
+            "interval": "5s",
+            "retries": 20,
+            "test": [
+              "CMD",
+              "sh",
+              "-c",
+              "mysqladmin ping -h localhost"
+            ],
+            "timeout": "3s"
+          },
+          "image": "mariadb:11",
+          "ports": [
+            "3306:3306"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_memcached": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-memcached",
+          "image": "memcached:1.6-alpine",
+          "ports": [
+            "11211:11211"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_minio": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-minio",
+          "environment": {
+            "MINIO_ROOT_PASSWORD": "minioadmin",
+            "MINIO_ROOT_USER": "minioadmin"
+          },
+          "healthcheck": {
+            "interval": "10s",
+            "retries": 12,
+            "test": [
+              "CMD",
+              "curl",
+              "-sf",
+              "http://localhost:9000/minio/health/live"
+            ],
+            "timeout": "5s"
+          },
+          "image": "minio/minio:RELEASE.2024-12-18T13-15-44Z",
+          "ports": [
+            "9000:9000",
+            "9001:9001"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_mongo": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-mongo",
+          "environment": {
+            "MONGO_INITDB_ROOT_PASSWORD": "deployfix-pass",
+            "MONGO_INITDB_ROOT_USERNAME": "root"
+          },
+          "healthcheck": {
+            "interval": "5s",
+            "retries": 20,
+            "test": [
+              "CMD",
+              "mongosh",
+              "--quiet",
+              "--eval",
+              "db.runCommand({ping:1}).ok"
+            ],
+            "timeout": "3s"
+          },
+          "image": "mongo:7",
+          "ports": [
+            "27017:27017"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_mssql": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-mssql",
+          "environment": {
+            "ACCEPT_EULA": "Y",
+            "MSSQL_PID": "Developer",
+            "MSSQL_SA_PASSWORD": "DeployfixPass1!"
+          },
+          "healthcheck": {
+            "interval": "10s",
+            "retries": 30,
+            "test": [
+              "CMD",
+              "/opt/mssql-tools18/bin/sqlcmd",
+              "-S",
+              "localhost",
+              "-U",
+              "sa",
+              "-P",
+              "DeployfixPass1!",
+              "-C",
+              "-Q",
+              "SELECT 1"
+            ],
+            "timeout": "5s"
+          },
+          "image": "mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04",
+          "ports": [
+            "1433:1433"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_mssql_healthcheck_placeholder": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-mssql",
+          "environment": {
+            "ACCEPT_EULA": "Y",
+            "MSSQL_PID": "Developer",
+            "MSSQL_SA_PASSWORD": "Str0ng!Pass"
+          },
+          "healthcheck": {
+            "interval": "10s",
+            "retries": 30,
+            "test": [
+              "CMD",
+              "/opt/mssql-tools18/bin/sqlcmd",
+              "-S",
+              "localhost",
+              "-U",
+              "sa",
+              "-P",
+              "Str0ng!Pass",
+              "-C",
+              "-Q",
+              "SELECT 1"
+            ],
+            "timeout": "5s"
+          },
+          "image": "mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04",
+          "ports": [
+            "1433:1433"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_mysql_app_user": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-mysql",
+          "environment": {
+            "MYSQL_DATABASE": "shop",
+            "MYSQL_PASSWORD": "pw",
+            "MYSQL_ROOT_PASSWORD": "pw",
+            "MYSQL_USER": "app"
+          },
+          "healthcheck": {
+            "interval": "5s",
+            "retries": 20,
+            "test": [
+              "CMD",
+              "sh",
+              "-c",
+              "mysqladmin ping -h localhost"
+            ],
+            "timeout": "3s"
+          },
+          "image": "mysql:8.0",
+          "ports": [
+            "3306:3306"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_mysql_defaults": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-mysql",
+          "environment": {
+            "MYSQL_DATABASE": "app",
+            "MYSQL_ROOT_PASSWORD": "deployfix-root"
+          },
+          "healthcheck": {
+            "interval": "5s",
+            "retries": 20,
+            "test": [
+              "CMD",
+              "sh",
+              "-c",
+              "mysqladmin ping -h localhost"
+            ],
+            "timeout": "3s"
+          },
+          "image": "mysql:8.0",
+          "ports": [
+            "3306:3306"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_mysql_root_user_keeps_defaults": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-mysql",
+          "environment": {
+            "MYSQL_DATABASE": "app",
+            "MYSQL_ROOT_PASSWORD": "pw"
+          },
+          "healthcheck": {
+            "interval": "5s",
+            "retries": 20,
+            "test": [
+              "CMD",
+              "sh",
+              "-c",
+              "mysqladmin ping -h localhost"
+            ],
+            "timeout": "3s"
+          },
+          "image": "mysql:8.0",
+          "ports": [
+            "3306:3306"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_non_dep_kind_nginx": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "sb_opensearch": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-opensearch",
+          "environment": {
+            "DISABLE_INSTALL_DEMO_CONFIG": "true",
+            "DISABLE_SECURITY_PLUGIN": "true",
+            "OPENSEARCH_JAVA_OPTS": "-Xms512m -Xmx512m",
+            "discovery.type": "single-node",
+            "plugins.security.disabled": "true"
+          },
+          "healthcheck": {
+            "interval": "10s",
+            "retries": 30,
+            "test": [
+              "CMD",
+              "curl",
+              "-sf",
+              "http://localhost:9200/_cluster/health"
+            ],
+            "timeout": "5s"
+          },
+          "image": "opensearchproject/opensearch:2.15",
+          "ports": [
+            "9200:9200"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_oracle_upper_database": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-oracle",
+          "environment": {
+            "ORACLE_DATABASE": "XEPDB1",
+            "ORACLE_PASSWORD": "oracle-pass-2024"
+          },
+          "healthcheck": {
+            "interval": "10s",
+            "retries": 30,
+            "test": [
+              "CMD",
+              "healthcheck.sh",
+              "--basic"
+            ],
+            "timeout": "5s"
+          },
+          "image": "gvenzl/oracle-free:23-slim",
+          "ports": [
+            "1521:1521"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_pgvector": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-pgvector",
+          "environment": {
+            "POSTGRES_DB": "vec",
+            "POSTGRES_PASSWORD": "deployfix-pass",
+            "POSTGRES_USER": "postgres"
+          },
+          "healthcheck": {
+            "interval": "5s",
+            "retries": 20,
+            "test": [
+              "CMD",
+              "sh",
+              "-c",
+              "pg_isready -U postgres"
+            ],
+            "timeout": "3s"
+          },
+          "image": "pgvector/pgvector:pg16",
+          "ports": [
+            "5432:5432"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_postgres": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-postgres",
+          "environment": {
+            "POSTGRES_DB": "app",
+            "POSTGRES_PASSWORD": "deployfix-pass",
+            "POSTGRES_USER": "postgres"
+          },
+          "healthcheck": {
+            "interval": "5s",
+            "retries": 20,
+            "test": [
+              "CMD",
+              "sh",
+              "-c",
+              "pg_isready -U postgres"
+            ],
+            "timeout": "3s"
+          },
+          "image": "postgres:16",
+          "ports": [
+            "5432:5432"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_qdrant": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-qdrant",
+          "image": "qdrant/qdrant:v1.12.4",
+          "ports": [
+            "6333:6333",
+            "6334:6334"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_rabbitmq": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-rabbitmq",
+          "environment": {
+            "RABBITMQ_DEFAULT_PASS": "mqpw",
+            "RABBITMQ_DEFAULT_USER": "mq"
+          },
+          "image": "rabbitmq:3-management-alpine",
+          "ports": [
+            "5672:5672",
+            "5673:15672"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_redis_no_environment": {
+      "calls": [],
+      "result": {
+        "block": {
+          "container_name": "deployfix-redis",
+          "image": "redis:7-alpine",
+          "ports": [
+            "6379:6379"
+          ],
+          "restart": "unless-stopped"
+        }
+      }
+    },
+    "sb_unknown_kind": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "spring_es_uris": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "es.local",
+            "host_is_local": false,
+            "kind": "elasticsearch",
+            "password": "",
+            "port": 9201,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "spring_es_without_http": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": []
+      }
+    },
+    "spring_jdbc_unknown_driver_no_port": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": []
+      }
+    },
+    "spring_jdbc_unknown_driver_with_port": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": []
+      }
+    },
+    "spring_kafka_ipv6_bracket": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "",
+            "host_is_local": true,
+            "kind": "kafka",
+            "password": "",
+            "port": 9092,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "spring_kafka_port_not_digits": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "k1",
+            "host_is_local": false,
+            "kind": "kafka",
+            "password": "",
+            "port": 9092,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "spring_kafka_two_brokers": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "",
+            "host": "k1",
+            "host_is_local": false,
+            "kind": "kafka",
+            "password": "",
+            "port": 9092,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "spring_mongo_db_truncated": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "dddddddddddddddddddddddddddddddddddddddd",
+            "host": "h",
+            "host_is_local": false,
+            "kind": "mongo",
+            "password": "",
+            "port": 27017,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "spring_mongo_uri_with_db": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "appdb",
+            "host": "localhost",
+            "host_is_local": true,
+            "kind": "mongo",
+            "password": "",
+            "port": 27018,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "spring_mssql_database_name": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "erp",
+            "host": "sql.local",
+            "host_is_local": false,
+            "kind": "mssql",
+            "password": "",
+            "port": 1433,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "spring_mysql_full": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "harmony",
+            "host": "localhost",
+            "host_is_local": true,
+            "kind": "mysql",
+            "password": "123456",
+            "port": 3306,
+            "source": "application.yml",
+            "user": "root",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "spring_no_files": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        }
+      ],
+      "result": {
+        "deps": []
+      }
+    },
+    "spring_oracle_default_port": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "XE",
+            "host": "myhost",
+            "host_is_local": false,
+            "kind": "oracle",
+            "password": "",
+            "port": 1521,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "spring_oracle_thin": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "FREEPDB1",
+            "host": "db.local",
+            "host_is_local": false,
+            "kind": "oracle",
+            "password": "p",
+            "port": 1522,
+            "source": "application.yml",
+            "user": "sys",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "spring_postgres_custom_port": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "appdb",
+            "host": "127.0.0.1",
+            "host_is_local": true,
+            "kind": "postgres",
+            "password": "",
+            "port": 5433,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "spring_remote_host": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "prod",
+            "host": "db.internal",
+            "host_is_local": false,
+            "kind": "mysql",
+            "password": "",
+            "port": 3306,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "spring_short_datasource_key": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "warehouse",
+            "host": "ch.local",
+            "host_is_local": false,
+            "kind": "clickhouse",
+            "password": "",
+            "port": 8123,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "spring_three_rglob_order": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        },
+        {
+          "read_text": "/proj/application-dev.yaml"
+        },
+        {
+          "read_text": "/proj/application.properties"
+        }
+      ],
+      "result": {
+        "deps": [
+          {
+            "database": "app",
+            "host": "localhost",
+            "host_is_local": true,
+            "kind": "mysql",
+            "password": "",
+            "port": 3306,
+            "source": "application.yml",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "m",
+            "host": "localhost",
+            "host_is_local": true,
+            "kind": "mariadb",
+            "password": "",
+            "port": 3307,
+            "source": "application-dev.yaml",
+            "user": "",
+            "version": ""
+          },
+          {
+            "database": "pg",
+            "host": "localhost",
+            "host_is_local": true,
+            "kind": "postgres",
+            "password": "",
+            "port": 5432,
+            "source": "application.properties",
+            "user": "",
+            "version": ""
+          }
+        ]
+      }
+    },
+    "spring_unreadable_file": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "application*.yml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.yaml"
+          ]
+        },
+        {
+          "rglob": [
+            "/proj",
+            "application*.properties"
+          ]
+        },
+        {
+          "read_text": "/proj/application.yml"
+        }
+      ],
+      "result": {
+        "deps": []
+      }
+    },
+    "wp_boundary_exact": {
+      "calls": [
+        {
+          "monotonic": 0.0
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "port_reachable": [
+            9200,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 2.0
+        },
+        {
+          "port_reachable": [
+            9200,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 4.0
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    "wp_immediate": {
+      "calls": [
+        {
+          "monotonic": 0.0
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "port_reachable": [
+            6379,
+            2.0
+          ]
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    "wp_partial_seconds": {
+      "calls": [
+        {
+          "monotonic": 0.0
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "port_reachable": [
+            9200,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 2.0
+        },
+        {
+          "port_reachable": [
+            9200,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 4.0
+        },
+        {
+          "port_reachable": [
+            9200,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 6.0
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    "wp_third_try": {
+      "calls": [
+        {
+          "monotonic": 0.0
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "port_reachable": [
+            3306,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 2.0
+        },
+        {
+          "port_reachable": [
+            3306,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 4.0
+        },
+        {
+          "port_reachable": [
+            3306,
+            2.0
+          ]
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    "wp_timeout": {
+      "calls": [
+        {
+          "monotonic": 0.0
+        },
+        {
+          "monotonic": 0.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 2.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 4.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 6.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 8.0
+        },
+        {
+          "port_reachable": [
+            5432,
+            2.0
+          ]
+        },
+        {
+          "sleep": 2.0
+        },
+        {
+          "monotonic": 10.0
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    "wp_zero_timeout": {
+      "calls": [
+        {
+          "monotonic": 0.0
+        },
+        {
+          "monotonic": 0.0
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    }
+  },
+  "note": "由 regen.py 跑参考实现（`deps/detect.py` 322 行 + `deps/manager.py` 226 行）生成；假子进程（argv+超时+cwd+env 逐字进 calls）/ **假时钟**（等待窗口的轮询次数进契约）/ 假 compose 命令解析 / 假端口探测（port+timeout）/ 假文件系统（读写两面 + rglob + exists）。**一次真子进程、一次真连接、一次真写盘都没有**。异常分支只冻类名（掩码成 `<EXC>`）。敏感值已掩码，**不要手改**"
+}

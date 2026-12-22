@@ -1,0 +1,73 @@
+{
+  "note": "协议 v1 金标用例：输入/参数 → Python 参考实现（src/deployfix/protocol.py）的行为。expected.json 由 regen.py 生成，不手写。",
+  "protocol_version": 1,
+  "decode_cases": [
+    {"id": "decode_minimal_response", "input": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {}}"},
+    {"id": "decode_event_chinese", "input": "{\"jsonrpc\": \"2.0\", \"method\": \"event\", \"params\": {\"session_id\": \"s1\", \"seq\": 3, \"type\": \"日志\", \"payload\": {\"msg\": \"端口被占用 ⚠️\"}}}"},
+    {"id": "decode_big_int_id", "input": "{\"jsonrpc\": \"2.0\", \"id\": 9007199254740993, \"result\": {}}"},
+    {"id": "decode_numbers", "input": "{\"i\": 42, \"f\": 1.0, \"e\": 1e3, \"neg\": -0.5, \"zero\": 0}"},
+    {"id": "decode_literals", "input": "{\"a\": null, \"b\": true, \"c\": false}"},
+    {"id": "decode_escapes_and_html", "input": "{\"s\": \"a<b>&c\", \"t\": \"中文\", \"u\": \"\\ud83d\\ude00\"}"},
+    {"id": "decode_backslash_quote", "input": "{\"s\": \"line\\\\nquote\\\"slash\\\\\\\\\"}"},
+    {"id": "decode_duplicate_keys", "input": "{\"a\": 1, \"a\": 2}"},
+    {"id": "decode_nested_array", "input": "{\"a\": [1, [2, {\"b\": []}]]}"},
+    {"id": "decode_unicode_escaped_key", "input": "{\"\\u4e2d\\u6587\": 1}"},
+    {"id": "decode_whitespace_padded", "input": "  \t {\"a\": 1}  "},
+    {"id": "decode_empty_key_and_val", "input": "{\"\": \"\"}"},
+    {"id": "decode_bad_json", "input": "{oops"},
+    {"id": "decode_not_object_int", "input": "123"},
+    {"id": "decode_not_object_str", "input": "\"x\""},
+    {"id": "decode_not_object_array", "input": "[1, 2]"},
+    {"id": "decode_nan", "input": "{\"v\": NaN}"},
+    {"id": "decode_infinity", "input": "{\"v\": Infinity}"},
+    {"id": "decode_trailing_garbage", "input": "{\"a\": 1} x"},
+    {"id": "decode_empty_string", "input": ""}
+  ],
+  "construct_cases": [
+    {"id": "ok_basic", "fn": "ok", "args": [1, {"a": 1}]},
+    {"id": "ok_none_result", "fn": "ok", "args": [null, null]},
+    {"id": "ok_unicode_result", "fn": "ok", "args": ["s1", {"text": "中文 & <tag>", "n": 2}]},
+    {"id": "ok_result_not_dict", "fn": "ok", "args": [1, [1, 2]]},
+    {"id": "fail_auth", "fn": "fail", "args": [1, -32000, "未授权"]},
+    {"id": "fail_protocol_kind", "fn": "fail", "args": [2, -32700, "JSON 解析失败"]},
+    {"id": "fail_internal_extra_none_dropped", "fn": "fail", "args": [3, -32603, "boom"], "kwargs": {"detail": "x", "trace": null}},
+    {"id": "fail_explicit_kind_wins", "fn": "fail", "args": [4, -32001, "找不到"], "kwargs": {"kind": "not_found", "request_id": 7}},
+    {"id": "fail_unknown_code_kind", "fn": "fail", "args": [5, -40000, "奇怪"]},
+    {"id": "event_basic", "fn": "event", "args": ["s1", 3, "state", {"state": "EXECUTE"}]},
+    {"id": "event_unicode_payload", "fn": "event", "args": ["s1", 4, "tool_call", {"name": "shell", "cmd": "echo 中文"}]},
+    {"id": "event_none_payload", "fn": "event", "args": ["s1", 5, "ping", null]},
+    {"id": "approval_basic", "fn": "approval_request", "args": ["s1", "req-1"], "kwargs": {"tier": 2, "command": "docker compose up -d", "note": null}},
+    {"id": "approval_int_request_id", "fn": "approval_request", "args": ["s2", 42], "kwargs": {"tier": 3, "diff": "@@ -1 +1 @@"}},
+    {"id": "env_report_basic", "fn": "env_report", "args": [{"name": "agent", "version": "0.56.53"}, {"docker": true}]},
+    {"id": "env_report_none_caps", "fn": "env_report", "args": [{}, null]},
+    {"id": "env_report_non_dict_caps", "fn": "env_report", "args": [{"name": "a"}, ["not", "a", "dict"]]},
+    {"id": "dumps_newline_forbidden", "fn": "dumps_error", "args": [{"a": "x\ny"}]},
+    {"id": "dumps_cr_forbidden", "fn": "dumps_error", "args": [{"a": "x\ry"}]},
+    {"id": "dumps_u2028_forbidden", "fn": "dumps_error", "args": [{"a": "x\u2028y"}]},
+    {"id": "dumps_u2029_forbidden", "fn": "dumps_error", "args": [{"a": "x\u2029y"}]},
+    {"id": "dumps_nul_escaped_ok", "fn": "dumps_error", "args": [{"a": "x\u0000y"}]},
+    {"id": "dumps_not_object", "fn": "dumps_error", "args": [123]}
+  ],
+  "check_protocol_cases": [
+    {"id": "check_1", "value": 1},
+    {"id": "check_0", "value": 0},
+    {"id": "check_negative", "value": -1},
+    {"id": "check_2_too_high", "value": 2},
+    {"id": "check_true", "value": true},
+    {"id": "check_false", "value": false},
+    {"id": "check_float", "value": 1.0},
+    {"id": "check_string", "value": "1"},
+    {"id": "check_null", "value": null}
+  ],
+  "kind_of_cases": [
+    {"id": "kindof_table", "codes": [-32700, -32600, -32601, -32602, -32603, -32000, -32001, -32002, -32003, -1, -40000, 0]}
+  ],
+  "read_message_cases": [
+    {"id": "read_blank_then_frame", "input": "\n\n{\"a\": 1}\n"},
+    {"id": "read_whitespace_line_then_frame", "input": "   \n{\"a\": 1}\n"},
+    {"id": "read_no_trailing_newline", "input": "{\"a\": 1}"},
+    {"id": "read_eof", "input": ""},
+    {"id": "read_bad_frame", "input": "{oops\n"},
+    {"id": "read_two_frames_first", "input": "{\"a\": 1}\n{\"b\": 2}\n"}
+  ]
+}
