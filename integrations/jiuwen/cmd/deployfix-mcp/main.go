@@ -28,6 +28,7 @@ import (
 
 	"deployfix/src/integrations/jiuwen/internal/export"
 	"deployfix/src/integrations/jiuwen/internal/mcp"
+	"deployfix/src/integrations/jiuwen/internal/sandboxadapter"
 	"deployfix/src/internal/intake"
 	"deployfix/src/internal/models"
 	"deployfix/src/internal/pyjson"
@@ -67,17 +68,29 @@ func main() {
 	}
 
 	ctx := buildContext(*projectRoot)
+	configureSandbox(ctx, os.Getenv)
+	runtimeEnv := os.Getenv
 	stdin := bufio.NewReader(os.Stdin)
 	// Interactive stdin belongs to JSON-RPC, so the server never reads a
 	// human answer from it. A write gate alone is not approval.
 	handler := mcp.CallHandler{Registry: reg, Context: ctx,
 		WriteGate:     mcp.WriteGateOpen(os.Getenv),
 		Confirm:       mcp.GeneralConfirm(os.Getenv),
-		Introspection: true}
+		Introspection: true,
+		RuntimeEnv:    runtimeEnv,
+		SandboxEnv:    runtimeEnv}
 	if err := serve(reg, handler, stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "deployfix-mcp: "+err.Error())
 		os.Exit(1)
 	}
+}
+
+// configureSandbox installs the execution sink only when the N3 gate is open.
+func configureSandbox(ctx *tools.ToolContext, getenv func(string) string) {
+	if ctx == nil || !export.GatesFrom(getenv).Sandbox {
+		return
+	}
+	ctx.SandboxRunner = &sandboxadapter.BridgeRunner{Env: getenv}
 }
 
 // serve 是 stdio 主循环：读一帧 → 处理 → 写一帧。**EOF 是正常结束（退出码 0）**。

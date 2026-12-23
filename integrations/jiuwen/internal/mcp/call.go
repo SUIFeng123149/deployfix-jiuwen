@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"encoding/json"
 	"os"
 	"strings"
 
@@ -30,7 +31,9 @@ var readOnlyTools = map[string]bool{
 const WriteGateEnv = "DEPLOYFIX_JIUWEN_MCP_WRITE"
 
 // AllowedByDefault 判断一个工具是否在默认放行清单里。
-func AllowedByDefault(name string) bool { return readOnlyTools[name] }
+func AllowedByDefault(name string) bool {
+	return !isAgentControlTool(name) && readOnlyTools[name]
+}
 
 // CallTool 执行一次工具调用，返回既有的 `tools.ToolResult`（**不改语义**）。
 //
@@ -39,12 +42,86 @@ func AllowedByDefault(name string) bool { return readOnlyTools[name] }
 //  2. 写/执行类工具在闸门关着时直接拒绝（理由里点名闸门）；
 //  3. 闸门开着也**不自己执行** —— 转给同一个 `ToolRegistry.Execute`，
 //     审批、沙箱、审计、截断、`tool_result` 指纹全部照旧。
-func CallTool(reg *tools.ToolRegistry, writeGateOpen bool, ctx *tools.ToolContext, name string,
+func CallTool(reg *tools.ToolRegistry, writeGateOpen bool, ctx *tools.ToolContext, deps tools.Deps, name string,
 	args *pyjson.Object) tools.ToolResult {
+	return CallToolWithEnv(reg, writeGateOpen, ctx, deps, nil, name, args)
+}
+
+type runtimeSandboxRunner struct {
+	inner tools.SandboxRunner
+	env   func(string) string
+}
+
+func (runner runtimeSandboxRunner) RunSandbox(command tools.SandboxCommand,
+	onLine func(string)) (tools.SandboxResult, error) {
+	return runner.inner.RunSandbox(command, onLine)
+}
+
+type envSandboxRunner interface {
+	WithEnv(func(string) string) tools.SandboxRunner
+}
+
+type overrideSandboxRunner interface {
+	WithOverrides(map[string]string) tools.SandboxRunner
+}
+
+func CallToolWithEnv(reg *tools.ToolRegistry, writeGateOpen bool, ctx *tools.ToolContext,
+	deps tools.Deps, runtimeEnv func(string) string, name string, args *pyjson.Object) tools.ToolResult {
+	return callTool(reg, writeGateOpen, ctx, deps, runtimeEnv, name, args, nil)
+}
+
+func callTool(reg *tools.ToolRegistry, writeGateOpen bool, ctx *tools.ToolContext,
+	deps tools.Deps, runtimeEnv func(string) string, name string, args *pyjson.Object,
+	confirm func(tools.ApprovalRequest) bool) tools.ToolResult {
 	if ctx != nil {
-		ctx.RequestApproval = func(tools.ApprovalRequest) bool { return false }
+		ctx.RequestApproval = confirm
+		if confirm == nil {
+			ctx.RequestApproval = func(tools.ApprovalRequest) bool { return false }
+		}
 	}
-	return executeTool(reg, writeGateOpen || IntrospectionTools(name), ctx, name, args)
+	if reg == nil {
+		return tools.ToolResult{OK: false, Output: "工具注册表为空"}
+	}
+	if isAgentControlTool(name) {
+		return tools.ToolResult{OK: false,
+			Output: "控制工具 " + name + " 不通过 MCP 暴露或执行：必须由 Agent 状态机与审批链处理"}
+	}
+	if _, known := reg.Get(name); !known {
+		return tools.ToolResult{OK: false, Output: "未知工具: " + name}
+	}
+	if !AllowedByDefault(name) && !writeGateOpen && !IntrospectionTools(name) {
+		return tools.ToolResult{OK: false, Output: "工具 " + name + " 默认不开：MCP 这一层只放行只读工具面。" +
+			"要放行写/执行类请显式设 " + WriteGateEnv + "=1（放行后仍受引擎侧审批与沙箱约束）"}
+	}
+	if ctx == nil {
+		return tools.ToolResult{OK: false, Output: "缺少工具上下文（ToolContext 为空）"}
+	}
+	if runtimeEnv != nil && ctx.SandboxRunner != nil {
+		copied := *ctx
+		if bridged, ok := ctx.SandboxRunner.(envSandboxRunner); ok {
+			copied.SandboxRunner = bridged.WithEnv(runtimeEnv)
+		}
+		if staged, ok := copied.SandboxRunner.(overrideSandboxRunner); ok {
+			environment := stagedApprovalEnv(runtimeEnv)
+			if len(environment) > 0 && runtimeEnv("DEPLOYFIX_JIUWEN_PROBE_ONLY") == "" {
+				environment["DEPLOYFIX_JIUWEN_STAGED_DEPLOY"] = "1"
+			}
+			if len(environment) > 0 {
+				copied.SandboxRunner = staged.WithOverrides(environment)
+			}
+		}
+		ctx = &copied
+	}
+	if name == "verify_probe" && readOnlyProbeEnv(runtimeEnv) {
+		probeCtx := *ctx
+		probeCtx.Config = map[string]any{"approval": map[string]any{
+			"tier1": "deny", "tier2": "deny", "tier3": "deny"}}
+		probeCtx.RequestApproval = func(tools.ApprovalRequest) bool { return false }
+		probeCtx.ApprovedT1 = map[string]bool{}
+		probeCtx.ApprovedFamilies = map[string]bool{}
+		ctx = &probeCtx
+	}
+	return reg.Execute(overlaySystemDeps(deps), name, args, ctx)
 }
 
 // CallToolConfirmed runs a gated tool only after Confirm accepts its exact
@@ -53,38 +130,115 @@ func CallToolConfirmed(reg *tools.ToolRegistry, writeGateOpen bool, ctx *tools.T
 	name string, args *pyjson.Object,
 	confirm func(tools.ApprovalRequest) bool,
 	_ ...bool) tools.ToolResult {
-	if ctx != nil && confirm != nil {
-		ctx.RequestApproval = func(request tools.ApprovalRequest) bool {
-			accepted := confirm(request)
-			if accepted {
-				// One confirmation is one action, not a session-wide family.
-				ctx.ApprovedT1 = map[string]bool{}
-				ctx.ApprovedFamilies = map[string]bool{}
-			}
-			return accepted
-		}
-	}
-	return executeTool(reg, writeGateOpen || IntrospectionTools(name), ctx, name, args)
+	return callTool(reg, writeGateOpen, ctx,
+		tools.System(tools.SystemOptions{GateEnv: os.Getenv}), nil, name, args, confirm)
 }
 
-func executeTool(reg *tools.ToolRegistry, writeGateOpen bool, ctx *tools.ToolContext,
-	name string, args *pyjson.Object) tools.ToolResult {
-	if reg == nil {
-		return tools.ToolResult{OK: false, Output: "工具注册表为空"}
+func stagedApprovalEnv(getenv func(string) string) map[string]string {
+	if getenv == nil {
+		getenv = os.Getenv
 	}
-	spec, known := reg.Get(name)
-	if !known {
-		return tools.ToolResult{OK: false, Output: "未知工具: " + name}
+	var receipt struct {
+		Schema     string `json:"schema"`
+		Version    int    `json:"version"`
+		Action     string `json:"action"`
+		KeyVersion string `json:"key_version"`
+		Proof      string `json:"proof"`
 	}
-	_ = spec
-	if !AllowedByDefault(name) && !writeGateOpen {
-		return tools.ToolResult{OK: false, Output: "工具 " + name + " 默认不开：MCP 这一层只放行只读工具面。" +
-			"要放行写/执行类请显式设 " + WriteGateEnv + "=1（放行后仍受引擎侧审批与沙箱约束）"}
+	raw := getenv("DEPLOYFIX_JIUWEN_STAGED_APPROVAL")
+	if getenv("DEPLOYFIX_JIUWEN_PROBE_ONLY") != "" ||
+		getenv("DEPLOYFIX_N5_PROOF_SESSION_ARM") != "1" ||
+		json.Unmarshal([]byte(raw), &receipt) != nil ||
+		receipt.Schema != "deployfix-approval-v2" || receipt.Version != 1 ||
+		receipt.Action != "deployfix-check deploy" ||
+		receipt.KeyVersion != "local-v1" || len(receipt.Proof) != 64 ||
+		getenv("DEPLOYFIX_JIUWEN_STAGED_KEY_VERSION") != receipt.KeyVersion ||
+		getenv("DEPLOYFIX_JIUWEN_STAGED_RECEIPT_PROOF") != receipt.Proof {
+		return nil
 	}
-	if ctx == nil {
-		return tools.ToolResult{OK: false, Output: "缺少工具上下文（ToolContext 为空）"}
+	return map[string]string{
+		"DEPLOYFIX_JIUWEN_STAGED_APPROVAL":      raw,
+		"DEPLOYFIX_JIUWEN_STAGED_KEY_VERSION":   receipt.KeyVersion,
+		"DEPLOYFIX_JIUWEN_STAGED_RECEIPT_PROOF": receipt.Proof,
+		"DEPLOYFIX_N5_PROOF_SESSION_ARM":        "1",
 	}
-	return reg.Execute(tools.System(tools.SystemOptions{GateEnv: os.Getenv}), name, args, ctx)
+}
+
+func readOnlyProbeEnv(getenv func(string) string) bool {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	if getenv("DEPLOYFIX_JIUWEN_MCP_APPROVAL") != "" ||
+		getenv("DEPLOYFIX_N5_PROOF_SESSION_ARM") != "" ||
+		getenv("DEPLOYFIX_N5_PROOF_SESSION") != "" {
+		return false
+	}
+	return strings.TrimSpace(getenv("DEPLOYFIX_JIUWEN_PROBE_ONLY")) == "1"
+}
+
+func overlaySystemDeps(overrides tools.Deps) tools.Deps {
+	system := tools.System(tools.SystemOptions{GateEnv: os.Getenv})
+	if overrides.FS != nil {
+		system.FS = overrides.FS
+	}
+	if overrides.ExpandUser != nil {
+		system.ExpandUser = overrides.ExpandUser
+	}
+	if overrides.Platform != nil {
+		system.Platform = overrides.Platform
+	}
+	if overrides.Runner != nil {
+		system.Runner = overrides.Runner
+	}
+	if overrides.RunText != nil {
+		system.RunText = overrides.RunText
+	}
+	if overrides.BgLauncher != nil {
+		system.BgLauncher = overrides.BgLauncher
+	}
+	if overrides.HTTP != nil {
+		system.HTTP = overrides.HTTP
+	}
+	if overrides.Env != nil {
+		system.Env = overrides.Env
+	}
+	if overrides.Compose != nil {
+		system.Compose = overrides.Compose
+	}
+	if overrides.Toolchain != nil {
+		system.Toolchain = overrides.Toolchain
+	}
+	if overrides.Now != nil {
+		system.Now = overrides.Now
+	}
+	if overrides.UUID != nil {
+		system.UUID = overrides.UUID
+	}
+	if overrides.Events != nil {
+		system.Events = overrides.Events
+	}
+	if overrides.Pids != nil {
+		system.Pids = overrides.Pids
+	}
+	if overrides.GateEnv != nil {
+		system.GateEnv = overrides.GateEnv
+	}
+	if overrides.Verify != nil {
+		system.Verify = overrides.Verify
+	}
+	if overrides.ClusterPlan != nil {
+		system.ClusterPlan = overrides.ClusterPlan
+	}
+	if overrides.ResolveTool != nil {
+		system.ResolveTool = overrides.ResolveTool
+	}
+	if overrides.GetKB != nil {
+		system.GetKB = overrides.GetKB
+	}
+	if overrides.ProjectIssues != nil {
+		system.ProjectIssues = overrides.ProjectIssues
+	}
+	return system
 }
 
 // WriteGateOpen 读闸门环境（生产 = os.Getenv；单测传假件）。

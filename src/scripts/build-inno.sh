@@ -25,11 +25,19 @@
 #   DEPLOYFIX_SETUP_EXE=<Setup.exe> DEPLOYFIX_ENGINE_ZIP=<engine.zip> bash src/scripts/build-inno.sh
 set -u
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
+REPO_WIN=$(cd "$REPO" && wslpath -w .)
 OUT=$REPO/dist/gobuild
 SRC=$REPO/src
 INNO=$SRC/packaging/inno
 PAY=$OUT/payload
-ISCC=${INNO_ISCC:-"/c/Program Files (x86)/Inno Setup 6/ISCC.exe"}
+JIUWEN_RUNTIME=$OUT/jiuwen-runtime
+if [ -n "${INNO_ISCC:-}" ]; then
+  ISCC=$INNO_ISCC
+elif [ -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
+  ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+else
+  ISCC="/mnt/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+fi
 ICO=$SRC/assets/deployfix.ico
 
 # ── 变体：只决定「用哪份 .iss」与「产物叫什么」，安装动作一处不另写 ──────────────
@@ -88,7 +96,15 @@ if [ "$VARIANT" = "jiuwen" ]; then
   for extra in variant/DeployFix-Jiuwen.vbs variant/DeployFix-Jiuwen.cmd variant/DeployFix-Jiuwen-Setup.cmd; do
     [ -f "$INNO/$extra" ] || { echo "✗ 参赛版缺启动器：$INNO/$extra"; exit 1; }
   done
+  [ -f "$JIUWEN_RUNTIME/python/python.exe" ] ||
+    { echo "✗ 缺 openJiuwen 运行时：$JIUWEN_RUNTIME（先跑 build-jiuwen-runtime.sh）"; exit 1; }
+  [ -f "$JIUWEN_RUNTIME/deployfix-mcp.exe" ] ||
+    { echo "✗ openJiuwen 运行时缺 deployfix-mcp.exe"; exit 1; }
+  rm -rf "$PAY/jiuwen"
+  powershell.exe -NoProfile -Command \
+    "\$ErrorActionPreference = 'Stop'; Copy-Item -LiteralPath '$REPO_WIN\\dist\\gobuild\\jiuwen-runtime' -Destination '$REPO_WIN\\dist\\gobuild\\payload\\jiuwen' -Recurse -Force"
   echo "── 参赛版启动器：variant/DeployFix-Jiuwen.vbs + .cmd + 引导脚本（数据隔离：%LOCALAPPDATA%\\DeployFix-Jiuwen-data）"
+  echo "── openJiuwen 运行时：$JIUWEN_RUNTIME"
 fi
 echo "── ① 载荷：$(basename "$SETUP_SRC")（$(( $(stat -c %s "$SETUP_SRC") / 1048576 )) MB）+ deployfix.ico + 引擎 $([ $HAVE_ENGINE -eq 1 ] && echo yes || echo no)"
 
@@ -102,7 +118,15 @@ else
 fi
 
 echo "── ③ ISCC 编译"
-to_win() { cygpath -w "$1" 2>/dev/null || printf '%s' "$1"; }
+to_win() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -w "$1"
+  elif command -v wslpath >/dev/null 2>&1; then
+    wslpath -w "$1"
+  else
+    printf '%s' "$1"
+  fi
+}
 # ⚠ **必须关掉 MSYS2 的路径转换**（`MSYS2_ARG_CONV_EXCL="*"`）：Git-Bash 会把
 #   `/DAppVersion=0.56.186` 这种「斜杠开头」的参数当成 MSYS 路径改写成 Windows 路径，
 #   ISCC 于是收到一个认不出的 /D 与一个被改坏的脚本名，报
@@ -113,9 +137,13 @@ if ! MSYS2_ARG_CONV_EXCL="*" "$ISCC" /Qp /O"$(to_win "$OUT")" /DAppVersion="$VER
 fi
 EXE=$OUT/$BASENAME-$VER.exe
 [ -f "$EXE" ] || { echo "✗ 没产出 $EXE"; exit 1; }
+if [ "$VARIANT" = "jiuwen" ]; then
+  rm -rf "$PAY/jiuwen"
+fi
 echo "✓ 产物：$EXE（$(( $(stat -c %s "$EXE") / 1048576 )) MB）"
 
 echo ""
 echo "静默装：\"$EXE\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"D:\\df-inno-install.log\""
 echo "静默卸：安装目录里的 unins000.exe /VERYSILENT"
+sha256sum "$EXE"
 echo "BUILD_INNO_RELEASE_DONE"

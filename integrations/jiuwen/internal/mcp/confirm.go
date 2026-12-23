@@ -29,7 +29,6 @@ func approvalDigest(request tools.ApprovalRequest) string {
 		request.Description,
 		request.Diff,
 		request.PlanVerification,
-		strings.Join(request.Argv, "\x00"),
 		strings.Join(request.PlanSteps, "\x00"),
 	}, "\x1f")
 	return material

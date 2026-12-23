@@ -8,19 +8,19 @@
     "plugin": "1.1.0",
     "connection": "1.1.0"
   },
-  "source_commit": "1b7a46c34740fa15b192e8bdad06470662ecbf28",
+  "source_commit": "387ce29243e9bbb25c602fba8106c0d857fd0011",
   "artifacts": [
     {
       "file": "deployfix-check-1.0.0.zip",
-      "sha256": "3a67ea9f430b16f3c9f5cbe3ceb4ccaf883379059dcd33a7e95cdf8910cbced0"
+      "sha256": "d17553e1646c8bc06c461fbd0e01fd6ea02ca3e3aaf6dd31393238c52c4325ae"
     },
     {
       "file": "deployfix-guard-1.1.0.zip",
-      "sha256": "39ab6bfe18c6a9cb1996e46356dcecb1e10c275643b8c6d0da76ac2984bff9f8"
+      "sha256": "e65afaab6169266338bb996e660b51b4940af5b5624d7fde3af38f9cc9cfa282"
     },
     {
       "file": "deployfix-mcp-1.1.0.zip",
-      "sha256": "35c5ea5eaf88224c4b06f45afdf837940e40fdd10b845f8ac0f90a4be78ccdf1"
+      "sha256": "45aa954689689cb901a5bc7d861c9d89d262b9d681b8fdec9baa58585f0b2422"
     }
   ]
 }

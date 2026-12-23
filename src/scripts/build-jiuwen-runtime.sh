@@ -101,7 +101,7 @@ find "$RUNTIME/ojw" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
 
 echo "-- building deployfix-mcp"
 (cd "$INTEGRATION" && GOOS=windows GOARCH=amd64 "$GO_EXE" build -trimpath \
-  -o deployfix-mcp.exe ./cmd/deployfix-mcp)
+  -buildvcs=false -o deployfix-mcp.exe ./cmd/deployfix-mcp)
 mv -f "$INTEGRATION/deployfix-mcp.exe" "$RUNTIME/deployfix-mcp.exe"
 [ -s "$RUNTIME/deployfix-mcp.exe" ] ||
   { echo "deployfix-mcp.exe was not produced" >&2; exit 1; }

@@ -181,9 +181,12 @@ func (r Response) Encode() ([]byte, error) {
 //
 // `Root` 是**项目根**（工具参数里的相对路径以它为准）；`WriteGate` 由开关决定，默认关。
 type CallHandler struct {
-	Registry  *tools.ToolRegistry
-	Context   *tools.ToolContext
-	WriteGate bool
+	Registry   *tools.ToolRegistry
+	Context    *tools.ToolContext
+	WriteGate  bool
+	Deps       tools.Deps
+	RuntimeEnv func(string) string
+	SandboxEnv func(string) string
 	// Confirm executes a previously approved request. The MCP transport
 	// cannot prompt a user on stdin, so a write gate alone never approves.
 	Confirm       func(tools.ApprovalRequest) bool
@@ -213,11 +216,11 @@ func HandleWithCall(handler CallHandler, req Request) Response {
 	}
 	var result tools.ToolResult
 	if handler.Confirm != nil {
-		result = CallToolConfirmed(handler.Registry, handler.WriteGate,
-			handler.Context, name, args, handler.Confirm, handler.Introspection)
+		result = callTool(handler.Registry, handler.WriteGate, handler.Context,
+			handler.Deps, handler.RuntimeEnv, name, args, handler.Confirm)
 	} else {
-		result = CallTool(handler.Registry, handler.WriteGate,
-			handler.Context, name, args)
+		result = CallToolWithEnv(handler.Registry, handler.WriteGate,
+			handler.Context, handler.Deps, handler.RuntimeEnv, name, args)
 	}
 	content := pyjson.NewObjectFrom(pyjson.F("type", "text"), pyjson.F("text", result.Output))
 	obj := pyjson.NewObjectFrom(
