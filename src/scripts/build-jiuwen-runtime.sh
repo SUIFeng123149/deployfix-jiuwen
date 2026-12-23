@@ -26,6 +26,8 @@ OUT=$REPO/dist/gobuild
 RUNTIME=$OUT/jiuwen-runtime
 PYTHON_BASE=${PYTHON_BASE:-/mnt/c/Users/22768/AppData/Local/Programs/Python/Python311}
 GO_EXE=${GO_EXE:-$(command -v go.exe || command -v go || printf '%s' /mnt/e/go/bin/go.exe)}
+VER=$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$REPO/pyproject.toml" | head -1 | tr -d '\r')
+[ -n "$VER" ] || { echo "missing the MCP version" >&2; exit 1; }
 
 [ -f "$PYTHON_BASE/python.exe" ] ||
   { echo "missing Python 3.11 runtime: $PYTHON_BASE/python.exe" >&2; exit 1; }
@@ -101,7 +103,8 @@ find "$RUNTIME/ojw" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
 
 echo "-- building deployfix-mcp"
 (cd "$INTEGRATION" && GOOS=windows GOARCH=amd64 "$GO_EXE" build -trimpath \
-  -buildvcs=false -o deployfix-mcp.exe ./cmd/deployfix-mcp)
+  -buildvcs=false -ldflags "-X main.version=$VER" \
+  -o deployfix-mcp.exe ./cmd/deployfix-mcp)
 mv -f "$INTEGRATION/deployfix-mcp.exe" "$RUNTIME/deployfix-mcp.exe"
 [ -s "$RUNTIME/deployfix-mcp.exe" ] ||
   { echo "deployfix-mcp.exe was not produced" >&2; exit 1; }

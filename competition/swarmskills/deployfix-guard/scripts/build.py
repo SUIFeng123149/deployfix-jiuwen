@@ -17,6 +17,7 @@ SWARMS = HERE.parent
 SKILL_SOURCE = SWARMS / "deployfix-check"
 OUTPUT = HERE / "release"
 CONNECTOR = SWARMS / "deployfix-mcp-connector"
+VERSION = "1.1.0"
 
 
 def _copy_skill(target: pathlib.Path) -> None:
@@ -85,7 +86,7 @@ def build() -> dict[str, pathlib.Path]:
         "skill": "deployfix-check",
         "plugin": "deployfix-guard",
         "connection": "deployfix-mcp",
-        "version": "1.1.0",
+        "version": VERSION,
         "versions": {
             "skill": "1.0.0",
             "plugin": "1.1.0",

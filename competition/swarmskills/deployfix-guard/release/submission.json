@@ -8,7 +8,7 @@
     "plugin": "1.1.0",
     "connection": "1.1.0"
   },
-  "source_commit": "387ce29243e9bbb25c602fba8106c0d857fd0011",
+  "source_commit": "f45e397cd69dd5cf2565a9c176171e86ea19482a",
   "artifacts": [
     {
       "file": "deployfix-check-1.0.0.zip",
@@ -16,7 +16,7 @@
     },
     {
       "file": "deployfix-guard-1.1.0.zip",
-      "sha256": "e65afaab6169266338bb996e660b51b4940af5b5624d7fde3af38f9cc9cfa282"
+      "sha256": "b3fbf02d9cde23d4e5d3c8c6bb3f42c29a9adc9368402e656c874ff0322b2134"
     },
     {
       "file": "deployfix-mcp-1.1.0.zip",
