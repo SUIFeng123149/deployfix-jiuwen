@@ -1,0 +1,20 @@
+name: deployfix-check
+version: 1.0.0
+requires:
+  mcp_server: deployfix-mcp
+  min_tools: 14
+tools:
+  - read_file
+  - list_dir
+  - search
+  - env_info
+  - logs_fetch
+  - exec_command
+  - fs_patch
+  - verify_probe
+  - env_plan
+  - wait_service_ready
+  - service_events
+  - kb_search
+  - known_issue_lookup
+  - http_probe

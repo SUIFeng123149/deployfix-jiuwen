@@ -1,0 +1,59 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "deployfix-guard",
+  "name": "deployfix-guard",
+  "description": "Approval-gated deployment verification and evidence-driven troubleshooting for open-source projects",
+  "display_name": {
+    "en": "DeployFix Guard",
+    "zh": "DeployFix 部署守护"
+  },
+  "display_description": {
+    "en": "Inspect deployment prerequisites, verify running services with real observations, and diagnose failures from logs, ports, and service events. Side effects remain behind explicit approval.",
+    "zh": "面向开源项目的部署验证与排障能力包：先检查环境，再经审批执行，用端口、HTTP、容器状态和日志等真实证据区分健康、未通过与未执行。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Check this project and deploy it safely. Verify the running service instead of assuming the build is healthy.",
+    "zh": "检查这个项目并安全部署，用真实探针确认服务是否健康，不要把构建成功当成部署成功。"
+  },
+  "default_prompt": {
+    "en": "Inspect the project first. Keep all writes and command execution behind explicit approval, report evidence for each diagnosis, and separate workflow completion from project health.",
+    "zh": "先只读检查项目。所有写文件和命令执行都保留明确审批；每条诊断给出证据；流程是否完成与项目是否健康分开报告。"
+  },
+  "tags": [
+    {
+      "en": "Deployment",
+      "zh": "部署"
+    },
+    {
+      "en": "Troubleshooting",
+      "zh": "排障"
+    },
+    {
+      "en": "Verification",
+      "zh": "验证"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "My Docker Compose project failed to start. Find the root cause using logs, service events, and a health probe.",
+      "zh": "我的 Docker Compose 项目启动失败，请用日志、服务事件和健康探针找出根因。"
+    },
+    {
+      "en": "Deploy this project and tell me whether the service is actually healthy.",
+      "zh": "部署这个项目，并告诉我服务是否真的健康，不要只看命令退出码。"
+    },
+    {
+      "en": "Check the deployment environment before changing anything.",
+      "zh": "先检查部署环境，不要直接修改项目。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/deployfix-check"
+    }
+  ]
+}

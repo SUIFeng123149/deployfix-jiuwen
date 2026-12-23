@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "deployfix-mcp": {
+      "command": "safe-deployfix-mcp",
+      "args": [
+        "--bootstrap"
+      ]
+    }
+  }
+}
