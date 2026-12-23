@@ -1,0 +1,33 @@
+package kbeval_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"deployfix/src/internal/kbeval"
+)
+
+func TestHumanAnswerableHasTenConfirmedDocumentLabels(t *testing.T) {
+	path := filepath.Join("..", "..", "testdata", "kb-eval", "human-answerable.jsonl")
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	queries, err := kbeval.LoadQueries(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(queries) != 10 {
+		t.Fatalf("应有 10 条已确认可答查询，实际为 %d", len(queries))
+	}
+	for _, query := range queries {
+		if query.Source != "human" {
+			t.Fatalf("%s 应标记为人工确认，实际为 %q", query.ID, query.Source)
+		}
+		if query.NoAnswer || len(query.RelevantDocURLs) != 1 || len(query.RelevantCaseIDs) != 0 {
+			t.Fatalf("%s 必须且只能标注一个 GitHub 文档：%+v", query.ID, query)
+		}
+	}
+}
