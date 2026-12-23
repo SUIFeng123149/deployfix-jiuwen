@@ -24,6 +24,18 @@ EXPECTED_TOOLS = [
     "wait_service_ready", "service_events", "kb_search",
     "known_issue_lookup", "http_probe",
 ]
+DEFAULT_CONNECTOR_SERVERS = {
+    "deployfix-mcp": {
+        "command": "safe-deployfix-mcp",
+        "args": [],
+    }
+}
+BUNDLED_CONNECTOR_SERVERS = {
+    "deployfix-mcp": {
+        "command": "python",
+        "args": [],
+    }
+}
 
 
 def _sha(path: pathlib.Path) -> str:
@@ -195,11 +207,9 @@ def validate(stage: str) -> dict:
                     problems.append(
                         "connection integration.file must be relative mcp.json"
                     )
-                server = connection_mcp.get("mcpServers", {}).get("deployfix-mcp", {})
-                if server.get("command") != "safe-deployfix-mcp":
+                servers = connection_mcp.get("mcpServers", {})
+                if servers != BUNDLED_CONNECTOR_SERVERS:
                     problems.append("connection must use the packaged launcher")
-                if server.get("args") != []:
-                    problems.append("connection launcher must default to read-only args")
                 with zipfile.ZipFile(connection) as package:
                     names = set(package.namelist())
                 for required in {

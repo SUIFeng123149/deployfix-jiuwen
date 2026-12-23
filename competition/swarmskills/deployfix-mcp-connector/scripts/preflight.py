@@ -45,7 +45,19 @@ def inspect_package(package: pathlib.Path) -> list[str]:
         manifest = json.loads(
             (package / "manifest.json").read_text(encoding="utf-8")
         )
-        config = json.loads((package / "mcp.json").read_text(encoding="utf-8"))
+        try:
+            config = json.loads((package / "mcp.json").read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            config = {}
+        integration_file = manifest.get("integration", {}).get("file", "") \
+            if isinstance(manifest.get("integration"), dict) else ""
+        declared_config = package / integration_file
+        if declared_config.is_file():
+            integration_config = json.loads(
+                declared_config.read_text(encoding="utf-8")
+            )
+        else:
+            integration_config = {}
         if manifest.get("package_type") != "mcp":
             problems.append("manifest package_type must be mcp")
         if manifest.get("id") != "deployfix-mcp":
@@ -68,13 +80,72 @@ def inspect_package(package: pathlib.Path) -> list[str]:
         elif not (package / integration_file).is_file():
             problems.append("manifest integration.file does not exist in package")
         server = config.get("mcpServers", {}).get("deployfix-mcp", {})
-        if server.get("command") != "safe-deployfix-mcp":
+        if server.get("command") != "python":
             problems.append("mcp.json must use the safe launcher")
         if not isinstance(server.get("args"), list):
             problems.append("mcp.json server args must be a list")
+        if integration_config != config:
+            problems.append("integration.file is not the package mcp.json")
     except (OSError, json.JSONDecodeError) as exc:
         problems.append(f"metadata is invalid: {exc}")
     return problems
+
+
+def run_mcp_config(package: pathlib.Path,
+                   binary: pathlib.Path) -> dict:
+    config = json.loads((package / "mcp.json").read_text(encoding="utf-8"))
+    source = config.get("mcpServers", {}).get("deployfix-mcp", {})
+    if source.get("command") != "python" or source.get("args") != []:
+        return {"ok": False, "error": "marketplace MCP config needs host paths"}
+    process = subprocess.Popen(
+        [sys.executable, str(package / "scripts" / "safe-deployfix-mcp"),
+         "--binary", str(binary.resolve())],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    initialize = json.dumps({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {},
+    }).encode("utf-8") + b"\n"
+    discovery = json.dumps({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/list",
+        "params": {},
+    }).encode("utf-8") + b"\n"
+    try:
+        response, errors = process.communicate(initialize + discovery, timeout=30)
+        frames = [
+            json.loads(line)
+            for line in response.decode("utf-8").splitlines()
+            if line.strip()
+        ]
+        frame = next((item for item in frames if item.get("id") == 1), {})
+        tools_frame = next((item for item in frames if item.get("id") == 2), {})
+        names = [
+            tool.get("name")
+            for tool in tools_frame.get("result", {}).get("tools", [])
+        ]
+        server = frame.get("result", {}).get("serverInfo", {})
+        ok = (
+            process.returncode == 0
+            and server.get("name") == "deployfix-mcp"
+            and names == EXPECTED
+        )
+        return {
+            "ok": ok,
+            "server": server.get("name", ""),
+            "protocol": frame.get("result", {}).get("protocolVersion", ""),
+            "tools": len(names),
+            "stderr": errors.decode("utf-8", errors="replace").strip(),
+        }
+    except (json.JSONDecodeError, subprocess.TimeoutExpired) as exc:
+        process.kill()
+        process.wait(timeout=5)
+        return {"ok": False, "error": str(exc)}
 
 
 def exercise_launcher(package: pathlib.Path,
@@ -162,10 +233,16 @@ def validate(package: pathlib.Path,
     launcher = exercise_launcher(package, binary)
     if not launcher["ok"]:
         problems.append("safe launcher discovery test failed")
+    rpc = {}
+    if binary is not None:
+        rpc = run_mcp_config(package, binary)
+        if not rpc["ok"]:
+            problems.append("packaged MCP JSON-RPC configuration test failed")
     return {
         "ok": not problems,
         "package": str(package.resolve()),
         "launcher": launcher,
+        "mcp_config": rpc,
         "problems": problems,
     }
 

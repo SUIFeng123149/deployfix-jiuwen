@@ -1,8 +1,12 @@
 # DeployFix MCP Connector
 
 `deployfix-mcp` exposes DeployFix's deployment, diagnostics, and verification
-tools to an openJiuwen Agent over stdio MCP. The connector metadata in this
-directory is published as an `mcp` package.
+tools to an openJiuwen Agent over stdio MCP. It is published as an `mcp`
+connector.
+
+> Version 1.0.0 contains connector metadata and a safe launcher. It does not
+> bundle the DeployFix executable. Until a native runtime is installed, the
+> connector can be listed and reviewed but tool calls cannot run.
 
 ## Package layout
 
@@ -10,8 +14,10 @@ directory is published as an `mcp` package.
 deployfix-mcp-connector/
 ├── manifest.json
 ├── mcp.json
+├── mcp.example.json
 ├── README.md
 └── scripts/
+    ├── install.py
     ├── safe-deployfix-mcp
     └── preflight.py
 ```
@@ -19,6 +25,9 @@ deployfix-mcp-connector/
 The package does not embed the operating-system-specific `deployfix-mcp`
 executable. The launcher resolves a current DeployFix binary and defaults MCP
 tools to a read-only surface.
+
+This means a clean marketplace installation is not immediately executable.
+Installing the executable is a required runtime step.
 
 ## Runtime
 
@@ -30,7 +39,28 @@ Use one of these runtime sources:
 3. On a developer checkout, place `integrations/jiuwen/` next to the unpacked
    connector and keep Go 1.22 or later available for explicit bootstrapping.
 
-After unpacking, install the bundled launcher on `PATH`:
+The package-root `mcp.json` uses the standard `python` command. It contains no
+target project root and no absolute paths. After extraction, replace its empty
+`args` list with the absolute packaged launcher and runtime paths:
+
+```json
+{
+  "mcpServers": {
+    "deployfix-mcp": {
+      "command": "python",
+      "args": [
+        "<connector-root>/scripts/safe-deployfix-mcp",
+        "--binary",
+        "<connector-root>/deployfix-mcp/deployfix-mcp.exe",
+        "--project-root",
+        "<target-project>"
+      ]
+    }
+  }
+}
+```
+
+Alternatively, install the launcher onto `PATH`:
 
 ```text
 python scripts/install.py --scope path
@@ -52,7 +82,7 @@ operator approval for each action.
 {
   "mcpServers": {
     "deployfix-mcp": {
-      "command": "safe-deployfix-mcp",
+      "command": "python",
       "args": []
     }
   }
