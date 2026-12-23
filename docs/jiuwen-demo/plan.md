@@ -388,8 +388,9 @@ def test_skill_tools_exist_in_mcp():
 
 - [x] **步骤 4：跑测试看它通过**
 
-- [x] **步骤 5：第三方闭环演练** —— 在一个**全新目录**、**干净环境**按 `SKILL.md` 跑一次完整闭环，
-记录命令与输出到 `docs/jiuwen-demo/criteria.md` §N5。
+- [ ] **步骤 5：第三方闭环演练（BLOCKED）** —— 尚未在一个全新目录、干净环境由第三方按
+`SKILL.md` 跑出完整成功闭环；50 份运行记录均为预检、部署或审批回执失败。后续命令与输出
+应记录到 `docs/jiuwen-demo/criteria.md` §N5。
 
 - [x] **步骤 6：提交** → `git commit -m "[N5-1] deployfix-check Skill：预检→部署→验证→排障→回归"`
 
