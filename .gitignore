@@ -30,20 +30,15 @@ data/
 coverage.txt
 /vendor/
 
-# ⚠ **在 `src/`（Go 模块根）里跑裸 `go build ./acceptance/<名>` / `go build ./cmd/<名>`
-# 会把二进制落在 `src/` 根下**（Go 的默认行为：不带 `-o` 就以"当前目录"为落点、以包名命名）。
-# 实测踩到**两次**：`go build ./acceptance/39` 产出 24 MB 的 `src/39`（提交 `1781dcd`）、
-# `go build ./acceptance/detect/` 产出 14 MB 的 `src/detect`（提交 `e998bb9`）——
-# 两次都被 `git add -A` 收进提交。
+# ⚠ **在 `src/`（Go 模块根）里跑裸 `go build ./cmd/<名>` 会把二进制落在 `src/` 根下**
+# （Go 的默认行为：不带 `-o` 就以"当前目录"为落点、以包名命名）。
 #
-# 纪律：验收 / 交叉编译**一律用 `-o <输出路径>`**（`run_all_acceptance.sh` 就是这么做的，
-# 产物落 `_scratch/build/accept/`）。
+# 纪律：交叉编译**一律用 `-o <输出路径>`**。
 #
 # 这条规则按**白名单**写（比逐个猜包名可靠）：`src/` 下**只允许**下面这 8 个条目，
 # 其余一律忽略 —— 于是"忘了 `-o`"落下来的任何文件名都会被挡住。
 # ⚠ 将来给 Go 模块根**新增**顶层文件/目录时，必须在下面补一行白名单，否则它不会被提交。
 /src/*
-!/src/acceptance/
 !/src/assets/
 !/src/cmd/
 !/src/internal/
