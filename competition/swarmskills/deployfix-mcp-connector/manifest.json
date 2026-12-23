@@ -14,25 +14,8 @@
   },
   "category": "Engineering",
   "source": "local",
-  "tags": [
-    {
-      "en": "Deployment",
-      "zh": "部署"
-    },
-    {
-      "en": "Troubleshooting",
-      "zh": "排障"
-    },
-    {
-      "en": "MCP",
-      "zh": "MCP"
-    }
-  ],
-  "mcp": {
-    "config": "./mcp.json",
-    "description": {
-      "en": "Launch DeployFix MCP over stdio after installing the packaged safe launcher.",
-      "zh": "安装包内安全启动器后，通过 stdio 启动 DeployFix MCP。"
-    }
+  "integration": {
+    "type": "stdio-mcp",
+    "file": "mcp.json"
   }
 }

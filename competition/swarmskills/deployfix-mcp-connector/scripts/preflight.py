@@ -52,6 +52,21 @@ def inspect_package(package: pathlib.Path) -> list[str]:
             problems.append("manifest id must be deployfix-mcp")
         if not manifest.get("display_name", {}).get("zh"):
             problems.append("manifest needs a Chinese display name")
+        integration = manifest.get("integration")
+        if not isinstance(integration, dict):
+            problems.append("manifest integration must be an object")
+        elif integration.get("type") != "stdio-mcp":
+            problems.append("manifest integration type must be stdio-mcp")
+        integration_file = integration.get("file") \
+            if isinstance(integration, dict) else None
+        if not isinstance(integration_file, str) or not integration_file.strip():
+            problems.append("manifest integration.file must be non-empty")
+        elif pathlib.PurePosixPath(integration_file).is_absolute() or (
+            ".." in pathlib.PurePosixPath(integration_file).parts
+        ):
+            problems.append("manifest integration.file must be a relative path")
+        elif not (package / integration_file).is_file():
+            problems.append("manifest integration.file does not exist in package")
         server = config.get("mcpServers", {}).get("deployfix-mcp", {})
         if server.get("command") != "safe-deployfix-mcp":
             problems.append("mcp.json must use the safe launcher")

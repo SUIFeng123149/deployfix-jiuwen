@@ -184,8 +184,17 @@ def validate(stage: str) -> dict:
                     problems.append("connection package_type must be mcp")
                 if connection_manifest.get("id") != "deployfix-mcp":
                     problems.append("connection id must be deployfix-mcp")
-                if connection_manifest.get("mcp", {}).get("config") != "./mcp.json":
-                    problems.append("connection manifest must reference ./mcp.json")
+                integration = connection_manifest.get("integration")
+                if not isinstance(integration, dict):
+                    problems.append("connection integration must be an object")
+                elif integration.get("type") != "stdio-mcp":
+                    problems.append("connection integration type must be stdio-mcp")
+                integration_file = integration.get("file") \
+                    if isinstance(integration, dict) else ""
+                if integration_file != "mcp.json":
+                    problems.append(
+                        "connection integration.file must be relative mcp.json"
+                    )
                 server = connection_mcp.get("mcpServers", {}).get("deployfix-mcp", {})
                 if server.get("command") != "safe-deployfix-mcp":
                     problems.append("connection must use the packaged launcher")
