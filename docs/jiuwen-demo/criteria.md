@@ -241,11 +241,14 @@ python integrations/jiuwen/verify/report.py \
 
 | 检查 | 结果 | 说明 |
 |---|---|---|
-| Python 装配、记忆和降级测试 | **通过** | Python 3.11.9、openJiuwen 0.1.21；`75 passed` |
+| Python 装配、记忆和降级测试 | **通过** | Python 3.11.9、openJiuwen 0.1.21；`80 passed` |
 | Go `internal/export` | **通过** | 开关默认值和显式关闭值通过 |
-| 当前工作区全量 Go 构建 | **阻塞** | `src/internal/tools/exec.go` 引用不存在的 `ExecutionEnv`，属于既有工作区变更 |
+| 当前 Jiuwen Go 测试与新构建 | **通过** | `go test ./cmd/... ./internal/... -count=1` 通过；MCP 重新构建成功 |
 | openJiuwen 导入和装配依赖 | **通过** | `jiuwen_available=True`，四张工具白名单已加载 |
-| 四个 Agent 真模型运行 | **SKIP** | `DEPLOYFIX_API_KEY` 未设置，未跑不算通过 |
+| MCP 实时互操作与审批 | **通过** | 14/14 工具发现；只读调用通过；默认写拒绝；仅精确动作的签名审批可落盘，重放和篡改被拒绝 |
+| 四个 Agent 真模型运行 | **通过** | IntakeScout、DependencyPlanner、Diagnoser、Verifier 分别实际调用白名单内工具，调用面为 5/4/6/4 |
+| 发布 ZIP 干净环境测试 | **通过** | 独立 Skill、插件内嵌 Skill 和连接器 ZIP 均在临时目录完成真实 MCP 调用 |
+| Compose 端到端部署 | **通过** | 缺失 `COPY` 输入可复现；审批修复后构建成功、启动成功、容器状态检查通过 |
 
 ### 10.2 历史组件结果
 
@@ -253,10 +256,10 @@ python integrations/jiuwen/verify/report.py \
 |---|---|---|
 | Agent 工具白名单 | 5/5、4/4、6/6、4/4 | openJiuwen 0.1.21 |
 | MCP 工具发现 | 14/14 | stdio 真实调用 |
-| 沙箱往返 | 历史记录为 `sandbox_probe=PASS` | AIO 1.0.0.121，本轮未重新运行 |
-| 记忆写入 | 历史记录为 3/3 | 真实 embedding 服务，本轮未重新运行 |
-| 记忆召回 | 历史记录为 2/3 | 小样本，第三题为对照问题 |
-| Skill 闭环 | 历史记录为 `SKILL_RESULT=PASS` | 本轮未重新运行，第三方环境未复现 |
+| 沙箱往返 | 历史记录为 `sandbox_probe=PASS` | AIO 1.0.0.121；本轮仅通过适配单元测试，未重跑真实 AIO 往返 |
+| 记忆写入 | 历史记录为 3/3 | 真实 embedding 服务；本轮未重新运行 |
+| 记忆召回 | 历史记录为 2/3 | 小样本，第三题为对照问题；本轮未重新运行 |
+| Skill 闭环 | **通过** | 本轮已由干净 ZIP 预检和 Compose 端到端部署重新覆盖 |
 
 ## 11. 对照结果
 

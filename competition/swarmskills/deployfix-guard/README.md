@@ -26,10 +26,10 @@ is built from the canonical `competition/swarmskills/deployfix-check` source.
 
 ## Prerequisites
 
-Actual tool execution needs the separate DeployFix MCP connection. Use a
-reviewed binary through `DEPLOYFIX_MCP_BINARY`, `--binary`, or the adjacent
-`deployfix-mcp` package. Go 1.22 or later is required only when the launcher is
-explicitly asked to bootstrap from source.
+The Plugin mounts the deployment workflow and safety policy. Install the
+separate `deployfix-mcp-connector` 1.1.0 marketplace package for live tools.
+On Windows x64, that package contains the MCP runtime and works for read-only
+diagnostics without Go or a source checkout.
 
 The public source repository is:
 
@@ -41,8 +41,12 @@ See `skills/deployfix-check/references/install.md` for connection details.
 
 ## Safety defaults
 
-- Read-only tools are available by default.
-- Write and execution tools require explicit enablement and operator approval.
+- Read-only and deployment-state inspection tools are available by default.
+- Write and execution tools require a project-scoped, signed approval for the
+  exact command or patch. Starting a service through `verify_probe` is an
+  attempted write, so it degrades to a read-only check without that approval.
+- Approval is signed for one exact action and project, not synthesized from a
+  write switch or terminal input.
 - Tier 3 commands are always refused.
 - A configured but unavailable sandbox refuses execution and never falls back
   to the host.
@@ -73,7 +77,8 @@ recorded evidence. It does not submit the package or log into the marketplace.
 
 ## Known limits
 
-- The MCP Go source and executable are separate runtime dependencies.
+- This Plugin does not embed the operating-system-specific MCP runtime.
+- The separately installed connector 1.1.0 bundles a Windows x64 runtime.
 - `submission.json` identifies the source snapshot used to build the candidate.
 - AIO sandbox and long-term memory are optional services and are disabled by
   default.

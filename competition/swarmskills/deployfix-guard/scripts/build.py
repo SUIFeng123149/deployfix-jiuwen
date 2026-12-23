@@ -60,6 +60,9 @@ def _zip_connection(target: pathlib.Path) -> None:
 
 
 def build() -> dict[str, pathlib.Path]:
+    generated = OUTPUT / "deployfix-guard-1.1.0-plugin"
+    if generated.is_dir():
+        shutil.rmtree(generated)
     nested = HERE / "skills" / "deployfix-check"
     _copy_skill(nested)
     assets = HERE / "assets"
@@ -73,16 +76,21 @@ def build() -> dict[str, pathlib.Path]:
                     if path.is_file() and
                     not {"release", "__pycache__"}.intersection(
                         path.relative_to(HERE).parts)]
-    plugin_zip = OUTPUT / "deployfix-guard-1.0.0.zip"
+    plugin_zip = OUTPUT / "deployfix-guard-1.1.0.zip"
     _zip_root(plugin_zip, plugin_files)
-    connection_zip = OUTPUT / "deployfix-mcp-1.0.0.zip"
+    connection_zip = OUTPUT / "deployfix-mcp-1.1.0.zip"
     _zip_connection(connection_zip)
     artifacts = [skill_zip, plugin_zip, connection_zip]
     metadata = {
         "skill": "deployfix-check",
         "plugin": "deployfix-guard",
         "connection": "deployfix-mcp",
-        "version": "1.0.0",
+        "version": "1.1.0",
+        "versions": {
+            "skill": "1.0.0",
+            "plugin": "1.1.0",
+            "connection": "1.1.0",
+        },
         "source_commit": _source_commit(),
         "artifacts": [
             {"file": path.name,

@@ -1,9 +1,10 @@
 {
   "mcpServers": {
     "deployfix-mcp": {
-      "command": "safe-deployfix-mcp",
+      "command": "D:\\path\\to\\deployfix-mcp-connector\\runtime\\deployfix-mcp.exe",
       "args": [
-        "--bootstrap"
+        "--project-root",
+        "D:\\path\\to\\target-project"
       ]
     }
   }

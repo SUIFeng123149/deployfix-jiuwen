@@ -4,12 +4,16 @@
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import pathlib
 import shutil
 import subprocess
 
 import pytest
+
+from openjiuwen.core.foundation.tool import McpServerConfig
+from openjiuwen.core.foundation.tool.mcp.client.stdio_client import StdioClient
 
 from ojw.mcp_client import MCPClient
 
@@ -60,3 +64,34 @@ def test_write_tools_are_refused_without_gate(client):
     result = client.call("exec_command", {"command": "echo should-not-run"})
     assert not result["ok"]
     assert "DEPLOYFIX_JIUWEN_MCP_WRITE" in result["text"]
+
+
+def test_official_stdio_client_calls_real_runtime():
+    binary = _binary()
+    if binary is None:
+        pytest.skip("deployfix-mcp is not built")
+
+    async def exchange():
+        config = McpServerConfig(
+            server_id="deployfix-python-live",
+            server_name="deployfix-mcp",
+            server_path=str(binary),
+            client_type="stdio",
+            params={"command": str(binary), "args": [], "cwd": str(binary.parent)},
+        )
+        client = StdioClient(config)
+        try:
+            assert await client.connect(timeout=20)
+            names = [tool.name for tool in await client.list_tools()]
+            assert names == [
+                "read_file", "list_dir", "search", "env_info", "logs_fetch",
+                "exec_command", "fs_patch", "verify_probe", "env_plan",
+                "wait_service_ready", "service_events", "kb_search",
+                "known_issue_lookup", "http_probe",
+            ]
+            result = await client.call_tool("list_dir", {"path": "."})
+            assert result is not None
+        finally:
+            await client.disconnect(timeout=10)
+
+    asyncio.run(exchange())

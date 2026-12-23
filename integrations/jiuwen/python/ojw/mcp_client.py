@@ -9,10 +9,7 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
-from collections.abc import Mapping
-from threading import Thread
 from typing import Any
 
 
@@ -23,14 +20,9 @@ class MCPError(RuntimeError):
 class MCPClient:
     """一个子进程一条连接。用完必须 close()（否则子进程留在后台）。"""
 
-    def __init__(self, argv: list[str], env: Mapping[str, str] | None = None) -> None:
+    def __init__(self, argv: list[str]) -> None:
         self._argv = argv
-        if len(argv) > 2 and argv[1] == "--project-root":
-            self._argv = [argv[0], "--project-root", argv[2]]
-        self._env = dict(env) if env is not None else None
         self._proc: subprocess.Popen[str] | None = None
-        self._stderr: bytearray = bytearray()
-        self._stderr_thread: Thread | None = None
         self._next_id = 0
 
     # ── 生命周期 ────────────────────────────────────────────────────────────
@@ -43,16 +35,7 @@ class MCPClient:
             text=True,
             encoding="utf-8",
             bufsize=1,
-            env=self._env,
         )
-        if self._proc.stderr is not None:
-            self._stderr_thread = Thread(
-                target=self._capture_stderr,
-                args=(self._proc.stderr, self._stderr),
-                name="deployfix-mcp-stderr",
-                daemon=True,
-            )
-            self._stderr_thread.start()
         self.request("initialize", {})
         return self
 
@@ -66,21 +49,6 @@ class MCPClient:
             proc.wait(timeout=5)
         except Exception:  # noqa: BLE001 - 收尾不许把主流程带崩
             proc.kill()
-            proc.wait()
-
-    @staticmethod
-    def _capture_stderr(stream, captured: bytearray) -> None:
-        """Drain stderr continuously so a diagnostic cannot block the server."""
-        try:
-            while chunk := stream.read(4096):
-                captured.extend(chunk.encode("utf-8", errors="replace"))
-        except (OSError, ValueError):
-            return
-
-    def _stderr_text(self) -> str:
-        if self._stderr_thread is not None:
-            self._stderr_thread.join(timeout=0.2)
-        return self._stderr.decode("utf-8", errors="replace")
 
     def __enter__(self) -> "MCPClient":
         return self.open()
@@ -98,9 +66,7 @@ class MCPClient:
         self._proc.stdin.flush()
         line = self._proc.stdout.readline()
         if not line:
-            stderr = self._stderr_text()
-            detail = f"; stderr={stderr[:4000]}" if stderr else ""
-            raise MCPError(f"MCP 服务端关闭了连接（method={method}）{detail}")
+            raise MCPError(f"MCP 服务端关闭了连接（method={method}）")
         return json.loads(line)
 
     def list_tools(self) -> list[dict[str, Any]]:
@@ -110,11 +76,11 @@ class MCPClient:
         """返回工具结果：{"ok": bool, "text": str, "data": Any}。"""
         payload = self.request("tools/call", {"name": name, "arguments": arguments})
         if "error" in payload:
-            detail = self._stderr_text()
-            suffix = f"; stderr={detail[:2048]}" if detail else ""
-            raise MCPError(f"tools/call 协议错误：{payload['error']}{suffix}")
+            raise MCPError(f"tools/call 协议错误：{payload['error']}")
         result = payload["result"]
         content = result.get("content") or []
         text = content[0].get("text", "") if content else ""
         return {"ok": not result.get("isError", False), "text": text,
                 "data": result.get("structuredContent")}
+
+    # ── standalone live probe ──────────────────────────────────────────────

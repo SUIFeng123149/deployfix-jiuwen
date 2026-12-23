@@ -141,7 +141,7 @@ def render_preview(path: pathlib.Path) -> None:
     safety = [
         ("Default", "read-only tools"),
         ("Write gate", "explicit environment"),
-        ("Approval", "literal operator yes"),
+        ("Approval", "exact signed action"),
         ("Tier 3", "always refused"),
         ("Sandbox down", "no host fallback"),
     ]

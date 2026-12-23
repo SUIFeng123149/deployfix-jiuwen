@@ -70,9 +70,12 @@ non-interactive host, remain read-only and report `not_run(approval_unavailable)
 ## Package commands
 
 ```text
-python scripts/preflight.py --package . --binary <deployfix-mcp>
-python scripts/safe-deployfix-mcp --binary <deployfix-mcp> --list-names
+python scripts/preflight.py --package .
 ```
+
+Connect this Skill to the separately installed `deployfix-mcp-connector`,
+version 1.1.0 or later, for the 14 live MCP tools. The package root also
+contains `icon.png`, the marketplace Skill icon.
 
 Installation, environment variables, and MCP connection details are in
 `references/install.md`. Diagnostic paths are in

@@ -63,7 +63,7 @@ func TestCallUnknownToolIsToolError(t *testing.T) {
 
 // 默认档只放**只读**工具；写/执行类必须显式开闸（DEPLOYFIX_JIUWEN_MCP_WRITE）。
 func TestWriteToolsAreGatedOffByDefault(t *testing.T) {
-	for _, name := range []string{"exec_command", "fs_patch", "verify_probe", "env_plan"} {
+	for _, name := range []string{"exec_command", "fs_patch"} {
 		if mcp.AllowedByDefault(name) {
 			t.Fatalf("%s 默认不该放行", name)
 		}
@@ -73,8 +73,11 @@ func TestWriteToolsAreGatedOffByDefault(t *testing.T) {
 			t.Fatalf("%s 是只读工具，默认应放行", name)
 		}
 	}
-	if mcp.AllowedByDefault("list_dir") == mcp.AllowedByDefault("exec_command") {
-		t.Fatal("两档必须可区分")
+	if !mcp.IntrospectionTools("verify_probe") {
+		t.Fatal("installation-time health inspection must be available")
+	}
+	if mcp.IntrospectionTools("fs_patch") {
+		t.Fatal("file mutation must never be an inspection tool")
 	}
 }
 

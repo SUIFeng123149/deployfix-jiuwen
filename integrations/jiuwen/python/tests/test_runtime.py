@@ -66,12 +66,10 @@ def test_run_does_not_treat_workflow_completion_as_project_health(monkeypatch):
         async def remove_mcp_server(self, **kwargs):
             return True
 
-    class FakeRunner:
-        resource_mgr = FakeResourceManager()
+    from openjiuwen.core.runner import Runner as RealRunner
 
-        @staticmethod
-        async def run_agent(agent, payload):
-            return {"output": f"done: {payload['query'][:12]}"}
+    async def run_agent(agent, payload):
+        return {"output": f"done: {payload['query'][:12]}"}
 
     assembly = type("AssemblyModule", (), {
         "build": staticmethod(lambda binary, project: FakeAssembly()),
@@ -91,11 +89,10 @@ def test_run_does_not_treat_workflow_completion_as_project_health(monkeypatch):
             "Verifier": frozenset(),
         },
     })
-    runner = type("RunnerModule", (), {"Runner": FakeRunner})
     monkeypatch.setitem(sys.modules, "ojw.agents.assembly", assembly)
     monkeypatch.setitem(sys.modules, "ojw.agents.allowlist", allowlist)
-    monkeypatch.setitem(sys.modules, "openjiuwen.core.runner", runner)
-
+    monkeypatch.setattr(RealRunner, "resource_mgr", FakeResourceManager())
+    monkeypatch.setattr(RealRunner, "run_agent", run_agent)
     options = runtime.RuntimeOptions(
         binary="deployfix-mcp.exe", project=str(pathlib.Path.cwd()),
         mission="diagnose", deploy_method="auto")
@@ -128,20 +125,18 @@ def test_run_accepts_only_verifier_health_with_evidence(monkeypatch):
         async def remove_mcp_server(self, **kwargs):
             return True
 
-    class FakeRunner:
-        resource_mgr = FakeResourceManager()
-        calls = 0
+    from openjiuwen.core.runner import Runner as RealRunner
+    calls = 0
 
-        @classmethod
-        async def run_agent(cls, agent, payload):
-            cls.calls += 1
-            if cls.calls == 4:
-                return {"output": json.dumps({
-                    "project_health": "healthy",
-                    "evidence": ["GET /healthz returned HTTP 200"],
-                })}
-            return {"output": "completed"}
-
+    async def run_agent(agent, payload):
+        nonlocal calls
+        calls += 1
+        if calls == 4:
+            return {"output": json.dumps({
+                "project_health": "healthy",
+                "evidence": ["GET /healthz returned HTTP 200"],
+            })}
+        return {"output": "completed"}
     assembly = type("AssemblyModule", (), {
         "build": staticmethod(lambda binary, project: FakeAssembly()),
         "track_tool_calls": staticmethod(lambda agent: []),
@@ -159,11 +154,10 @@ def test_run_accepts_only_verifier_health_with_evidence(monkeypatch):
                 "IntakeScout", "DependencyPlanner", "Diagnoser", "Verifier")
         },
     })
-    runner = type("RunnerModule", (), {"Runner": FakeRunner})
     monkeypatch.setitem(sys.modules, "ojw.agents.assembly", assembly)
     monkeypatch.setitem(sys.modules, "ojw.agents.allowlist", allowlist)
-    monkeypatch.setitem(sys.modules, "openjiuwen.core.runner", runner)
-
+    monkeypatch.setattr(RealRunner, "resource_mgr", FakeResourceManager())
+    monkeypatch.setattr(RealRunner, "run_agent", run_agent)
     verdict = asyncio.run(runtime.run(runtime.RuntimeOptions(
         binary="deployfix-mcp.exe", project=str(pathlib.Path.cwd()),
         mission="diagnose", deploy_method="auto",

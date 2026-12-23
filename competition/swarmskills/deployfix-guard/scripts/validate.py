@@ -24,15 +24,9 @@ EXPECTED_TOOLS = [
     "wait_service_ready", "service_events", "kb_search",
     "known_issue_lookup", "http_probe",
 ]
-DEFAULT_CONNECTOR_SERVERS = {
-    "deployfix-mcp": {
-        "command": "safe-deployfix-mcp",
-        "args": [],
-    }
-}
 BUNDLED_CONNECTOR_SERVERS = {
     "deployfix-mcp": {
-        "command": "python",
+        "command": "runtime/deployfix-mcp.exe",
         "args": [],
     }
 }
@@ -68,6 +62,8 @@ def _release_evidence(problems: list[str]) -> None:
         "fresh_mcp_build", "registry_tests", "python_tests", "live_mcp",
         "safe_write_gate", "approval_chain", "agent_e2e",
         "clean_room_skill", "clean_room_plugin", "deployment_e2e", "doc_guard",
+        "connector_preflight", "connector_live", "clean_room_connector",
+        "installed_connector_e2e",
     )
     for key in checks:
         if evidence.get(key) != "PASS":
@@ -77,6 +73,11 @@ def _release_evidence(problems: list[str]) -> None:
         problems.append("release evidence points to a missing MCP binary")
     elif _sha(binary) != evidence.get("mcp_sha256"):
         problems.append("release evidence MCP SHA-256 is stale")
+    bundled_binary = CONNECTOR / "runtime" / "deployfix-mcp.exe"
+    if not bundled_binary.is_file():
+        problems.append("release evidence points to a missing bundled connector runtime")
+    elif _sha(bundled_binary) != evidence.get("mcp_sha256"):
+        problems.append("bundled connector runtime does not match release evidence")
     metadata_path = RELEASE / "submission.json"
     try:
         metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
@@ -93,15 +94,21 @@ def _release_evidence(problems: list[str]) -> None:
 
 def validate(stage: str) -> dict:
     problems: list[str] = []
+    if stage == "release":
+        generated = RELEASE / "deployfix-guard-1.1.0-plugin"
+        if generated.is_dir():
+            problems.append(
+                "generated Plugin extraction remains in release; remove it before packaging"
+            )
     required = [
         SWARMS / "README.md",
         SKILL / "SKILL.md",
+        SKILL / "icon.png",
         SKILL / "tools.yaml",
         SKILL / "scripts" / "preflight.py",
         SKILL / "scripts" / "safe-deployfix-mcp",
         HERE / "manifest.json",
         HERE / "README.md",
-        HERE / "assets" / "avatar.png",
         HERE / "assets" / "preview.png",
     ]
     for path in required:
@@ -111,6 +118,7 @@ def validate(stage: str) -> dict:
         CONNECTOR / "manifest.json",
         CONNECTOR / "mcp.json",
         CONNECTOR / "README.md",
+        CONNECTOR / "runtime" / "deployfix-mcp.exe",
         CONNECTOR / "scripts" / "safe-deployfix-mcp",
         CONNECTOR / "scripts" / "install.py",
         CONNECTOR / "scripts" / "preflight.py",
@@ -127,13 +135,50 @@ def validate(stage: str) -> dict:
     if manifest:
         if manifest.get("package_type") != "plugin":
             problems.append("package_type must be plugin")
-        if manifest.get("version") != "1.0.0":
-            problems.append("plugin version must be 1.0.0")
+        if manifest.get("version") != "1.1.0":
+            problems.append("plugin version must be 1.1.0")
         skill_dirs = [item.get("dir") for item in manifest.get("skills", [])]
         if skill_dirs != ["./skills/deployfix-check"]:
             problems.append("manifest Skill path must be ./skills/deployfix-check")
         if not manifest.get("display_name", {}).get("zh"):
             problems.append("manifest is missing Chinese display name")
+    connector_manifest: dict = {}
+    connector_manifest_path = CONNECTOR / "manifest.json"
+    if connector_manifest_path.is_file():
+        try:
+            connector_manifest = json.loads(
+                connector_manifest_path.read_text(encoding="utf-8")
+            )
+        except json.JSONDecodeError as exc:
+            problems.append(f"connector manifest.json is invalid: {exc}")
+    if connector_manifest:
+        if connector_manifest.get("version") != "1.1.0":
+            problems.append("connector version must be 1.1.0")
+        if connector_manifest.get("package_type") != "mcp":
+            problems.append("connector package_type must be mcp")
+        if not connector_manifest.get("display_name", {}).get("zh"):
+            problems.append("connector is missing its Chinese display name")
+        if not connector_manifest.get("display_description", {}).get("zh"):
+            problems.append("connector is missing its Chinese description")
+        integration = connector_manifest.get("integration", {})
+        if integration.get("type") != "stdio-mcp":
+            problems.append("connector integration must be stdio-mcp")
+        if integration.get("file") != "mcp.json":
+            problems.append("connector integration must reference mcp.json")
+    config_path = CONNECTOR / "mcp.json"
+    if config_path.is_file():
+        try:
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            if config.get("mcpServers") != BUNDLED_CONNECTOR_SERVERS:
+                problems.append("connector must use the bundled runtime command")
+        except json.JSONDecodeError as exc:
+            problems.append(f"connector mcp.json is invalid: {exc}")
+        else:
+            runtime = CONNECTOR / "runtime" / "deployfix-mcp.exe"
+            if not runtime.is_file():
+                problems.append("packaged connector runtime is unavailable")
+            elif runtime.stat().st_size < 1_000_000:
+                problems.append("packaged connector runtime is unexpectedly small")
     frontmatter = ""
     if (SKILL / "SKILL.md").is_file():
         frontmatter = (SKILL / "SKILL.md").read_text(encoding="utf-8")
@@ -152,10 +197,13 @@ def validate(stage: str) -> dict:
              if line.strip().startswith("- ")]
     if tools != EXPECTED_TOOLS:
         problems.append("Skill tools.yaml is not the 14-tool contract")
-    avatar = HERE / "assets" / "avatar.png"
+    skill_icon = SKILL / "icon.png"
     preview = HERE / "assets" / "preview.png"
-    if avatar.is_file() and _png_size(avatar) != (512, 512):
-        problems.append("avatar.png must be 512x512")
+    if skill_icon.is_file():
+        if _png_size(skill_icon) != (512, 512):
+            problems.append("Skill icon.png must be 512x512")
+        if skill_icon.stat().st_size > 5 * 1024 * 1024:
+            problems.append("Skill icon.png exceeds the 5 MB marketplace limit")
     if preview.is_file():
         size = _png_size(preview)
         if size is None or size[0] < 1200 or size[1] < 600:
@@ -173,10 +221,13 @@ def validate(stage: str) -> dict:
                     elif _sha(path) != _sha(nested / relative):
                         problems.append(f"nested plugin Skill is stale: {relative}")
         for name, roots in {
-            "deployfix-check-1.0.0.zip": {"deployfix-check/SKILL.md"},
-            "deployfix-guard-1.0.0.zip": {"manifest.json",
+            "deployfix-check-1.0.0.zip": {"deployfix-check/SKILL.md",
+                                           "deployfix-check/icon.png"},
+            "deployfix-guard-1.1.0.zip": {"manifest.json",
                                            "skills/deployfix-check/SKILL.md"},
-            "deployfix-mcp-1.0.0.zip": {"manifest.json", "mcp.json"},
+            "deployfix-mcp-1.1.0.zip": {
+                "manifest.json", "mcp.json", "runtime/deployfix-mcp.exe",
+            },
         }.items():
             archive = RELEASE / name
             if not archive.is_file():
@@ -187,7 +238,7 @@ def validate(stage: str) -> dict:
             for root in roots:
                 if root not in names:
                     problems.append(f"{name} is missing root {root}")
-        connection = RELEASE / "deployfix-mcp-1.0.0.zip"
+        connection = RELEASE / "deployfix-mcp-1.1.0.zip"
         if connection.is_file():
             try:
                 connection_manifest = _read_json_from_zip(connection, "manifest.json")
@@ -196,6 +247,8 @@ def validate(stage: str) -> dict:
                     problems.append("connection package_type must be mcp")
                 if connection_manifest.get("id") != "deployfix-mcp":
                     problems.append("connection id must be deployfix-mcp")
+                if connection_manifest.get("version") != "1.1.0":
+                    problems.append("connection version must be 1.1.0")
                 integration = connection_manifest.get("integration")
                 if not isinstance(integration, dict):
                     problems.append("connection integration must be an object")
@@ -209,12 +262,15 @@ def validate(stage: str) -> dict:
                     )
                 servers = connection_mcp.get("mcpServers", {})
                 if servers != BUNDLED_CONNECTOR_SERVERS:
-                    problems.append("connection must use the packaged launcher")
+                    problems.append(
+                        "connection must start the packaged Windows runtime"
+                    )
                 with zipfile.ZipFile(connection) as package:
                     names = set(package.namelist())
                 for required in {
                     "mcp.example.json",
                     "README.md",
+                    "runtime/deployfix-mcp.exe",
                     "scripts/install.py",
                     "scripts/preflight.py",
                     "scripts/safe-deployfix-mcp",
@@ -223,9 +279,37 @@ def validate(stage: str) -> dict:
                         problems.append(
                             f"connection archive is missing {required}"
                         )
+                if connection_manifest.get("display_name", {}).get("zh") == "":
+                    problems.append("connection is missing its Chinese name")
+                if not connection_manifest.get(
+                    "display_description", {}
+                ).get("zh"):
+                    problems.append("connection is missing its Chinese description")
+                integration = connection_manifest.get("integration", {})
+                if integration.get("type") != "stdio-mcp":
+                    problems.append("connection integration type must be stdio-mcp")
             except (KeyError, json.JSONDecodeError, zipfile.BadZipFile) as exc:
                 problems.append(f"connection metadata is invalid: {exc}")
+            try:
+                with zipfile.ZipFile(connection) as package:
+                    info = package.getinfo("runtime/deployfix-mcp.exe")
+                if info.file_size < 1_000_000:
+                    problems.append("bundled connector runtime is unexpectedly small")
+            except KeyError:
+                pass
         _release_evidence(problems)
+        metadata_path = RELEASE / "submission.json"
+        if metadata_path.is_file():
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            versions = metadata.get("versions", {})
+            if versions.get("plugin") != "1.1.0":
+                problems.append(
+                    "submission metadata must identify plugin version 1.1.0"
+                )
+            if versions.get("connection") != "1.1.0":
+                problems.append(
+                    "submission metadata must identify connector version 1.1.0"
+                )
     return {"ok": not problems, "problems": problems, "stage": stage}
 
 

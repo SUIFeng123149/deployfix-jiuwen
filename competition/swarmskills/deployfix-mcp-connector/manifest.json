@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "package_type": "mcp",
   "id": "deployfix-mcp",
   "name": "deployfix-mcp",
@@ -9,8 +9,8 @@
     "zh": "DeployFix MCP 连接器"
   },
   "display_description": {
-    "en": "Connects an Agent to DeployFix's 14-tool deployment and troubleshooting surface. The launcher is read-only by default; writes and commands require explicit enablement and operator approval.",
-    "zh": "通过 stdio MCP 接入 DeployFix 的 14 个部署与排障工具。启动器默认只读，写操作和命令执行需显式开启并逐次审批。"
+    "en": "Bundles the Windows DeployFix MCP runtime and connects an Agent to 14 deployment and troubleshooting tools. Read-only diagnostics work after installation; writes need explicit enablement and fresh confirmation.",
+    "zh": "内置 Windows DeployFix MCP 运行时，向 Agent 提供 14 个部署与排障工具。安装后即可做只读诊断；写操作需显式开启并逐次确认。"
   },
   "category": "Engineering",
   "source": "local",

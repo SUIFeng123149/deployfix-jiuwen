@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "deployfix-mcp": {
-      "command": "${CONNECTOR_ROOT}/runtime/deployfix-mcp.exe",
+      "command": "runtime/deployfix-mcp.exe",
       "args": []
     }
   }

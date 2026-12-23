@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"encoding/json"
 	"fmt"
 
 	"deployfix/src/internal/pyjson"
@@ -64,6 +65,15 @@ func ParseRequest(line []byte) (Request, *Response) {
 
 // Handle 处理一帧请求。**这是纯函数**（除了只读的注册表），便于单测与回放。
 func Handle(reg *tools.ToolRegistry, req Request) Response {
+	if experimental := experimentalToolsCapability(reg); experimental != nil &&
+		req.Method == "tools/list" {
+		return Response{JSONRPC: "2.0", ID: req.ID, Result: pyjson.NewObjectFrom(
+			pyjson.F("tools", toolList(reg, experimental)),
+			pyjson.F("_meta", pyjson.NewObjectFrom(
+				pyjson.F("experimental", experimental),
+			)),
+		)}
+	}
 	switch req.Method {
 	case "initialize":
 		return Response{JSONRPC: "2.0", ID: req.ID, Result: pyjson.NewObjectFrom(
@@ -78,7 +88,7 @@ func Handle(reg *tools.ToolRegistry, req Request) Response {
 		)}
 	case "tools/list":
 		return Response{JSONRPC: "2.0", ID: req.ID, Result: pyjson.NewObjectFrom(
-			pyjson.F("tools", toolList(reg)))}
+			pyjson.F("tools", toolList(reg, nil)))}
 	case "ping":
 		return Response{JSONRPC: "2.0", ID: req.ID, Result: pyjson.NewObjectFrom()}
 	default:
@@ -86,10 +96,29 @@ func Handle(reg *tools.ToolRegistry, req Request) Response {
 	}
 }
 
-// toolList 按**注册顺序**导出业务工具；Agent 控制工具永不导出，schema 直接
-// 使用注册表里的那一段（不重写）。
-func toolList(reg *tools.ToolRegistry) []any {
-	names := businessToolNames(reg)
+// toolList 按**注册顺序**导出全部工具；schema 直接用注册表里的那一段（不重写）。
+// experimentalToolsCapability is an MCP 2025-06-18 compatibility extension
+// requested by the Python SDK used by openJiuwen 0.1.21. It removes only UI
+// metadata; tool names, schemas, and invocation are unchanged.
+func experimentalToolsCapability(reg *tools.ToolRegistry) *pyjson.Object {
+	payload, err := pyjson.SerializeCompact(pyjson.NewObjectFrom(
+		pyjson.F("tools", toolList(reg, nil))))
+	if err != nil {
+		return nil
+	}
+	var envelope map[string]any
+	if err := json.Unmarshal([]byte(payload), &envelope); err != nil {
+		return nil
+	}
+	tools, present := envelope["tools"]
+	if !present || tools == nil {
+		return nil
+	}
+	return pyjson.NewObjectFrom(pyjson.F("tools", tools))
+}
+
+func toolList(reg *tools.ToolRegistry, _ *pyjson.Object) []any {
+	names := reg.Names()
 	out := make([]any, 0, len(names))
 	for _, name := range names {
 		spec, ok := reg.Get(name)
@@ -105,9 +134,8 @@ func toolList(reg *tools.ToolRegistry) []any {
 	return out
 }
 
-// ToolNames 是 MCP 暴露的业务工具名清单（判据脚本与 Python 侧对账用）。
-// Agent 控制工具只走状态机，不属于 MCP 工具面。
-func ToolNames(reg *tools.ToolRegistry) []string { return businessToolNames(reg) }
+// ToolNames 是注册表里的工具名清单（判据脚本与 Python 侧对账用）。
+func ToolNames(reg *tools.ToolRegistry) []string { return reg.Names() }
 
 // ServerVersion 由 main 注入（`--version` 与 initialize 共用）。
 var ServerVersion = "0.0.0-dev"
@@ -153,12 +181,13 @@ func (r Response) Encode() ([]byte, error) {
 //
 // `Root` 是**项目根**（工具参数里的相对路径以它为准）；`WriteGate` 由开关决定，默认关。
 type CallHandler struct {
-	Registry   *tools.ToolRegistry
-	Context    *tools.ToolContext
-	WriteGate  bool
-	Deps       tools.Deps
-	RuntimeEnv func(string) string
-	SandboxEnv func(string) string
+	Registry  *tools.ToolRegistry
+	Context   *tools.ToolContext
+	WriteGate bool
+	// Confirm executes a previously approved request. The MCP transport
+	// cannot prompt a user on stdin, so a write gate alone never approves.
+	Confirm       func(tools.ApprovalRequest) bool
+	Introspection bool
 }
 
 // HandleWithCall 在 Handle 的基础上支持 `tools/call`。
@@ -182,8 +211,14 @@ func HandleWithCall(handler CallHandler, req Request) Response {
 	if name == "" {
 		return *errorResponse(req.ID, -32602, "tools/call 缺少 name")
 	}
-	result := CallToolWithEnv(handler.Registry, handler.WriteGate, handler.Context,
-		handler.Deps, handler.RuntimeEnv, name, args)
+	var result tools.ToolResult
+	if handler.Confirm != nil {
+		result = CallToolConfirmed(handler.Registry, handler.WriteGate,
+			handler.Context, name, args, handler.Confirm, handler.Introspection)
+	} else {
+		result = CallTool(handler.Registry, handler.WriteGate,
+			handler.Context, name, args)
+	}
 	content := pyjson.NewObjectFrom(pyjson.F("type", "text"), pyjson.F("text", result.Output))
 	obj := pyjson.NewObjectFrom(
 		pyjson.F("content", []any{content}),
