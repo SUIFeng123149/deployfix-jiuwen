@@ -1,0 +1,403 @@
+{
+  "cases": {
+    "bad_literal": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "f_0_1": {
+      "calls": [],
+      "result": {
+        "dumps": "0.1",
+        "repr": "0.1"
+      }
+    },
+    "f_0_2": {
+      "calls": [],
+      "result": {
+        "dumps": "0.2",
+        "repr": "0.2"
+      }
+    },
+    "f_0_3": {
+      "calls": [],
+      "result": {
+        "dumps": "0.3",
+        "repr": "0.3"
+      }
+    },
+    "f_0_30000000000000004": {
+      "calls": [],
+      "result": {
+        "dumps": "0.30000000000000004",
+        "repr": "0.30000000000000004"
+      }
+    },
+    "f_1234_5": {
+      "calls": [],
+      "result": {
+        "dumps": "1234.5",
+        "repr": "1234.5"
+      }
+    },
+    "f_1700000000_5": {
+      "calls": [],
+      "result": {
+        "dumps": "1700000000.5",
+        "repr": "1700000000.5"
+      }
+    },
+    "f_1_0000000000000002": {
+      "calls": [],
+      "result": {
+        "dumps": "1.0000000000000002",
+        "repr": "1.0000000000000002"
+      }
+    },
+    "f_1_2e16": {
+      "calls": [],
+      "result": {
+        "dumps": "1.2e+16",
+        "repr": "1.2e+16"
+      }
+    },
+    "f_1_5e16": {
+      "calls": [],
+      "result": {
+        "dumps": "1.5e+16",
+        "repr": "1.5e+16"
+      }
+    },
+    "f_1_5e_minus_4": {
+      "calls": [],
+      "result": {
+        "dumps": "0.00015",
+        "repr": "0.00015"
+      }
+    },
+    "f_1_5e_minus_5": {
+      "calls": [],
+      "result": {
+        "dumps": "1.5e-05",
+        "repr": "1.5e-05"
+      }
+    },
+    "f_1e100": {
+      "calls": [],
+      "result": {
+        "dumps": "1e+100",
+        "repr": "1e+100"
+      }
+    },
+    "f_1e14": {
+      "calls": [],
+      "result": {
+        "dumps": "100000000000000.0",
+        "repr": "100000000000000.0"
+      }
+    },
+    "f_1e15": {
+      "calls": [],
+      "result": {
+        "dumps": "1000000000000000.0",
+        "repr": "1000000000000000.0"
+      }
+    },
+    "f_1e15_minus_2": {
+      "calls": [],
+      "result": {
+        "dumps": "9999999999999998.0",
+        "repr": "9999999999999998.0"
+      }
+    },
+    "f_1e15_plus_1": {
+      "calls": [],
+      "result": {
+        "dumps": "1000000000000001.0",
+        "repr": "1000000000000001.0"
+      }
+    },
+    "f_1e16": {
+      "calls": [],
+      "result": {
+        "dumps": "1e+16",
+        "repr": "1e+16"
+      }
+    },
+    "f_1e17": {
+      "calls": [],
+      "result": {
+        "dumps": "1e+17",
+        "repr": "1e+17"
+      }
+    },
+    "f_1e20": {
+      "calls": [],
+      "result": {
+        "dumps": "1e+20",
+        "repr": "1e+20"
+      }
+    },
+    "f_1e23": {
+      "calls": [],
+      "result": {
+        "dumps": "1e+23",
+        "repr": "1e+23"
+      }
+    },
+    "f_1e_minus_2": {
+      "calls": [],
+      "result": {
+        "dumps": "0.01",
+        "repr": "0.01"
+      }
+    },
+    "f_1e_minus_3": {
+      "calls": [],
+      "result": {
+        "dumps": "0.001",
+        "repr": "0.001"
+      }
+    },
+    "f_1e_minus_4": {
+      "calls": [],
+      "result": {
+        "dumps": "0.0001",
+        "repr": "0.0001"
+      }
+    },
+    "f_1e_minus_5": {
+      "calls": [],
+      "result": {
+        "dumps": "1e-05",
+        "repr": "1e-05"
+      }
+    },
+    "f_1e_minus_6": {
+      "calls": [],
+      "result": {
+        "dumps": "1e-06",
+        "repr": "1e-06"
+      }
+    },
+    "f_2_5e_minus_10": {
+      "calls": [],
+      "result": {
+        "dumps": "2.5e-10",
+        "repr": "2.5e-10"
+      }
+    },
+    "f_2pow53": {
+      "calls": [],
+      "result": {
+        "dumps": "9007199254740992.0",
+        "repr": "9007199254740992.0"
+      }
+    },
+    "f_42": {
+      "calls": [],
+      "result": {
+        "dumps": "42.0",
+        "repr": "42.0"
+      }
+    },
+    "f_99999_5": {
+      "calls": [],
+      "result": {
+        "dumps": "99999.5",
+        "repr": "99999.5"
+      }
+    },
+    "f_9_999999999999999e22": {
+      "calls": [],
+      "result": {
+        "dumps": "1e+23",
+        "repr": "1e+23"
+      }
+    },
+    "f_denorm_1e_323": {
+      "calls": [],
+      "result": {
+        "dumps": "1e-323",
+        "repr": "1e-323"
+      }
+    },
+    "f_denorm_max": {
+      "calls": [],
+      "result": {
+        "dumps": "2.2250738585072014e-308",
+        "repr": "2.2250738585072014e-308"
+      }
+    },
+    "f_denorm_min": {
+      "calls": [],
+      "result": {
+        "dumps": "5e-324",
+        "repr": "5e-324"
+      }
+    },
+    "f_denorm_min_neg": {
+      "calls": [],
+      "result": {
+        "dumps": "-5e-324",
+        "repr": "-5e-324"
+      }
+    },
+    "f_epoch_ts_25": {
+      "calls": [],
+      "result": {
+        "dumps": "1700000000.25",
+        "repr": "1700000000.25"
+      }
+    },
+    "f_half": {
+      "calls": [],
+      "result": {
+        "dumps": "0.5",
+        "repr": "0.5"
+      }
+    },
+    "f_hard_parse": {
+      "calls": [],
+      "result": {
+        "dumps": "2.225073858507201e-308",
+        "repr": "2.225073858507201e-308"
+      }
+    },
+    "f_max": {
+      "calls": [],
+      "result": {
+        "dumps": "1.7976931348623157e+308",
+        "repr": "1.7976931348623157e+308"
+      }
+    },
+    "f_max_neg": {
+      "calls": [],
+      "result": {
+        "dumps": "-1.7976931348623157e+308",
+        "repr": "-1.7976931348623157e+308"
+      }
+    },
+    "f_neg_1_5": {
+      "calls": [],
+      "result": {
+        "dumps": "-1.5",
+        "repr": "-1.5"
+      }
+    },
+    "f_neg_3_25": {
+      "calls": [],
+      "result": {
+        "dumps": "-3.25",
+        "repr": "-3.25"
+      }
+    },
+    "f_neg_half": {
+      "calls": [],
+      "result": {
+        "dumps": "-0.5",
+        "repr": "-0.5"
+      }
+    },
+    "f_neg_two": {
+      "calls": [],
+      "result": {
+        "dumps": "-2.0",
+        "repr": "-2.0"
+      }
+    },
+    "f_neg_zero": {
+      "calls": [],
+      "result": {
+        "dumps": "-0.0",
+        "repr": "-0.0"
+      }
+    },
+    "f_one": {
+      "calls": [],
+      "result": {
+        "dumps": "1.0",
+        "repr": "1.0"
+      }
+    },
+    "f_thousand": {
+      "calls": [],
+      "result": {
+        "dumps": "1000.0",
+        "repr": "1000.0"
+      }
+    },
+    "f_two": {
+      "calls": [],
+      "result": {
+        "dumps": "2.0",
+        "repr": "2.0"
+      }
+    },
+    "f_zero": {
+      "calls": [],
+      "result": {
+        "dumps": "0.0",
+        "repr": "0.0"
+      }
+    },
+    "nf_inf": {
+      "calls": [],
+      "result": {
+        "dumps": "Infinity",
+        "in_object": "{\"v\": Infinity}"
+      }
+    },
+    "nf_nan": {
+      "calls": [],
+      "result": {
+        "dumps": "NaN",
+        "in_object": "{\"v\": NaN}"
+      }
+    },
+    "nf_neg_inf": {
+      "calls": [],
+      "result": {
+        "dumps": "-Infinity",
+        "in_object": "{\"v\": -Infinity}"
+      }
+    },
+    "obj_1e16": {
+      "calls": [],
+      "result": {
+        "compact": "{\"v\":1e+16}",
+        "spaced": "{\"v\": 1e+16}"
+      }
+    },
+    "obj_1e_minus_5": {
+      "calls": [],
+      "result": {
+        "compact": "{\"v\":1e-05}",
+        "spaced": "{\"v\": 1e-05}"
+      }
+    },
+    "obj_epoch": {
+      "calls": [],
+      "result": {
+        "compact": "{\"v\":1700000000.5}",
+        "spaced": "{\"v\": 1700000000.5}"
+      }
+    },
+    "obj_int_float": {
+      "calls": [],
+      "result": {
+        "compact": "{\"v\":2.0}",
+        "spaced": "{\"v\": 2.0}"
+      }
+    },
+    "obj_neg_zero": {
+      "calls": [],
+      "result": {
+        "compact": "{\"v\":-0.0}",
+        "spaced": "{\"v\": -0.0}"
+      }
+    }
+  },
+  "note": "由 regen.py 跑参考实现（标准库 `json.dumps` 的浮点分支 = CPython `json/encoder.py::floatstr` → `float.__repr__`）生成；注入面：**没有**（这一层是纯函数，`calls` 恒为空表，且由 `_assert_no_machine_face()` 从结构上核对本模块没有 import 任何机器模块）。**一次真子进程、一次真连接、一次真写盘都没有。**异常分支只冻类名（掩码成 `<EXC>`）。**不要手改**"
+}

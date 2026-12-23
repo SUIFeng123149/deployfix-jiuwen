@@ -1,0 +1,4033 @@
+{
+  "masks": {
+    "keys": [
+      "created_at",
+      "duration_ms",
+      "elapsed_ms",
+      "finished_at",
+      "free_bytes",
+      "junk_size",
+      "pid",
+      "ppid",
+      "size",
+      "started_at",
+      "total_bytes",
+      "updated_at",
+      "uptime",
+      "uptime_s",
+      "used_bytes"
+    ],
+    "secrets": [
+      "api_key/apikey/token/secret/password/authorization → <REDACTED>"
+    ],
+    "value": [
+      "ISO 时间戳 → <TS>",
+      "临时 home 路径 → <TMP>",
+      "真实用户 home → <HOME>",
+      "sk-… 形态的密钥 → <SECRET>（保险丝）"
+    ]
+  },
+  "note": "由 regen.py 用**参考实现**（真 FastAPI app + TestClient + 临时 HOME）生成，**不要手改**",
+  "responses": {
+    "ask_bad_payload": {
+      "auth": true,
+      "body": {
+        "detail": [
+          {
+            "input": {},
+            "loc": [
+              "body",
+              "text"
+            ],
+            "msg": "Field required",
+            "type": "missing"
+          }
+        ]
+      },
+      "content_type": "application/json",
+      "method": "POST",
+      "path": "/api/ask",
+      "status": 422
+    },
+    "capabilities": {
+      "auth": true,
+      "body": {
+        "cache_ttl_s": 30.0,
+        "capabilities_missing": [
+          {
+            "actions": [
+              "start:docker",
+              "use:remote-docker",
+              "continue:local-only"
+            ],
+            "key": "container",
+            "message": "容器化形态不可用：docker、podman、nerdctl 已安装但守护进程不可达（容器化形态要求守护进程在跑）",
+            "severity": "warn"
+          },
+          {
+            "actions": [
+              "install:maven",
+              "continue:container-build"
+            ],
+            "key": "toolchain:maven",
+            "message": "工具链 maven 待安装：将自动安装（金标里冻结的工具链行）（部署前自检会自动装到 ~/.deployfix/tools，免 root）",
+            "severity": "warn"
+          },
+          {
+            "actions": [
+              "install:gradle",
+              "continue:container-build"
+            ],
+            "key": "toolchain:gradle",
+            "message": "工具链 gradle 待安装：将自动安装（金标里冻结的工具链行）（部署前自检会自动装到 ~/.deployfix/tools，免 root）",
+            "severity": "warn"
+          },
+          {
+            "actions": [
+              "auto_start_docker"
+            ],
+            "key": "container_env",
+            "message": "Docker 已安装但守护进程没在跑：容器/模板形态（compose、dockerfile）现在跑不了；本地形态（local/script）不受影响",
+            "severity": "warn",
+            "steps": [
+              "启动 Docker Desktop，等托盘图标变绿；",
+              "等它变成运行中后重试。"
+            ]
+          },
+          {
+            "actions": [
+              "install:kubectl",
+              "install:helm",
+              "continue:without-k8s"
+            ],
+            "key": "k8s",
+            "message": "未检测到 kubectl / helm：k8s 与 helm 形态为 false（容器 / 本地形态不受影响）",
+            "severity": "info"
+          }
+        ],
+        "container": {
+          "backend": "none",
+          "candidates": [
+            {
+              "backend": "docker",
+              "install": {
+                "linux": "sudo apt install docker.io && sudo usermod -aG docker $USER",
+                "macos": "brew install --cask docker",
+                "windows": "winget install Docker.DockerDesktop"
+              },
+              "note": "最通用、生态最好；企业规模需 Docker Desktop 订阅（法务风险请自行评估）（已安装但守护进程不可达：请先启动它）",
+              "present": true
+            },
+            {
+              "backend": "podman",
+              "install": {
+                "linux": "sudo apt install podman",
+                "macos": "brew install podman",
+                "windows": "winget install RedHat.Podman-Desktop"
+              },
+              "note": "免费、无 Docker Desktop 企业许可限制（企业环境优先推荐）（已安装但守护进程不可达：请先启动它）",
+              "present": true
+            },
+            {
+              "backend": "nerdctl",
+              "install": {
+                "linux": "用 podman 更省事；需要 nerdctl 请装 Rancher Desktop 或 containerd + nerdctl 二进制",
+                "macos": "brew install --cask rancher",
+                "windows": "winget install SUSE.RancherDesktop"
+              },
+              "note": "Rancher Desktop 提供（containerd + K8s 一体）；Linux 上一般直接用 docker/podman 更省事（已安装但守护进程不可达：请先启动它）",
+              "present": true
+            },
+            {
+              "backend": "remote",
+              "install": {
+                "linux": "export DOCKER_HOST=ssh://user@host   # 或 docker context use <name>",
+                "macos": "export DOCKER_HOST=ssh://user@host   # 或 docker context use <name>",
+                "windows": "setx DOCKER_HOST ssh://user@host   # 或 docker context use <name>"
+              },
+              "note": "复用远程 Docker：DOCKER_HOST=ssh://user@host 或 docker context use <name>（本机无需容器后端）",
+              "present": false
+            }
+          ],
+          "compose": "",
+          "daemon": false,
+          "remote": false,
+          "version": ""
+        },
+        "container_env": {
+          "actions": [
+            "auto_start_docker"
+          ],
+          "daemon_ok": false,
+          "desktop_installed": false,
+          "desktop_path": "",
+          "detail": "docker info 退出码 1（金标里冻结的探测）",
+          "docker_cli": true,
+          "docker_path": "/usr/bin/docker",
+          "headline": "Docker 已安装但守护进程没在跑",
+          "in_wsl": true,
+          "ostype": "",
+          "platform": "linux",
+          "ready": false,
+          "server_version": "",
+          "state": "daemon_down",
+          "steps": [
+            "启动 Docker Desktop，等托盘图标变绿；",
+            "等它变成运行中后重试。"
+          ],
+          "wsl_available": false,
+          "wsl_detail": ""
+        },
+        "engine": {
+          "api": "v1",
+          "home": "<TMP>",
+          "pid": "<MASKED>",
+          "started_at": "<MASKED>",
+          "version": "0.56.55"
+        },
+        "forms": {
+          "compose": false,
+          "dockerfile": false,
+          "helm": false,
+          "k8s": false,
+          "local": true,
+          "script": true,
+          "systemd": false
+        },
+        "from_cache": false,
+        "generated_at": "<TS>",
+        "host": {
+          "arch": "x86_64",
+          "distro": "Ubuntu 22.04",
+          "elevation": "denied",
+          "is_wsl": true,
+          "kernel": "6.8.0-45-generic",
+          "os": "linux",
+          "python": "3.10.12",
+          "shell": "bash"
+        },
+        "kb": {
+          "cases": 0,
+          "mode": "bm25",
+          "vector": false,
+          "vector_deps": true,
+          "vector_index_present": false,
+          "vector_requested": false
+        },
+        "llm": {
+          "key_env": false,
+          "local_ollama": false,
+          "providers": [
+            {
+              "configured": false,
+              "model": "deepseek-chat",
+              "name": "api"
+            },
+            {
+              "configured": true,
+              "model": "qwen2.5:14b",
+              "name": "ollama"
+            }
+          ]
+        },
+        "protocol": 1,
+        "services": {
+          "launchd": false,
+          "systemd": false,
+          "windows_scm": false
+        },
+        "toolchains": {
+          "gradle": {
+            "detail": "将自动安装（金标里冻结的工具链行）",
+            "installable": true,
+            "kind": "install"
+          },
+          "maven": {
+            "detail": "将自动安装（金标里冻结的工具链行）",
+            "installable": true,
+            "kind": "install"
+          }
+        }
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/capabilities",
+      "status": 200
+    },
+    "connections_capabilities": {
+      "auth": true,
+      "body": {
+        "by_remote": {
+          "local": {
+            "cache_ttl_s": 30.0,
+            "capabilities_missing": [
+              {
+                "actions": [
+                  "start:docker",
+                  "use:remote-docker",
+                  "continue:local-only"
+                ],
+                "key": "container",
+                "message": "容器化形态不可用：docker、podman、nerdctl 已安装但守护进程不可达（容器化形态要求守护进程在跑）",
+                "severity": "warn"
+              },
+              {
+                "actions": [
+                  "install:maven",
+                  "continue:container-build"
+                ],
+                "key": "toolchain:maven",
+                "message": "工具链 maven 待安装：将自动安装（金标里冻结的工具链行）（部署前自检会自动装到 ~/.deployfix/tools，免 root）",
+                "severity": "warn"
+              },
+              {
+                "actions": [
+                  "install:gradle",
+                  "continue:container-build"
+                ],
+                "key": "toolchain:gradle",
+                "message": "工具链 gradle 待安装：将自动安装（金标里冻结的工具链行）（部署前自检会自动装到 ~/.deployfix/tools，免 root）",
+                "severity": "warn"
+              },
+              {
+                "actions": [
+                  "auto_start_docker"
+                ],
+                "key": "container_env",
+                "message": "Docker 已安装但守护进程没在跑：容器/模板形态（compose、dockerfile）现在跑不了；本地形态（local/script）不受影响",
+                "severity": "warn",
+                "steps": [
+                  "启动 Docker Desktop，等托盘图标变绿；",
+                  "等它变成运行中后重试。"
+                ]
+              },
+              {
+                "actions": [
+                  "install:kubectl",
+                  "install:helm",
+                  "continue:without-k8s"
+                ],
+                "key": "k8s",
+                "message": "未检测到 kubectl / helm：k8s 与 helm 形态为 false（容器 / 本地形态不受影响）",
+                "severity": "info"
+              }
+            ],
+            "container": {
+              "backend": "none",
+              "candidates": [
+                {
+                  "backend": "docker",
+                  "install": {
+                    "linux": "sudo apt install docker.io && sudo usermod -aG docker $USER",
+                    "macos": "brew install --cask docker",
+                    "windows": "winget install Docker.DockerDesktop"
+                  },
+                  "note": "最通用、生态最好；企业规模需 Docker Desktop 订阅（法务风险请自行评估）（已安装但守护进程不可达：请先启动它）",
+                  "present": true
+                },
+                {
+                  "backend": "podman",
+                  "install": {
+                    "linux": "sudo apt install podman",
+                    "macos": "brew install podman",
+                    "windows": "winget install RedHat.Podman-Desktop"
+                  },
+                  "note": "免费、无 Docker Desktop 企业许可限制（企业环境优先推荐）（已安装但守护进程不可达：请先启动它）",
+                  "present": true
+                },
+                {
+                  "backend": "nerdctl",
+                  "install": {
+                    "linux": "用 podman 更省事；需要 nerdctl 请装 Rancher Desktop 或 containerd + nerdctl 二进制",
+                    "macos": "brew install --cask rancher",
+                    "windows": "winget install SUSE.RancherDesktop"
+                  },
+                  "note": "Rancher Desktop 提供（containerd + K8s 一体）；Linux 上一般直接用 docker/podman 更省事（已安装但守护进程不可达：请先启动它）",
+                  "present": true
+                },
+                {
+                  "backend": "remote",
+                  "install": {
+                    "linux": "export DOCKER_HOST=ssh://user@host   # 或 docker context use <name>",
+                    "macos": "export DOCKER_HOST=ssh://user@host   # 或 docker context use <name>",
+                    "windows": "setx DOCKER_HOST ssh://user@host   # 或 docker context use <name>"
+                  },
+                  "note": "复用远程 Docker：DOCKER_HOST=ssh://user@host 或 docker context use <name>（本机无需容器后端）",
+                  "present": false
+                }
+              ],
+              "compose": "",
+              "daemon": false,
+              "remote": false,
+              "version": ""
+            },
+            "container_env": {
+              "actions": [
+                "auto_start_docker"
+              ],
+              "daemon_ok": false,
+              "desktop_installed": false,
+              "desktop_path": "",
+              "detail": "docker info 退出码 1（金标里冻结的探测）",
+              "docker_cli": true,
+              "docker_path": "/usr/bin/docker",
+              "headline": "Docker 已安装但守护进程没在跑",
+              "in_wsl": true,
+              "ostype": "",
+              "platform": "linux",
+              "ready": false,
+              "server_version": "",
+              "state": "daemon_down",
+              "steps": [
+                "启动 Docker Desktop，等托盘图标变绿；",
+                "等它变成运行中后重试。"
+              ],
+              "wsl_available": false,
+              "wsl_detail": ""
+            },
+            "engine": {
+              "api": "v1",
+              "home": "<TMP>",
+              "pid": "<MASKED>",
+              "started_at": "<MASKED>",
+              "version": "0.56.55"
+            },
+            "forms": {
+              "compose": false,
+              "dockerfile": false,
+              "helm": false,
+              "k8s": false,
+              "local": true,
+              "script": true,
+              "systemd": false
+            },
+            "from_cache": true,
+            "generated_at": "<TS>",
+            "host": {
+              "arch": "x86_64",
+              "distro": "Ubuntu 22.04",
+              "elevation": "denied",
+              "is_wsl": true,
+              "kernel": "6.8.0-45-generic",
+              "os": "linux",
+              "python": "3.10.12",
+              "shell": "bash"
+            },
+            "kb": {
+              "cases": 0,
+              "mode": "bm25",
+              "vector": false,
+              "vector_deps": true,
+              "vector_index_present": false,
+              "vector_requested": false
+            },
+            "llm": {
+              "key_env": false,
+              "local_ollama": false,
+              "providers": [
+                {
+                  "configured": false,
+                  "model": "deepseek-chat",
+                  "name": "api"
+                },
+                {
+                  "configured": true,
+                  "model": "qwen2.5:14b",
+                  "name": "ollama"
+                }
+              ]
+            },
+            "protocol": 1,
+            "services": {
+              "launchd": false,
+              "systemd": false,
+              "windows_scm": false
+            },
+            "toolchains": {
+              "gradle": {
+                "detail": "将自动安装（金标里冻结的工具链行）",
+                "installable": true,
+                "kind": "install"
+              },
+              "maven": {
+                "detail": "将自动安装（金标里冻结的工具链行）",
+                "installable": true,
+                "kind": "install"
+              }
+            }
+          }
+        },
+        "dimensions": {
+          "local": {
+            "compose": "no",
+            "container": "no",
+            "k8s": "no",
+            "kb": "bm25",
+            "os": "linux",
+            "python": "3.10.12",
+            "systemd": "no",
+            "toolchain": "maven:install、gradle:install"
+          }
+        },
+        "errors": {},
+        "names": [
+          "local"
+        ]
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/connections/capabilities",
+      "status": 200
+    },
+    "connections_create": {
+      "auth": true,
+      "body": {
+        "auth": "agent",
+        "connections": [
+          {
+            "credential_kind": "agent",
+            "enabled": true,
+            "host": "example.invalid",
+            "label": "probe（root@example.invalid）",
+            "last_probe": {},
+            "last_seen_at": "",
+            "name": "probe",
+            "port": 22,
+            "root": "~/.deployfix/agent",
+            "tags": [],
+            "user": "root"
+          }
+        ],
+        "identity": "",
+        "name": "probe",
+        "ok": true,
+        "proxy_jump": "",
+        "secrets_stored": {},
+        "spec": "root@example.invalid"
+      },
+      "content_type": "application/json",
+      "method": "POST",
+      "path": "/api/v1/connections",
+      "status": 200
+    },
+    "connections_delete": {
+      "auth": true,
+      "body": {
+        "connections": [],
+        "ok": true
+      },
+      "content_type": "application/json",
+      "method": "DELETE",
+      "path": "/api/v1/connections/probe",
+      "status": 200
+    },
+    "connections_empty": {
+      "auth": true,
+      "body": {
+        "connections": []
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/connections",
+      "status": 200
+    },
+    "connections_list_after_create": {
+      "auth": true,
+      "body": {
+        "connections": [
+          {
+            "credential_kind": "agent",
+            "enabled": true,
+            "host": "example.invalid",
+            "label": "probe（root@example.invalid）",
+            "last_probe": {},
+            "last_seen_at": "",
+            "name": "probe",
+            "port": 22,
+            "root": "~/.deployfix/agent",
+            "tags": [],
+            "user": "root"
+          }
+        ]
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/connections",
+      "status": 200
+    },
+    "connections_list_after_delete": {
+      "auth": true,
+      "body": {
+        "connections": []
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/connections",
+      "status": 200
+    },
+    "connections_patch": {
+      "auth": true,
+      "body": {
+        "auth": "agent",
+        "connections": [
+          {
+            "credential_kind": "agent",
+            "enabled": true,
+            "host": "example.invalid",
+            "label": "probe（root@example.invalid:2222）",
+            "last_probe": {},
+            "last_seen_at": "",
+            "name": "probe",
+            "port": 2222,
+            "root": "~/.deployfix/agent",
+            "tags": [],
+            "user": "root"
+          }
+        ],
+        "item": {
+          "created_at": "<MASKED>",
+          "credential": {
+            "identity": "",
+            "kind": "agent",
+            "password_ref": "",
+            "use_agent": true
+          },
+          "enabled": true,
+          "host": "example.invalid",
+          "last_probe": {},
+          "last_seen_at": "",
+          "name": "probe",
+          "port": 2222,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "~/.deployfix/agent",
+          "tags": [],
+          "user": "root"
+        },
+        "name": "probe",
+        "notes": [
+          "地址变了：上次探测结果已清空，请重新「测试连接」"
+        ],
+        "ok": true,
+        "secrets_stored": {}
+      },
+      "content_type": "application/json",
+      "method": "PATCH",
+      "path": "/api/v1/connections/probe",
+      "status": 200
+    },
+    "connections_probe_unknown": {
+      "auth": true,
+      "body": {
+        "message": "没有这个连接：nope（没有这个目标：nope。已登记：（还没有任何目标））"
+      },
+      "content_type": "application/json",
+      "method": "POST",
+      "path": "/api/v1/connections/nope/probe",
+      "status": 404
+    },
+    "deployed": {
+      "auth": true,
+      "body": {
+        "deployed": []
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/deployed",
+      "status": 200
+    },
+    "deployed_unknown_detail": {
+      "auth": true,
+      "body": {
+        "message": "没有这个项目：nope"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/deployed/nope",
+      "status": 404
+    },
+    "deployed_without_token": {
+      "auth": false,
+      "body": {
+        "error": {
+          "code": -32000,
+          "message": "缺少或错误的 X-DeployFix-Token"
+        }
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/deployed",
+      "status": 401
+    },
+    "detect_bad_payload": {
+      "auth": true,
+      "body": {
+        "detail": [
+          {
+            "input": {},
+            "loc": [
+              "body",
+              "location"
+            ],
+            "msg": "Field required",
+            "type": "missing"
+          }
+        ]
+      },
+      "content_type": "application/json",
+      "method": "POST",
+      "path": "/api/v1/detect",
+      "status": 422
+    },
+    "detect_empty_dir": {
+      "auth": true,
+      "body": {
+        "compose_file": "",
+        "deploy_method": "unknown",
+        "endpoints": [],
+        "git_url": "",
+        "head_commit": "",
+        "health_targets": [],
+        "local_hint": "",
+        "ok": true,
+        "port": 0,
+        "root": "<TMP>",
+        "stack": "unknown",
+        "stacks": [],
+        "warnings": [
+          "未识别到 docker-compose.yml / Dockerfile / 启动脚本，V1 暂不支持自动排障"
+        ]
+      },
+      "content_type": "application/json",
+      "method": "POST",
+      "path": "/api/v1/detect",
+      "status": 200
+    },
+    "detect_location_null": {
+      "auth": true,
+      "body": {
+        "detail": [
+          {
+            "input": null,
+            "loc": [
+              "body",
+              "location"
+            ],
+            "msg": "Input should be a valid string",
+            "type": "string_type"
+          }
+        ]
+      },
+      "content_type": "application/json",
+      "method": "POST",
+      "path": "/api/v1/detect",
+      "status": 422
+    },
+    "detect_location_wrong_type": {
+      "auth": true,
+      "body": {
+        "detail": [
+          {
+            "input": 5,
+            "loc": [
+              "body",
+              "location"
+            ],
+            "msg": "Input should be a valid string",
+            "type": "string_type"
+          }
+        ]
+      },
+      "content_type": "application/json",
+      "method": "POST",
+      "path": "/api/v1/detect",
+      "status": 422
+    },
+    "detect_not_a_directory": {
+      "auth": true,
+      "body": {
+        "message": "只能识别本机已存在的目录：/df-p217-missing-dir"
+      },
+      "content_type": "application/json",
+      "method": "POST",
+      "path": "/api/v1/detect",
+      "status": 400
+    },
+    "diagnostics_after_key_write": {
+      "auth": true,
+      "body": {
+        "files": {
+          "README.txt": "DeployFix 诊断包\n=================\n\n这是什么：由 `deployfix diag` 生成的现场快照，用于排查\"装不上/部署失败/引擎起不来\"。\n\n请发给支持者时说明：① 你做了什么操作；② 期望结果；③ 实际结果（报错原文更好）。\n\n内容：\n- meta.json          版本 / Python / 平台 / 生成时间（--anonymize 时路径中的用户名已抹成 <user>）\n- capabilities.json  本机能力表：能跑哪些部署形态、缺什么、容器后端、工具链、LLM 配置状态\n- config.redacted.toml  你的配置（**所有密钥已替换为 *** **）\n- engine.json        引擎连接信息（**不含 token**）\n- engine.log         引擎日志尾部（默认最后 200KB）\n- toolchains.json    宿主工具链现状（本机 / 用户级安装 / 容器兜底）\n- sessions.json      最近会话摘要（状态/耗时/摘要；不含对话全文）\n- selfcheck.json     部署前自检结论（仅在生成时加 --selfcheck）\n\n隐私：不含 API key / GitHub token / 引擎 token / 会话对话全文；--anonymize 会进一步抹掉路径中的用户名。\n",
+          "capabilities.json": "{\n  \"protocol\": 1,\n  \"engine\": {\n    \"version\": \"0.56.55\",\n    \"pid\": \"<MASKED>\",\n    \"started_at\": \"<MASKED>\",\n    \"home\": \"<TMP>\",\n    \"api\": \"v1\"\n  },\n  \"host\": {\n    \"os\": \"linux\",\n    \"distro\": \"Ubuntu 22.04\",\n    \"arch\": \"x86_64\",\n    \"is_wsl\": true,\n    \"kernel\": \"6.8.0-45-generic\",\n    \"shell\": \"bash\",\n    \"python\": \"3.10.12\",\n    \"elevation\": \"denied\"\n  },\n  \"container\": {\n    \"backend\": \"none\",\n    \"version\": \"\",\n    \"compose\": \"\",\n    \"daemon\": false,\n    \"remote\": false,\n    \"candidates\": [\n      {\n        \"backend\": \"docker\",\n        \"present\": true,\n        \"install\": {\n          \"windows\": \"winget install Docker.DockerDesktop\",\n          \"macos\": \"brew install --cask docker\",\n          \"linux\": \"sudo apt install docker.io && sudo usermod -aG docker $USER\"\n        },\n        \"note\": \"最通用、生态最好；企业规模需 Docker Desktop 订阅（法务风险请自行评估）（已安装但守护进程不可达：请先启动它）\"\n      },\n      {\n        \"backend\": \"podman\",\n        \"present\": true,\n        \"install\": {\n          \"windows\": \"winget install RedHat.Podman-Desktop\",\n          \"macos\": \"brew install podman\",\n          \"linux\": \"sudo apt install podman\"\n        },\n        \"note\": \"免费、无 Docker Desktop 企业许可限制（企业环境优先推荐）（已安装但守护进程不可达：请先启动它）\"\n      },\n      {\n        \"backend\": \"nerdctl\",\n        \"present\": true,\n        \"install\": {\n          \"windows\": \"winget install SUSE.RancherDesktop\",\n          \"macos\": \"brew install --cask rancher\",\n          \"linux\": \"用 podman 更省事；需要 nerdctl 请装 Rancher Desktop 或 containerd + nerdctl 二进制\"\n        },\n        \"note\": \"Rancher Desktop 提供（containerd + K8s 一体）；Linux 上一般直接用 docker/podman 更省事（已安装但守护进程不可达：请先启动它）\"\n      },\n      {\n        \"backend\": \"remote\",\n        \"present\": false,\n        \"install\": {\n          \"windows\": \"setx DOCKER_HOST ssh://user@host   # 或 docker context use <name>\",\n          \"macos\": \"export DOCKER_HOST=ssh://user@host   # 或 docker context use <name>\",\n          \"linux\": \"export DOCKER_HOST=ssh://user@host   # 或 docker context use <name>\"\n        },\n        \"note\": \"复用远程 Docker：DOCKER_HOST=ssh://user@host 或 docker context use <name>（本机无需容器后端）\"\n      }\n    ]\n  },\n  \"container_env\": {\n    \"platform\": \"linux\",\n    \"in_wsl\": true,\n    \"state\": \"daemon_down\",\n    \"headline\": \"Docker 已安装但守护进程没在跑\",\n    \"detail\": \"docker info 退出码 1（金标里冻结的探测）\",\n    \"steps\": [\n      \"启动 Docker Desktop，等托盘图标变绿；\",\n      \"等它变成运行中后重试。\"\n    ],\n    \"actions\": [\n      \"auto_start_docker\"\n    ],\n    \"docker_cli\": true,\n    \"docker_path\": \"/usr/bin/docker\",\n    \"daemon_ok\": false,\n    \"ostype\": \"\",\n    \"server_version\": \"\",\n    \"desktop_installed\": false,\n    \"desktop_path\": \"\",\n    \"wsl_available\": false,\n    \"wsl_detail\": \"\",\n    \"ready\": false\n  },\n  \"forms\": {\n    \"compose\": false,\n    \"dockerfile\": false,\n    \"local\": true,\n    \"script\": true,\n    \"systemd\": false,\n    \"helm\": false,\n    \"k8s\": false\n  },\n  \"services\": {\n    \"systemd\": false,\n    \"launchd\": false,\n    \"windows_scm\": false\n  },\n  \"toolchains\": {\n    \"maven\": {\n      \"kind\": \"install\",\n      \"detail\": \"将自动安装（金标里冻结的工具链行）\",\n      \"installable\": true\n    },\n    \"gradle\": {\n      \"kind\": \"install\",\n      \"detail\": \"将自动安装（金标里冻结的工具链行）\",\n      \"installable\": true\n    }\n  },\n  \"llm\": {\n    \"providers\": [\n      {\n        \"name\": \"api\",\n        \"model\": \"deepseek-chat\",\n        \"configured\": true\n      },\n      {\n        \"name\": \"ollama\",\n        \"model\": \"qwen2.5:14b\",\n        \"configured\": true\n      }\n    ],\n    \"local_ollama\": false,\n    \"key_env\": false\n  },\n  \"kb\": {\n    \"mode\": \"bm25\",\n    \"vector\": false,\n    \"vector_requested\": false,\n    \"vector_deps\": true,\n    \"vector_index_present\": false,\n    \"cases\": 0\n  },\n  \"generated_at\": \"<TS>\",\n  \"cache_ttl_s\": 30.0,\n  \"from_cache\": false,\n  \"capabilities_missing\": [\n    {\n      \"key\": \"container\",\n      \"severity\": \"warn\",\n      \"message\": \"容器化形态不可用：docker、podman、nerdctl 已安装但守护进程不可达（容器化形态要求守护进程在跑）\",\n      \"actions\": [\n        \"start:docker\",\n        \"use:remote-docker\",\n        \"continue:local-only\"\n      ]\n    },\n    {\n      \"key\": \"toolchain:maven\",\n      \"severity\": \"warn\",\n      \"message\": \"工具链 maven 待安装：将自动安装（金标里冻结的工具链行）（部署前自检会自动装到 ~/.deployfix/tools，免 root）\",\n      \"actions\": [\n        \"install:maven\",\n        \"continue:container-build\"\n      ]\n    },\n    {\n      \"key\": \"toolchain:gradle\",\n      \"severity\": \"warn\",\n      \"message\": \"工具链 gradle 待安装：将自动安装（金标里冻结的工具链行）（部署前自检会自动装到 ~/.deployfix/tools，免 root）\",\n      \"actions\": [\n        \"install:gradle\",\n        \"continue:container-build\"\n      ]\n    },\n    {\n      \"key\": \"container_env\",\n      \"severity\": \"warn\",\n      \"message\": \"Docker 已安装但守护进程没在跑：容器/模板形态（compose、dockerfile）现在跑不了；本地形态（local/script）不受影响\",\n      \"actions\": [\n        \"auto_start_docker\"\n      ],\n      \"steps\": [\n        \"启动 Docker Desktop，等托盘图标变绿；\",\n        \"等它变成运行中后重试。\"\n      ]\n    },\n    {\n      \"key\": \"k8s\",\n      \"severity\": \"info\",\n      \"message\": \"未检测到 kubectl / helm：k8s 与 helm 形态为 false（容器 / 本地形态不受影响）\",\n      \"actions\": [\n        \"install:kubectl\",\n        \"install:helm\",\n        \"continue:without-k8s\"\n      ]\n    }\n  ]\n}",
+          "config.redacted.toml": "# DeployFix 默认配置（deployfix init 生成，注释即文档）\n\n[llm]\n# 单次请求超时（秒）：慢代理 + 长上下文下 120s 可能不够\ntimeout_s = 240\n# provider 链：按 priority 顺序尝试，主 API 失败自动降级本地 Ollama\n[[llm.providers]]\nname = \"api\"\nbase_url = \"https://api.deepseek.com/v1\"\nmodel = \"deepseek-chat\"\napi_key = \"***\"\npriority = 1\n\n[[llm.providers]]\nname = \"ollama\"\nbase_url = \"http://localhost:11434/v1\"\nmodel = \"qwen2.5:14b\"             # 离线兜底，效果弱于 API\npriority = 2\n\n[embedding]\nmode = \"local\"                    # local(离线 ONNX) | api(如 DashScope)\nmodel = \"sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2\"  # 中英混合（GitHub issue 多为英文）\napi_base = \"\"                     # mode=api 时填写\nhf_endpoint = \"https://hf-mirror.com\"   # 国内 HuggingFace 模型下载镜像\n\n[rerank]\nenabled = false                   # 开启需下载 reranker 模型（约 1GB，CPU 慢）\nmodel = \"BAAI/bge-reranker-base\"\n\n[approval]\ntier0 = \"auto\"                    # auto | confirm\ntier1 = \"confirm-once\"            # confirm-once | auto | confirm-always\ntier2 = \"confirm-always\"\ntier3 = \"danger\"                  # 必须手动确认 + 快照\ntimeout_s = 300                   # 审批等待超时：超时自动拒绝（防会话永久阻塞），0 = 不超时\n\n[agent]\nmax_iterations = 30\n# ── 预算与里程碑（v0.47.0）───────────────────────────────────────────────\n# 为什么不是\"硬性轮次上限\"：真机实测（两次验收会话）出现过两种翻车——\n# ① 稳步取证被判\"连续 10 轮未推进\"强制转人工（只读进展不计分）；② 已定位根因、正要\n# submit_plan 时撞上 30 轮上限，修复从未落地而 key 已经花了。现在：\n#   · 轮次上限变成\"第一段\"，到点先问（有人应答）或按策略续期，现场不丢（同会话续期）；\n#   · 主闸门是 token 预算（贴近真实花费），到阈值发 budget_checkpoint 事件并询问；\n#   · 已定位根因后进入\"收口段\"：探索/停滞护栏只警告不终止，保证最后一步不被砍；\n#   · 探索段花完仍未定位根因 → 强制收口（要求给结论，而不是继续逛）。\nbudget_tokens = 1500000         # token 预算（prompt+completion 累计）；0 = 不按 token 计（只看轮次）\nbudget_warn_pct = 60            # 花到 x% → 发 budget_checkpoint（提示级，自动继续）\nbudget_ask_pct = 85             # 花到 x% → 询问\"继续/收口/停止\"（有人应答时）\nclosure_reserve_pct = 20        # 收口段预留：探索段用掉 (100-x)% 仍未定位根因 → 强制收口\ncontinuation_rounds = 30        # 每次续期追加的轮数（同会话续期，不重开会话）\nmax_continuations = 3           # 最多续期次数（有效轮次上限 = max_iterations + N×continuation_rounds）\ncommand_timeout_s = 1500        # 首次 Maven/前端构建需下载依赖（慢网 10-20 分钟）\nlog_tail_lines = 30\nstall_warn_rounds = 3           # 连续 N 轮\"相同工具+相同证据\"→ 注入警示\nstall_stop_rounds = 6           # 连续 N 轮仍无新进展 → 自动转人工\nexplore_warn_rounds = 6         # 连续 N 轮\"只读探索\"未决策（读文件/搜索/日志）→ 注入警示\nexplore_stop_rounds = 10        # 连续 N 轮仍无计划/验证/升级 → 自动转人工（须早于 max_iterations 预算耗尽）\nwrite_warn_rounds = 6           # 连续 N 轮成功写操作却从未验证/提交计划 → 注入收口警示（不终止）\nfix_attempts_limit = 3          # 确认性修改后验证失败的最大连续次数（提示词\"最多 3 次\"的硬护栏：=3 注入收口指令，超限转人工）\nverdict_on_escalate = true      # 转人工时追加一次轻量调用生成\"终局判定\"（健康/无法复现/未修复/有进展）\ntool_output_chars = 0           # 回传 LLM 的工具输出上限：0=按任务默认（排障 12000 / 部署托底 4000）\nmax_context_chars = 80000       # 对话总长超过 → 压缩较早轮次（保留末尾 + 关键证据摘要）\ncontext_keep_messages = 12      # 压缩后保留的最后消息条数\nstream_llm = false              # LLM 流式输出（逐段回调 → Web 打字机效果）；CLI 默认关闭避免与 Rich 交错\n\n[toolchain]\n# 宿主工具链环境对齐（v0.12.0）：mvnw → 本机 → 用户级安装 → 容器兜底\nauto_install = true               # 缺 mvn/gradle 时自动装到 ~/.deployfix/tools（免 root，不动 /usr）\ndir = \"~/.deployfix/tools\"        # 用户级安装目录（deployfix tools list/remove、gc --tools 管理）\nverify = true                     # 下载后校验 sha512（模板未写则取同源 .sha512 侧车）\noffline_dir = \"\"                  # 内网/离线：把官方归档放此目录，优先本地取（不联网）\n\n[kb]\npath = \"~/deployfix-data/kb\"\n# v0.13.1：向量检索是**可选能力**（默认关）。关 = 纯 BM25（SQLite FTS5 trigram，中文可命中），\n# 不需要额外依赖、安装包小、首启快；开 = 语义召回更好，但需 pip install 'deployfix[vector]'\n# （chromadb + fastembed/ONNX，约 55MB）且首次会下载 embedding 模型。\n# 依赖缺失时会自动降级为 BM25 并在 `deployfix setup` / 能力表里给出安装指引。\nvector = false\nindex_on_harvest = true           # 成功案例即时嵌入检索索引（免等 kb sync；false=仅落 cases 表）\ngithub_repos = [\n  \"docker/compose\",\n  \"immich-app/immich\",\n  \"home-assistant/core\",\n  \"nextcloud/server\",\n  \"jellyfin/jellyfin\",\n  \"ollama/ollama\",\n  \"langgenius/dify\",\n  \"gogs/gogs\",\n  \"minio/minio\",\n  \"portainer/portainer\",\n  \"traefik/traefik\",\n  \"outline/outline\",\n]                 # 摄取白名单（deployfix kb sync --repos 或在此填写）\ngithub_token = \"***\"\nsync_issues_per_repo = 30\n\n[verify]\nwait_window_s = 30                # compose 稳定性观察窗口（秒）\n\n[sandbox]\n# v0.13.0：提权能力声明。默认 false = 拒绝 sudo/su（沙箱策略会拦），\n# 能力表 `host.elevation` 与 `capabilities_missing` 的\"需你手动执行\"提示都据此判定。\nallow_elevation = false\n\n[scaffold]\n# 自然语言建工程（v0.9.3）：`deployfix ask \"帮我把 flink 部署起来\"` 且未给路径时，\n# 先匹配内置组件模板，落盘一个可直接部署的工程（默认目录见下）。\nworkspace = \"~/deployfix-workspace\"   # 工程落盘根目录（WSL 原生路径，IO 快；避免 /mnt 挂载）\nllm_fallback = true               # 模板未覆盖的组件允许 LLM 生成 compose（生成后需人工过目）\n\n[deploy]\n# 部署方式偏好（v0.44.0）：auto=按项目探测（默认）| container=只走容器（compose/dockerfile/k8s）\n# | local=只走本机运行时（源码直跑，不需要 Docker）。\n# 形态与偏好冲突时会**明说冲突并停下**，不会偷偷换一种形态（换形态是另一件事，要先讲清）。\nmode = \"auto\"\n\n[selfcheck]\n# 部署托底（up / ask 的 deploy 分支）进入 Agent 循环前的环境自检（v0.9.3）。\n# v0.9.4 起：能自动修的当场修，只有修不了的才中止并列出手动步骤。\nenabled = true                    # 关闭则跳过自检直接部署\nauto_fix = true                   # 自动修复总开关（关掉则只报告）\nauto_pull = true                  # 镜像缺失 → 自动 docker pull（失败且有代理时 NO_PROXY 重试）\nauto_remap_ports = true           # 端口冲突 → 自动改 compose 映射（原文件备份为 *.bak）\nauto_start_docker = true          # 守护进程不可达 → 经 WSL interop 启动 Docker Desktop 并等待\ndaemon_wait_s = 120               # 自动启动 Docker 后的等待上限（秒）\npull_timeout_s = 600              # 单张镜像的拉取总预算（秒）；按候选源数均分为每次尝试的上限\nblock_on_error = true             # 存在\"需人工\"阻断项则不进入 Agent 循环\n\n[mirror]\n# 全局镜像/二进制加速（k8s 项目通用：kind 集群创建时自动注入 containerd\n# registry mirrors，任意项目的任意镜像源无需逐镜像改写）\nenabled = true\ncontainer_registries = [\"docker.m.daocloud.io\"]   # 容器镜像加速（可多个，按序尝试）\nbinary_prefix = \"https://ghfast.top/\"              # 二进制下载加速前缀（kind/kubectl/helm）\n\n[update]\n# 客户端更新检查（v0.17.0）。留空 manifest_url = **不做任何联网检查**（默认值）。\n# 发布侧：`python -m deployfix.release publish` 生成 versions.json，把它放到这里配的地址\n# （HTTP 静态文件 / 内网共享 / GitHub Release 附件均可）。\nmanifest_url = \"\"                 # 例：https://example.com/deployfix/versions.json\nenabled = true                    # 显式关掉（离线环境/合规要求）\nttl_s = 86400                     # 多久内不重复检查（秒）；0 = 每次启动都查\nchannel = \"stable\"                # 渠道标记（仅供清单过滤，客户端不强制）\n",
+          "console.json": "{\n  \"engine_process\": {\n    \"platform\": \"posix\",\n    \"frozen\": false,\n    \"has_console\": false,\n    \"window_visible\": false\n  },\n  \"note\": \"has_console=false 且平台是 nt 时，控制台子进程（tasklist/netstat/sc/powershell）会各弹一个终端窗口 —— 见 winhost.ensure_hidden_console()\"\n}",
+          "meta.json": "{\n  \"generated_at\": \"<TS>\",\n  \"deployfix\": \"0.56.55\",\n  \"python\": \"3.10.12\",\n  \"platform\": \"Linux-6.8.0-45-generic-x86_64-with-glibc2.35\",\n  \"executable\": \"<PYTHON>\",\n  \"home\": \"<TMP>\",\n  \"anonymized\": false,\n  \"sessions_limit\": 20,\n  \"log_tail_bytes\": 200000\n}",
+          "sessions.json": "[]",
+          "toolchains.json": "[\n  {\n    \"key\": \"maven\",\n    \"title\": \"Apache Maven\",\n    \"version\": \"3.9.9\",\n    \"installed\": \"\",\n    \"host\": \"\",\n    \"shim\": \"\"\n  },\n  {\n    \"key\": \"gradle\",\n    \"title\": \"Gradle\",\n    \"version\": \"8.10.2\",\n    \"installed\": \"\",\n    \"host\": \"\",\n    \"shim\": \"\"\n  },\n  {\n    \"key\": \"java\",\n    \"title\": \"Eclipse Temurin JDK\",\n    \"version\": \"17\",\n    \"installed\": \"\",\n    \"host\": \"\",\n    \"shim\": \"\"\n  },\n  {\n    \"key\": \"node\",\n    \"title\": \"Node.js\",\n    \"version\": \"20\",\n    \"installed\": \"\",\n    \"host\": \"\",\n    \"shim\": \"\"\n  },\n  {\n    \"key\": \"go\",\n    \"title\": \"Go\",\n    \"version\": \"1.23\",\n    \"installed\": \"\",\n    \"host\": \"\",\n    \"shim\": \"\"\n  },\n  {\n    \"key\": \"python\",\n    \"title\": \"Python（embeddable）\",\n    \"version\": \"3.12\",\n    \"installed\": \"\",\n    \"host\": \"\",\n    \"shim\": \"\"\n  }\n]"
+        },
+        "meta": {
+          "anonymized": false,
+          "deployfix": "0.56.55",
+          "executable": "<PYTHON>",
+          "generated_at": "<TS>",
+          "home": "<TMP>",
+          "log_tail_bytes": 200000,
+          "platform": "Linux-6.8.0-45-generic-x86_64-with-glibc2.35",
+          "python": "3.10.12",
+          "sessions_limit": 20
+        },
+        "missing": [
+          {
+            "item": "engine.json",
+            "reason": "引擎未运行（没有 engine.json）"
+          },
+          {
+            "item": "engine.log",
+            "reason": "尚无引擎日志"
+          },
+          {
+            "item": "selfcheck.json",
+            "reason": "未启用（加 --selfcheck 收集）"
+          }
+        ]
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/diagnostics",
+      "status": 200
+    },
+    "health": {
+      "auth": true,
+      "body": {
+        "ok": true,
+        "protocol": 1,
+        "version": "0.56.55"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "status": 200
+    },
+    "health_without_token": {
+      "auth": false,
+      "body": {
+        "ok": true,
+        "protocol": 1,
+        "version": "0.56.55"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "status": 200
+    },
+    "index_html": {
+      "auth": true,
+      "body_kind": "binary",
+      "content_type": "text/html; charset=utf-8",
+      "method": "GET",
+      "path": "/",
+      "status": 200
+    },
+    "llm_key_set_invalid": {
+      "auth": true,
+      "body": {
+        "error": {
+          "code": -32602,
+          "message": "key 不能为空"
+        }
+      },
+      "content_type": "application/json",
+      "method": "POST",
+      "path": "/api/v1/llm/key",
+      "status": 400
+    },
+    "llm_key_set_ok": {
+      "auth": true,
+      "body": {
+        "base_url": "https://api.deepseek.com/v1",
+        "config_path": "<TMP>/config.toml",
+        "configured": true,
+        "env_var": "DEPLOYFIX_API_KEY",
+        "hint": "",
+        "key_hint": "sk-g…def",
+        "key_source": "config",
+        "model": "deepseek-chat",
+        "note": "已保存。**新会话**即生效（正在跑的会话仍用旧配置）。",
+        "provider": "api",
+        "providers": [
+          {
+            "base_url": "https://api.deepseek.com/v1",
+            "has_key": true,
+            "key_hint": "sk-g…def",
+            "kind": "config",
+            "model": "deepseek-chat",
+            "name": "api"
+          },
+          {
+            "base_url": "http://localhost:11434/v1",
+            "has_key": false,
+            "key_hint": "",
+            "kind": "none",
+            "model": "qwen2.5:14b",
+            "name": "ollama"
+          }
+        ],
+        "saved": true,
+        "saved_to": "<TMP>/config.toml"
+      },
+      "content_type": "application/json",
+      "method": "POST",
+      "path": "/api/v1/llm/key",
+      "status": 200
+    },
+    "llm_status_configured": {
+      "auth": true,
+      "body": {
+        "base_url": "https://api.deepseek.com/v1",
+        "config_path": "<TMP>/config.toml",
+        "configured": true,
+        "env_var": "DEPLOYFIX_API_KEY",
+        "hint": "",
+        "key_hint": "sk-g…def",
+        "key_source": "config",
+        "model": "deepseek-chat",
+        "provider": "api",
+        "providers": [
+          {
+            "base_url": "https://api.deepseek.com/v1",
+            "has_key": true,
+            "key_hint": "sk-g…def",
+            "kind": "config",
+            "model": "deepseek-chat",
+            "name": "api"
+          },
+          {
+            "base_url": "http://localhost:11434/v1",
+            "has_key": false,
+            "key_hint": "",
+            "kind": "none",
+            "model": "qwen2.5:14b",
+            "name": "ollama"
+          }
+        ]
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/llm",
+      "status": 200
+    },
+    "llm_status_unconfigured": {
+      "auth": true,
+      "body": {
+        "config_path": "<TMP>/config.toml",
+        "configured": false,
+        "env_var": "DEPLOYFIX_API_KEY",
+        "hint": "还没有可用的 LLM key：填一个（DeepSeek 控制台可申请），或改用本机 Ollama。密钥只写进本机配置文件，不会上报。",
+        "key_source": "none",
+        "provider": "",
+        "providers": [
+          {
+            "base_url": "https://api.deepseek.com/v1",
+            "has_key": false,
+            "key_hint": "",
+            "kind": "none",
+            "model": "deepseek-chat",
+            "name": "api"
+          },
+          {
+            "base_url": "http://localhost:11434/v1",
+            "has_key": false,
+            "key_hint": "",
+            "kind": "none",
+            "model": "qwen2.5:14b",
+            "name": "ollama"
+          }
+        ]
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/llm",
+      "status": 200
+    },
+    "meta": {
+      "auth": true,
+      "body": {
+        "advanced": [
+          {
+            "hint": "由 Agent 判定意图（推荐）",
+            "key": "auto",
+            "title": "自动判定"
+          },
+          {
+            "hint": "直接走部署托底（mission=bringup）",
+            "key": "deploy",
+            "title": "强制部署"
+          },
+          {
+            "hint": "直接走排障诊断（mission=\"\"）",
+            "key": "diagnose",
+            "title": "强制排障"
+          }
+        ],
+        "capabilities": {
+          "approval": true,
+          "events": true,
+          "llm_stream": true,
+          "replay": true,
+          "selfcheck": true,
+          "settings": true
+        },
+        "container_env": {
+          "actions": [
+            "auto_start_docker"
+          ],
+          "desktop_installed": false,
+          "detail": "docker info 退出码 1（金标里冻结的探测）",
+          "headline": "Docker 已安装但守护进程没在跑",
+          "ostype": "",
+          "platform": "linux",
+          "ready": false,
+          "state": "daemon_down",
+          "steps": [
+            "启动 Docker Desktop，等托盘图标变绿；",
+            "等它变成运行中后重试。"
+          ],
+          "wsl_available": false
+        },
+        "entries": [
+          {
+            "hint": "一句话说清要做什么，自动判定部署 / 体检 / 排障",
+            "icon": "✦",
+            "key": "ask",
+            "title": "自然语言"
+          },
+          {
+            "hint": "一键生成可部署工程（flink / kafka / redis / nginx …）",
+            "icon": "📦",
+            "key": "templates",
+            "title": "组件模板"
+          },
+          {
+            "hint": "多台服务器：能力矩阵、远程部署、跨连接审批（deployfix remote 的图形版）",
+            "icon": "🖧",
+            "key": "remotes",
+            "title": "远程目标"
+          },
+          {
+            "hint": "模型（名称/密钥/超时）、部署方式、自检开关、审批档位与更新通道",
+            "icon": "⚙",
+            "key": "settings",
+            "title": "设置"
+          }
+        ],
+        "session_kinds": {
+          "browse": "点历史会话：只读浏览 + 回放，需要继续时点「续诊」开新会话",
+          "persistent": "部署 / 排障：入库、进历史、可续诊与回放",
+          "transient": "环境自检：独立临时会话，完成即销毁、不进入历史"
+        },
+        "templates": [
+          {
+            "aliases": [
+              "elasticsearch",
+              "全文检索"
+            ],
+            "category": "search",
+            "description": "单节点 Elasticsearch 8（关闭安全插件，便于本地开发）",
+            "images": [
+              "elasticsearch:8.14.1"
+            ],
+            "key": "elasticsearch",
+            "params": [
+              {
+                "choices": [],
+                "default": "9200",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "宿主端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 9200,
+            "secret_params": [],
+            "title": "Elasticsearch"
+          },
+          {
+            "aliases": [
+              "apache flink",
+              "flink",
+              "实时计算",
+              "流计算"
+            ],
+            "category": "compute",
+            "description": "Session 集群（jobmanager + taskmanager），Web UI 8081",
+            "images": [
+              "flink:1.20.5-scala_2.12"
+            ],
+            "key": "flink",
+            "params": [
+              {
+                "choices": [
+                  "1.20.5",
+                  "2.3.0"
+                ],
+                "default": "1.20.5",
+                "env": "",
+                "hint": "",
+                "key": "version",
+                "label": "Flink 版本",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "select"
+              },
+              {
+                "choices": [],
+                "default": "8081",
+                "env": "",
+                "hint": "",
+                "key": "ui_port",
+                "label": "Web UI 端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 8081,
+            "secret_params": [],
+            "title": "Apache Flink"
+          },
+          {
+            "aliases": [
+              "grafana",
+              "监控面板"
+            ],
+            "category": "monitor",
+            "description": "监控可视化面板（默认 admin/admin，可接 Prometheus 数据源）",
+            "images": [
+              "grafana/grafana:11.4.0"
+            ],
+            "key": "grafana",
+            "params": [
+              {
+                "choices": [],
+                "default": "3000",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "宿主端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "deployfix-pass",
+                "env": "",
+                "hint": "",
+                "key": "password",
+                "label": "admin 密码",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 3000,
+            "secret_params": [],
+            "title": "Grafana"
+          },
+          {
+            "aliases": [
+              "apache kafka",
+              "kafka",
+              "消息队列"
+            ],
+            "category": "queue",
+            "description": "单节点 KRaft，宿主 9092",
+            "images": [
+              "apache/kafka:3.9.0"
+            ],
+            "key": "kafka",
+            "params": [
+              {
+                "choices": [],
+                "default": "9092",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "宿主端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 9092,
+            "secret_params": [],
+            "title": "Apache Kafka"
+          },
+          {
+            "aliases": [
+              "minio",
+              "对象存储"
+            ],
+            "category": "storage",
+            "description": "S3 兼容对象存储（控制台 9001）",
+            "images": [
+              "minio/minio:RELEASE.2024-12-18T13-15-44Z"
+            ],
+            "key": "minio",
+            "params": [
+              {
+                "choices": [],
+                "default": "9000",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "API 端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "9001",
+                "env": "",
+                "hint": "",
+                "key": "console_port",
+                "label": "控制台端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "minioadmin",
+                "env": "",
+                "hint": "MinIO 控制台 / API 的登录账号（默认 minioadmin，生产请改）",
+                "key": "user",
+                "label": "管理员账号",
+                "required": true,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "",
+                "env": "MINIO_ROOT_PASSWORD",
+                "hint": "至少 8 位；这个值不会写进工程文件",
+                "key": "password",
+                "label": "管理员密码",
+                "required": true,
+                "save_hint": "请自行妥善保存这份密码（例如存进密码管理器）：我们只写到本机敏感目录 ~/.deployfix/secrets/，不写进项目、日志与会话记录",
+                "secret": "<REDACTED>",
+                "type": "password"
+              }
+            ],
+            "port": 9000,
+            "secret_params": [
+              "password"
+            ],
+            "title": "MinIO"
+          },
+          {
+            "aliases": [
+              "mongo",
+              "mongodb"
+            ],
+            "category": "database",
+            "description": "单节点 MongoDB 7（root 账号 + 数据卷）",
+            "images": [
+              "mongo:7"
+            ],
+            "key": "mongo",
+            "params": [
+              {
+                "choices": [],
+                "default": "27017",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "宿主端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "deployfix-pass",
+                "env": "",
+                "hint": "",
+                "key": "password",
+                "label": "root 密码",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 27017,
+            "secret_params": [],
+            "title": "MongoDB"
+          },
+          {
+            "aliases": [
+              "mysql"
+            ],
+            "category": "database",
+            "description": "单节点 MySQL 8（utf8mb4 + 健康检查 + 数据卷）",
+            "images": [
+              "mysql:8.0"
+            ],
+            "key": "mysql",
+            "params": [
+              {
+                "choices": [],
+                "default": "3306",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "宿主端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "deployfix-pass",
+                "env": "",
+                "hint": "",
+                "key": "password",
+                "label": "root 密码",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "app",
+                "env": "",
+                "hint": "",
+                "key": "database",
+                "label": "初始库名",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 3306,
+            "secret_params": [],
+            "title": "MySQL"
+          },
+          {
+            "aliases": [
+              "nacos",
+              "配置中心",
+              "注册中心"
+            ],
+            "category": "config",
+            "description": "配置中心 / 注册中心（standalone 模式，Spring Cloud 常用）",
+            "images": [
+              "nacos/nacos-server:v2.4.3"
+            ],
+            "key": "nacos",
+            "params": [
+              {
+                "choices": [],
+                "default": "8848",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "控制台端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "9848",
+                "env": "",
+                "hint": "",
+                "key": "grpc_port",
+                "label": "gRPC 端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 8848,
+            "secret_params": [],
+            "title": "Nacos"
+          },
+          {
+            "aliases": [
+              "nginx",
+              "反向代理",
+              "静态站点"
+            ],
+            "category": "proxy",
+            "description": "静态站点（./html 只读挂载）",
+            "images": [
+              "nginx:1.27-alpine"
+            ],
+            "key": "nginx",
+            "params": [
+              {
+                "choices": [],
+                "default": "8080",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "宿主端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 8080,
+            "secret_params": [],
+            "title": "Nginx"
+          },
+          {
+            "aliases": [
+              "ollama",
+              "本地大模型",
+              "大模型"
+            ],
+            "category": "ai",
+            "description": "本地大模型服务（OpenAI 兼容 API，模型落在命名卷）",
+            "images": [
+              "ollama/ollama:0.5.7"
+            ],
+            "key": "ollama",
+            "params": [
+              {
+                "choices": [],
+                "default": "11434",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "宿主端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 11434,
+            "secret_params": [],
+            "title": "Ollama"
+          },
+          {
+            "aliases": [
+              "portainer",
+              "容器管理",
+              "容器面板"
+            ],
+            "category": "ops",
+            "description": "容器可视化管理面板（挂载 docker.sock，https 9443）",
+            "images": [
+              "portainer/portainer-ce:2.21.5"
+            ],
+            "key": "portainer",
+            "params": [
+              {
+                "choices": [],
+                "default": "9443",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "HTTPS 端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 9443,
+            "secret_params": [],
+            "title": "Portainer"
+          },
+          {
+            "aliases": [
+              "postgres",
+              "postgresql"
+            ],
+            "category": "database",
+            "description": "单节点 PostgreSQL 16（含 pg_isready 健康检查）",
+            "images": [
+              "postgres:16"
+            ],
+            "key": "postgres",
+            "params": [
+              {
+                "choices": [],
+                "default": "5432",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "宿主端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "deployfix-pass",
+                "env": "",
+                "hint": "",
+                "key": "password",
+                "label": "密码",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "app",
+                "env": "",
+                "hint": "",
+                "key": "database",
+                "label": "初始库名",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 5432,
+            "secret_params": [],
+            "title": "PostgreSQL"
+          },
+          {
+            "aliases": [
+              "qdrant",
+              "向量数据库"
+            ],
+            "category": "search",
+            "description": "向量数据库（RAG / 语义检索常用，自带 Dashboard）",
+            "images": [
+              "qdrant/qdrant:v1.12.4"
+            ],
+            "key": "qdrant",
+            "params": [
+              {
+                "choices": [],
+                "default": "6333",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "HTTP 端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "6334",
+                "env": "",
+                "hint": "",
+                "key": "grpc_port",
+                "label": "gRPC 端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 6333,
+            "secret_params": [],
+            "title": "Qdrant"
+          },
+          {
+            "aliases": [
+              "rabbitmq",
+              "amqp"
+            ],
+            "category": "queue",
+            "description": "单节点 RabbitMQ 3 + 管理台（15672）",
+            "images": [
+              "rabbitmq:3-management-alpine"
+            ],
+            "key": "rabbitmq",
+            "params": [
+              {
+                "choices": [],
+                "default": "5672",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "AMQP 端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "15672",
+                "env": "",
+                "hint": "",
+                "key": "mgmt_port",
+                "label": "管理台端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "guest",
+                "env": "",
+                "hint": "",
+                "key": "user",
+                "label": "账号",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "guest",
+                "env": "",
+                "hint": "",
+                "key": "password",
+                "label": "密码",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 5672,
+            "secret_params": [],
+            "title": "RabbitMQ"
+          },
+          {
+            "aliases": [
+              "redis",
+              "缓存服务"
+            ],
+            "category": "cache",
+            "description": "单节点 Redis（AOF 持久化）",
+            "images": [
+              "redis:7-alpine"
+            ],
+            "key": "redis",
+            "params": [
+              {
+                "choices": [],
+                "default": "6379",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "宿主端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 6379,
+            "secret_params": [],
+            "title": "Redis"
+          },
+          {
+            "aliases": [
+              "wordpress",
+              "博客系统"
+            ],
+            "category": "app",
+            "description": "WordPress + MySQL 多服务编排（博客/建站，一条命令跑起来）",
+            "images": [
+              "wordpress:6.7.1-php8.3-apache"
+            ],
+            "key": "wordpress",
+            "params": [
+              {
+                "choices": [],
+                "default": "8080",
+                "env": "",
+                "hint": "",
+                "key": "port",
+                "label": "宿主端口",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              },
+              {
+                "choices": [],
+                "default": "deployfix-pass",
+                "env": "",
+                "hint": "",
+                "key": "db_password",
+                "label": "数据库密码",
+                "required": false,
+                "save_hint": "",
+                "secret": "<REDACTED>",
+                "type": "text"
+              }
+            ],
+            "port": 8080,
+            "secret_params": [],
+            "title": "WordPress"
+          }
+        ],
+        "version": "0.56.55"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/meta",
+      "status": 200
+    },
+    "protocol": {
+      "auth": true,
+      "body": {
+        "engine": {
+          "pid": "<MASKED>",
+          "version": "0.56.55"
+        },
+        "methods": [
+          "hello",
+          "capabilities",
+          "ping",
+          "session.start",
+          "session.stop",
+          "session.list",
+          "session.replay",
+          "approval.resolve",
+          "selfcheck"
+        ],
+        "protocol": 1,
+        "transport": [
+          "http+sse",
+          "stdio"
+        ]
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/protocol",
+      "status": 200
+    },
+    "remote_bundle": {
+      "auth": true,
+      "body": {
+        "candidates": [
+          "/usr/bin/engine.zip",
+          "/usr/bin/engine",
+          "/usr/engine.zip",
+          "/usr/engine",
+          "/engine.zip",
+          "/engine",
+          "<REFROOT>/dist/build/engine",
+          "<REFROOT>/dist/engine.zip",
+          "<REFROOT>/dist/engine",
+          "<REFROOT>/dist/build/engine",
+          "<REFROOT>/dist/engine.zip",
+          "<REFROOT>/dist/engine",
+          "<REFROOT>/dist/build/engine",
+          "<REFROOT>/dist/engine.zip",
+          "<REFROOT>/dist/engine",
+          "<REFROOT>/dist/build/engine",
+          "<REFROOT>/dist/engine.zip",
+          "<REFROOT>/dist/engine",
+          "/dist/build/engine",
+          "/dist/engine.zip",
+          "/dist/engine",
+          "<HOME>/new_project/deployfix/src/dist/engine.zip",
+          "<HOME>/new_project/deployfix/src/dist/engine"
+        ],
+        "found": false,
+        "hint": "没找到引擎分发包：在源码仓库里跑 `python -m deployfix.packaging build --zip`（产物在 dist/artifacts/deployfix-engine-<版本>.zip），或把已有的包路径填进来",
+        "path": "",
+        "size_mb": 0.0,
+        "version": ""
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/remote/bundle",
+      "status": 200
+    },
+    "remote_unknown_events": {
+      "auth": true,
+      "body": {
+        "error": {
+          "code": -32602,
+          "message": "没有这个远端会话：nope0000"
+        }
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/remote/sessions/nope0000/events",
+      "status": 404
+    },
+    "selfcheck_unknown_events": {
+      "auth": true,
+      "body": {
+        "detail": "自检任务不存在"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/selfcheck/nope0000/events",
+      "status": 404
+    },
+    "sessions_empty": {
+      "auth": true,
+      "body": [],
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200
+    },
+    "sessions_gc": {
+      "auth": true,
+      "body": {
+        "kept": 20,
+        "max_age_days": 14,
+        "removed_orphans": [],
+        "removed_sessions": []
+      },
+      "content_type": "application/json",
+      "method": "POST",
+      "path": "/api/sessions/gc",
+      "status": 200
+    },
+    "sessions_unknown_detail": {
+      "auth": true,
+      "body": {
+        "detail": "会话不存在"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/deadbeef0000",
+      "status": 404
+    },
+    "sessions_unknown_events": {
+      "auth": true,
+      "body": {
+        "detail": "会话不存在"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/deadbeef0000/events",
+      "status": 404
+    },
+    "sessions_unknown_pending": {
+      "auth": true,
+      "body": {
+        "detail": "会话不存在"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/deadbeef0000/pending",
+      "status": 404
+    },
+    "sessions_unknown_tool_output": {
+      "auth": true,
+      "body": {
+        "detail": "这条工具调用没有留下完整输出（只有命令类工具会落盘全文；read_file / search / logs_fetch 这类只回传摘要）——面板下方「尾部输出」仍是这次调用的真实返回。"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/deadbeef0000/tool-output/0",
+      "status": 404
+    },
+    "sessions_unknown_transcript": {
+      "auth": true,
+      "body": {
+        "detail": "无回放轨迹"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/sessions/deadbeef0000/transcript",
+      "status": 404
+    },
+    "sessions_without_token": {
+      "auth": false,
+      "body": [],
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/sessions",
+      "status": 200
+    },
+    "settings": {
+      "auth": true,
+      "body": {
+        "config_path": "<TMP>/config.toml",
+        "groups": [
+          {
+            "hint": "Agent 干活用的模型；密钥只写本机配置文件，页面只显示掩码",
+            "items": [
+              {
+                "default": [
+                  {
+                    "api_key": "<REDACTED>",
+                    "base_url": "https://api.deepseek.com/v1",
+                    "model": "deepseek-chat",
+                    "name": "api",
+                    "priority": 1
+                  },
+                  {
+                    "base_url": "http://localhost:11434/v1",
+                    "model": "qwen2.5:14b",
+                    "name": "ollama",
+                    "priority": 2
+                  }
+                ],
+                "hint": "主 API 失败时自动降级到下一个",
+                "kind": "providers",
+                "label": "模型供应商",
+                "path": "llm.providers",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": [
+                  {
+                    "api_key": "<REDACTED>",
+                    "base_url": "https://api.deepseek.com/v1",
+                    "has_key": false,
+                    "key_hint": "",
+                    "model": "deepseek-chat",
+                    "name": "api",
+                    "priority": 1
+                  },
+                  {
+                    "api_key": "<REDACTED>",
+                    "base_url": "http://localhost:11434/v1",
+                    "has_key": false,
+                    "key_hint": "",
+                    "model": "qwen2.5:14b",
+                    "name": "ollama",
+                    "priority": 2
+                  }
+                ]
+              },
+              {
+                "default": 240,
+                "hint": "慢代理或长上下文时可调大",
+                "kind": "int",
+                "label": "单次请求超时（秒）",
+                "maximum": 3600,
+                "minimum": 10,
+                "path": "llm.timeout_s",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 240
+              }
+            ],
+            "key": "llm",
+            "title": "模型（LLM）"
+          },
+          {
+            "hint": "「用什么形态部署」以及生成的工程落在哪",
+            "items": [
+              {
+                "choices": [
+                  "auto",
+                  "container",
+                  "local"
+                ],
+                "default": "auto",
+                "hint": "auto 按项目探测｜container 走容器｜local 源码直跑",
+                "kind": "choice",
+                "label": "部署方式",
+                "path": "deploy.mode",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": "auto"
+              },
+              {
+                "default": "~/deployfix-workspace",
+                "hint": "留空 = ~/deployfix-workspace",
+                "kind": "str",
+                "label": "工程工作区目录",
+                "path": "scaffold.workspace",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": "~/deployfix-workspace"
+              },
+              {
+                "default": true,
+                "hint": "容器镜像走镜像源，kind/kubectl 走加速前缀",
+                "kind": "bool",
+                "label": "启用镜像/二进制加速",
+                "path": "mirror.enabled",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": [
+                  "docker.m.daocloud.io"
+                ],
+                "hint": "拉取失败时按顺序换源",
+                "kind": "list",
+                "label": "容器镜像加速源",
+                "path": "mirror.container_registries",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": [
+                  "docker.m.daocloud.io"
+                ]
+              },
+              {
+                "default": "https://ghfast.top/",
+                "hint": "留空 = 直连",
+                "kind": "str",
+                "label": "二进制下载加速前缀",
+                "path": "mirror.binary_prefix",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": "https://ghfast.top/"
+              },
+              {
+                "default": 30,
+                "hint": "太短会漏掉崩溃重启",
+                "kind": "int",
+                "label": "compose 稳定观察窗口（秒）",
+                "maximum": 300,
+                "minimum": 5,
+                "path": "verify.wait_window_s",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 30
+              }
+            ],
+            "key": "deploy",
+            "title": "部署方式与工程"
+          },
+          {
+            "hint": "进 Agent 循环前的环境闸门（部署托底会先跑一遍）",
+            "items": [
+              {
+                "default": true,
+                "hint": "关掉就直接进部署",
+                "kind": "bool",
+                "label": "启用自检",
+                "path": "selfcheck.enabled",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": true,
+                "hint": "关掉则只报告不拦",
+                "kind": "bool",
+                "label": "有阻断项就不部署",
+                "path": "selfcheck.block_on_error",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": true,
+                "hint": "能修的当场修，修不了的交给你",
+                "kind": "bool",
+                "label": "自动修复总开关",
+                "path": "selfcheck.auto_fix",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": true,
+                "hint": "镜像缺失时按加速源逐个尝试",
+                "kind": "bool",
+                "label": "自动拉缺失镜像",
+                "path": "selfcheck.auto_pull",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": true,
+                "hint": "改的是项目里的 compose",
+                "kind": "bool",
+                "label": "端口冲突自动改写 compose",
+                "path": "selfcheck.auto_remap_ports",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": true,
+                "hint": "守护进程不可达时自动拉起",
+                "kind": "bool",
+                "label": "自动拉起 Docker Desktop",
+                "path": "selfcheck.auto_start_docker",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": 120,
+                "hint": "",
+                "kind": "int",
+                "label": "等待 Docker 就绪上限（秒）",
+                "maximum": 900,
+                "minimum": 10,
+                "path": "selfcheck.daemon_wait_s",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 120
+              },
+              {
+                "default": 600,
+                "hint": "慢网可调大",
+                "kind": "int",
+                "label": "单张镜像拉取预算（秒）",
+                "maximum": 7200,
+                "minimum": 60,
+                "path": "selfcheck.pull_timeout_s",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 600
+              }
+            ],
+            "key": "selfcheck",
+            "title": "部署前自检"
+          },
+          {
+            "hint": "会话行为、审批档位与沙箱边界",
+            "items": [
+              {
+                "choices": [
+                  "auto",
+                  "confirm-once",
+                  "confirm-always"
+                ],
+                "default": "confirm-once",
+                "hint": "confirm-once 同类操作问一次",
+                "kind": "choice",
+                "label": "一级操作（写文件/改配置）",
+                "path": "approval.tier1",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": "confirm-once"
+              },
+              {
+                "choices": [
+                  "auto",
+                  "confirm-once",
+                  "confirm-always"
+                ],
+                "default": "confirm-always",
+                "hint": "",
+                "kind": "choice",
+                "label": "二级操作（装依赖/跑构建）",
+                "path": "approval.tier2",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": "confirm-always"
+              },
+              {
+                "choices": [
+                  "danger",
+                  "confirm-always",
+                  "auto"
+                ],
+                "default": "danger",
+                "hint": "danger 必须手动确认并先做快照",
+                "kind": "choice",
+                "label": "三级操作（危险/破坏性）",
+                "path": "approval.tier3",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": "danger"
+              },
+              {
+                "default": 300,
+                "hint": "超时自动拒绝；0 = 永不超时",
+                "kind": "int",
+                "label": "审批等待超时（秒）",
+                "maximum": 3600,
+                "minimum": 0,
+                "path": "approval.timeout_s",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 300
+              },
+              {
+                "default": 30,
+                "hint": "到点先问，可同会话续期",
+                "kind": "int",
+                "label": "单会话最大轮数",
+                "maximum": 200,
+                "minimum": 5,
+                "path": "agent.max_iterations",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 30
+              },
+              {
+                "default": 1500000,
+                "hint": "到阈值会弹「继续/收口/停止」",
+                "kind": "int",
+                "label": "token 预算（0 = 不按预算计）",
+                "maximum": 100000000,
+                "minimum": 0,
+                "path": "agent.budget_tokens",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 1500000
+              },
+              {
+                "default": 60,
+                "hint": "到达比例后提示收口",
+                "kind": "int",
+                "label": "预算提醒阈值（%）",
+                "maximum": 99,
+                "minimum": 1,
+                "path": "agent.budget_warn_pct",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 60
+              },
+              {
+                "default": 85,
+                "hint": "到达比例后问要不要继续",
+                "kind": "int",
+                "label": "预算询问阈值（%）",
+                "maximum": 100,
+                "minimum": 2,
+                "path": "agent.budget_ask_pct",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 85
+              },
+              {
+                "default": 20,
+                "hint": "探索段用完仍未定位就强制收口",
+                "kind": "int",
+                "label": "收口段预留（%）",
+                "maximum": 80,
+                "minimum": 0,
+                "path": "agent.closure_reserve_pct",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 20
+              },
+              {
+                "default": 30,
+                "hint": "选「继续」时追加的轮数",
+                "kind": "int",
+                "label": "每次续期追加轮数",
+                "maximum": 200,
+                "minimum": 5,
+                "path": "agent.continuation_rounds",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 30
+              },
+              {
+                "default": 3,
+                "hint": "上限 = 最大轮数 + 续期次数 × 每次轮数",
+                "kind": "int",
+                "label": "最多续期次数",
+                "maximum": 20,
+                "minimum": 0,
+                "path": "agent.max_continuations",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 3
+              },
+              {
+                "default": 1500,
+                "hint": "慢网可调大",
+                "kind": "int",
+                "label": "单条命令超时（秒）",
+                "maximum": 7200,
+                "minimum": 60,
+                "path": "agent.command_timeout_s",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 1500
+              },
+              {
+                "default": 30,
+                "hint": "",
+                "kind": "int",
+                "label": "日志回看行数",
+                "maximum": 500,
+                "minimum": 5,
+                "path": "agent.log_tail_lines",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 30
+              },
+              {
+                "default": false,
+                "hint": "关闭时沙箱拦下 sudo/su",
+                "kind": "bool",
+                "label": "允许提权（sudo/su）",
+                "path": "sandbox.allow_elevation",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": false
+              },
+              {
+                "default": true,
+                "hint": "缺 mvn/gradle 时装到 ~/.deployfix/tools",
+                "kind": "bool",
+                "label": "自动安装缺失工具链",
+                "path": "toolchain.auto_install",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              }
+            ],
+            "key": "runtime",
+            "title": "运行与审批"
+          },
+          {
+            "hint": "检查新版本；留空清单地址 = 不做任何联网检查",
+            "items": [
+              {
+                "default": true,
+                "hint": "",
+                "kind": "bool",
+                "label": "启用更新检查",
+                "path": "update.enabled",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": "",
+                "hint": "留空 = 不检查",
+                "kind": "str",
+                "label": "更新清单地址",
+                "path": "update.manifest_url",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": ""
+              },
+              {
+                "default": 86400,
+                "hint": "0 = 每次启动都查",
+                "kind": "int",
+                "label": "检查间隔（秒）",
+                "maximum": 604800,
+                "minimum": 0,
+                "path": "update.ttl_s",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 86400
+              },
+              {
+                "default": "stable",
+                "hint": "清单过滤用（stable/beta）",
+                "kind": "str",
+                "label": "更新渠道标记",
+                "path": "update.channel",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": "stable"
+              }
+            ],
+            "key": "update",
+            "title": "客户端更新"
+          }
+        ],
+        "scopes": {
+          "engine": "需重启引擎/客户端",
+          "session": "新会话生效"
+        },
+        "version": "0.56.55"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/settings",
+      "status": 200
+    },
+    "settings_after_patch": {
+      "auth": true,
+      "body": {
+        "config_path": "<TMP>/config.toml",
+        "groups": [
+          {
+            "hint": "Agent 干活用的模型；密钥只写本机配置文件，页面只显示掩码",
+            "items": [
+              {
+                "default": [
+                  {
+                    "api_key": "<REDACTED>",
+                    "base_url": "https://api.deepseek.com/v1",
+                    "model": "deepseek-chat",
+                    "name": "api",
+                    "priority": 1
+                  },
+                  {
+                    "base_url": "http://localhost:11434/v1",
+                    "model": "qwen2.5:14b",
+                    "name": "ollama",
+                    "priority": 2
+                  }
+                ],
+                "hint": "主 API 失败时自动降级到下一个",
+                "kind": "providers",
+                "label": "模型供应商",
+                "path": "llm.providers",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": [
+                  {
+                    "api_key": "<REDACTED>",
+                    "base_url": "https://api.deepseek.com/v1",
+                    "has_key": false,
+                    "key_hint": "",
+                    "model": "deepseek-chat",
+                    "name": "api",
+                    "priority": 1
+                  },
+                  {
+                    "api_key": "<REDACTED>",
+                    "base_url": "http://localhost:11434/v1",
+                    "has_key": false,
+                    "key_hint": "",
+                    "model": "qwen2.5:14b",
+                    "name": "ollama",
+                    "priority": 2
+                  }
+                ]
+              },
+              {
+                "default": 240,
+                "hint": "慢代理或长上下文时可调大",
+                "kind": "int",
+                "label": "单次请求超时（秒）",
+                "maximum": 3600,
+                "minimum": 10,
+                "path": "llm.timeout_s",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 240
+              }
+            ],
+            "key": "llm",
+            "title": "模型（LLM）"
+          },
+          {
+            "hint": "「用什么形态部署」以及生成的工程落在哪",
+            "items": [
+              {
+                "choices": [
+                  "auto",
+                  "container",
+                  "local"
+                ],
+                "default": "auto",
+                "hint": "auto 按项目探测｜container 走容器｜local 源码直跑",
+                "kind": "choice",
+                "label": "部署方式",
+                "path": "deploy.mode",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": "auto"
+              },
+              {
+                "default": "~/deployfix-workspace",
+                "hint": "留空 = ~/deployfix-workspace",
+                "kind": "str",
+                "label": "工程工作区目录",
+                "path": "scaffold.workspace",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": "~/deployfix-workspace"
+              },
+              {
+                "default": true,
+                "hint": "容器镜像走镜像源，kind/kubectl 走加速前缀",
+                "kind": "bool",
+                "label": "启用镜像/二进制加速",
+                "path": "mirror.enabled",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": [
+                  "docker.m.daocloud.io"
+                ],
+                "hint": "拉取失败时按顺序换源",
+                "kind": "list",
+                "label": "容器镜像加速源",
+                "path": "mirror.container_registries",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": [
+                  "docker.m.daocloud.io"
+                ]
+              },
+              {
+                "default": "https://ghfast.top/",
+                "hint": "留空 = 直连",
+                "kind": "str",
+                "label": "二进制下载加速前缀",
+                "path": "mirror.binary_prefix",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": "https://ghfast.top/"
+              },
+              {
+                "default": 30,
+                "hint": "太短会漏掉崩溃重启",
+                "kind": "int",
+                "label": "compose 稳定观察窗口（秒）",
+                "maximum": 300,
+                "minimum": 5,
+                "path": "verify.wait_window_s",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 30
+              }
+            ],
+            "key": "deploy",
+            "title": "部署方式与工程"
+          },
+          {
+            "hint": "进 Agent 循环前的环境闸门（部署托底会先跑一遍）",
+            "items": [
+              {
+                "default": true,
+                "hint": "关掉就直接进部署",
+                "kind": "bool",
+                "label": "启用自检",
+                "path": "selfcheck.enabled",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": true,
+                "hint": "关掉则只报告不拦",
+                "kind": "bool",
+                "label": "有阻断项就不部署",
+                "path": "selfcheck.block_on_error",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": true,
+                "hint": "能修的当场修，修不了的交给你",
+                "kind": "bool",
+                "label": "自动修复总开关",
+                "path": "selfcheck.auto_fix",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": true,
+                "hint": "镜像缺失时按加速源逐个尝试",
+                "kind": "bool",
+                "label": "自动拉缺失镜像",
+                "path": "selfcheck.auto_pull",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": true,
+                "hint": "改的是项目里的 compose",
+                "kind": "bool",
+                "label": "端口冲突自动改写 compose",
+                "path": "selfcheck.auto_remap_ports",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": true,
+                "hint": "守护进程不可达时自动拉起",
+                "kind": "bool",
+                "label": "自动拉起 Docker Desktop",
+                "path": "selfcheck.auto_start_docker",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": 120,
+                "hint": "",
+                "kind": "int",
+                "label": "等待 Docker 就绪上限（秒）",
+                "maximum": 900,
+                "minimum": 10,
+                "path": "selfcheck.daemon_wait_s",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 120
+              },
+              {
+                "default": 600,
+                "hint": "慢网可调大",
+                "kind": "int",
+                "label": "单张镜像拉取预算（秒）",
+                "maximum": 7200,
+                "minimum": 60,
+                "path": "selfcheck.pull_timeout_s",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 600
+              }
+            ],
+            "key": "selfcheck",
+            "title": "部署前自检"
+          },
+          {
+            "hint": "会话行为、审批档位与沙箱边界",
+            "items": [
+              {
+                "choices": [
+                  "auto",
+                  "confirm-once",
+                  "confirm-always"
+                ],
+                "default": "confirm-once",
+                "hint": "confirm-once 同类操作问一次",
+                "kind": "choice",
+                "label": "一级操作（写文件/改配置）",
+                "path": "approval.tier1",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": "confirm-once"
+              },
+              {
+                "choices": [
+                  "auto",
+                  "confirm-once",
+                  "confirm-always"
+                ],
+                "default": "confirm-always",
+                "hint": "",
+                "kind": "choice",
+                "label": "二级操作（装依赖/跑构建）",
+                "path": "approval.tier2",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": "confirm-always"
+              },
+              {
+                "choices": [
+                  "danger",
+                  "confirm-always",
+                  "auto"
+                ],
+                "default": "danger",
+                "hint": "danger 必须手动确认并先做快照",
+                "kind": "choice",
+                "label": "三级操作（危险/破坏性）",
+                "path": "approval.tier3",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": "danger"
+              },
+              {
+                "default": 300,
+                "hint": "超时自动拒绝；0 = 永不超时",
+                "kind": "int",
+                "label": "审批等待超时（秒）",
+                "maximum": 3600,
+                "minimum": 0,
+                "path": "approval.timeout_s",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 300
+              },
+              {
+                "default": 30,
+                "hint": "到点先问，可同会话续期",
+                "kind": "int",
+                "label": "单会话最大轮数",
+                "maximum": 200,
+                "minimum": 5,
+                "path": "agent.max_iterations",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 30
+              },
+              {
+                "default": 1500000,
+                "hint": "到阈值会弹「继续/收口/停止」",
+                "kind": "int",
+                "label": "token 预算（0 = 不按预算计）",
+                "maximum": 100000000,
+                "minimum": 0,
+                "path": "agent.budget_tokens",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 1500000
+              },
+              {
+                "default": 60,
+                "hint": "到达比例后提示收口",
+                "kind": "int",
+                "label": "预算提醒阈值（%）",
+                "maximum": 99,
+                "minimum": 1,
+                "path": "agent.budget_warn_pct",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 60
+              },
+              {
+                "default": 85,
+                "hint": "到达比例后问要不要继续",
+                "kind": "int",
+                "label": "预算询问阈值（%）",
+                "maximum": 100,
+                "minimum": 2,
+                "path": "agent.budget_ask_pct",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 85
+              },
+              {
+                "default": 20,
+                "hint": "探索段用完仍未定位就强制收口",
+                "kind": "int",
+                "label": "收口段预留（%）",
+                "maximum": 80,
+                "minimum": 0,
+                "path": "agent.closure_reserve_pct",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 20
+              },
+              {
+                "default": 30,
+                "hint": "选「继续」时追加的轮数",
+                "kind": "int",
+                "label": "每次续期追加轮数",
+                "maximum": 200,
+                "minimum": 5,
+                "path": "agent.continuation_rounds",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 30
+              },
+              {
+                "default": 3,
+                "hint": "上限 = 最大轮数 + 续期次数 × 每次轮数",
+                "kind": "int",
+                "label": "最多续期次数",
+                "maximum": 20,
+                "minimum": 0,
+                "path": "agent.max_continuations",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 3
+              },
+              {
+                "default": 1500,
+                "hint": "慢网可调大",
+                "kind": "int",
+                "label": "单条命令超时（秒）",
+                "maximum": 7200,
+                "minimum": 60,
+                "path": "agent.command_timeout_s",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 1500
+              },
+              {
+                "default": 30,
+                "hint": "",
+                "kind": "int",
+                "label": "日志回看行数",
+                "maximum": 500,
+                "minimum": 5,
+                "path": "agent.log_tail_lines",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 30
+              },
+              {
+                "default": false,
+                "hint": "关闭时沙箱拦下 sudo/su",
+                "kind": "bool",
+                "label": "允许提权（sudo/su）",
+                "path": "sandbox.allow_elevation",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": false
+              },
+              {
+                "default": true,
+                "hint": "缺 mvn/gradle 时装到 ~/.deployfix/tools",
+                "kind": "bool",
+                "label": "自动安装缺失工具链",
+                "path": "toolchain.auto_install",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              }
+            ],
+            "key": "runtime",
+            "title": "运行与审批"
+          },
+          {
+            "hint": "检查新版本；留空清单地址 = 不做任何联网检查",
+            "items": [
+              {
+                "default": true,
+                "hint": "",
+                "kind": "bool",
+                "label": "启用更新检查",
+                "path": "update.enabled",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": true
+              },
+              {
+                "default": "",
+                "hint": "留空 = 不检查",
+                "kind": "str",
+                "label": "更新清单地址",
+                "path": "update.manifest_url",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": ""
+              },
+              {
+                "default": 86400,
+                "hint": "0 = 每次启动都查",
+                "kind": "int",
+                "label": "检查间隔（秒）",
+                "maximum": 604800,
+                "minimum": 0,
+                "path": "update.ttl_s",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": 86400
+              },
+              {
+                "default": "stable",
+                "hint": "清单过滤用（stable/beta）",
+                "kind": "str",
+                "label": "更新渠道标记",
+                "path": "update.channel",
+                "scope": "session",
+                "scope_text": "新会话生效",
+                "source": "user",
+                "value": "stable"
+              }
+            ],
+            "key": "update",
+            "title": "客户端更新"
+          }
+        ],
+        "scopes": {
+          "engine": "需重启引擎/客户端",
+          "session": "新会话生效"
+        },
+        "version": "0.56.55"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/settings",
+      "status": 200
+    },
+    "settings_patch_empty": {
+      "auth": true,
+      "body": {
+        "error": {
+          "code": -32602,
+          "message": "没有要改的设置项"
+        }
+      },
+      "content_type": "application/json",
+      "method": "PATCH",
+      "path": "/api/v1/settings",
+      "status": 400
+    },
+    "settings_patch_ok": {
+      "auth": true,
+      "body": {
+        "error": {
+          "code": -32602,
+          "message": "未知设置项：(空)（可用项见 deployfix config list）"
+        }
+      },
+      "content_type": "application/json",
+      "method": "PATCH",
+      "path": "/api/v1/settings",
+      "status": 400
+    },
+    "settings_patch_unknown_key": {
+      "auth": true,
+      "body": {
+        "error": {
+          "code": -32602,
+          "message": "未知设置项：(空)（可用项见 deployfix config list）"
+        }
+      },
+      "content_type": "application/json",
+      "method": "PATCH",
+      "path": "/api/v1/settings",
+      "status": 400
+    },
+    "settings_without_token": {
+      "auth": false,
+      "body": {
+        "error": {
+          "code": -32000,
+          "message": "缺少或错误的 X-DeployFix-Token"
+        }
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/settings",
+      "status": 401
+    },
+    "settings_wrong_token": {
+      "auth": true,
+      "body": {
+        "error": {
+          "code": -32000,
+          "message": "缺少或错误的 X-DeployFix-Token"
+        }
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/settings",
+      "status": 401
+    },
+    "sse_job_events": {
+      "auth": true,
+      "body_kind": "sse",
+      "content_type": "text/event-stream; charset=utf-8",
+      "frames": [
+        "id: 1\ndata: {\"type\": \"progress\", \"payload\": {\"message\": \"正在检查 Docker…\"}, \"seq\": 1}",
+        "id: 2\ndata: {\"type\": \"progress\", \"payload\": {\"message\": \"正在检查端口占用…\"}, \"seq\": 2}",
+        "id: 3\ndata: {\"type\": \"job_done\", \"payload\": {\"result\": {\"blocked\": false, \"summary\": \"环境自检通过\"}, \"transient\": true}, \"seq\": 3}"
+      ],
+      "method": "GET",
+      "path": "/api/selfcheck/ssejob0001/events",
+      "status": 200
+    },
+    "sse_job_events_after": {
+      "auth": true,
+      "body_kind": "sse",
+      "content_type": "text/event-stream; charset=utf-8",
+      "frames": [
+        "id: 3\ndata: {\"type\": \"job_done\", \"payload\": {\"result\": {\"blocked\": false, \"summary\": \"环境自检通过\"}, \"transient\": true}, \"seq\": 3}"
+      ],
+      "method": "GET",
+      "path": "/api/selfcheck/ssejob0001/events",
+      "status": 200
+    },
+    "sse_job_events_bad_last_id": {
+      "auth": true,
+      "body_kind": "sse",
+      "content_type": "text/event-stream; charset=utf-8",
+      "frames": [
+        "id: 1\ndata: {\"type\": \"progress\", \"payload\": {\"message\": \"正在检查 Docker…\"}, \"seq\": 1}",
+        "id: 2\ndata: {\"type\": \"progress\", \"payload\": {\"message\": \"正在检查端口占用…\"}, \"seq\": 2}",
+        "id: 3\ndata: {\"type\": \"job_done\", \"payload\": {\"result\": {\"blocked\": false, \"summary\": \"环境自检通过\"}, \"transient\": true}, \"seq\": 3}"
+      ],
+      "method": "GET",
+      "path": "/api/selfcheck/ssejob0001/events",
+      "status": 200
+    },
+    "sse_remote_events": {
+      "auth": true,
+      "body_kind": "sse",
+      "content_type": "text/event-stream; charset=utf-8",
+      "frames": [
+        "id: 1\ndata: {\"type\": \"step\", \"seq\": 1, \"payload\": {\"text\": \"正在推送引擎分发包…\"}}",
+        "id: 2\ndata: {\"type\": \"step\", \"seq\": 2, \"payload\": {\"text\": \"远端解压完成\"}}",
+        "id: 0\ndata: {\"type\": \"step\", \"seq\": 0, \"payload\": {\"text\": \"seq=0 的事件不参与补发过滤\"}}",
+        "data: {\"type\": \"_remote_done\", \"seq\": 0, \"payload\": {\"result\": null, \"error\": \"\", \"approvals\": []}}"
+      ],
+      "method": "GET",
+      "path": "/api/v1/remote/sessions/sserem0001/events",
+      "status": 200
+    },
+    "sse_remote_events_after": {
+      "auth": true,
+      "body_kind": "sse",
+      "content_type": "text/event-stream; charset=utf-8",
+      "frames": [
+        "id: 2\ndata: {\"type\": \"step\", \"seq\": 2, \"payload\": {\"text\": \"远端解压完成\"}}",
+        "id: 0\ndata: {\"type\": \"step\", \"seq\": 0, \"payload\": {\"text\": \"seq=0 的事件不参与补发过滤\"}}",
+        "data: {\"type\": \"_remote_done\", \"seq\": 0, \"payload\": {\"result\": null, \"error\": \"\", \"approvals\": []}}"
+      ],
+      "method": "GET",
+      "path": "/api/v1/remote/sessions/sserem0001/events?after=1",
+      "status": 200
+    },
+    "sse_session_events": {
+      "auth": true,
+      "body_kind": "sse",
+      "content_type": "text/event-stream; charset=utf-8",
+      "frames": [
+        "id: 1\ndata: {\"type\": \"state\", \"payload\": {\"state\": \"DIAGNOSE\"}, \"seq\": 1}",
+        "id: 2\ndata: {\"type\": \"tool_call\", \"payload\": {\"name\": \"exec_command\"}, \"seq\": 2}"
+      ],
+      "method": "GET",
+      "path": "/api/sessions/sse0001/events",
+      "status": 200
+    },
+    "sse_session_events_after": {
+      "auth": true,
+      "body_kind": "sse",
+      "content_type": "text/event-stream; charset=utf-8",
+      "frames": [
+        "id: 2\ndata: {\"type\": \"tool_call\", \"payload\": {\"name\": \"exec_command\"}, \"seq\": 2}"
+      ],
+      "method": "GET",
+      "path": "/api/sessions/sse0001/events",
+      "status": 200
+    },
+    "sse_session_events_empty": {
+      "auth": true,
+      "body_kind": "sse",
+      "content_type": "text/event-stream; charset=utf-8",
+      "frames": [],
+      "method": "GET",
+      "path": "/api/sessions/sse0002/events",
+      "status": 200
+    },
+    "storage": {
+      "auth": true,
+      "body": {
+        "default_home": "<HOME>/.deployfix",
+        "home": "<TMP>",
+        "home_source": "env",
+        "junk_count": 2,
+        "junk_size": "<MASKED>",
+        "pointer": "<HOME>/.deployfix/home.txt",
+        "rows": [
+          {
+            "children": [
+              {
+                "dir": false,
+                "human": "9 KB",
+                "name": "config.toml",
+                "size": "<MASKED>"
+              },
+              {
+                "dir": false,
+                "human": "24 KB",
+                "name": "sessions.db",
+                "size": "<MASKED>"
+              }
+            ],
+            "key": "data",
+            "kind": "ours",
+            "note": "会话日志、克隆的项目、知识库都在这里，长期增长就是它；当前约 33 KB",
+            "path": "<TMP>",
+            "size": "<MASKED>",
+            "title": "引擎数据目录（可改）",
+            "writable": true
+          },
+          {
+            "children": [
+              {
+                "dir": true,
+                "human": "2 KB",
+                "name": "deployfix-deb-golden",
+                "size": "<MASKED>"
+              },
+              {
+                "dir": true,
+                "human": "1 KB",
+                "name": "_MEI424242",
+                "size": "<MASKED>"
+              }
+            ],
+            "key": "temp",
+            "kind": "junk",
+            "note": "2 个妙手相关残留：安装器被强杀时留下的解包目录、更新 staging。",
+            "path": "<REFROOT>",
+            "size": "<MASKED>",
+            "title": "临时残留（可清）",
+            "writable": false
+          }
+        ]
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/storage",
+      "status": 200
+    },
+    "storage_cleanup": {
+      "auth": true,
+      "body": {
+        "dry_run": false,
+        "freed": 3072,
+        "freed_human": "3 KB",
+        "message": "清理 2 个残留，释放 3 KB",
+        "ok": true,
+        "removed": [
+          {
+            "name": "deployfix-deb-golden",
+            "size": "<MASKED>"
+          },
+          {
+            "name": "_MEI424242",
+            "size": "<MASKED>"
+          }
+        ],
+        "skipped": []
+      },
+      "content_type": "application/json",
+      "method": "POST",
+      "path": "/api/v1/storage/cleanup",
+      "status": 200
+    },
+    "template_preview_mysql": {
+      "auth": true,
+      "body": {
+        "disk_gb": 2.0,
+        "files": {
+          "README.md": "# MySQL 8\n\n- 启动：`docker compose up -d`\n- 连接：`mysql -h 127.0.0.1 -P 3306 -uroot -pdeployfix-pass`\n- 初始库：`app`（字符集 utf8mb4）\n- 数据持久化在命名卷 `mysql-data`\n",
+          "docker-compose.yml": "# MySQL 8（由 deployfix 生成）\nservices:\n  mysql:\n    image: mysql:8.0\n    ports:\n      - \"3306:3306\"\n    environment:\n      MYSQL_ROOT_PASSWORD: deployfix-pass\n      MYSQL_DATABASE: app\n      LANG: C.UTF-8\n    command: [\"--character-set-server=utf8mb4\", \"--collation-server=utf8mb4_unicode_ci\"]\n    volumes:\n      - mysql-data:/var/lib/mysql\n    healthcheck:\n      test: [\"CMD\", \"mysqladmin\", \"ping\", \"-h\", \"localhost\"]\n      interval: 5s\n      timeout: 3s\n      retries: 20\n    restart: unless-stopped\n\nvolumes:\n  mysql-data:\n"
+        },
+        "health_url": "",
+        "images": [
+          "mysql:8.0"
+        ],
+        "key": "mysql",
+        "mem_mb": 1024,
+        "notes": [],
+        "port": 3306,
+        "title": "MySQL"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/templates/mysql/preview",
+      "status": 200
+    },
+    "template_preview_unknown": {
+      "auth": true,
+      "body": {
+        "detail": "模板不存在：nope"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/templates/nope/preview",
+      "status": 404
+    },
+    "templates": {
+      "auth": true,
+      "body": [
+        {
+          "aliases": [
+            "elasticsearch",
+            "全文检索"
+          ],
+          "category": "search",
+          "default_root": "<HOME>/deployfix-workspace/elasticsearch",
+          "description": "单节点 Elasticsearch 8（关闭安全插件，便于本地开发）",
+          "images": [
+            "elasticsearch:8.14.1"
+          ],
+          "key": "elasticsearch",
+          "params": [
+            {
+              "choices": [],
+              "default": "9200",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "宿主端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 9200,
+          "secret_params": [],
+          "title": "Elasticsearch"
+        },
+        {
+          "aliases": [
+            "apache flink",
+            "flink",
+            "实时计算",
+            "流计算"
+          ],
+          "category": "compute",
+          "default_root": "<HOME>/deployfix-workspace/flink",
+          "description": "Session 集群（jobmanager + taskmanager），Web UI 8081",
+          "images": [
+            "flink:1.20.5-scala_2.12"
+          ],
+          "key": "flink",
+          "params": [
+            {
+              "choices": [
+                "1.20.5",
+                "2.3.0"
+              ],
+              "default": "1.20.5",
+              "env": "",
+              "hint": "",
+              "key": "version",
+              "label": "Flink 版本",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "select"
+            },
+            {
+              "choices": [],
+              "default": "8081",
+              "env": "",
+              "hint": "",
+              "key": "ui_port",
+              "label": "Web UI 端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 8081,
+          "secret_params": [],
+          "title": "Apache Flink"
+        },
+        {
+          "aliases": [
+            "grafana",
+            "监控面板"
+          ],
+          "category": "monitor",
+          "default_root": "<HOME>/deployfix-workspace/grafana",
+          "description": "监控可视化面板（默认 admin/admin，可接 Prometheus 数据源）",
+          "images": [
+            "grafana/grafana:11.4.0"
+          ],
+          "key": "grafana",
+          "params": [
+            {
+              "choices": [],
+              "default": "3000",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "宿主端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "deployfix-pass",
+              "env": "",
+              "hint": "",
+              "key": "password",
+              "label": "admin 密码",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 3000,
+          "secret_params": [],
+          "title": "Grafana"
+        },
+        {
+          "aliases": [
+            "apache kafka",
+            "kafka",
+            "消息队列"
+          ],
+          "category": "queue",
+          "default_root": "<HOME>/deployfix-workspace/kafka",
+          "description": "单节点 KRaft，宿主 9092",
+          "images": [
+            "apache/kafka:3.9.0"
+          ],
+          "key": "kafka",
+          "params": [
+            {
+              "choices": [],
+              "default": "9092",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "宿主端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 9092,
+          "secret_params": [],
+          "title": "Apache Kafka"
+        },
+        {
+          "aliases": [
+            "minio",
+            "对象存储"
+          ],
+          "category": "storage",
+          "default_root": "<HOME>/deployfix-workspace/minio",
+          "description": "S3 兼容对象存储（控制台 9001）",
+          "images": [
+            "minio/minio:RELEASE.2024-12-18T13-15-44Z"
+          ],
+          "key": "minio",
+          "params": [
+            {
+              "choices": [],
+              "default": "9000",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "API 端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "9001",
+              "env": "",
+              "hint": "",
+              "key": "console_port",
+              "label": "控制台端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "minioadmin",
+              "env": "",
+              "hint": "MinIO 控制台 / API 的登录账号（默认 minioadmin，生产请改）",
+              "key": "user",
+              "label": "管理员账号",
+              "required": true,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "",
+              "env": "MINIO_ROOT_PASSWORD",
+              "hint": "至少 8 位；这个值不会写进工程文件",
+              "key": "password",
+              "label": "管理员密码",
+              "required": true,
+              "save_hint": "请自行妥善保存这份密码（例如存进密码管理器）：我们只写到本机敏感目录 ~/.deployfix/secrets/，不写进项目、日志与会话记录",
+              "secret": "<REDACTED>",
+              "type": "password"
+            }
+          ],
+          "port": 9000,
+          "secret_params": [
+            "password"
+          ],
+          "title": "MinIO"
+        },
+        {
+          "aliases": [
+            "mongo",
+            "mongodb"
+          ],
+          "category": "database",
+          "default_root": "<HOME>/deployfix-workspace/mongo",
+          "description": "单节点 MongoDB 7（root 账号 + 数据卷）",
+          "images": [
+            "mongo:7"
+          ],
+          "key": "mongo",
+          "params": [
+            {
+              "choices": [],
+              "default": "27017",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "宿主端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "deployfix-pass",
+              "env": "",
+              "hint": "",
+              "key": "password",
+              "label": "root 密码",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 27017,
+          "secret_params": [],
+          "title": "MongoDB"
+        },
+        {
+          "aliases": [
+            "mysql"
+          ],
+          "category": "database",
+          "default_root": "<HOME>/deployfix-workspace/mysql",
+          "description": "单节点 MySQL 8（utf8mb4 + 健康检查 + 数据卷）",
+          "images": [
+            "mysql:8.0"
+          ],
+          "key": "mysql",
+          "params": [
+            {
+              "choices": [],
+              "default": "3306",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "宿主端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "deployfix-pass",
+              "env": "",
+              "hint": "",
+              "key": "password",
+              "label": "root 密码",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "app",
+              "env": "",
+              "hint": "",
+              "key": "database",
+              "label": "初始库名",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 3306,
+          "secret_params": [],
+          "title": "MySQL"
+        },
+        {
+          "aliases": [
+            "nacos",
+            "配置中心",
+            "注册中心"
+          ],
+          "category": "config",
+          "default_root": "<HOME>/deployfix-workspace/nacos",
+          "description": "配置中心 / 注册中心（standalone 模式，Spring Cloud 常用）",
+          "images": [
+            "nacos/nacos-server:v2.4.3"
+          ],
+          "key": "nacos",
+          "params": [
+            {
+              "choices": [],
+              "default": "8848",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "控制台端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "9848",
+              "env": "",
+              "hint": "",
+              "key": "grpc_port",
+              "label": "gRPC 端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 8848,
+          "secret_params": [],
+          "title": "Nacos"
+        },
+        {
+          "aliases": [
+            "nginx",
+            "反向代理",
+            "静态站点"
+          ],
+          "category": "proxy",
+          "default_root": "<HOME>/deployfix-workspace/nginx",
+          "description": "静态站点（./html 只读挂载）",
+          "images": [
+            "nginx:1.27-alpine"
+          ],
+          "key": "nginx",
+          "params": [
+            {
+              "choices": [],
+              "default": "8080",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "宿主端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 8080,
+          "secret_params": [],
+          "title": "Nginx"
+        },
+        {
+          "aliases": [
+            "ollama",
+            "本地大模型",
+            "大模型"
+          ],
+          "category": "ai",
+          "default_root": "<HOME>/deployfix-workspace/ollama",
+          "description": "本地大模型服务（OpenAI 兼容 API，模型落在命名卷）",
+          "images": [
+            "ollama/ollama:0.5.7"
+          ],
+          "key": "ollama",
+          "params": [
+            {
+              "choices": [],
+              "default": "11434",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "宿主端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 11434,
+          "secret_params": [],
+          "title": "Ollama"
+        },
+        {
+          "aliases": [
+            "portainer",
+            "容器管理",
+            "容器面板"
+          ],
+          "category": "ops",
+          "default_root": "<HOME>/deployfix-workspace/portainer",
+          "description": "容器可视化管理面板（挂载 docker.sock，https 9443）",
+          "images": [
+            "portainer/portainer-ce:2.21.5"
+          ],
+          "key": "portainer",
+          "params": [
+            {
+              "choices": [],
+              "default": "9443",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "HTTPS 端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 9443,
+          "secret_params": [],
+          "title": "Portainer"
+        },
+        {
+          "aliases": [
+            "postgres",
+            "postgresql"
+          ],
+          "category": "database",
+          "default_root": "<HOME>/deployfix-workspace/postgres",
+          "description": "单节点 PostgreSQL 16（含 pg_isready 健康检查）",
+          "images": [
+            "postgres:16"
+          ],
+          "key": "postgres",
+          "params": [
+            {
+              "choices": [],
+              "default": "5432",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "宿主端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "deployfix-pass",
+              "env": "",
+              "hint": "",
+              "key": "password",
+              "label": "密码",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "app",
+              "env": "",
+              "hint": "",
+              "key": "database",
+              "label": "初始库名",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 5432,
+          "secret_params": [],
+          "title": "PostgreSQL"
+        },
+        {
+          "aliases": [
+            "qdrant",
+            "向量数据库"
+          ],
+          "category": "search",
+          "default_root": "<HOME>/deployfix-workspace/qdrant",
+          "description": "向量数据库（RAG / 语义检索常用，自带 Dashboard）",
+          "images": [
+            "qdrant/qdrant:v1.12.4"
+          ],
+          "key": "qdrant",
+          "params": [
+            {
+              "choices": [],
+              "default": "6333",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "HTTP 端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "6334",
+              "env": "",
+              "hint": "",
+              "key": "grpc_port",
+              "label": "gRPC 端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 6333,
+          "secret_params": [],
+          "title": "Qdrant"
+        },
+        {
+          "aliases": [
+            "rabbitmq",
+            "amqp"
+          ],
+          "category": "queue",
+          "default_root": "<HOME>/deployfix-workspace/rabbitmq",
+          "description": "单节点 RabbitMQ 3 + 管理台（15672）",
+          "images": [
+            "rabbitmq:3-management-alpine"
+          ],
+          "key": "rabbitmq",
+          "params": [
+            {
+              "choices": [],
+              "default": "5672",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "AMQP 端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "15672",
+              "env": "",
+              "hint": "",
+              "key": "mgmt_port",
+              "label": "管理台端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "guest",
+              "env": "",
+              "hint": "",
+              "key": "user",
+              "label": "账号",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "guest",
+              "env": "",
+              "hint": "",
+              "key": "password",
+              "label": "密码",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 5672,
+          "secret_params": [],
+          "title": "RabbitMQ"
+        },
+        {
+          "aliases": [
+            "redis",
+            "缓存服务"
+          ],
+          "category": "cache",
+          "default_root": "<HOME>/deployfix-workspace/redis",
+          "description": "单节点 Redis（AOF 持久化）",
+          "images": [
+            "redis:7-alpine"
+          ],
+          "key": "redis",
+          "params": [
+            {
+              "choices": [],
+              "default": "6379",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "宿主端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 6379,
+          "secret_params": [],
+          "title": "Redis"
+        },
+        {
+          "aliases": [
+            "wordpress",
+            "博客系统"
+          ],
+          "category": "app",
+          "default_root": "<HOME>/deployfix-workspace/wordpress",
+          "description": "WordPress + MySQL 多服务编排（博客/建站，一条命令跑起来）",
+          "images": [
+            "wordpress:6.7.1-php8.3-apache"
+          ],
+          "key": "wordpress",
+          "params": [
+            {
+              "choices": [],
+              "default": "8080",
+              "env": "",
+              "hint": "",
+              "key": "port",
+              "label": "宿主端口",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            },
+            {
+              "choices": [],
+              "default": "deployfix-pass",
+              "env": "",
+              "hint": "",
+              "key": "db_password",
+              "label": "数据库密码",
+              "required": false,
+              "save_hint": "",
+              "secret": "<REDACTED>",
+              "type": "text"
+            }
+          ],
+          "port": 8080,
+          "secret_params": [],
+          "title": "WordPress"
+        }
+      ],
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/templates",
+      "status": 200
+    },
+    "unknown_route": {
+      "auth": true,
+      "body": {
+        "detail": "Not Found"
+      },
+      "content_type": "application/json",
+      "method": "GET",
+      "path": "/api/v1/nope-does-not-exist",
+      "status": 404
+    }
+  },
+  "routes": {
+    "covered": [
+      "DELETE /api/v1/connections/{name}",
+      "GET /",
+      "GET /api/meta",
+      "GET /api/selfcheck/{job_id}/events",
+      "GET /api/sessions",
+      "GET /api/sessions/{session_id}",
+      "GET /api/sessions/{session_id}/events",
+      "GET /api/sessions/{session_id}/pending",
+      "GET /api/sessions/{session_id}/tool-output/{index}",
+      "GET /api/sessions/{session_id}/transcript",
+      "GET /api/templates",
+      "GET /api/templates/{key}/preview",
+      "GET /api/v1/capabilities",
+      "GET /api/v1/connections",
+      "GET /api/v1/connections/capabilities",
+      "GET /api/v1/deployed",
+      "GET /api/v1/deployed/{item_id}",
+      "GET /api/v1/diagnostics",
+      "GET /api/v1/health",
+      "GET /api/v1/llm",
+      "GET /api/v1/protocol",
+      "GET /api/v1/remote/bundle",
+      "GET /api/v1/remote/sessions/{bridge_id}/events",
+      "GET /api/v1/settings",
+      "GET /api/v1/storage",
+      "PATCH /api/v1/connections/{name}",
+      "PATCH /api/v1/settings",
+      "POST /api/ask",
+      "POST /api/sessions/gc",
+      "POST /api/v1/connections",
+      "POST /api/v1/connections/{name}/probe",
+      "POST /api/v1/detect",
+      "POST /api/v1/llm/key",
+      "POST /api/v1/storage/cleanup"
+    ],
+    "inventory": [
+      "DELETE /api/sessions/{session_id}",
+      "DELETE /api/v1/connections/{name}",
+      "DELETE /api/v1/deployed/{item_id}",
+      "GET /",
+      "GET /api/meta",
+      "GET /api/selfcheck/{job_id}/events",
+      "GET /api/sessions",
+      "GET /api/sessions/{session_id}",
+      "GET /api/sessions/{session_id}/events",
+      "GET /api/sessions/{session_id}/pending",
+      "GET /api/sessions/{session_id}/tool-output/{index}",
+      "GET /api/sessions/{session_id}/transcript",
+      "GET /api/templates",
+      "GET /api/templates/{key}/preview",
+      "GET /api/v1/capabilities",
+      "GET /api/v1/connections",
+      "GET /api/v1/connections/capabilities",
+      "GET /api/v1/deployed",
+      "GET /api/v1/deployed/{item_id}",
+      "GET /api/v1/diagnostics",
+      "GET /api/v1/health",
+      "GET /api/v1/llm",
+      "GET /api/v1/protocol",
+      "GET /api/v1/remote/bundle",
+      "GET /api/v1/remote/sessions/{bridge_id}/events",
+      "GET /api/v1/settings",
+      "GET /api/v1/storage",
+      "PATCH /api/v1/connections/{name}",
+      "PATCH /api/v1/settings",
+      "POST /api/ask",
+      "POST /api/selfcheck",
+      "POST /api/selfcheck/start",
+      "POST /api/sessions",
+      "POST /api/sessions/gc",
+      "POST /api/sessions/{session_id}/approve",
+      "POST /api/sessions/{session_id}/cancel",
+      "POST /api/sessions/{session_id}/resume",
+      "POST /api/v1/connections",
+      "POST /api/v1/connections/{name}/probe",
+      "POST /api/v1/deployed/{item_id}/stop-holders",
+      "POST /api/v1/deployed/{item_id}/{action}",
+      "POST /api/v1/detect",
+      "POST /api/v1/llm/key",
+      "POST /api/v1/llm/verify",
+      "POST /api/v1/open-folder",
+      "POST /api/v1/pick-folder",
+      "POST /api/v1/remote/sessions",
+      "POST /api/v1/remote/sessions/{bridge_id}/approve",
+      "POST /api/v1/remote/sessions/{bridge_id}/stop",
+      "POST /api/v1/storage/cleanup",
+      "POST /api/v1/storage/data-dir"
+    ],
+    "partially_covered": [
+      "GET /api/selfcheck/{job_id}/events",
+      "GET /api/sessions/{session_id}/events",
+      "GET /api/v1/remote/sessions/{bridge_id}/events",
+      "POST /api/ask"
+    ],
+    "summary": "51 条路由：30 条已覆盖 / 4 条只覆盖了未命中形状 / 17 条有意不覆盖（逐条写了原因）",
+    "total": 51,
+    "uncovered": {
+      "DELETE /api/sessions/{session_id}": "需要活会话（会删会话目录）",
+      "DELETE /api/v1/deployed/{item_id}": "需要已登记的项目（会删登记与目录）",
+      "GET /api/selfcheck/{job_id}/events": "**有限帧序列已覆盖**（sse_job_*）；真跑自检那条路要探容器/拉镜像/起 Docker Desktop → P3 端到端",
+      "GET /api/sessions/{session_id}/events": "**有限帧序列已覆盖**（sse_session_*）；真活会话要 Agent 循环（P3 后续）",
+      "GET /api/v1/remote/sessions/{bridge_id}/events": "**有限帧序列已覆盖**（sse_remote_*）；真远端桥要活的 ssh 编排线（P3 后续）",
+      "POST /api/ask": "真跑 Agent（要 LLM 与网络）；坏载荷的校验形状已覆盖。端到端放 P3 回放式验收",
+      "POST /api/selfcheck": "同步跑真自检（docker/端口/资源探测，本机副作用）",
+      "POST /api/selfcheck/start": "同上（异步版）；存活形状已由 `sse_job_*` 冻住，工作体（`_selfcheck_payload`）未迁",
+      "POST /api/sessions": "创建会话 = 真跑 Agent 循环（要 LLM）",
+      "POST /api/sessions/{session_id}/approve": "需要活会话（Agent 跑到审批点）",
+      "POST /api/sessions/{session_id}/cancel": "需要活会话",
+      "POST /api/sessions/{session_id}/resume": "需要活会话",
+      "POST /api/v1/deployed/{item_id}/stop-holders": "需要已登记的项目 + 真占端口的进程",
+      "POST /api/v1/deployed/{item_id}/{action}": "需要已登记的项目（启停真实服务）",
+      "POST /api/v1/llm/verify": "要真连 provider（网络）",
+      "POST /api/v1/open-folder": "会打开资源管理器/文件管理器（交互）",
+      "POST /api/v1/pick-folder": "要系统文件夹对话框（交互）",
+      "POST /api/v1/remote/sessions": "需要已登记的远程目标（要 ssh）",
+      "POST /api/v1/remote/sessions/{bridge_id}/approve": "需要活的远程 bridge",
+      "POST /api/v1/remote/sessions/{bridge_id}/stop": "需要活的远程 bridge",
+      "POST /api/v1/storage/data-dir": "会迁移数据目录（改用户数据落点），不适合金标"
+    },
+    "unmatched_requests": [
+      "GET /api/v1/nope-does-not-exist"
+    ]
+  },
+  "token": "<TOKEN>"
+}

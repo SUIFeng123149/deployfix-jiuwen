@@ -15,13 +15,13 @@ case "$action" in
 用法：bash run.sh <动作>
 
   build     编译 MCP Server 到 bin/
-  panel     编译并启动只读事件面板（需 --events <真实结果文件>）
+  panel     编译并启动 N6 只读面板（需 --events <真实结果文件>）
   test      Go 全量单测 + Python 单测（缺 pytest 则跳过）
   criteria  跑 docs/jiuwen-demo/criteria.md 的判据
   parity    进程内 / MCP 两条路径逐字节一致（真子进程）
   t3        T3 危险命令执行数取证
   memory    记忆降级 + 离线命中率
-  skill     跑一次 Skill 闭环（需显式提供 --project）
+  skill     跑一次 Skill 闭环（用 examples/failing-compose）
   report    生成单/多 Agent 对照报告骨架
   dist      打 DEMO 包到 dist/（≤5GB）
   all       build + test + parity + t3 + criteria
@@ -43,7 +43,7 @@ HELP
   parity)   bash verify/parity.sh ;;
   t3)       bash verify/t3-audit.sh ;;
   memory)   bash verify/memory-offline.sh; bash verify/memory-hitrate.sh ;;
-  skill)    bash skills/deployfix-check/scripts/run.sh "$@" ;;
+  skill)    bash skills/deployfix-check/scripts/run.sh --project ../../examples/failing-compose ;;
   report)   python verify/report.py --out ../docs/jiuwen-demo/compare.md ;;
   dist)     bash verify/dist.sh ;;
   all)

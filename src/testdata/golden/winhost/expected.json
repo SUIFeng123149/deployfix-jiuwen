@@ -1,0 +1,723 @@
+{
+  "commands": {
+    "int_or_none_cases": {
+      "argv": [],
+      "result": [
+        16654336,
+        42,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "kill_pid_failed_but_gone": {
+      "argv": [
+        [
+          "taskkill",
+          "/PID",
+          "4321",
+          "/T",
+          "/F"
+        ],
+        [
+          "tasklist",
+          "/FI",
+          "PID eq 4321",
+          "/NH"
+        ]
+      ],
+      "result": true
+    },
+    "kill_pid_failed_still_alive": {
+      "argv": [
+        [
+          "taskkill",
+          "/PID",
+          "4321",
+          "/T",
+          "/F"
+        ],
+        [
+          "tasklist",
+          "/FI",
+          "PID eq 4321",
+          "/NH"
+        ]
+      ],
+      "result": false
+    },
+    "kill_pid_plain": {
+      "argv": [
+        [
+          "taskkill",
+          "/PID",
+          "4321"
+        ]
+      ],
+      "result": true
+    },
+    "kill_pid_tree_force": {
+      "argv": [
+        [
+          "taskkill",
+          "/PID",
+          "4321",
+          "/T",
+          "/F"
+        ]
+      ],
+      "result": true
+    },
+    "kill_pid_tree_graceful": {
+      "argv": [
+        [
+          "taskkill",
+          "/PID",
+          "4321",
+          "/T"
+        ]
+      ],
+      "result": true
+    },
+    "listen_ports_sorted_unique": {
+      "argv": [
+        [
+          "netstat",
+          "-ano"
+        ]
+      ],
+      "result": [
+        135,
+        8080,
+        9527
+      ]
+    },
+    "listeners_both_attempts_fail": {
+      "argv": [
+        [
+          "netstat",
+          "-ano"
+        ],
+        [
+          "netstat",
+          "-ano",
+          "-p",
+          "TCP"
+        ]
+      ],
+      "result": []
+    },
+    "listeners_first_attempt_garbage": {
+      "argv": [
+        [
+          "netstat",
+          "-ano"
+        ],
+        [
+          "netstat",
+          "-ano",
+          "-p",
+          "TCP"
+        ]
+      ],
+      "result": [
+        {
+          "local": "0.0.0.0:8080",
+          "pid": 4321,
+          "port": 8080,
+          "proto": "TCP"
+        },
+        {
+          "local": "[::]:135",
+          "pid": 2064,
+          "port": 135,
+          "proto": "TCP"
+        }
+      ]
+    },
+    "listeners_not_windows": {
+      "argv": [],
+      "result": []
+    },
+    "memory_mb_bad_output": {
+      "argv": [
+        [
+          "powershell",
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "Get-CimInstance Win32_OperatingSystem | Select-Object TotalVisibleMemorySize,FreePhysicalMemory | ConvertTo-Json -Compress"
+        ]
+      ],
+      "result": [
+        null,
+        null
+      ]
+    },
+    "memory_mb_win": {
+      "argv": [
+        [
+          "powershell",
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "Get-CimInstance Win32_OperatingSystem | Select-Object TotalVisibleMemorySize,FreePhysicalMemory | ConvertTo-Json -Compress"
+        ]
+      ],
+      "result": [
+        16264,
+        4096
+      ]
+    },
+    "pid_alive_bad_pid": {
+      "argv": [],
+      "result": false
+    },
+    "pid_alive_hit": {
+      "argv": [
+        [
+          "tasklist",
+          "/FI",
+          "PID eq 4321",
+          "/NH"
+        ]
+      ],
+      "result": true
+    },
+    "pid_alive_miss": {
+      "argv": [
+        [
+          "tasklist",
+          "/FI",
+          "PID eq 4321",
+          "/NH"
+        ]
+      ],
+      "result": false
+    },
+    "pid_alive_tool_missing": {
+      "argv": [],
+      "result": false
+    },
+    "process_command_no_output": {
+      "argv": [
+        [
+          "powershell",
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "(Get-CimInstance Win32_Process -Filter 'ProcessId=4321').CommandLine"
+        ]
+      ],
+      "result": ""
+    },
+    "process_command_win": {
+      "argv": [
+        [
+          "powershell",
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "(Get-CimInstance Win32_Process -Filter 'ProcessId=4321').CommandLine"
+        ]
+      ],
+      "result": "\"C:\\Program Files\\Java\\jdk-21\\bin\\java.exe\" -jar app.jar"
+    },
+    "process_created_failed": {
+      "argv": [
+        [
+          "powershell",
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "([DateTimeOffset](Get-CimInstance Win32_Process -Filter 'ProcessId=4321').CreationDate).ToUnixTimeSeconds()"
+        ]
+      ],
+      "result": null
+    },
+    "process_created_unparsable": {
+      "argv": [
+        [
+          "powershell",
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "([DateTimeOffset](Get-CimInstance Win32_Process -Filter 'ProcessId=4321').CreationDate).ToUnixTimeSeconds()"
+        ]
+      ],
+      "result": null
+    },
+    "process_created_win": {
+      "argv": [
+        [
+          "powershell",
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "([DateTimeOffset](Get-CimInstance Win32_Process -Filter 'ProcessId=4321').CreationDate).ToUnixTimeSeconds()"
+        ]
+      ],
+      "result": 1789785993.0
+    },
+    "service_state_empty_name": {
+      "argv": [],
+      "result": {
+        "exists": false,
+        "raw": "",
+        "raw_state": "",
+        "state": ""
+      }
+    },
+    "service_state_not_installed": {
+      "argv": [
+        [
+          "sc",
+          "query",
+          "DeployFix"
+        ]
+      ],
+      "result": {
+        "exists": false,
+        "raw": "[SC] EnumQueryServicesStatus:OpenService 失败 1060:\n\n指定的服务未安装。",
+        "raw_state": "",
+        "state": "NOT_INSTALLED"
+      }
+    },
+    "service_state_running": {
+      "argv": [
+        [
+          "sc",
+          "query",
+          "DeployFix"
+        ]
+      ],
+      "result": {
+        "exists": true,
+        "raw": "SERVICE_NAME: DeployFix\n        TYPE               : 10  WIN32_OWN_PROCESS\n        STATE              : 4  RUNNING",
+        "raw_state": "4",
+        "state": "RUNNING"
+      }
+    },
+    "summarize_capabilities": {
+      "argv": [
+        [
+          "powershell",
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "Get-CimInstance Win32_OperatingSystem | Select-Object TotalVisibleMemorySize,FreePhysicalMemory | ConvertTo-Json -Compress"
+        ],
+        [
+          "powershell",
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber | ConvertTo-Json -Compress"
+        ]
+      ],
+      "result": {
+        "memory_mb": {
+          "free": 4096,
+          "total": 16264
+        },
+        "native_windows": false,
+        "os": "linux",
+        "system": {
+          "build": "26100",
+          "caption": "Microsoft Windows 11 家庭中文版",
+          "version": "10.0.26100"
+        },
+        "tools": {
+          "netstat": "/mnt/c/Windows/System32/NETSTAT.EXE",
+          "powershell": "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+          "sc": "/mnt/c/Windows/System32/sc.exe",
+          "taskkill": "/mnt/c/Windows/System32/taskkill.exe",
+          "tasklist": "/mnt/c/Windows/System32/tasklist.exe",
+          "wmic": ""
+        },
+        "wsl_interop": true
+      }
+    }
+  },
+  "crlf": {
+    "already_correct_nothing_fixed": {
+      "contents": {
+        "run.cmd": "@echo off\r\njava -jar app.jar\r\n",
+        "run.sh": "#!/bin/sh\necho hi\n"
+      },
+      "fixed": [],
+      "messages": []
+    },
+    "fixes_mixed_endings": {
+      "contents": {
+        "deploy.bat": "echo hi\r\n",
+        "notes.txt": "a\nb\n",
+        "run.cmd": "@echo off\r\njava -jar app.jar\r\n",
+        "run.sh": "#!/bin/sh\necho hi\n",
+        "start.ps1": "Write-Host 'hi'\r\n"
+      },
+      "fixed": [
+        "run.cmd",
+        "start.ps1",
+        "run.sh",
+        "notes.txt"
+      ],
+      "messages": [
+        "已按平台修正换行：run.cmd、start.ps1、run.sh、notes.txt"
+      ]
+    }
+  },
+  "exe": {
+    "interop_bare_name_ignored": {
+      "which_tool": "/mnt/c/Windows/System32/NETSTAT.EXE",
+      "windows_exe": "/mnt/c/Windows/System32/NETSTAT.EXE"
+    },
+    "interop_exe_hit": {
+      "which_tool": "/mnt/c/Windows/System32/tasklist.exe",
+      "windows_exe": "/mnt/c/Windows/System32/tasklist.exe"
+    },
+    "interop_no_tool": {
+      "which_tool": "",
+      "windows_exe": ""
+    },
+    "native_bare_name_hit": {
+      "which_tool": "C:\\Windows\\System32\\tasklist.exe",
+      "windows_exe": "C:\\Windows\\System32\\tasklist.exe"
+    },
+    "plain_linux_windows_tool_not_found": {
+      "which_tool": "",
+      "windows_exe": ""
+    },
+    "unknown_tool_name_refused": {
+      "which_tool": "",
+      "windows_exe": ""
+    },
+    "which_tool_exe_fallback": {
+      "which_tool": "",
+      "windows_exe": ""
+    },
+    "which_tool_sh_found": {
+      "which_tool": "/bin/sh",
+      "windows_exe": ""
+    }
+  },
+  "gui_console": {
+    "nt_console_hidden": {
+      "frozen": false,
+      "has_console": true,
+      "platform": "nt",
+      "window_visible": false
+    },
+    "nt_console_visible": {
+      "frozen": false,
+      "has_console": true,
+      "platform": "nt",
+      "window_visible": true
+    },
+    "nt_frozen": {
+      "frozen": true,
+      "has_console": false,
+      "platform": "nt",
+      "window_visible": false
+    },
+    "nt_no_console": {
+      "frozen": false,
+      "has_console": false,
+      "platform": "nt",
+      "window_visible": false
+    },
+    "posix": {
+      "frozen": false,
+      "has_console": false,
+      "platform": "posix",
+      "window_visible": false
+    }
+  },
+  "gui_ensure": {
+    "alloc_fails": {
+      "result": false,
+      "show_calls": []
+    },
+    "allocated_and_hidden": {
+      "result": true,
+      "show_calls": [
+        [
+          777,
+          0
+        ]
+      ]
+    },
+    "allocated_without_hwnd": {
+      "result": true,
+      "show_calls": []
+    },
+    "already_has_console": {
+      "result": false,
+      "show_calls": []
+    },
+    "escape_switch": {
+      "result": false,
+      "show_calls": []
+    },
+    "escape_switch_padded": {
+      "result": false,
+      "show_calls": []
+    },
+    "escape_switch_uppercase_not_matched": {
+      "result": true,
+      "show_calls": [
+        [
+          999,
+          0
+        ]
+      ]
+    },
+    "posix": {
+      "result": false,
+      "show_calls": []
+    }
+  },
+  "gui_show": {
+    "class_prefix_empty_matches_any": {
+      "result": "shown",
+      "shown": [
+        3
+      ],
+      "sleeps": []
+    },
+    "class_prefix_filtered_out": {
+      "result": "no-window",
+      "shown": [],
+      "sleeps": []
+    },
+    "hidden_show_fails": {
+      "result": "no-window",
+      "shown": [
+        1
+      ],
+      "sleeps": []
+    },
+    "hidden_shown": {
+      "result": "shown",
+      "shown": [
+        1
+      ],
+      "sleeps": []
+    },
+    "interval_floor_001": {
+      "result": "no-window",
+      "shown": [],
+      "sleeps": [
+        0.01,
+        0.01,
+        0.01,
+        0.01,
+        0.01
+      ]
+    },
+    "pid_defaults_to_self": {
+      "result": "shown",
+      "shown": [
+        5
+      ],
+      "sleeps": []
+    },
+    "pid_mismatch_times_out": {
+      "result": "no-window",
+      "shown": [],
+      "sleeps": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    },
+    "timeout_zero_single_pass": {
+      "result": "no-window",
+      "shown": [],
+      "sleeps": []
+    },
+    "title_filtered_out": {
+      "result": "no-window",
+      "shown": [],
+      "sleeps": []
+    },
+    "title_matched": {
+      "result": "shown",
+      "shown": [
+        4
+      ],
+      "sleeps": []
+    },
+    "unsupported": {
+      "result": "unsupported",
+      "shown": [],
+      "sleeps": []
+    },
+    "visible_no_touch": {
+      "result": "visible",
+      "shown": [],
+      "sleeps": []
+    }
+  },
+  "host": {
+    "native_windows": {
+      "host_os": "windows",
+      "interop_available": true,
+      "interop_only": false,
+      "is_windows": true,
+      "is_wsl": false,
+      "native_windows": true
+    },
+    "plain_linux": {
+      "host_os": "linux",
+      "interop_available": false,
+      "interop_only": false,
+      "is_windows": false,
+      "is_wsl": false,
+      "native_windows": false
+    },
+    "wsl_interop": {
+      "host_os": "linux",
+      "interop_available": true,
+      "interop_only": true,
+      "is_windows": true,
+      "is_wsl": true,
+      "native_windows": false
+    },
+    "wsl_interop_with_linux_tools": {
+      "host_os": "linux",
+      "interop_available": true,
+      "interop_only": true,
+      "is_windows": true,
+      "is_wsl": true,
+      "native_windows": false
+    },
+    "wsl_no_interop": {
+      "host_os": "linux",
+      "interop_available": false,
+      "interop_only": false,
+      "is_windows": false,
+      "is_wsl": true,
+      "native_windows": false
+    }
+  },
+  "note": "由 regen.py monkeypatch 参考实现生成（宿主事实/命令执行都是注入的），**不要手改**",
+  "parsers": {
+    "cim_datetime_dmft_minus300": 1789528279.0,
+    "cim_datetime_dmft_plus480": 1789481479.0,
+    "cim_datetime_empty": null,
+    "cim_datetime_epoch_out_of_range": 1789510279.0,
+    "cim_datetime_epoch_seconds": 1789785993.0,
+    "cim_datetime_epoch_seconds_ws": 1789785993.0,
+    "cim_datetime_garbage": null,
+    "cim_datetime_local_dash": 1789510279.0,
+    "cim_datetime_local_slash": 1789510279.0,
+    "cim_datetime_localized_chinese": null,
+    "cim_datetime_us_style": 1789510279.0,
+    "cim_json_broken": {},
+    "cim_json_caption": {
+      "BuildNumber": "26100",
+      "Caption": "Microsoft Windows 11 家庭中文版",
+      "Version": "10.0.26100"
+    },
+    "cim_json_memory": {
+      "FreePhysicalMemory": 4194304,
+      "TotalVisibleMemorySize": 16654336
+    },
+    "cim_json_not_object": {},
+    "netstat_ano_real_sample": [
+      {
+        "local": "0.0.0.0:135",
+        "pid": 2064,
+        "port": 135,
+        "proto": "TCP"
+      },
+      {
+        "local": "0.0.0.0:8080",
+        "pid": 4321,
+        "port": 8080,
+        "proto": "TCP"
+      },
+      {
+        "local": "127.0.0.1:9527",
+        "pid": 4322,
+        "port": 9527,
+        "proto": "TCP"
+      },
+      {
+        "local": "[::]:135",
+        "pid": 2064,
+        "port": 135,
+        "proto": "TCP"
+      },
+      {
+        "local": "[::1]:5173",
+        "pid": 4323,
+        "port": 5173,
+        "proto": "TCP"
+      }
+    ],
+    "netstat_linux_sample_yields_nothing": [],
+    "sc_query_empty_output": {
+      "exists": false,
+      "raw": "",
+      "raw_state": "",
+      "state": ""
+    },
+    "sc_query_not_installed_chinese": {
+      "exists": false,
+      "raw": "[SC] EnumQueryServicesStatus:OpenService 失败 1060:\n\n指定的服务未安装。",
+      "raw_state": "",
+      "state": "NOT_INSTALLED"
+    },
+    "sc_query_running": {
+      "exists": true,
+      "raw": "SERVICE_NAME: mysvc\n        TYPE               : 10  WIN32_OWN_PROCESS\n        STATE              : 4  RUNNING\n                                (STOPPABLE, NOT_PAUSABLE, ACCEPTS_SHUTDOWN)",
+      "raw_state": "4",
+      "state": "RUNNING"
+    },
+    "sc_query_stopped": {
+      "exists": true,
+      "raw": "SERVICE_NAME: mysvc\n        TYPE               : 30  WIN32\n        STATE              : 1  STOPPED\n        WIN32_EXIT_CODE    : 0  (0x0)",
+      "raw_state": "1",
+      "state": "STOPPED"
+    },
+    "tasklist_csv_ignores_header_and_junk": [
+      {
+        "mem": "1 K",
+        "name": "a.exe",
+        "pid": 1,
+        "session": "Console"
+      }
+    ],
+    "tasklist_csv_real_sample": [
+      {
+        "mem": "148 K",
+        "name": "System",
+        "pid": 4,
+        "session": "Services"
+      },
+      {
+        "mem": "512,345 K",
+        "name": "java.exe",
+        "pid": 4321,
+        "session": "Services"
+      },
+      {
+        "mem": "98,765 K",
+        "name": "node.exe",
+        "pid": 4322,
+        "session": "Console"
+      }
+    ],
+    "tasklist_table_hit": [
+      {
+        "name": "java.exe",
+        "pid": 4321
+      }
+    ],
+    "tasklist_table_no_match_chinese": []
+  },
+  "timezone": "UTC"
+}

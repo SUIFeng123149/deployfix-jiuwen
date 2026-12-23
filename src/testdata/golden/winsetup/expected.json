@@ -1,0 +1,1530 @@
+{
+  "cases": {
+    "attach_nt_no_stdout_attach_fails": {
+      "calls": [
+        {
+          "attach_console": true
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    "attach_nt_no_stdout_attach_ok": {
+      "calls": [
+        {
+          "attach_console": true
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    "attach_nt_stdout_present_untouched": {
+      "calls": [],
+      "result": {
+        "ok": false
+      }
+    },
+    "attach_posix_short_circuits": {
+      "calls": [],
+      "result": {
+        "ok": false
+      }
+    },
+    "main_console_flag_skips_gui": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "zip": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "stat": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "say": "· 安装包：deployfix-client-0.56.55.zip（0.0 MB）"
+        },
+        {
+          "perform_install": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            "/opt/df",
+            false,
+            "",
+            false
+          ]
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"install\",\n  \"ok\": true,\n  \"root\": \"/opt/df\",\n  \"docker\": {}\n}"
+          ]
+        }
+      ],
+      "result": 0
+    },
+    "main_dry_run_docker_plan_error": {
+      "calls": [
+        {
+          "client_default_root": null
+        },
+        {
+          "docker_plan": true
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "main_gui_available_runs_gui": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "zip": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "gui_available": true
+        },
+        {
+          "docker_plan": true
+        },
+        {
+          "run_gui": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            {
+              "docker": "",
+              "root": "/opt/df",
+              "shortcut": true
+            },
+            false,
+            {
+              "blocked": false,
+              "kind": "ready",
+              "message": "已就绪"
+            },
+            "<callable>",
+            ""
+          ]
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"ok\": true,\n  \"action\": \"install\",\n  \"gui\": \"dpi=96;theme=dark\",\n  \"root\": \"/opt/df\"\n}"
+          ]
+        },
+        {
+          "say": "界面诊断：dpi=96;theme=dark"
+        }
+      ],
+      "result": 0
+    },
+    "main_gui_cancelled_is_zero": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "zip": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "gui_available": true
+        },
+        {
+          "docker_plan": true
+        },
+        {
+          "run_gui": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            {
+              "docker": "",
+              "root": "/opt/df",
+              "shortcut": true
+            },
+            false,
+            {
+              "blocked": false,
+              "kind": "ready",
+              "message": "已就绪"
+            },
+            "<callable>",
+            "/tmp/diag.json"
+          ]
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/diag.json",
+            "{\n  \"ok\": false,\n  \"action\": \"cancelled\",\n  \"gui\": \"dpi=120\"\n}"
+          ]
+        },
+        {
+          "say": "界面诊断：dpi=120"
+        }
+      ],
+      "result": 0
+    },
+    "main_gui_docker_plan_loud": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "zip": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "gui_available": true
+        },
+        {
+          "docker_plan": true
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "main_gui_dry_run_is_zero": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "zip": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "gui_available": true
+        },
+        {
+          "docker_plan": true
+        },
+        {
+          "run_gui": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            {
+              "docker": "",
+              "root": "/opt/df",
+              "shortcut": true
+            },
+            false,
+            {
+              "blocked": false,
+              "kind": "ready",
+              "message": "已就绪"
+            },
+            "<callable>",
+            ""
+          ]
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"ok\": false,\n  \"action\": \"dry-run\",\n  \"gui\": \"dpi=96\"\n}"
+          ]
+        },
+        {
+          "say": "界面诊断：dpi=96"
+        }
+      ],
+      "result": 0
+    },
+    "main_gui_failed_is_one": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "zip": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "gui_available": true
+        },
+        {
+          "docker_plan": true
+        },
+        {
+          "run_gui": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            {
+              "docker": "",
+              "root": "/opt/df",
+              "shortcut": true
+            },
+            false,
+            {
+              "blocked": false,
+              "kind": "ready",
+              "message": "已就绪"
+            },
+            "<callable>",
+            ""
+          ]
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"ok\": false,\n  \"action\": \"install\",\n  \"gui\": \"dpi=96\"\n}"
+          ]
+        },
+        {
+          "say": "界面诊断：dpi=96"
+        }
+      ],
+      "result": 1
+    },
+    "main_gui_requested_loud_when_broken": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "zip": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "docker_plan": true
+        },
+        {
+          "run_gui": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            {
+              "docker": "",
+              "root": "/opt/df",
+              "shortcut": true
+            },
+            true,
+            {
+              "blocked": false,
+              "kind": "ready",
+              "message": "已就绪"
+            },
+            "<callable>",
+            ""
+          ]
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "main_gui_unavailable_falls_back_to_console": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "zip": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "gui_available": true
+        },
+        {
+          "stat": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "say": "· 安装包：deployfix-client-0.56.55.zip（0.0 MB）"
+        },
+        {
+          "perform_install": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            "/opt/df",
+            false,
+            "",
+            false
+          ]
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"install\",\n  \"ok\": true,\n  \"root\": \"/opt/df\",\n  \"docker\": {}\n}"
+          ]
+        }
+      ],
+      "result": 0
+    },
+    "main_install_needs_admin_hint": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "zip": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "stat": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "say": "· 安装包：deployfix-client-0.56.55.zip（0.0 MB）"
+        },
+        {
+          "perform_install": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            "/opt/df",
+            false,
+            "yes",
+            false
+          ]
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"install\",\n  \"ok\": true,\n  \"root\": \"/opt/df\",\n  \"docker\": {\n    \"requested\": \"install\",\n    \"ok\": false,\n    \"needs_admin\": true\n  }\n}"
+          ]
+        },
+        {
+          "say": "提示：容器化部署需要 Docker —— 以管理员身份重跑本安装器即可自动装好。"
+        }
+      ],
+      "result": 0
+    },
+    "main_payload_missing": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/base_library.zip"
+        },
+        {
+          "zip": "/app/meipass/base_library.zip"
+        },
+        {
+          "say": "✗ 这个 Setup.exe 里没有内嵌安装包（构建方式不对）"
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"install\",\n  \"ok\": false,\n  \"error\": \"payload missing\"\n}"
+          ]
+        }
+      ],
+      "result": 2
+    },
+    "main_payload_missing_json_flag": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "say": "✗ 这个 Setup.exe 里没有内嵌安装包（构建方式不对）"
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/explicit.json",
+            "{\n  \"action\": \"install\",\n  \"ok\": false,\n  \"error\": \"payload missing\"\n}"
+          ]
+        }
+      ],
+      "result": 2
+    },
+    "main_silent_dry_run_no_docker": {
+      "calls": [
+        {
+          "say": "【预演】只打印将要做的动作，什么都不改："
+        },
+        {
+          "say": "  · 安装到        /opt/df"
+        },
+        {
+          "say": "  · 桌面快捷方式  不要"
+        },
+        {
+          "say": "  · Docker        跳过 Docker"
+        },
+        {
+          "say": "  · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "  · 用户数据目录 %USERPROFILE%\\.deployfix 不会被改动"
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"dry-run\",\n  \"root\": \"/opt/df\",\n  \"shortcut\": false,\n  \"docker\": {\n    \"requested\": \"no\"\n  }\n}"
+          ]
+        }
+      ],
+      "result": 0
+    },
+    "main_silent_dry_run_root": {
+      "calls": [
+        {
+          "docker_plan": true
+        },
+        {
+          "say": "【预演】只打印将要做的动作，什么都不改："
+        },
+        {
+          "say": "  · 安装到        /opt/df"
+        },
+        {
+          "say": "  · 桌面快捷方式  不要"
+        },
+        {
+          "say": "  · Docker        不动（当前：已就绪）"
+        },
+        {
+          "say": "  · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "  · 用户数据目录 %USERPROFILE%\\.deployfix 不会被改动"
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"dry-run\",\n  \"root\": \"/opt/df\",\n  \"shortcut\": false,\n  \"docker\": {\n    \"requested\": \"\"\n  }\n}"
+          ]
+        }
+      ],
+      "result": 0
+    },
+    "main_silent_dry_run_root_from_client": {
+      "calls": [
+        {
+          "client_default_root": null
+        },
+        {
+          "say": "【预演】只打印将要做的动作，什么都不改："
+        },
+        {
+          "say": "  · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  · 桌面快捷方式  不要"
+        },
+        {
+          "say": "  · Docker        启动 Docker Desktop 并等就绪"
+        },
+        {
+          "say": "  · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "  · 用户数据目录 %USERPROFILE%\\.deployfix 不会被改动"
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"dry-run\",\n  \"root\": \"<HOME>/AppData/Local/DeployFix\",\n  \"shortcut\": false,\n  \"docker\": {\n    \"requested\": \"yes\"\n  }\n}"
+          ]
+        }
+      ],
+      "result": 0
+    },
+    "main_silent_dry_run_root_from_env": {
+      "calls": [
+        {
+          "say": "【预演】只打印将要做的动作，什么都不改："
+        },
+        {
+          "say": "  · 安装到        /opt/env-root"
+        },
+        {
+          "say": "  · 桌面快捷方式  不要"
+        },
+        {
+          "say": "  · Docker        启动 Docker Desktop 并等就绪"
+        },
+        {
+          "say": "  · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "  · 用户数据目录 %USERPROFILE%\\.deployfix 不会被改动"
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"dry-run\",\n  \"root\": \"/opt/env-root\",\n  \"shortcut\": false,\n  \"docker\": {\n    \"requested\": \"yes\"\n  }\n}"
+          ]
+        }
+      ],
+      "result": 0
+    },
+    "main_silent_dry_run_with_docker": {
+      "calls": [
+        {
+          "say": "【预演】只打印将要做的动作，什么都不改："
+        },
+        {
+          "say": "  · 安装到        /opt/df"
+        },
+        {
+          "say": "  · 桌面快捷方式  不要"
+        },
+        {
+          "say": "  · Docker        启动 Docker Desktop 并等就绪"
+        },
+        {
+          "say": "  · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "  · 用户数据目录 %USERPROFILE%\\.deployfix 不会被改动"
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"dry-run\",\n  \"root\": \"/opt/df\",\n  \"shortcut\": false,\n  \"docker\": {\n    \"requested\": \"yes\"\n  }\n}"
+          ]
+        }
+      ],
+      "result": 0
+    },
+    "main_silent_install_failed": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "zip": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "stat": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "say": "· 安装包：deployfix-client-0.56.55.zip（0.0 MB）"
+        },
+        {
+          "perform_install": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            "/opt/df",
+            false,
+            "",
+            false
+          ]
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"install\",\n  \"ok\": false,\n  \"prereqs\": [],\n  \"root\": \"/opt/df\",\n  \"version\": \"\",\n  \"files\": 0,\n  \"shortcut\": false,\n  \"arp\": false,\n  \"arp_error\": \"\",\n  \"docker\": {}\n}"
+          ]
+        }
+      ],
+      "result": 1
+    },
+    "main_silent_install_ok": {
+      "calls": [
+        {
+          "glob": [
+            "/app/meipass",
+            "deployfix-client-*.zip"
+          ]
+        },
+        {
+          "is_file": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "payload/*/*.zip"
+          ]
+        },
+        {
+          "glob": [
+            "/app/meipass",
+            "*.zip"
+          ]
+        },
+        {
+          "zip": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "stat": "/app/meipass/deployfix-client-0.56.55.zip"
+        },
+        {
+          "say": "· 安装包：deployfix-client-0.56.55.zip（0.0 MB）"
+        },
+        {
+          "perform_install": [
+            "/app/meipass/deployfix-client-0.56.55.zip",
+            "/opt/df",
+            false,
+            "",
+            false
+          ]
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"install\",\n  \"ok\": true,\n  \"prereqs\": [],\n  \"root\": \"/opt/df\",\n  \"version\": \"0.56.55\",\n  \"files\": 42,\n  \"shortcut\": false,\n  \"arp\": false,\n  \"arp_error\": \"不是 Windows\",\n  \"docker\": {}\n}"
+          ]
+        }
+      ],
+      "result": 0
+    },
+    "main_uninstall_keeps_data": {
+      "calls": [
+        {
+          "client_uninstall": [
+            "/opt/df",
+            false,
+            "<callable>"
+          ]
+        },
+        {
+          "say": "✓ 已卸载（数据目录保留）"
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"uninstall\",\n  \"root\": \"/opt/df\",\n  \"removed\": true,\n  \"reason\": \"\"\n}"
+          ]
+        }
+      ],
+      "result": 0
+    },
+    "main_uninstall_purge_nt_unregisters_arp": {
+      "calls": [
+        {
+          "client_uninstall": [
+            "/opt/df",
+            true,
+            "<callable>"
+          ]
+        },
+        {
+          "delete_registry_key": [
+            "HKEY_CURRENT_USER",
+            "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DeployFix"
+          ]
+        },
+        {
+          "say": "✓ 已卸载（数据目录已删）"
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"uninstall\",\n  \"root\": \"/opt/df\",\n  \"removed\": true,\n  \"purged\": \"/opt/df\"\n}"
+          ]
+        }
+      ],
+      "result": 0
+    },
+    "main_wizard_blocked_docker": {
+      "calls": [
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  妙手（DeployFix）安装向导"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  回车 = 用方括号里的默认值；输入 q 可随时取消安装。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "client_default_root": null
+        },
+        {
+          "say": "【1/3】安装到哪个目录？"
+        },
+        {
+          "say": "  默认：<HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  （装在这里的是程序本体；你的配置与会话数据放在 %USERPROFILE%\\.deployfix，卸载时保留）"
+        },
+        {
+          "ask": "  目录（回车用默认）> "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【2/3】桌面快捷方式"
+        },
+        {
+          "ask": "  在桌面放一个「妙手」快捷方式？ [Y/n] "
+        },
+        {
+          "docker_plan": true
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【3/3】Docker（容器化部署需要它）"
+        },
+        {
+          "say": "  需要管理员权限"
+        },
+        {
+          "say": "  → 跳过（需要管理员权限）"
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  将执行："
+        },
+        {
+          "say": "   · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "   · 桌面快捷方式  要"
+        },
+        {
+          "say": "   · Docker        跳过"
+        },
+        {
+          "say": "   · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "ask": "  开始安装？ [Y/n] "
+        },
+        {
+          "say": "【预演】只打印将要做的动作，什么都不改："
+        },
+        {
+          "say": "  · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  · 桌面快捷方式  要"
+        },
+        {
+          "say": "  · Docker        跳过 Docker"
+        },
+        {
+          "say": "  · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "  · 用户数据目录 %USERPROFILE%\\.deployfix 不会被改动"
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"dry-run\",\n  \"root\": \"<HOME>/AppData/Local/DeployFix\",\n  \"shortcut\": true,\n  \"docker\": {\n    \"requested\": \"no\"\n  }\n}"
+          ]
+        }
+      ],
+      "result": 0
+    },
+    "main_wizard_cancelled": {
+      "calls": [
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  妙手（DeployFix）安装向导"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  回车 = 用方括号里的默认值；输入 q 可随时取消安装。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "client_default_root": null
+        },
+        {
+          "say": "【1/3】安装到哪个目录？"
+        },
+        {
+          "say": "  默认：<HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  （装在这里的是程序本体；你的配置与会话数据放在 %USERPROFILE%\\.deployfix，卸载时保留）"
+        },
+        {
+          "ask": "  目录（回车用默认）> "
+        },
+        {
+          "say": "已取消：什么都没改。"
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"cancelled\"\n}"
+          ]
+        }
+      ],
+      "result": 0
+    },
+    "main_wizard_defaults_install_docker": {
+      "calls": [
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  妙手（DeployFix）安装向导"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  回车 = 用方括号里的默认值；输入 q 可随时取消安装。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "client_default_root": null
+        },
+        {
+          "say": "【1/3】安装到哪个目录？"
+        },
+        {
+          "say": "  默认：<HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  （装在这里的是程序本体；你的配置与会话数据放在 %USERPROFILE%\\.deployfix，卸载时保留）"
+        },
+        {
+          "ask": "  目录（回车用默认）> "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【2/3】桌面快捷方式"
+        },
+        {
+          "ask": "  在桌面放一个「妙手」快捷方式？ [Y/n] "
+        },
+        {
+          "docker_plan": true
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【3/3】Docker（容器化部署需要它）"
+        },
+        {
+          "say": "  本机没有 Docker"
+        },
+        {
+          "ask": "  现在安装 Docker Desktop（含后台服务）？ [Y/n] "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  将执行："
+        },
+        {
+          "say": "   · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "   · 桌面快捷方式  要"
+        },
+        {
+          "say": "   · Docker        安装并启动"
+        },
+        {
+          "say": "   · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "ask": "  开始安装？ [Y/n] "
+        },
+        {
+          "say": "【预演】只打印将要做的动作，什么都不改："
+        },
+        {
+          "say": "  · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  · 桌面快捷方式  要"
+        },
+        {
+          "say": "  · Docker        安装并启动 Docker Desktop"
+        },
+        {
+          "say": "  · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "  · 用户数据目录 %USERPROFILE%\\.deployfix 不会被改动"
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"dry-run\",\n  \"root\": \"<HOME>/AppData/Local/DeployFix\",\n  \"shortcut\": true,\n  \"docker\": {\n    \"requested\": \"install\"\n  }\n}"
+          ]
+        }
+      ],
+      "result": 0
+    },
+    "main_wizard_yes_flag_skips_final_ask": {
+      "calls": [
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  妙手（DeployFix）安装向导"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  回车 = 用方括号里的默认值；输入 q 可随时取消安装。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "client_default_root": null
+        },
+        {
+          "say": "【1/3】安装到哪个目录？"
+        },
+        {
+          "say": "  默认：<HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  （装在这里的是程序本体；你的配置与会话数据放在 %USERPROFILE%\\.deployfix，卸载时保留）"
+        },
+        {
+          "ask": "  目录（回车用默认）> "
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【2/3】桌面快捷方式"
+        },
+        {
+          "ask": "  在桌面放一个「妙手」快捷方式？ [Y/n] "
+        },
+        {
+          "docker_plan": true
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "【3/3】Docker（容器化部署需要它）"
+        },
+        {
+          "say": "  装了没跑"
+        },
+        {
+          "ask": "  现在启动 Docker 并等它就绪？ [Y/n] "
+        },
+        {
+          "say": "  → 跳过。装完也可以随时再跑一次安装器（或手动装 Docker Desktop）。"
+        },
+        {
+          "say": ""
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "  将执行："
+        },
+        {
+          "say": "   · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "   · 桌面快捷方式  不要"
+        },
+        {
+          "say": "   · Docker        跳过"
+        },
+        {
+          "say": "   · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "================================================================"
+        },
+        {
+          "say": "【预演】只打印将要做的动作，什么都不改："
+        },
+        {
+          "say": "  · 安装到        <HOME>/AppData/Local/DeployFix"
+        },
+        {
+          "say": "  · 桌面快捷方式  不要"
+        },
+        {
+          "say": "  · Docker        跳过 Docker"
+        },
+        {
+          "say": "  · 登记到 Windows「应用和功能」（卸载不需要管理员）"
+        },
+        {
+          "say": "  · 用户数据目录 %USERPROFILE%\\.deployfix 不会被改动"
+        },
+        {
+          "mkdir": [
+            "/tmp",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/out.json",
+            "{\n  \"action\": \"dry-run\",\n  \"root\": \"<HOME>/AppData/Local/DeployFix\",\n  \"shortcut\": false,\n  \"docker\": {\n    \"requested\": \"no\"\n  }\n}"
+          ]
+        }
+      ],
+      "result": 0
+    }
+  },
+  "note": "由 regen.py 跑参考实现（`win_setup.py` 628 行的**入口面**：`main` + `attach_parent_console`）生成；注入面：假 Path（读写两面）/ 假 os+sys（含 stdin/stdout）/ 假 ctypes（AttachConsole）/ 假 builtins.input / 假 winreg / 假 zipfile / 假 client_installer / 假 docker_setup / 假 win_setup_gui / 假 ui.console_safe / **记录形参的假 perform_install**。**一次真子进程、一次真连接、一次真写盘、一次真改注册表、一次真开窗口都没有**。异常分支只冻类名（掩码成 `<EXC>`）。敏感值已掩码，**不要手改**"
+}

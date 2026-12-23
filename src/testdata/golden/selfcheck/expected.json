@@ -1,0 +1,5564 @@
+{
+  "cases": {
+    "cf_bad_yaml": {
+      "calls": [
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "read_text": "/proj/docker-compose.yml"
+        }
+      ],
+      "result": {
+        "images": [],
+        "ports": []
+      }
+    },
+    "cf_dedupe_ports": {
+      "calls": [
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "read_text": "/proj/docker-compose.yml"
+        }
+      ],
+      "result": {
+        "images": [
+          "x",
+          "y"
+        ],
+        "ports": [
+          8080
+        ]
+      }
+    },
+    "cf_empty_services": {
+      "calls": [
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "read_text": "/proj/docker-compose.yml"
+        }
+      ],
+      "result": {
+        "images": [],
+        "ports": []
+      }
+    },
+    "cf_falsy_image_skipped": {
+      "calls": [
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "read_text": "/proj/docker-compose.yml"
+        }
+      ],
+      "result": {
+        "images": [
+          "redis:7"
+        ],
+        "ports": []
+      }
+    },
+    "cf_missing_file": {
+      "calls": [
+        {
+          "is_file": "/proj/docker-compose.yml"
+        }
+      ],
+      "result": {
+        "images": [],
+        "ports": []
+      }
+    },
+    "cf_no_path": {
+      "calls": [],
+      "result": {
+        "images": [],
+        "ports": []
+      }
+    },
+    "cf_non_mapping": {
+      "calls": [
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "read_text": "/proj/docker-compose.yml"
+        }
+      ],
+      "result": {
+        "images": [],
+        "ports": []
+      }
+    },
+    "cf_ports_and_images": {
+      "calls": [
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "read_text": "/proj/docker-compose.yml"
+        }
+      ],
+      "result": {
+        "images": [
+          "nginx:1.25",
+          "redis:7"
+        ],
+        "ports": [
+          8080,
+          9090,
+          5000
+        ]
+      }
+    },
+    "cf_quoted_and_bool_published": {
+      "calls": [
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "read_text": "/proj/docker-compose.yml"
+        }
+      ],
+      "result": {
+        "images": [
+          "x"
+        ],
+        "ports": [
+          8081
+        ]
+      }
+    },
+    "cf_unreadable": {
+      "calls": [
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "read_text": "/proj/docker-compose.yml"
+        }
+      ],
+      "result": {
+        "images": [],
+        "ports": []
+      }
+    },
+    "cfl_all_lf": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        },
+        {
+          "read_bytes": "/proj/a.sh"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "项目内 .sh 均为 LF",
+            "fix": "",
+            "fixed": false,
+            "key": "files",
+            "manual": false,
+            "status": "ok",
+            "title": "脚本换行"
+          }
+        ]
+      }
+    },
+    "cfl_dirty_when_no_fix": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        },
+        {
+          "read_bytes": "/proj/a.sh"
+        },
+        {
+          "read_bytes": "/proj/b.sh"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "存在 CRLF 脚本（Linux 容器会报 no such file or directory）：['a.sh', 'b.sh']",
+            "fix": "dos2unix *.sh  或  sed -i 's/\\r$//' *.sh",
+            "fixed": false,
+            "key": "files",
+            "manual": false,
+            "status": "warn",
+            "title": "脚本换行"
+          }
+        ]
+      }
+    },
+    "cfl_fix_crlf": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        },
+        {
+          "read_bytes": "/proj/a.sh"
+        },
+        {
+          "write_bytes": [
+            "/proj/a.sh",
+            "echo a\necho b\n"
+          ]
+        },
+        {
+          "read_bytes": "/proj/b.sh"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "已自动修复 CRLF → LF：a.sh",
+            "fix": "",
+            "fixed": true,
+            "key": "files",
+            "manual": false,
+            "status": "ok",
+            "title": "脚本换行"
+          }
+        ]
+      }
+    },
+    "cfl_sorted_order": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        },
+        {
+          "read_bytes": "/proj/f00.sh"
+        },
+        {
+          "write_bytes": [
+            "/proj/f00.sh",
+            "a\n"
+          ]
+        },
+        {
+          "read_bytes": "/proj/f49.sh"
+        },
+        {
+          "write_bytes": [
+            "/proj/f49.sh",
+            "b\n"
+          ]
+        },
+        {
+          "read_bytes": "/proj/f50.sh"
+        },
+        {
+          "write_bytes": [
+            "/proj/f50.sh",
+            "c\n"
+          ]
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "已自动修复 CRLF → LF：f00.sh, f49.sh, f50.sh",
+            "fix": "",
+            "fixed": true,
+            "key": "files",
+            "manual": false,
+            "status": "ok",
+            "title": "脚本换行"
+          }
+        ]
+      }
+    },
+    "cfl_unreadable_skipped": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        },
+        {
+          "read_bytes": "/proj/a.sh"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "项目内 .sh 均为 LF",
+            "fix": "",
+            "fixed": false,
+            "key": "files",
+            "manual": false,
+            "status": "ok",
+            "title": "脚本换行"
+          }
+        ]
+      }
+    },
+    "cfl_write_fails_marks_dirty": {
+      "calls": [
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        },
+        {
+          "read_bytes": "/proj/a.sh"
+        },
+        {
+          "write_bytes": [
+            "/proj/a.sh",
+            "a\n"
+          ]
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "存在 CRLF 脚本（Linux 容器会报 no such file or directory）：['a.sh']",
+            "fix": "dos2unix *.sh  或  sed -i 's/\\r$//' *.sh",
+            "fixed": false,
+            "key": "files",
+            "manual": false,
+            "status": "warn",
+            "title": "脚本换行"
+          }
+        ]
+      }
+    },
+    "cj_host_ok": {
+      "calls": [
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "本机 JDK 17 满足项目要求 17",
+            "fix": "",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": []
+      }
+    },
+    "cj_install_auto_disabled": {
+      "calls": [
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "需要 JDK 17（本机 11），可自动安装",
+            "fix": "deployfix tools install java --version 17（或允许 [toolchain].auto_install 自动装）",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "warn",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": []
+      }
+    },
+    "cj_install_fail": {
+      "calls": [
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        },
+        {
+          "install": {
+            "key": "java",
+            "version": "17"
+          }
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "自动安装 JDK 17 失败：Adoptium 直链不可达",
+            "fix": "手动装 JDK 17，或配置 [toolchain].offline_dir （Adoptium 直链走不了 mirror.binary_prefix）",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "warn",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": [
+          "正在自动安装 JDK 17（免 root，装到 ~/.deployfix/tools）…"
+        ]
+      }
+    },
+    "cj_install_ok": {
+      "calls": [
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        },
+        {
+          "install": {
+            "key": "java",
+            "version": "17"
+          }
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "本机 无 JDK 不满足项目要求 17，已自动安装 JDK 17 → /home/u/.deployfix/tools/java-17",
+            "fix": "",
+            "fixed": true,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": [
+          "正在自动安装 JDK 17（免 root，装到 ~/.deployfix/tools）…"
+        ]
+      }
+    },
+    "cj_missing_fallback": {
+      "calls": [
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "没有可用的 JDK",
+            "fix": "装一个 JDK（deployfix tools install java --version 17），或在「设置 → 部署方式」改成容器化部署",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "warn",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": []
+      }
+    },
+    "cj_plan_raises": {
+      "calls": [
+        {
+          "java_plan": true
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "JDK 检查失败：boom",
+            "fix": "",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "warn",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": []
+      }
+    },
+    "cj_unsupported": {
+      "calls": [
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        },
+        {
+          "supported_versions": true
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "项目要 JDK 9，但内置可安装版本只有 17、21",
+            "fix": "内置可自动安装的 JDK 只有 17、21：请手动安装所需版本，或把项目版本调到其中之一 / 改用容器化部署",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": true,
+            "status": "block",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": []
+      }
+    },
+    "cj_unsupported_without_spec": {
+      "calls": [
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "项目要 JDK 9，但内置可安装版本只有（无）",
+            "fix": "内置可自动安装的 JDK 只有 （无）：请手动安装所需版本，或把项目版本调到其中之一 / 改用容器化部署",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": true,
+            "status": "block",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": []
+      }
+    },
+    "cj_use_installed": {
+      "calls": [
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "用已装的 JDK 17（/home/u/.deployfix/tools/java-17）",
+            "fix": "",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": []
+      }
+    },
+    "cl_body_whitespace_only": {
+      "calls": [
+        {
+          "prober": "http://127.0.0.1:11434"
+        }
+      ],
+      "result": {
+        "check": {
+          "detail": "主 provider 的 api_key 是占位符，本地兜底也未就绪",
+          "fix": "二选一：① 在 ~/.deployfix/config.toml 填 api_key（或 export DEPLOYFIX_API_KEY=…）；② 启动 Ollama 并 ollama pull <模型>。然后 deployfix doctor 复验",
+          "fixed": false,
+          "key": "llm",
+          "manual": true,
+          "status": "block",
+          "title": "LLM 就绪"
+        }
+      }
+    },
+    "cl_config_key_ok": {
+      "calls": [],
+      "result": {
+        "check": {
+          "detail": "provider「openai」密钥可用（来源：配置文件）",
+          "fix": "",
+          "fixed": false,
+          "key": "llm",
+          "manual": false,
+          "status": "ok",
+          "title": "LLM 就绪"
+        }
+      }
+    },
+    "cl_env_key_ok": {
+      "calls": [],
+      "result": {
+        "check": {
+          "detail": "provider「openai」密钥可用（来源：环境变量 DEPLOYFIX_API_KEY）",
+          "fix": "",
+          "fixed": false,
+          "key": "llm",
+          "manual": false,
+          "status": "ok",
+          "title": "LLM 就绪"
+        }
+      }
+    },
+    "cl_env_key_param_ok": {
+      "calls": [],
+      "result": {
+        "check": {
+          "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+          "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+          "fixed": false,
+          "key": "llm",
+          "manual": true,
+          "status": "block",
+          "title": "LLM 就绪"
+        }
+      }
+    },
+    "cl_local_bad_body": {
+      "calls": [
+        {
+          "prober": "http://127.0.0.1:11434"
+        }
+      ],
+      "result": {
+        "check": {
+          "detail": "本地兜底「ollama」在跑，但没有可用模型",
+          "fix": "ollama pull qwen2.5",
+          "fixed": false,
+          "key": "llm",
+          "manual": true,
+          "status": "block",
+          "title": "LLM 就绪"
+        }
+      }
+    },
+    "cl_local_model_missing": {
+      "calls": [
+        {
+          "prober": "http://localhost:11434/v1"
+        }
+      ],
+      "result": {
+        "check": {
+          "detail": "本地兜底「ollama」在跑，但没有配置的模型 qwen2.5（现有：['llama3:8b', 'mistral:7b', 'gemma:2b']）",
+          "fix": "ollama pull qwen2.5（或把 config 的 model 改成现有模型，如 llama3:8b）",
+          "fixed": false,
+          "key": "llm",
+          "manual": true,
+          "status": "block",
+          "title": "LLM 就绪"
+        }
+      }
+    },
+    "cl_local_model_ok": {
+      "calls": [
+        {
+          "prober": "http://127.0.0.1:11434"
+        }
+      ],
+      "result": {
+        "check": {
+          "detail": "本地兜底「ollama」可用（模型 qwen2.5:14b）",
+          "fix": "",
+          "fixed": false,
+          "key": "llm",
+          "manual": false,
+          "status": "ok",
+          "title": "LLM 就绪"
+        }
+      }
+    },
+    "cl_local_no_models": {
+      "calls": [
+        {
+          "prober": "http://127.0.0.1:11434"
+        }
+      ],
+      "result": {
+        "check": {
+          "detail": "本地兜底「ollama」在跑，但没有可用模型",
+          "fix": "ollama pull qwen2.5",
+          "fixed": false,
+          "key": "llm",
+          "manual": true,
+          "status": "block",
+          "title": "LLM 就绪"
+        }
+      }
+    },
+    "cl_local_no_wanted_model": {
+      "calls": [
+        {
+          "prober": "http://127.0.0.1:11434"
+        }
+      ],
+      "result": {
+        "check": {
+          "detail": "本地兜底「local」可用（模型 x）",
+          "fix": "",
+          "fixed": false,
+          "key": "llm",
+          "manual": false,
+          "status": "ok",
+          "title": "LLM 就绪"
+        }
+      }
+    },
+    "cl_local_probe_fails": {
+      "calls": [
+        {
+          "prober": "http://127.0.0.1:11434"
+        }
+      ],
+      "result": {
+        "check": {
+          "detail": "主 provider 的 api_key 是占位符，本地兜底也未就绪",
+          "fix": "二选一：① 在 ~/.deployfix/config.toml 填 api_key（或 export DEPLOYFIX_API_KEY=…）；② 启动 Ollama 并 ollama pull <模型>。然后 deployfix doctor 复验",
+          "fixed": false,
+          "key": "llm",
+          "manual": true,
+          "status": "block",
+          "title": "LLM 就绪"
+        }
+      }
+    },
+    "cl_no_provider": {
+      "calls": [],
+      "result": {
+        "check": {
+          "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+          "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+          "fixed": false,
+          "key": "llm",
+          "manual": true,
+          "status": "block",
+          "title": "LLM 就绪"
+        }
+      }
+    },
+    "constants": {
+      "calls": [],
+      "result": {
+        "block": "block",
+        "container_forms": [
+          "compose",
+          "deps",
+          "dockerfile",
+          "helm",
+          "k8s"
+        ],
+        "icon": {
+          "block": "✖",
+          "ok": "✔",
+          "warn": "⚠"
+        },
+        "ok": "ok",
+        "warn": "warn"
+      }
+    },
+    "ct_container_no_docker": {
+      "calls": [
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "get_spec": "maven"
+        },
+        {
+          "resolve": "maven"
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "本机没有 Maven：用容器构建",
+            "fix": "启用自动安装（[toolchain].auto_install=true）或手动装 maven",
+            "fixed": false,
+            "key": "toolchain_maven",
+            "manual": false,
+            "status": "warn",
+            "title": "工具链 Maven"
+          },
+          {
+            "detail": "本机 JDK 17 满足项目要求 17",
+            "fix": "",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": []
+      }
+    },
+    "ct_container_shim_ready": {
+      "calls": [
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "get_spec": "maven"
+        },
+        {
+          "resolve": "maven"
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "prepare_container_shim": "maven"
+        },
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "已准备容器构建 shim：mvn → maven:3.9-eclipse-temurin-17（挂载项目目录，产物回写）",
+            "fix": "",
+            "fixed": true,
+            "key": "toolchain_maven",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 Maven"
+          },
+          {
+            "detail": "本机 JDK 17 满足项目要求 17",
+            "fix": "",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": []
+      }
+    },
+    "ct_install_auto_disabled": {
+      "calls": [
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "get_spec": "maven"
+        },
+        {
+          "resolve": "maven"
+        },
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "需要 Maven 3.9.6（本机 无），可自动安装",
+            "fix": "deployfix tools install maven（或允许 [toolchain].auto_install）",
+            "fixed": false,
+            "key": "toolchain_maven",
+            "manual": false,
+            "status": "warn",
+            "title": "工具链 Maven"
+          },
+          {
+            "detail": "本机 JDK 17 满足项目要求 17",
+            "fix": "",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": []
+      }
+    },
+    "ct_install_fail_blocks": {
+      "calls": [
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "get_spec": "maven"
+        },
+        {
+          "resolve": "maven"
+        },
+        {
+          "install": {
+            "key": "maven",
+            "version": ""
+          }
+        },
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "自动安装失败：下载失败：连接超时",
+            "fix": "手动安装 Maven 后重试（sudo 需你自己执行），或配置代理/离线包 [toolchain].offline_dir",
+            "fixed": false,
+            "key": "toolchain_maven",
+            "manual": true,
+            "status": "block",
+            "title": "工具链 Maven"
+          },
+          {
+            "detail": "本机 JDK 17 满足项目要求 17",
+            "fix": "",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": [
+          "正在自动安装 Maven 3.9.6（免 root，装到 ~/.deployfix/tools）…",
+          "自动安装失败：下载失败：连接超时"
+        ]
+      }
+    },
+    "ct_install_fail_container_fallback": {
+      "calls": [
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "get_spec": "maven"
+        },
+        {
+          "resolve": "maven"
+        },
+        {
+          "install": {
+            "key": "maven",
+            "version": ""
+          }
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "prepare_container_shim": "maven"
+        },
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "自动安装失败（下载失败：连接超时）；已改为容器构建 maven:3.9-eclipse-temurin-17（`mvn` 命令自动走 docker）",
+            "fix": "",
+            "fixed": true,
+            "key": "toolchain_maven",
+            "manual": false,
+            "status": "warn",
+            "title": "工具链 Maven"
+          },
+          {
+            "detail": "本机 JDK 17 满足项目要求 17",
+            "fix": "",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": [
+          "正在自动安装 Maven 3.9.6（免 root，装到 ~/.deployfix/tools）…",
+          "自动安装失败：下载失败：连接超时"
+        ]
+      }
+    },
+    "ct_install_ok": {
+      "calls": [
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "get_spec": "maven"
+        },
+        {
+          "resolve": "maven"
+        },
+        {
+          "install": {
+            "key": "maven",
+            "version": ""
+          }
+        },
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "本机缺失，已自动安装 maven 3.9.6 → /home/u/.deployfix/tools/maven-3.9.6",
+            "fix": "",
+            "fixed": true,
+            "key": "toolchain_maven",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 Maven"
+          },
+          {
+            "detail": "本机 JDK 17 满足项目要求 17",
+            "fix": "",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": [
+          "正在自动安装 Maven 3.9.6（免 root，装到 ~/.deployfix/tools）…"
+        ]
+      }
+    },
+    "ct_kind_without_tools": {
+      "calls": [
+        {
+          "detect_local_kind": "/proj"
+        }
+      ],
+      "result": {
+        "checks": [],
+        "progress": []
+      }
+    },
+    "ct_none_kind_blocks": {
+      "calls": [
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "get_spec": "maven"
+        },
+        {
+          "resolve": "maven"
+        },
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "本机与用户级都没有 Maven",
+            "fix": "手动安装 Maven（sudo 需你自己执行），或装好 Docker 以启用容器兜底",
+            "fixed": false,
+            "key": "toolchain_maven",
+            "manual": true,
+            "status": "block",
+            "title": "工具链 Maven"
+          },
+          {
+            "detail": "本机 JDK 17 满足项目要求 17",
+            "fix": "",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": []
+      }
+    },
+    "ct_plan_missing": {
+      "calls": [
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "get_spec": "maven"
+        },
+        {
+          "resolve": "maven"
+        },
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "本机 JDK 17 满足项目要求 17",
+            "fix": "",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": []
+      }
+    },
+    "ct_wrapper_ok": {
+      "calls": [
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "get_spec": "maven"
+        },
+        {
+          "resolve": "maven"
+        },
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        }
+      ],
+      "result": {
+        "checks": [
+          {
+            "detail": "用 ./mvnw（项目自带 wrapper）",
+            "fix": "",
+            "fixed": false,
+            "key": "toolchain_maven",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 Maven"
+          },
+          {
+            "detail": "本机 JDK 17 满足项目要求 17",
+            "fix": "",
+            "fixed": false,
+            "key": "toolchain_java",
+            "manual": false,
+            "status": "ok",
+            "title": "工具链 JDK"
+          }
+        ],
+        "progress": []
+      }
+    },
+    "ek_empty_key_falls_back": {
+      "calls": [],
+      "result": {
+        "key": "abcdefghij1234567890"
+      }
+    },
+    "ek_missing_key_falls_back": {
+      "calls": [],
+      "result": {
+        "key": "abcdefghij1234567890"
+      }
+    },
+    "ek_placeholder_falls_back": {
+      "calls": [],
+      "result": {
+        "key": "abcdefghij1234567890"
+      }
+    },
+    "ek_real_key_wins": {
+      "calls": [],
+      "result": {
+        "key": "realkey123"
+      }
+    },
+    "ma_empty_wanted_no_ids": {
+      "calls": [],
+      "result": {
+        "hit": "",
+        "ok": false
+      }
+    },
+    "ma_empty_wanted_with_ids": {
+      "calls": [],
+      "result": {
+        "hit": "a",
+        "ok": true
+      }
+    },
+    "ma_exact_match": {
+      "calls": [],
+      "result": {
+        "hit": "qwen2.5:14b",
+        "ok": true
+      }
+    },
+    "ma_no_match": {
+      "calls": [],
+      "result": {
+        "hit": "",
+        "ok": false
+      }
+    },
+    "ma_prefix_match": {
+      "calls": [],
+      "result": {
+        "hit": "qwen2.5:14b",
+        "ok": true
+      }
+    },
+    "mr_digest_image": {
+      "calls": [],
+      "result": {
+        "ref": "mirror.example.com/library/flink@sha256:abc"
+      }
+    },
+    "mr_empty_mirror": {
+      "calls": [],
+      "result": {
+        "ref": "flink:1.20"
+      }
+    },
+    "mr_plain": {
+      "calls": [],
+      "result": {
+        "ref": "docker.m.daocloud.io/library/flink:1.20"
+      }
+    },
+    "mr_registry_with_port": {
+      "calls": [],
+      "result": {
+        "ref": "mirror.example.com/localhost:5000/flink:1.20"
+      }
+    },
+    "mr_slashed_image": {
+      "calls": [],
+      "result": {
+        "ref": "docker.m.daocloud.io/myreg.io/a/b:1.0"
+      }
+    },
+    "mr_strip_and_scheme": {
+      "calls": [],
+      "result": {
+        "ref": "mirror.example.com/library/flink:1.20"
+      }
+    },
+    "nc_compose_method": {
+      "calls": [],
+      "result": {
+        "needed": true
+      }
+    },
+    "nc_compose_path_is_dir": {
+      "calls": [
+        {
+          "exists": "/proj"
+        }
+      ],
+      "result": {
+        "needed": true
+      }
+    },
+    "nc_compose_required": {
+      "calls": [],
+      "result": {
+        "needed": true
+      }
+    },
+    "nc_images_non_empty": {
+      "calls": [],
+      "result": {
+        "needed": true
+      }
+    },
+    "nc_local_method": {
+      "calls": [],
+      "result": {
+        "needed": false
+      }
+    },
+    "nc_method_normalized": {
+      "calls": [],
+      "result": {
+        "needed": true
+      }
+    },
+    "nc_nothing": {
+      "calls": [],
+      "result": {
+        "needed": false
+      }
+    },
+    "nfp_boundary_65535": {
+      "calls": [],
+      "result": {
+        "port": 65535
+      }
+    },
+    "nfp_chain_used": {
+      "calls": [],
+      "result": {
+        "port": 8083
+      }
+    },
+    "nfp_free": {
+      "calls": [],
+      "result": {
+        "port": 8081
+      }
+    },
+    "nfp_start_itself_used": {
+      "calls": [],
+      "result": {
+        "port": 8081
+      }
+    },
+    "ollama_ok": {
+      "calls": [
+        {
+          "httpx_get": [
+            "http://127.0.0.1:11434/models",
+            2.0,
+            false
+          ]
+        }
+      ],
+      "result": {
+        "body": "{\"data\": []}",
+        "status": 200
+      }
+    },
+    "ollama_probe_raises": {
+      "calls": [
+        {
+          "httpx_get": [
+            "http://127.0.0.1:11434/models",
+            2.0,
+            false
+          ]
+        }
+      ],
+      "result": {
+        "body": "",
+        "status": 0
+      }
+    },
+    "ollama_trailing_slash": {
+      "calls": [
+        {
+          "httpx_get": [
+            "http://127.0.0.1:11434/models",
+            3.5,
+            false
+          ]
+        }
+      ],
+      "result": {
+        "body": "ok",
+        "status": 200
+      }
+    },
+    "pi_all_fail": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "m1.example.com/library/nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 300
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "ok": false,
+        "progress": [
+          "拉取 m1.example.com/library/nginx:1.25（单次上限 300s，Ctrl-C 可中断）",
+          "拉取 nginx:1.25（单次上限 300s，Ctrl-C 可中断）"
+        ],
+        "why": "m1.example.com/library/nginx:1.25: 见上方输出；nginx:1.25: 见上方输出"
+      }
+    },
+    "pi_direct_ok": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 600
+        }
+      ],
+      "result": {
+        "ok": true,
+        "progress": [
+          "拉取 nginx:1.25（单次上限 600s，Ctrl-C 可中断）"
+        ],
+        "why": "已拉取"
+      }
+    },
+    "pi_errors_truncated_to_three": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "m1.example.com/library/nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 150
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "m2.example.com/library/nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 150
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "m3.example.com/library/nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 150
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 150
+        }
+      ],
+      "result": {
+        "ok": false,
+        "progress": [
+          "拉取 m1.example.com/library/nginx:1.25（单次上限 150s，Ctrl-C 可中断）",
+          "拉取 m2.example.com/library/nginx:1.25（单次上限 150s，Ctrl-C 可中断）",
+          "拉取 m3.example.com/library/nginx:1.25（单次上限 150s，Ctrl-C 可中断）",
+          "拉取 nginx:1.25（单次上限 150s，Ctrl-C 可中断）"
+        ],
+        "why": "m1.example.com/library/nginx:1.25: 见上方输出；m2.example.com/library/nginx:1.25: 见上方输出；m3.example.com/library/nginx:1.25: 见上方输出"
+      }
+    },
+    "pi_mirror_fails_original_ok": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "m1.example.com/library/nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 300
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 300
+        }
+      ],
+      "result": {
+        "ok": true,
+        "progress": [
+          "拉取 m1.example.com/library/nginx:1.25（单次上限 300s，Ctrl-C 可中断）",
+          "拉取 nginx:1.25（单次上限 300s，Ctrl-C 可中断）"
+        ],
+        "why": "已拉取"
+      }
+    },
+    "pi_mirror_ok_tags_back": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "docker.m.daocloud.io/library/nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 300
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "tag",
+            "docker.m.daocloud.io/library/nginx:1.25",
+            "nginx:1.25"
+          ],
+          "stream": false,
+          "timeout": 30
+        }
+      ],
+      "result": {
+        "ok": true,
+        "progress": [
+          "拉取 docker.m.daocloud.io/library/nginx:1.25（单次上限 300s，Ctrl-C 可中断）"
+        ],
+        "why": "已拉取（走加速源 docker.m.daocloud.io，已打回 nginx:1.25）"
+      }
+    },
+    "pi_proxy_retry_fails": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 600
+        },
+        {
+          "env": {
+            "HOME": "<HOME>",
+            "NO_PROXY": "*",
+            "no_proxy": "*"
+          },
+          "run": [
+            "docker",
+            "pull",
+            "nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 600
+        }
+      ],
+      "result": {
+        "ok": false,
+        "progress": [
+          "拉取 nginx:1.25（单次上限 600s，Ctrl-C 可中断）",
+          "直连失败，带 NO_PROXY 重试 nginx:1.25"
+        ],
+        "why": "nginx:1.25: 见上方输出；nginx:1.25(NO_PROXY): 见上方输出"
+      }
+    },
+    "pi_proxy_retry_ok": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 600
+        }
+      ],
+      "result": {
+        "ok": true,
+        "progress": [
+          "拉取 nginx:1.25（单次上限 600s，Ctrl-C 可中断）"
+        ],
+        "why": "已拉取"
+      }
+    },
+    "pi_timeout_floor_60": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 60
+        }
+      ],
+      "result": {
+        "ok": true,
+        "progress": [
+          "拉取 nginx:1.25（单次上限 60s，Ctrl-C 可中断）"
+        ],
+        "why": "已拉取"
+      }
+    },
+    "rc_duplicate_mirror": {
+      "calls": [],
+      "result": {
+        "refs": [
+          "m1.example.com/library/flink:1.20",
+          "flink:1.20"
+        ]
+      }
+    },
+    "rc_mirror_yields_original": {
+      "calls": [],
+      "result": {
+        "refs": [
+          "flink:1.20"
+        ]
+      }
+    },
+    "rc_no_mirrors": {
+      "calls": [],
+      "result": {
+        "refs": [
+          "flink:1.20"
+        ]
+      }
+    },
+    "rc_two_mirrors": {
+      "calls": [],
+      "result": {
+        "refs": [
+          "m1.example.com/library/flink:1.20",
+          "m2.example.com/library/flink:1.20",
+          "flink:1.20"
+        ]
+      }
+    },
+    "rp_backup_write_fails": {
+      "calls": [
+        {
+          "read_text": "/proj/docker-compose.yml"
+        },
+        {
+          "write_text": [
+            "/proj/docker-compose.yml.bak",
+            "services:\n  web:\n    ports:\n      - \"8080:80\"\n"
+          ]
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    "rp_both_forms_changed": {
+      "calls": [
+        {
+          "read_text": "/proj/docker-compose.yml"
+        },
+        {
+          "write_text": [
+            "/proj/docker-compose.yml.bak",
+            "services:\n  web:\n    ports:\n      - published: 8080\n      - \"8080:80\"\n"
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/docker-compose.yml",
+            "services:\n  web:\n    ports:\n      - published: 9090      - \"9090:80\"\n"
+          ]
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    "rp_comment_skipped": {
+      "calls": [
+        {
+          "read_text": "/proj/docker-compose.yml"
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    "rp_no_matching_port": {
+      "calls": [
+        {
+          "read_text": "/proj/docker-compose.yml"
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    "rp_published_line": {
+      "calls": [
+        {
+          "read_text": "/proj/docker-compose.yml"
+        },
+        {
+          "write_text": [
+            "/proj/docker-compose.yml.bak",
+            "services:\n  web:\n    ports:\n      - published: 8080\n    image: x\n"
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/docker-compose.yml",
+            "services:\n  web:\n    ports:\n      - published: 9090    image: x\n"
+          ]
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    "rp_short_form_line": {
+      "calls": [
+        {
+          "read_text": "/proj/docker-compose.yml"
+        },
+        {
+          "write_text": [
+            "/proj/docker-compose.yml.bak",
+            "services:\n  web:\n    ports:\n      - \"8080:80\"\n"
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/docker-compose.yml",
+            "services:\n  web:\n    ports:\n      - \"9090:80\"\n"
+          ]
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    "rp_unreadable": {
+      "calls": [
+        {
+          "read_text": "/proj/docker-compose.yml"
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    "run_empty_output": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "x"
+          ],
+          "stream": false,
+          "timeout": 15
+        }
+      ],
+      "result": {
+        "out": "",
+        "rc": 0
+      }
+    },
+    "run_env_passed_through": {
+      "calls": [
+        {
+          "env": {
+            "HOME": "<HOME>",
+            "NO_PROXY": "*",
+            "no_proxy": "*"
+          },
+          "run": [
+            "docker",
+            "pull",
+            "x"
+          ],
+          "stream": true,
+          "timeout": 30
+        }
+      ],
+      "result": {
+        "out": "见上方输出",
+        "rc": 0
+      }
+    },
+    "run_nonzero_with_output": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "x"
+          ],
+          "stream": false,
+          "timeout": 20
+        }
+      ],
+      "result": {
+        "out": "boom",
+        "rc": 3
+      }
+    },
+    "run_notfound": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "nope"
+          ],
+          "stream": false,
+          "timeout": 15
+        }
+      ],
+      "result": {
+        "out": "command not found",
+        "rc": 127
+      }
+    },
+    "run_ok_first_line": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "info"
+          ],
+          "stream": false,
+          "timeout": 15
+        }
+      ],
+      "result": {
+        "out": "26.1.0",
+        "rc": 0
+      }
+    },
+    "run_oserror": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "boom"
+          ],
+          "stream": false,
+          "timeout": 15
+        }
+      ],
+      "result": {
+        "out": "[Errno 13] Permission denied",
+        "rc": 1
+      }
+    },
+    "run_stderr_fallback": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "x"
+          ],
+          "stream": false,
+          "timeout": 15
+        }
+      ],
+      "result": {
+        "out": "err here",
+        "rc": 0
+      }
+    },
+    "run_stream_returns_placeholder": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "x"
+          ],
+          "stream": true,
+          "timeout": 15
+        }
+      ],
+      "result": {
+        "out": "见上方输出",
+        "rc": 0
+      }
+    },
+    "run_timeout_default": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "slow"
+          ],
+          "stream": false,
+          "timeout": 15
+        }
+      ],
+      "result": {
+        "out": "timeout > 15s",
+        "rc": 124
+      }
+    },
+    "run_timeout_explicit": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "slow"
+          ],
+          "stream": false,
+          "timeout": 7
+        }
+      ],
+      "result": {
+        "out": "timeout > 7s",
+        "rc": 124
+      }
+    },
+    "run_whitespace_only_output": {
+      "calls": [
+        {
+          "env": null,
+          "run": [
+            "x"
+          ],
+          "stream": false,
+          "timeout": 15
+        }
+      ],
+      "result": {
+        "out": "",
+        "rc": 0
+      }
+    },
+    "sc_auto_downgrade_local_viable": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "info",
+            "--format",
+            "{{.OSType}}|{{.ServerVersion}}"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "容器环境未就绪（Docker 已安装但守护进程没在跑）→ **本次按「本地直跑」继续**（项目里有可本机构建/启动的源码）；想用容器就先启动 Docker Desktop，或把「设置 → 部署方式」改成「容器化部署」",
+              "fix": "启动 Docker Desktop",
+              "fixed": false,
+              "key": "deploy_mode_auto",
+              "manual": false,
+              "status": "warn",
+              "title": "部署方式（自动）"
+            },
+            {
+              "detail": "Windows 原生（win32）——部署方式设为**本地部署**：按本机运行时直跑，不需要容器（Docker 相关检查已跳过）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "已按「本地部署」跳过（不查 docker / compose / 镜像）",
+              "fix": "",
+              "fixed": true,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 相关检查"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 5,
+            "warn": 1
+          },
+          "fixed": [
+            "Docker 相关检查"
+          ],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 5 通过 / ⚠ 1 警告 / ✖ 1 阻断｜已自动修复 1 项｜需人工 1 项"
+        }
+      }
+    },
+    "sc_auto_no_local_path": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "容器环境未就绪（Docker 已安装但守护进程没在跑），而**这个项目没有可本机直跑的形态**（只有容器产物）：要么启动 Docker Desktop，要么换成能本机直跑的项目目录",
+              "fix": "启动 Docker Desktop 后重试",
+              "fixed": false,
+              "key": "deploy_mode_auto",
+              "manual": false,
+              "status": "warn",
+              "title": "部署方式（自动）"
+            },
+            {
+              "detail": "Windows 原生（win32）——本机 Docker 跑的是 **Linux 容器**（OSType=linux，Docker 26.1.0）：compose 可直接执行，无需进 WSL",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "可达（26.1.0）",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 7,
+            "warn": 1
+          },
+          "fixed": [],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 7 通过 / ⚠ 1 警告 / ✖ 1 阻断｜需人工 1 项"
+        }
+      }
+    },
+    "sc_auto_skip_docker_for_local_method": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "部署方式「自动」+ 项目形态（local）不需要容器 → 不查 docker / compose / 镜像",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 相关检查"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 5,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 5 通过 / ⚠ 0 警告 / ✖ 1 阻断｜需人工 1 项"
+        }
+      }
+    },
+    "sc_cli_missing_on_linux": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "未找到 docker 命令（装了 Docker Desktop，但 docker 命令不在 PATH 里）",
+              "fix": "把 docker 加进 PATH",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": true,
+              "status": "block",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 2,
+            "ok": 4,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": [
+            "Docker CLI",
+            "LLM 就绪"
+          ],
+          "summary": "✔ 4 通过 / ⚠ 0 警告 / ✖ 2 阻断｜需人工 2 项"
+        }
+      }
+    },
+    "sc_daemon_autostart_disabled": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "不可达：docker info 退出码 1：boom",
+              "fix": "手动启动 Docker Desktop（开始菜单），确认 Settings → Resources → WSL Integration 已勾选当前发行版，再重试",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": true,
+              "status": "block",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 2,
+            "ok": 6,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": [
+            "Docker 守护进程",
+            "LLM 就绪"
+          ],
+          "summary": "✔ 6 通过 / ⚠ 0 警告 / ✖ 2 阻断｜需人工 2 项"
+        }
+      }
+    },
+    "sc_daemon_autostart_fails": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "container_probe": true
+        },
+        {
+          "desktop_path": "",
+          "launch_desktop": true
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "compose_reason": true
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [
+          "Docker 守护进程不可达，尝试启动 Docker Desktop 并等待就绪…"
+        ],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "不可达：docker info 退出码 1：error during connect；自动启动失败：没找到 Docker Desktop.exe（已查常见安装路径与卸载注册表）",
+              "fix": "手动启动 Docker Desktop（开始菜单），确认 Settings → Resources → WSL Integration 已勾选当前发行版，再重试",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": true,
+              "status": "block",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "compose 不可用（试过 docker compose / docker-compose）：",
+              "fix": "升级 Docker Desktop（自带 compose v2 插件），或安装 standalone docker-compose",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "warn",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 2,
+            "ok": 5,
+            "warn": 1
+          },
+          "fixed": [],
+          "manual": [
+            "Docker 守护进程",
+            "LLM 就绪"
+          ],
+          "summary": "✔ 5 通过 / ⚠ 1 警告 / ✖ 2 阻断｜需人工 2 项"
+        }
+      }
+    },
+    "sc_daemon_autostart_ok": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "container_probe": true
+        },
+        {
+          "desktop_path": "",
+          "launch_desktop": true
+        },
+        {
+          "time": 0.0
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "info",
+            "--format",
+            "{{.ServerVersion}}"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [
+          "Docker 守护进程不可达，尝试启动 Docker Desktop 并等待就绪…"
+        ],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "原不可达，已自动启动 Docker Desktop 并等待就绪（26.1.0）",
+              "fix": "",
+              "fixed": true,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 7,
+            "warn": 0
+          },
+          "fixed": [
+            "Docker 守护进程"
+          ],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 7 通过 / ⚠ 0 警告 / ✖ 1 阻断｜已自动修复 1 项｜需人工 1 项"
+        }
+      }
+    },
+    "sc_images_all_fail": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "image",
+            "inspect",
+            "a:1"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "image",
+            "inspect",
+            "b:2"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "a:1"
+          ],
+          "stream": true,
+          "timeout": 600
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "b:2"
+          ],
+          "stream": true,
+          "timeout": 600
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [
+          "拉取 a:1（单次上限 600s，Ctrl-C 可中断）",
+          "拉取 b:2（单次上限 600s，Ctrl-C 可中断）"
+        ],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "可达（26.1.0）",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "自动拉取失败：a:1: 见上方输出",
+              "fix": "docker pull a:1；docker pull b:2",
+              "fixed": false,
+              "key": "images",
+              "manual": true,
+              "status": "block",
+              "title": "镜像就绪"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 2,
+            "ok": 7,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": [
+            "镜像就绪",
+            "LLM 就绪"
+          ],
+          "summary": "✔ 7 通过 / ⚠ 0 警告 / ✖ 2 阻断｜需人工 2 项"
+        }
+      }
+    },
+    "sc_images_autopull_ok": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "image",
+            "inspect",
+            "nginx:1.25"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "image",
+            "inspect",
+            "redis:7"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "nginx:1.25"
+          ],
+          "stream": true,
+          "timeout": 600
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [
+          "拉取 nginx:1.25（单次上限 600s，Ctrl-C 可中断）"
+        ],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "可达（26.1.0）",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "已自动拉取：['nginx:1.25']（已拉取）",
+              "fix": "",
+              "fixed": true,
+              "key": "images",
+              "manual": false,
+              "status": "ok",
+              "title": "镜像就绪"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 8,
+            "warn": 0
+          },
+          "fixed": [
+            "镜像就绪"
+          ],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 8 通过 / ⚠ 0 警告 / ✖ 1 阻断｜已自动修复 1 项｜需人工 1 项"
+        }
+      }
+    },
+    "sc_images_no_autopull": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "image",
+            "inspect",
+            "a:1"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "可达（26.1.0）",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "未拉取：['a:1']",
+              "fix": "docker pull a:1",
+              "fixed": false,
+              "key": "images",
+              "manual": false,
+              "status": "warn",
+              "title": "镜像就绪"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 7,
+            "warn": 1
+          },
+          "fixed": [],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 7 通过 / ⚠ 1 警告 / ✖ 1 阻断｜需人工 1 项"
+        }
+      }
+    },
+    "sc_images_partial_fail": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "image",
+            "inspect",
+            "a:1"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "image",
+            "inspect",
+            "b:2"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "a:1"
+          ],
+          "stream": true,
+          "timeout": 600
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "pull",
+            "b:2"
+          ],
+          "stream": true,
+          "timeout": 600
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [
+          "拉取 a:1（单次上限 600s，Ctrl-C 可中断）",
+          "拉取 b:2（单次上限 600s，Ctrl-C 可中断）"
+        ],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "可达（26.1.0）",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "已拉取 ['a:1']；失败：['b:2']",
+              "fix": "手动执行：docker pull b:2（失败原因：b:2: 见上方输出）",
+              "fixed": false,
+              "key": "images",
+              "manual": true,
+              "status": "block",
+              "title": "镜像就绪"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 2,
+            "ok": 7,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": [
+            "镜像就绪",
+            "LLM 就绪"
+          ],
+          "summary": "✔ 7 通过 / ⚠ 0 警告 / ✖ 2 阻断｜需人工 2 项"
+        }
+      }
+    },
+    "sc_images_ready": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "image",
+            "inspect",
+            "a:1"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "可达（26.1.0）",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "已就绪：['a:1']",
+              "fix": "",
+              "fixed": false,
+              "key": "images",
+              "manual": false,
+              "status": "ok",
+              "title": "镜像就绪"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 8,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 8 通过 / ⚠ 0 警告 / ✖ 1 阻断｜需人工 1 项"
+        }
+      }
+    },
+    "sc_llm_without_key": {
+      "calls": [
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux——部署方式设为**本地部署**：按本机运行时直跑，不需要容器（Docker 相关检查已跳过）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "已按「本地部署」跳过（不查 docker / compose / 镜像）",
+              "fix": "",
+              "fixed": true,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 相关检查"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 5,
+            "warn": 0
+          },
+          "fixed": [
+            "Docker 相关检查"
+          ],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 5 通过 / ⚠ 0 警告 / ✖ 1 阻断｜已自动修复 1 项｜需人工 1 项"
+        }
+      }
+    },
+    "sc_local_mode": {
+      "calls": [
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux——部署方式设为**本地部署**：按本机运行时直跑，不需要容器（Docker 相关检查已跳过）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "已按「本地部署」跳过（不查 docker / compose / 镜像）",
+              "fix": "",
+              "fixed": true,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 相关检查"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 5,
+            "warn": 0
+          },
+          "fixed": [
+            "Docker 相关检查"
+          ],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 5 通过 / ⚠ 0 警告 / ✖ 1 阻断｜已自动修复 1 项｜需人工 1 项"
+        }
+      }
+    },
+    "sc_memory_and_disk_block": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "可达（26.1.0）",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "可用 1024MB < 需要约 4096MB",
+              "fix": "手动步骤：① 在 C:\\Users\\<你>\\.wslconfig 写 [wsl2] memory=8GB；② wsl --shutdown 后重启 Docker Desktop（会重启 WSL，故不自动执行）",
+              "fixed": false,
+              "key": "memory",
+              "manual": true,
+              "status": "block",
+              "title": "内存"
+            },
+            {
+              "detail": "剩余 3.5GB < 需要约 10.0GB",
+              "fix": "手动步骤：docker system df 看清占用后 docker image prune -a / docker builder prune（删镜像是破坏性操作，故不自动执行）",
+              "fixed": false,
+              "key": "disk",
+              "manual": true,
+              "status": "block",
+              "title": "磁盘"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 3,
+            "ok": 7,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": [
+            "内存",
+            "磁盘",
+            "LLM 就绪"
+          ],
+          "summary": "✔ 7 通过 / ⚠ 0 警告 / ✖ 3 阻断｜需人工 3 项"
+        }
+      }
+    },
+    "sc_memory_and_disk_ok": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "可达（26.1.0）",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "可用 8192MB（需要约 4096MB）",
+              "fix": "",
+              "fixed": false,
+              "key": "memory",
+              "manual": false,
+              "status": "ok",
+              "title": "内存"
+            },
+            {
+              "detail": "剩余 50.0GB（需要约 10.0GB）",
+              "fix": "",
+              "fixed": false,
+              "key": "disk",
+              "manual": false,
+              "status": "ok",
+              "title": "磁盘"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 9,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 9 通过 / ⚠ 0 警告 / ✖ 1 阻断｜需人工 1 项"
+        }
+      }
+    },
+    "sc_ports_conflict_no_compose": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "可达（26.1.0）",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "端口已被占用：[8080]",
+              "fix": "确认是本项目旧容器（docker compose down）或改 compose 端口映射",
+              "fixed": false,
+              "key": "ports",
+              "manual": false,
+              "status": "warn",
+              "title": "端口占用"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 7,
+            "warn": 1
+          },
+          "fixed": [],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 7 通过 / ⚠ 1 警告 / ✖ 1 阻断｜需人工 1 项"
+        }
+      }
+    },
+    "sc_ports_remap_disabled": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "可达（26.1.0）",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "端口已被占用：[8080]",
+              "fix": "确认是本项目旧容器（docker compose down）或改 compose 端口映射",
+              "fixed": false,
+              "key": "ports",
+              "manual": false,
+              "status": "warn",
+              "title": "端口占用"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 7,
+            "warn": 1
+          },
+          "fixed": [],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 7 通过 / ⚠ 1 警告 / ✖ 1 阻断｜需人工 1 项"
+        }
+      }
+    },
+    "sc_ports_remap_failed": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "read_text": "/proj/docker-compose.yml"
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（bare）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "可达（26.1.0）",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "端口被占用且自动改写失败：[8080]",
+              "fix": "手动改 compose 的 ports 映射，或先 docker compose down 旧容器",
+              "fixed": false,
+              "key": "ports",
+              "manual": true,
+              "status": "block",
+              "title": "端口占用"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 2,
+            "ok": 7,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": [
+            "端口占用",
+            "LLM 就绪"
+          ],
+          "summary": "✔ 7 通过 / ⚠ 0 警告 / ✖ 2 阻断｜需人工 2 项"
+        }
+      }
+    },
+    "sc_ports_remap_ok": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "read_text": "/proj/docker-compose.yml"
+        },
+        {
+          "write_text": [
+            "/proj/docker-compose.yml.bak",
+            "services:\n  web:\n    ports:\n      - published: 8080\n"
+          ]
+        },
+        {
+          "write_text": [
+            "/proj/docker-compose.yml",
+            "services:\n  web:\n    ports:\n      - published: 8081"
+          ]
+        },
+        {
+          "is_file": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "read_text": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "write_text": [
+            "/proj/.deployfix-scaffold.json",
+            "{\n  \"ports\": [\n    8081\n  ]\n}\n"
+          ]
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux（wsl）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "可达（26.1.0）",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "端口被占用，已自动改映射：8080→8081（原 compose 备份为 docker-compose.yml.bak）",
+              "fix": "",
+              "fixed": true,
+              "key": "ports",
+              "manual": false,
+              "status": "ok",
+              "title": "端口占用"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 8,
+            "warn": 0
+          },
+          "fixed": [
+            "端口占用"
+          ],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 8 通过 / ⚠ 0 警告 / ✖ 1 阻断｜已自动修复 1 项｜需人工 1 项"
+        }
+      }
+    },
+    "sc_proxy_and_mnt_path": {
+      "calls": [
+        {
+          "detect_local_kind": "/mnt/d/proj"
+        },
+        {
+          "rglob": [
+            "/mnt/d/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux——部署方式设为**本地部署**：按本机运行时直跑，不需要容器（Docker 相关检查已跳过）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "已按「本地部署」跳过（不查 docker / compose / 镜像）",
+              "fix": "",
+              "fixed": true,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 相关检查"
+            },
+            {
+              "detail": "shell 代理：http://127.0.0.1:7890",
+              "fix": "拉镜像失败时试 NO_PROXY=* 或临时 unset http_proxy",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "warn",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/mnt/d/proj 位于 Windows 盘挂载（IO 慢）",
+              "fix": "移到 ~/deployfix-workspace/（deployfix 默认目录）",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "warn",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 3,
+            "warn": 2
+          },
+          "fixed": [
+            "Docker 相关检查"
+          ],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 3 通过 / ⚠ 2 警告 / ✖ 1 阻断｜已自动修复 1 项｜需人工 1 项"
+        }
+      }
+    },
+    "sc_toolchain_install": {
+      "calls": [
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "get_spec": "maven"
+        },
+        {
+          "resolve": "maven"
+        },
+        {
+          "install": {
+            "key": "maven",
+            "version": ""
+          }
+        },
+        {
+          "java_plan": true
+        },
+        {
+          "get_spec": "java"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [
+          "正在自动安装 Maven 3.9.6（免 root，装到 ~/.deployfix/tools）…"
+        ],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux——部署方式设为**本地部署**：按本机运行时直跑，不需要容器（Docker 相关检查已跳过）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "已按「本地部署」跳过（不查 docker / compose / 镜像）",
+              "fix": "",
+              "fixed": true,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 相关检查"
+            },
+            {
+              "detail": "本机缺失，已自动安装 maven 3.9.6 → /home/u/.deployfix/tools/maven-3.9.6",
+              "fix": "",
+              "fixed": true,
+              "key": "toolchain_maven",
+              "manual": false,
+              "status": "ok",
+              "title": "工具链 Maven"
+            },
+            {
+              "detail": "本机 JDK 17 满足项目要求 17",
+              "fix": "",
+              "fixed": false,
+              "key": "toolchain_java",
+              "manual": false,
+              "status": "ok",
+              "title": "工具链 JDK"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 7,
+            "warn": 0
+          },
+          "fixed": [
+            "Docker 相关检查",
+            "工具链 Maven"
+          ],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 7 通过 / ⚠ 0 警告 / ✖ 1 阻断｜已自动修复 2 项｜需人工 1 项"
+        }
+      }
+    },
+    "sc_win_container_type_unknown": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "info",
+            "--format",
+            "{{.OSType}}|{{.ServerVersion}}"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "container_probe": true
+        },
+        {
+          "desktop_path": "",
+          "launch_desktop": true
+        },
+        {
+          "time": 0.0
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "info",
+            "--format",
+            "{{.ServerVersion}}"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "compose_reason": true
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [
+          "Docker 守护进程不可达，尝试启动 Docker Desktop 并等待就绪…"
+        ],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "Windows 原生（win32）——项目需要 Linux 容器，但本机 Docker 容器类型未探到（docker info 退出码 1：error during connect）",
+              "fix": "启动 Docker Desktop",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "warn",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "原不可达，已自动启动 Docker Desktop 并等待就绪（26.1.0）",
+              "fix": "",
+              "fixed": true,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "compose 不可用（试过 docker compose / docker-compose）：候选都不在 PATH 上",
+              "fix": "升级 Docker Desktop（自带 compose v2 插件），或安装 standalone docker-compose",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "warn",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 5,
+            "warn": 2
+          },
+          "fixed": [
+            "Docker 守护进程"
+          ],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 5 通过 / ⚠ 2 警告 / ✖ 1 阻断｜已自动修复 1 项｜需人工 1 项"
+        }
+      }
+    },
+    "sc_win_desktop_missing": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "info",
+            "--format",
+            "{{.OSType}}|{{.ServerVersion}}"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "Windows 原生（win32）——本机没有 Docker Desktop（docker 命令也不存在）",
+              "fix": "装 Docker Desktop；Settings → Resources → WSL Integration",
+              "fixed": false,
+              "key": "platform",
+              "manual": true,
+              "status": "block",
+              "title": "执行环境"
+            },
+            {
+              "detail": "未找到 docker 命令（本机没有 Docker Desktop（docker 命令也不存在））",
+              "fix": "装 Docker Desktop；Settings → Resources → WSL Integration",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": true,
+              "status": "block",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 3,
+            "ok": 3,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": [
+            "执行环境",
+            "Docker CLI",
+            "LLM 就绪"
+          ],
+          "summary": "✔ 3 通过 / ⚠ 0 警告 / ✖ 3 阻断｜需人工 3 项"
+        }
+      }
+    },
+    "sc_win_linux_containers": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "Windows 原生（win32）——本机 Docker 跑的是 **Linux 容器**（OSType=linux，Docker 26.1.0）：compose 可直接执行，无需进 WSL",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "可达（26.1.0）",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 7,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 7 通过 / ⚠ 0 警告 / ✖ 1 阻断｜需人工 1 项"
+        }
+      }
+    },
+    "sc_win_windows_containers": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "which": "docker"
+        },
+        {
+          "probe_compose": true
+        },
+        {
+          "detect_local_kind": "/proj"
+        },
+        {
+          "rglob": [
+            "/proj",
+            "*.sh"
+          ]
+        }
+      ],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "Windows 原生（win32）——本机 Docker 处于 **Windows 容器模式**（OSType=windows），而项目镜像是 Linux 镜像，跑不了",
+              "fix": "托盘右键 → Switch to Linux containers…",
+              "fixed": false,
+              "key": "platform",
+              "manual": true,
+              "status": "block",
+              "title": "执行环境"
+            },
+            {
+              "detail": "docker 命令可用",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker CLI"
+            },
+            {
+              "detail": "可达（26.1.0）",
+              "fix": "",
+              "fixed": false,
+              "key": "docker_daemon",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 守护进程"
+            },
+            {
+              "detail": "docker compose｜2.29.7｜docker compose（v2 插件，--short）",
+              "fix": "",
+              "fixed": false,
+              "key": "compose",
+              "manual": false,
+              "status": "ok",
+              "title": "Compose 兼容层"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "项目内 .sh 均为 LF",
+              "fix": "",
+              "fixed": false,
+              "key": "files",
+              "manual": false,
+              "status": "ok",
+              "title": "脚本换行"
+            },
+            {
+              "detail": "/proj",
+              "fix": "",
+              "fixed": false,
+              "key": "path_io",
+              "manual": false,
+              "status": "ok",
+              "title": "工程位置"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 2,
+            "ok": 6,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": [
+            "执行环境",
+            "LLM 就绪"
+          ],
+          "summary": "✔ 6 通过 / ⚠ 0 警告 / ✖ 2 阻断｜需人工 2 项"
+        }
+      }
+    },
+    "sc_without_project_root": {
+      "calls": [],
+      "result": {
+        "progress": [],
+        "report": {
+          "blocked": true,
+          "checks": [
+            {
+              "detail": "linux——部署方式设为**本地部署**：按本机运行时直跑，不需要容器（Docker 相关检查已跳过）",
+              "fix": "",
+              "fixed": false,
+              "key": "platform",
+              "manual": false,
+              "status": "ok",
+              "title": "执行环境"
+            },
+            {
+              "detail": "已按「本地部署」跳过（不查 docker / compose / 镜像）",
+              "fix": "",
+              "fixed": true,
+              "key": "docker_cli",
+              "manual": false,
+              "status": "ok",
+              "title": "Docker 相关检查"
+            },
+            {
+              "detail": "无 shell 代理",
+              "fix": "",
+              "fixed": false,
+              "key": "proxy",
+              "manual": false,
+              "status": "ok",
+              "title": "代理环境"
+            },
+            {
+              "detail": "没有可用的 LLM provider（api_key 是占位符且无本地兜底）",
+              "fix": "在 ~/.deployfix/config.toml 填 api_key，或加一个本地 Ollama provider 后 deployfix doctor（密钥无法代填，故需人工）",
+              "fixed": false,
+              "key": "llm",
+              "manual": true,
+              "status": "block",
+              "title": "LLM 就绪"
+            }
+          ],
+          "counts": {
+            "block": 1,
+            "ok": 3,
+            "warn": 0
+          },
+          "fixed": [
+            "Docker 相关检查"
+          ],
+          "manual": [
+            "LLM 就绪"
+          ],
+          "summary": "✔ 3 通过 / ⚠ 0 警告 / ✖ 1 阻断｜已自动修复 1 项｜需人工 1 项"
+        }
+      }
+    },
+    "sd_not_started": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "desktop_path": "",
+          "launch_desktop": true
+        }
+      ],
+      "result": {
+        "progress": [],
+        "started": false,
+        "why": "没找到 Docker Desktop.exe（已查常见安装路径与卸载注册表）——不使用「别名启动」"
+      }
+    },
+    "sd_ready_after_two_polls": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "desktop_path": "",
+          "launch_desktop": true
+        },
+        {
+          "time": 0.0
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "info",
+            "--format",
+            "{{.ServerVersion}}"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "time": 0.0
+        },
+        {
+          "sleep": 5.0
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "info",
+            "--format",
+            "{{.ServerVersion}}"
+          ],
+          "stream": false,
+          "timeout": 20
+        }
+      ],
+      "result": {
+        "progress": [
+          "等待 Docker 守护进程就绪（最多 30s）…"
+        ],
+        "started": true,
+        "why": "26.1.0"
+      }
+    },
+    "sd_ready_on_first_probe": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "desktop_path": "",
+          "launch_desktop": true
+        },
+        {
+          "time": 0.0
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "info",
+            "--format",
+            "{{.ServerVersion}}"
+          ],
+          "stream": false,
+          "timeout": 20
+        }
+      ],
+      "result": {
+        "progress": [],
+        "started": true,
+        "why": "26.1.0"
+      }
+    },
+    "sd_timeout_after_polls": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "desktop_path": "",
+          "launch_desktop": true
+        },
+        {
+          "time": 0.0
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "info",
+            "--format",
+            "{{.ServerVersion}}"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "time": 0.0
+        },
+        {
+          "sleep": 5.0
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "info",
+            "--format",
+            "{{.ServerVersion}}"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "time": 5.0
+        },
+        {
+          "sleep": 5.0
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "info",
+            "--format",
+            "{{.ServerVersion}}"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "time": 10.0
+        },
+        {
+          "sleep": 5.0
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "info",
+            "--format",
+            "{{.ServerVersion}}"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "time": 15.0
+        }
+      ],
+      "result": {
+        "progress": [
+          "等待 Docker 守护进程就绪（最多 12s）…",
+          "等待 Docker 守护进程就绪（最多 12s）…",
+          "等待 Docker 守护进程就绪（最多 12s）…"
+        ],
+        "started": false,
+        "why": "12s 内守护进程仍未就绪（已请求启动 /usr/bin/docker-desktop）"
+      }
+    },
+    "sd_zero_wait_window": {
+      "calls": [
+        {
+          "container_probe": true
+        },
+        {
+          "desktop_path": "",
+          "launch_desktop": true
+        },
+        {
+          "time": 0.0
+        },
+        {
+          "env": null,
+          "run": [
+            "docker",
+            "info",
+            "--format",
+            "{{.ServerVersion}}"
+          ],
+          "stream": false,
+          "timeout": 20
+        },
+        {
+          "time": 0.0
+        }
+      ],
+      "result": {
+        "progress": [],
+        "started": false,
+        "why": "0s 内守护进程仍未就绪（已请求启动 /usr/bin/docker-desktop）"
+      }
+    },
+    "sm_bad_json": {
+      "calls": [
+        {
+          "is_file": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "read_text": "/proj/.deployfix-scaffold.json"
+        }
+      ],
+      "result": {
+        "meta": "not json"
+      }
+    },
+    "sm_no_health_url": {
+      "calls": [
+        {
+          "is_file": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "read_text": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "write_text": [
+            "/proj/.deployfix-scaffold.json",
+            "{\n  \"ports\": [\n    18080\n  ]\n}\n"
+          ]
+        }
+      ],
+      "result": {
+        "meta": "{\n  \"ports\": [\n    18080\n  ]\n}\n"
+      }
+    },
+    "sm_no_meta_file": {
+      "calls": [
+        {
+          "is_file": "/proj/.deployfix-scaffold.json"
+        }
+      ],
+      "result": {
+        "meta": null
+      }
+    },
+    "sm_ports_and_health_url": {
+      "calls": [
+        {
+          "is_file": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "read_text": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "write_text": [
+            "/proj/.deployfix-scaffold.json",
+            "{\n  \"name\": \"demo\",\n  \"ports\": [\n    18080,\n    9090\n  ],\n  \"health_url\": \"http://127.0.0.1:18080/health\"\n}\n"
+          ]
+        }
+      ],
+      "result": {
+        "meta": "{\n  \"name\": \"demo\",\n  \"ports\": [\n    18080,\n    9090\n  ],\n  \"health_url\": \"http://127.0.0.1:18080/health\"\n}\n"
+      }
+    },
+    "sm_ports_null_becomes_empty": {
+      "calls": [
+        {
+          "is_file": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "read_text": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "write_text": [
+            "/proj/.deployfix-scaffold.json",
+            "{\n  \"ports\": [],\n  \"name\": \"x\"\n}\n"
+          ]
+        }
+      ],
+      "result": {
+        "meta": "{\n  \"ports\": [],\n  \"name\": \"x\"\n}\n"
+      }
+    },
+    "sm_ports_string_iterated": {
+      "calls": [
+        {
+          "is_file": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "read_text": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "write_text": [
+            "/proj/.deployfix-scaffold.json",
+            "{\n  \"ports\": [\n    8,\n    0\n  ]\n}\n"
+          ]
+        }
+      ],
+      "result": {
+        "meta": "{\n  \"ports\": [\n    8,\n    0\n  ]\n}\n"
+      }
+    }
+  },
+  "note": "由 regen.py 跑参考实现（`preflight/selfcheck.py`，923 行）生成；假 subprocess.run（argv+超时+env+stream 逐字进 calls）/ 假 environ / 假 which / **假时钟**（等待窗口的轮询次数进契约）/ 假平台 / 假文件系统（读写两面 + rglob + exists）/ 假 httpx（完整 URL + 超时 + trust_env）/ 假 container_env / 假 compose / 假 detect_local_kind / 假 toolchain（get_spec / resolve / java_plan / install / prepare_container_shim）。**一次真子进程、一次真连接、一次真写盘、一次真下载都没有**。敏感值已掩码，**不要手改**"
+}

@@ -1,0 +1,1408 @@
+{
+  "load_specs_cases": [
+    {"id": "load_specs_table", "fn": "load_specs"}
+  ],
+
+  "specs_cases": [
+    {"id": "specs_lazy_real", "fn": "specs", "op": "specs"},
+    {"id": "specs_lazy_twice_reads_once", "fn": "specs", "op": "specs", "repeat": 2},
+    {"id": "get_spec_lazy_real", "fn": "specs", "op": "get_spec", "key": "maven"},
+    {"id": "get_spec_lazy_twice_reads_once", "fn": "specs", "op": "get_spec", "key": "maven", "repeat": 2},
+    {"id": "get_spec_lazy_missing_key", "fn": "specs", "op": "get_spec", "key": "ghost"},
+    {
+      "id": "specs_seeded_short_circuits",
+      "fn": "specs",
+      "op": "specs",
+      "seed": {"ghost": {"title": "幽灵工具链", "version": "0.1"}, "maven": {"version": "9.9.9"}}
+    },
+    {
+      "id": "get_spec_seeded_hit",
+      "fn": "specs",
+      "op": "get_spec",
+      "key": "ghost",
+      "seed": {"ghost": {"title": "幽灵工具链", "version": "0.1"}}
+    },
+    {
+      "id": "get_spec_seeded_miss",
+      "fn": "specs",
+      "op": "get_spec",
+      "key": "maven",
+      "seed": {"ghost": {"title": "幽灵工具链"}}
+    }
+  ],
+
+  "tools_dir_cases": [
+    {"id": "tools_dir_default_null_config", "fn": "tools_dir", "config": null},
+    {"id": "tools_dir_default_empty_config", "fn": "tools_dir", "config": {}},
+    {"id": "tools_dir_default_empty_section", "fn": "tools_dir", "config": {"toolchain": {}}},
+    {"id": "tools_dir_default_null_section", "fn": "tools_dir", "config": {"toolchain": null}},
+    {"id": "tools_dir_custom_tilde", "fn": "tools_dir", "config": {"toolchain": {"dir": "~/my/tools"}}},
+    {"id": "tools_dir_tilde_only", "fn": "tools_dir", "config": {"toolchain": {"dir": "~"}}},
+    {"id": "tools_dir_relative_kept", "fn": "tools_dir", "config": {"toolchain": {"dir": "rel/tools"}}},
+    {"id": "tools_dir_empty_string_falls_back", "fn": "tools_dir", "config": {"toolchain": {"dir": ""}}},
+    {"id": "tools_dir_null_falls_back", "fn": "tools_dir", "config": {"toolchain": {"dir": null}}},
+    {"id": "shim_dir_default", "fn": "shim_dir", "config": null},
+    {"id": "shim_dir_custom", "fn": "shim_dir", "config": {"toolchain": {"dir": "~/x"}}},
+    {"id": "install_dir_maven_default", "fn": "install_dir", "spec_key": "maven"},
+    {"id": "install_dir_python_empty_bin", "fn": "install_dir", "spec_key": "python"},
+    {
+      "id": "install_dir_node_custom",
+      "fn": "install_dir",
+      "spec_key": "node",
+      "config": {"toolchain": {"dir": "~/n"}}
+    }
+  ],
+
+  "version_cases": [
+    {"id": "parse_version_null", "fn": "parse_version"},
+    {"id": "parse_version_empty", "fn": "parse_version", "text": ""},
+    {"id": "parse_version_no_digits", "fn": "parse_version", "text": "abc"},
+    {"id": "parse_version_maven", "fn": "parse_version", "text": "3.9.9"},
+    {"id": "parse_version_four_parts", "fn": "parse_version", "text": "1.2.3.4"},
+    {"id": "parse_version_go_archive", "fn": "parse_version", "text": "go1.23.4.windows-amd64"},
+    {"id": "parse_version_mixed", "fn": "parse_version", "text": "a1b22c333"},
+    {"id": "parse_version_java_underscore", "fn": "parse_version", "text": "1.8.0_402"},
+    {"id": "parse_version_int_input", "fn": "parse_version", "text": 17},
+    {"id": "parse_version_zeros", "fn": "parse_version", "text": "0.0.0"},
+    {"id": "version_ok_host_above", "fn": "version_ok", "version": "3.9.9", "minimum": "3.8"},
+    {"id": "version_ok_host_below", "fn": "version_ok", "version": "3.6.3", "minimum": "3.8"},
+    {"id": "version_ok_equal", "fn": "version_ok", "version": "3.8", "minimum": "3.8"},
+    {"id": "version_ok_minimum_empty", "fn": "version_ok", "version": "3.6.3", "minimum": ""},
+    {"id": "version_ok_minimum_null", "fn": "version_ok", "version": "3.6.3", "minimum": null},
+    {"id": "version_ok_unparsable_host", "fn": "version_ok", "version": "abc", "minimum": "3.8"},
+    {"id": "version_ok_null_host", "fn": "version_ok", "version": null, "minimum": "3.8"},
+    {"id": "version_ok_decimal_greater", "fn": "version_ok", "version": "3.10.2", "minimum": "3.9"},
+    {"id": "version_ok_java_1_8_below_8", "fn": "version_ok", "version": "1.8", "minimum": "8"},
+    {"id": "version_ok_java_17_above_8", "fn": "version_ok", "version": "17.0.9", "minimum": "8"},
+    {"id": "version_ok_three_vs_two_segments", "fn": "version_ok", "version": "1.2.3", "minimum": "1.2"},
+    {"id": "version_ok_v_prefix", "fn": "version_ok", "version": "v20.18.0", "minimum": "18"}
+  ],
+
+  "platform_cases": [
+    {"id": "platform_linux_amd64_maven", "fn": "platform_tokens", "platform_name": "Linux", "platform": {"machine": "AMD64"}},
+    {"id": "platform_empty_name_reads_system", "fn": "platform_tokens", "platform_name": "", "platform": {"system": "Windows", "machine": "AMD64"}},
+    {"id": "platform_darwin_arm64", "fn": "platform_tokens", "platform_name": "Darwin", "platform": {"machine": "arm64"}},
+    {"id": "platform_macos_x86_64", "fn": "platform_tokens", "platform_name": "macOS", "platform": {"machine": "x86_64"}},
+    {"id": "platform_node_windows", "fn": "platform_tokens", "platform_name": "Windows", "spec_key": "node", "platform": {"machine": "AMD64"}},
+    {"id": "platform_node_darwin", "fn": "platform_tokens", "platform_name": "darwin", "spec_key": "node", "platform": {"machine": "aarch64"}},
+    {"id": "platform_node_linux", "fn": "platform_tokens", "platform_name": "Linux", "spec_key": "node", "platform": {"machine": "x86_64"}},
+    {"id": "platform_machine_i686", "fn": "platform_tokens", "platform_name": "Linux", "platform": {"machine": "i686"}},
+    {"id": "platform_machine_i386", "fn": "platform_tokens", "platform_name": "Linux", "platform": {"machine": "i386"}},
+    {"id": "platform_machine_x86", "fn": "platform_tokens", "platform_name": "Linux", "platform": {"machine": "x86"}},
+    {"id": "platform_machine_aarch64", "fn": "platform_tokens", "platform_name": "Linux", "platform": {"machine": "aarch64"}},
+    {"id": "platform_machine_empty", "fn": "platform_tokens", "platform_name": "Linux", "platform": {"machine": ""}},
+    {"id": "platform_machine_riscv64", "fn": "platform_tokens", "platform_name": "Linux", "platform": {"machine": "riscv64"}},
+    {"id": "platform_system_empty_falls_to_linux", "fn": "platform_tokens", "platform_name": "", "platform": {"system": "", "machine": ""}}
+  ],
+
+  "urls_cases": [
+    {
+      "id": "urls_java_17_linux",
+      "fn": "urls_for",
+      "spec_key": "java",
+      "version": "17",
+      "platform_name": "Linux",
+      "platform": {"machine": "x86_64"}
+    },
+    {
+      "id": "urls_java_no_version_no_urls",
+      "fn": "urls_for",
+      "spec_key": "java",
+      "version": "",
+      "platform_name": "Linux",
+      "platform": {"machine": "x86_64"}
+    },
+    {
+      "id": "urls_java_8_windows",
+      "fn": "urls_for",
+      "spec_key": "java",
+      "version": "8",
+      "platform_name": "Windows",
+      "platform": {"machine": "AMD64"}
+    },
+    {
+      "id": "urls_go_1_23_linux_filters_windows",
+      "fn": "urls_for",
+      "spec_key": "go",
+      "version": "1.23",
+      "platform_name": "Linux",
+      "platform": {"machine": "x86_64"}
+    },
+    {
+      "id": "urls_go_1_23_windows_filters_linux",
+      "fn": "urls_for",
+      "spec_key": "go",
+      "version": "1.23",
+      "platform_name": "Windows",
+      "platform": {"machine": "AMD64"}
+    },
+    {
+      "id": "urls_go_unknown_version_is_empty",
+      "fn": "urls_for",
+      "spec_key": "go",
+      "version": "9.9",
+      "platform_name": "Linux",
+      "platform": {"machine": "x86_64"}
+    },
+    {
+      "id": "urls_node_linux_all_filtered_returns_empty",
+      "fn": "urls_for",
+      "spec_key": "node",
+      "version": "20",
+      "platform_name": "Linux",
+      "platform": {"machine": "x86_64"}
+    },
+    {
+      "id": "urls_node_20_windows_kept",
+      "fn": "urls_for",
+      "spec_key": "node",
+      "version": "20",
+      "platform_name": "Windows",
+      "platform": {"machine": "AMD64"}
+    },
+    {
+      "id": "urls_python_3_12_windows",
+      "fn": "urls_for",
+      "spec_key": "python",
+      "version": "3.12",
+      "platform_name": "Windows",
+      "platform": {"machine": "AMD64"}
+    },
+    {
+      "id": "urls_synthetic_mixed_tokens_linux",
+      "fn": "urls_for",
+      "spec_key": "maven",
+      "spec": {
+        "urls": [
+          "https://x/tool-{os}-{arch}.tgz",
+          "https://x/tool-windows-x64.tgz",
+          "https://x/tool_linux.tar.gz",
+          "https://x/tool.macos-x64.tgz"
+        ]
+      },
+      "version": "",
+      "platform_name": "Linux",
+      "platform": {"machine": "x86_64"}
+    },
+    {
+      "id": "urls_synthetic_foreign_token_word_boundary",
+      "fn": "urls_for",
+      "spec_key": "maven",
+      "spec": {
+        "urls": [
+          "https://x/mywin-tool.tgz",
+          "https://x/twin-linux.tgz",
+          "https://x/tool-darwin.tgz"
+        ]
+      },
+      "version": "",
+      "platform_name": "Linux",
+      "platform": {"machine": "x86_64"}
+    },
+    {
+      "id": "urls_synthetic_all_filtered_returns_empty",
+      "fn": "urls_for",
+      "spec_key": "maven",
+      "spec": {"urls": ["https://x/tool-windows-x64.tgz"]},
+      "version": "",
+      "platform_name": "Linux",
+      "platform": {"machine": "x86_64"}
+    },
+    {
+      "id": "urls_synthetic_darwin_keeps_mac_group",
+      "fn": "urls_for",
+      "spec_key": "maven",
+      "spec": {
+        "urls": [
+          "https://x/a-mac-x64.tgz",
+          "https://x/b-darwin-arm64.tgz",
+          "https://x/c-macos.tgz",
+          "https://x/d-linux.tgz",
+          "https://x/e-windows.tgz"
+        ]
+      },
+      "version": "",
+      "platform_name": "Darwin",
+      "platform": {"machine": "arm64"}
+    },
+    {
+      "id": "urls_synthetic_arch_token_windows_arm",
+      "fn": "urls_for",
+      "spec_key": "maven",
+      "spec": {"urls": ["https://x/tool-{os}-{arch}.tgz"]},
+      "version": "",
+      "platform_name": "Windows",
+      "platform": {"machine": "arm64"}
+    },
+    {
+      "id": "supported_versions_go",
+      "fn": "supported_versions",
+      "spec_key": "go"
+    },
+    {
+      "id": "supported_versions_maven_empty",
+      "fn": "supported_versions",
+      "spec_key": "maven"
+    }
+  ],
+
+  "probe_cases": [
+    {"id": "host_tool_missing_no_runner", "fn": "host_tool", "spec_key": "maven", "which": {}},
+    {
+      "id": "host_tool_ok_uses_resolved_exe",
+      "fn": "host_tool",
+      "spec_key": "maven",
+      "which": {"mvn": "/usr/bin/mvn", "/usr/bin/mvn": "/usr/bin/mvn"},
+      "probes": [
+        {
+          "argv": ["/usr/bin/mvn", "-v"],
+          "stdout": "Apache Maven 3.9.9 (2f7ce65)\nMaven home: /usr/share/maven\n"
+        }
+      ]
+    },
+    {
+      "id": "host_tool_strips_ansi",
+      "fn": "host_tool",
+      "spec_key": "maven",
+      "which": {"mvn": "/usr/bin/mvn", "/usr/bin/mvn": "/usr/bin/mvn"},
+      "probes": [{"argv": ["/usr/bin/mvn", "-v"], "stdout": "\u001b[1mApache Maven 3.6.3\u001b[m"}]
+    },
+    {
+      "id": "host_tool_no_match_is_null",
+      "fn": "host_tool",
+      "spec_key": "maven",
+      "which": {"mvn": "/usr/bin/mvn", "/usr/bin/mvn": "/usr/bin/mvn"},
+      "probes": [{"argv": ["/usr/bin/mvn", "-v"], "stdout": "no version here"}]
+    },
+    {
+      "id": "host_tool_probe_oserror_is_null",
+      "fn": "host_tool",
+      "spec_key": "maven",
+      "which": {"mvn": "/usr/bin/mvn", "/usr/bin/mvn": "/usr/bin/mvn"},
+      "probes": [{"argv": ["/usr/bin/mvn", "-v"], "raise": "OSError: exec format error"}]
+    },
+    {
+      "id": "host_tool_probe_timeout_is_null",
+      "fn": "host_tool",
+      "spec_key": "maven",
+      "which": {"mvn": "/usr/bin/mvn", "/usr/bin/mvn": "/usr/bin/mvn"},
+      "probes": [{"argv": ["/usr/bin/mvn", "-v"], "raise": "TimeoutExpired: probe"}]
+    },
+    {
+      "id": "host_tool_multiline_match",
+      "fn": "host_tool",
+      "spec_key": "maven",
+      "which": {"mvn": "/usr/bin/mvn", "/usr/bin/mvn": "/usr/bin/mvn"},
+      "probes": [
+        {"argv": ["/usr/bin/mvn", "-v"], "stdout": "java version 17\nApache Maven 3.9.9\n"}
+      ]
+    },
+    {
+      "id": "probe_default_argv_when_probe_empty",
+      "fn": "probe_version",
+      "spec_key": "maven",
+      "spec": {"probe": []},
+      "which": {"mvn": "/usr/bin/mvn"},
+      "probes": [{"argv": ["mvn", "--version"], "stdout": "Apache Maven 3.9.9"}]
+    },
+    {
+      "id": "probe_exe_overrides_argv0_via_file",
+      "fn": "probe_version",
+      "spec_key": "maven",
+      "spec": {"probe": ["mvn", "-v"]},
+      "exe": "/opt/maven/bin/mvn",
+      "which": {},
+      "fs": {"files": ["/opt/maven/bin/mvn"]},
+      "probes": [{"argv": ["/opt/maven/bin/mvn", "-v"], "stdout": "Apache Maven 3.9.9"}]
+    },
+    {
+      "id": "probe_missing_exe_no_runner",
+      "fn": "probe_version",
+      "spec_key": "maven",
+      "which": {},
+      "fs": {"files": []}
+    },
+    {
+      "id": "probe_invalid_utf8_replaced_per_byte",
+      "fn": "probe_version",
+      "spec_key": "maven",
+      "spec": {"version_re": "(\ufffd+)"},
+      "which": {"mvn": "/usr/bin/mvn"},
+      "probes": [{"argv": ["mvn", "-v"], "stdout_b": [255, 254]}]
+    },
+    {
+      "id": "probe_uses_stderr_too",
+      "fn": "probe_version",
+      "spec_key": "gradle",
+      "which": {"gradle": "/usr/bin/gradle", "/usr/bin/gradle": "/usr/bin/gradle"},
+      "probes": [{"argv": ["/usr/bin/gradle", "--version"], "stderr": "Gradle 8.10.2"}]
+    },
+    {
+      "id": "probe_capture_group_not_stripped",
+      "fn": "probe_version",
+      "spec_key": "maven",
+      "spec": {"version_re": "Maven\\s+([0-9.]+ )"},
+      "which": {"mvn": "/usr/bin/mvn"},
+      "probes": [{"argv": ["mvn", "-v"], "stdout": "Apache Maven 3.9.9 done"}]
+    }
+  ],
+
+  "installed_cases": [
+    {
+      "id": "installed_maven_default_found",
+      "fn": "installed_tool",
+      "spec_key": "maven",
+      "fs": {"exists": ["/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "installed_maven_default_missing",
+      "fn": "installed_tool",
+      "spec_key": "maven",
+      "fs": {"exists": []}
+    },
+    {
+      "id": "installed_python_bin_empty_uses_root",
+      "fn": "installed_tool",
+      "spec_key": "python",
+      "fs": {"exists": ["/home/tester/.deployfix/tools/python-3.12/python"]}
+    },
+    {
+      "id": "installed_custom_dir",
+      "fn": "installed_tool",
+      "spec_key": "maven",
+      "config": {"toolchain": {"dir": "~/tools"}},
+      "fs": {"exists": ["/home/tester/tools/maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "installed_only_root_without_exe_is_none",
+      "fn": "installed_tool",
+      "spec_key": "maven",
+      "fs": {"exists": ["/home/tester/.deployfix/tools/maven-3.9.9"]}
+    }
+  ],
+
+  "resolve_cases": [
+    {"id": "resolve_unknown_key", "fn": "resolve", "key": "ghost"},
+    {
+      "id": "resolve_wrapper_posix_wins",
+      "fn": "resolve",
+      "key": "maven",
+      "root": "/proj",
+      "fs": {"files": ["/proj/mvnw"]}
+    },
+    {
+      "id": "resolve_root_none_skips_wrapper",
+      "fn": "resolve",
+      "key": "maven",
+      "root": null,
+      "host": ["/usr/bin/mvn", "3.9.9"]
+    },
+    {
+      "id": "resolve_java_has_no_wrapper_check",
+      "fn": "resolve",
+      "key": "java",
+      "root": "/proj",
+      "fs": {"files": ["/proj/mvnw"]},
+      "host": ["/usr/bin/java", "17"]
+    },
+    {
+      "id": "resolve_host_ok",
+      "fn": "resolve",
+      "key": "maven",
+      "host": ["/usr/bin/mvn", "3.9.9"]
+    },
+    {
+      "id": "resolve_host_version_unknown",
+      "fn": "resolve",
+      "key": "maven",
+      "host": ["/usr/bin/mvn", null]
+    },
+    {
+      "id": "resolve_gradle_host_ok",
+      "fn": "resolve",
+      "key": "gradle",
+      "host": ["/usr/bin/gradle", "8.10.2"]
+    },
+    {
+      "id": "resolve_host_below_min_installs",
+      "fn": "resolve",
+      "key": "maven",
+      "host": ["/usr/bin/mvn", "3.6.3"],
+      "runtime_ok": {"java": true}
+    },
+    {
+      "id": "resolve_install_dir_custom",
+      "fn": "resolve",
+      "key": "maven",
+      "config": {"toolchain": {"dir": "~/my/tools"}},
+      "host": ["/usr/bin/mvn", "3.6.3"],
+      "runtime_ok": {"java": true}
+    },
+    {
+      "id": "resolve_auto_install_off_container",
+      "fn": "resolve",
+      "key": "maven",
+      "config": {"toolchain": {"auto_install": false}},
+      "host": ["/usr/bin/mvn", "3.6.3"],
+      "runtime_ok": {"java": true},
+      "docker_available": true
+    },
+    {
+      "id": "resolve_runtime_missing_container",
+      "fn": "resolve",
+      "key": "maven",
+      "host": ["/usr/bin/mvn", "3.6.3"],
+      "runtime_ok": {},
+      "docker_available": true
+    },
+    {
+      "id": "resolve_runtime_false_in_map_missing",
+      "fn": "resolve",
+      "key": "maven",
+      "host": ["/usr/bin/mvn", "3.6.3"],
+      "runtime_ok": {"java": false},
+      "docker_available": false
+    },
+    {
+      "id": "resolve_host_absent_runtime_absent_no_docker_none",
+      "fn": "resolve",
+      "key": "maven",
+      "which": {},
+      "docker_available": false
+    },
+    {
+      "id": "resolve_docker_from_path",
+      "fn": "resolve",
+      "key": "maven",
+      "config": {"toolchain": {"auto_install": false}},
+      "runtime_ok": {"java": true},
+      "which": {"docker": "/usr/bin/docker"}
+    },
+    {
+      "id": "resolve_runtime_from_path_installs",
+      "fn": "resolve",
+      "key": "maven",
+      "which": {"java": "/usr/bin/java"}
+    },
+    {
+      "id": "resolve_config_section_null_defaults_on",
+      "fn": "resolve",
+      "key": "maven",
+      "config": {"toolchain": null},
+      "runtime_ok": {"java": true}
+    },
+    {
+      "id": "resolve_host_explicit_none_tuple_skips_probe",
+      "fn": "resolve",
+      "key": "maven",
+      "host": [null, null],
+      "which": {"mvn": "/usr/bin/mvn", "/usr/bin/mvn": "/usr/bin/mvn"},
+      "probes": [{"argv": ["/usr/bin/mvn", "-v"], "stdout": "Apache Maven 3.9.9"}]
+    },
+    {
+      "id": "resolve_user_installed_probe_via_file",
+      "fn": "resolve",
+      "key": "maven",
+      "which": {},
+      "fs": {
+        "exists": ["/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn"],
+        "files": ["/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn"]
+      },
+      "probes": [
+        {
+          "argv": ["/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn", "-v"],
+          "stdout": "Apache Maven 3.9.9"
+        }
+      ]
+    },
+    {
+      "id": "resolve_user_installed_probe_via_which",
+      "fn": "resolve",
+      "key": "maven",
+      "which": {
+        "/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn":
+          "/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn"
+      },
+      "fs": {"exists": ["/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn"]},
+      "probes": [
+        {
+          "argv": ["/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn", "-v"],
+          "stdout": "Apache Maven 3.9.9"
+        }
+      ]
+    },
+    {
+      "id": "resolve_user_installed_probe_fails",
+      "fn": "resolve",
+      "key": "maven",
+      "which": {},
+      "fs": {
+        "exists": ["/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn"],
+        "files": ["/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn"]
+      },
+      "probes": [
+        {
+          "argv": ["/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn", "-v"],
+          "raise": "OSError: cannot execute"
+        }
+      ]
+    },
+    {
+      "id": "resolve_no_container_image_is_none",
+      "fn": "resolve",
+      "key": "maven",
+      "spec": {"container_image": ""},
+      "config": {"toolchain": {"auto_install": false}},
+      "runtime_ok": {"java": true},
+      "docker_available": true
+    },
+    {
+      "id": "resolve_java_1_8_below_min_no_fallback",
+      "fn": "resolve",
+      "key": "java",
+      "host": ["/usr/bin/java", "1.8"],
+      "config": {"toolchain": {"auto_install": false}},
+      "docker_available": false
+    },
+    {
+      "id": "resolve_python_no_runtime_installs",
+      "fn": "resolve",
+      "key": "python",
+      "which": {}
+    },
+    {
+      "id": "resolve_wrapper_absent_auto_off_no_docker_none",
+      "fn": "resolve",
+      "key": "maven",
+      "root": "/proj",
+      "config": {"toolchain": {"auto_install": false}},
+      "which": {},
+      "runtime_ok": {"java": true},
+      "docker_available": false
+    }
+  ],
+
+  "project_cases": [
+    {
+      "id": "project_maven_hint_injected_host",
+      "fn": "resolve_for_project",
+      "local_hint": "maven",
+      "host": {"maven": ["/usr/bin/mvn", "3.9.9"]}
+    },
+    {
+      "id": "project_gradle_hint_probes_path",
+      "fn": "resolve_for_project",
+      "local_hint": "gradle",
+      "host": {},
+      "which": {"gradle": "/usr/bin/gradle", "/usr/bin/gradle": "/usr/bin/gradle"},
+      "probes": [{"argv": ["/usr/bin/gradle", "--version"], "stdout": "Gradle 8.10.2"}]
+    },
+    {"id": "project_node_hint_maps_to_npm_missing", "fn": "resolve_for_project", "local_hint": "node"},
+    {"id": "project_rust_hint_maps_to_cargo_missing", "fn": "resolve_for_project", "local_hint": "rust"},
+    {"id": "project_python_hint_has_no_tools", "fn": "resolve_for_project", "local_hint": "python"},
+    {"id": "project_go_hint_has_no_tools", "fn": "resolve_for_project", "local_hint": "go"},
+    {"id": "project_make_hint_missing_spec", "fn": "resolve_for_project", "local_hint": "make"},
+    {"id": "project_unknown_hint_is_empty", "fn": "resolve_for_project", "local_hint": ""},
+    {
+      "id": "project_host_not_dict_probes",
+      "fn": "resolve_for_project",
+      "local_hint": "maven",
+      "host": ["x"],
+      "which": {"mvn": "/usr/bin/mvn", "/usr/bin/mvn": "/usr/bin/mvn"},
+      "probes": [{"argv": ["/usr/bin/mvn", "-v"], "stdout": "Apache Maven 3.9.9"}]
+    },
+    {
+      "id": "project_wrapper_in_root",
+      "fn": "resolve_for_project",
+      "local_hint": "maven",
+      "root": "/proj",
+      "fs": {"files": ["/proj/mvnw"]}
+    }
+  ],
+
+  "plan_cases": [
+    {"id": "plan_ok_wrapper", "fn": "plan_ok", "kind": "wrapper"},
+    {"id": "plan_ok_host", "fn": "plan_ok", "kind": "host"},
+    {"id": "plan_ok_user", "fn": "plan_ok", "kind": "user"},
+    {"id": "plan_ok_install", "fn": "plan_ok", "kind": "install"},
+    {"id": "plan_ok_container", "fn": "plan_ok", "kind": "container"},
+    {"id": "plan_ok_none", "fn": "plan_ok", "kind": "none"},
+    {"id": "plan_ok_unknown_kind", "fn": "plan_ok", "kind": "weird"},
+    {"id": "plan_label_wrapper", "fn": "plan_label", "kind": "wrapper"},
+    {"id": "plan_label_host", "fn": "plan_label", "kind": "host"},
+    {"id": "plan_label_user", "fn": "plan_label", "kind": "user"},
+    {"id": "plan_label_install", "fn": "plan_label", "kind": "install"},
+    {"id": "plan_label_container", "fn": "plan_label", "kind": "container"},
+    {"id": "plan_label_none", "fn": "plan_label", "kind": "none"},
+    {"id": "plan_label_unknown_kind", "fn": "plan_label", "kind": "weird"}
+  ],
+
+  "archive_name_cases": [
+    {"id": "archive_name_plain_url", "fn": "archive_name", "url": "https://maven.aliyun.com/repository/public/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz"},
+    {"id": "archive_name_bare_word_kept", "fn": "archive_name", "url": "maven-3.9.9.tar.gz"},
+    {"id": "archive_name_trailing_slash_takes_dir", "fn": "archive_name", "url": "https://example.com/dist/"},
+    {"id": "archive_name_root_slash_is_fallback", "fn": "archive_name", "url": "/"},
+    {"id": "archive_name_empty_is_fallback", "fn": "archive_name", "url": ""},
+    {"id": "archive_name_local_path", "fn": "archive_name", "url": "/var/tmp/local.tgz"},
+    {"id": "archive_name_query_kept", "fn": "archive_name", "url": "https://example.com/a/?q=1"}
+  ],
+
+  "sha512_cases": [
+    {
+      "id": "sha512_reads_fake_archive",
+      "fn": "sha512",
+      "path": "/var/tmp/apache-maven-3.9.9-bin.tar.gz",
+      "fs": {"read": {"/var/tmp/apache-maven-3.9.9-bin.tar.gz": "maven-tarball"}}
+    }
+  ],
+
+  "extract_cases": [    {
+      "id": "extract_tar_strip_one_drops_archive_root",
+      "fn": "extract_tar",
+      "archive": "/home/tester/.deployfix/tools/.maven-3.9.9.download",
+      "dest": "/home/tester/.deployfix/tools/.maven-3.9.9.unpack",
+      "strip": 1,
+      "archive_members": {"tar": ["apache-maven-3.9.9/", "apache-maven-3.9.9/bin/", "apache-maven-3.9.9/bin/mvn", "apache-maven-3.9.9/LICENSE"]}
+    },
+    {
+      "id": "extract_tar_strip_zero_keeps_archive_root",
+      "fn": "extract_tar",
+      "archive": "/tmp/a.tar.gz",
+      "dest": "/tmp/u",
+      "strip": 0,
+      "archive_members": {"tar": ["apache-maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "extract_tar_strip_two_skips_shallow_members",
+      "fn": "extract_tar",
+      "archive": "/tmp/a.tar.gz",
+      "dest": "/tmp/u",
+      "strip": 2,
+      "archive_members": {"tar": ["a/", "a/only.txt", "a/b/deep.txt"]}
+    },
+    {
+      "id": "extract_tar_absolute_member_rejected",
+      "fn": "extract_tar",
+      "archive": "/tmp/a.tar.gz",
+      "dest": "/tmp/u",
+      "strip": 1,
+      "archive_members": {"tar": ["/etc/passwd"]}
+    },
+    {
+      "id": "extract_tar_parent_traversal_rejected",
+      "fn": "extract_tar",
+      "archive": "/tmp/a.tar.gz",
+      "dest": "/tmp/u",
+      "strip": 0,
+      "archive_members": {"tar": ["a/../../evil"]}
+    },
+    {
+      "id": "extract_tar_empty_archive",
+      "fn": "extract_tar",
+      "archive": "/tmp/a.tar.gz",
+      "dest": "/tmp/u",
+      "strip": 1,
+      "archive_members": {"tar": []}
+    },
+    {
+      "id": "extract_zip_strip_one_drops_archive_root",
+      "fn": "extract_zip",
+      "archive": "/tmp/g.zip",
+      "dest": "/tmp/u",
+      "strip": 1,
+      "archive_members": {"zip": ["gradle-8.10.2/", "gradle-8.10.2/bin/gradle", "gradle-8.10.2/lib/x.jar"]}
+    },
+    {
+      "id": "extract_zip_absolute_member_rejected",
+      "fn": "extract_zip",
+      "archive": "/tmp/g.zip",
+      "dest": "/tmp/u",
+      "strip": 0,
+      "archive_members": {"zip": ["/tmp/x"]}
+    },
+    {
+      "id": "extract_zip_parent_traversal_rejected",
+      "fn": "extract_zip",
+      "archive": "/tmp/g.zip",
+      "dest": "/tmp/u",
+      "strip": 0,
+      "archive_members": {"zip": ["ok/../../evil"]}
+    },
+    {
+      "id": "extract_zip_dot_prefix_is_lexical",
+      "fn": "extract_zip",
+      "archive": "/tmp/g.zip",
+      "dest": "/tmp/u",
+      "strip": 1,
+      "archive_members": {"zip": ["./jdk/bin/java"]}
+    }
+  ],
+
+  "install_cases": [
+    {
+      "id": "install_already_ready_short_circuits",
+      "fn": "install",
+      "fs": {"exists": ["/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "install_version_unsupported_names_supported",
+      "fn": "install",
+      "spec_key": "java",
+      "version": "99"
+    },
+    {
+      "id": "install_no_urls_for_default_version",
+      "fn": "install",
+      "spec_key": "java"
+    },
+    {
+      "id": "install_offline_dir_prefers_official_name",
+      "fn": "install",
+      "config": {"toolchain": {"offline_dir": "~/offline"}},
+      "fs": {"files": ["/home/tester/offline/apache-maven-3.9.9-bin.tar.gz"]},
+      "spec": {"sha512": "ea193c5bff59447b19ed1472cc08b13420f3d9ee855b0de9945aae38c15d94c0e658719aad8f2132dbdaad909e54349dec7640f80b10c5862abfb8f20652b52f"},
+      "downloads": [{"url": "file:///home/tester/offline/apache-maven-3.9.9-bin.tar.gz", "body": "maven-tarball"}],
+      "archive_members": {"tar": ["apache-maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "install_offline_dir_glob_uri_quotes_space",
+      "fn": "install",
+      "config": {"toolchain": {"offline_dir": "~/off line"}},
+      "fs": {"files": ["/home/tester/off line/maven-3.9.9.tar.gz"]},
+      "spec": {"sha512": "ea193c5bff59447b19ed1472cc08b13420f3d9ee855b0de9945aae38c15d94c0e658719aad8f2132dbdaad909e54349dec7640f80b10c5862abfb8f20652b52f"},
+      "downloads": [{"url": "file:///home/tester/off%20line/maven-3.9.9.tar.gz", "body": "maven-tarball"}],
+      "archive_members": {"tar": ["apache-maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "install_local_path_copied_not_fetched",
+      "fn": "install",
+      "spec": {"urls": ["/var/tmp/apache-maven-3.9.9-bin.tar.gz"], "sha512": "ea193c5bff59447b19ed1472cc08b13420f3d9ee855b0de9945aae38c15d94c0e658719aad8f2132dbdaad909e54349dec7640f80b10c5862abfb8f20652b52f"},
+      "fs": {"read": {"/var/tmp/apache-maven-3.9.9-bin.tar.gz": "maven-tarball"}},
+      "archive_members": {"tar": ["apache-maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "install_checksum_mismatch_all_sources_fail",
+      "fn": "install",
+      "spec": {"sha512": "deadbeef"},
+      "downloads": [
+        {"url": "https://maven.aliyun.com/repository/public/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz", "body": "maven-tarball"},
+        {"url": "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz", "body": "maven-tarball"},
+        {"url": "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz", "body": "maven-tarball"}
+      ]
+    },
+    {
+      "id": "install_checksum_ok_from_spec",
+      "fn": "install",
+      "spec": {"sha512": "ea193c5bff59447b19ed1472cc08b13420f3d9ee855b0de9945aae38c15d94c0e658719aad8f2132dbdaad909e54349dec7640f80b10c5862abfb8f20652b52f"},
+      "fs": {"modes": {"/home/tester/.deployfix/tools/.maven-3.9.9.unpack/bin/mvn": 511}},
+      "downloads": [{"url": "https://maven.aliyun.com/repository/public/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz", "body": "maven-tarball"}],
+      "archive_members": {"tar": ["apache-maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "install_sidecar_checksum_ok",
+      "fn": "install",
+      "downloads": [{"url": "https://maven.aliyun.com/repository/public/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz", "body": "maven-tarball"}],
+      "urlopens": [{"url": "https://maven.aliyun.com/repository/public/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz.sha512", "text": "ea193c5bff59447b19ed1472cc08b13420f3d9ee855b0de9945aae38c15d94c0e658719aad8f2132dbdaad909e54349dec7640f80b10c5862abfb8f20652b52f  apache-maven-3.9.9-bin.tar.gz\n"}],
+      "archive_members": {"tar": ["apache-maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "install_sidecar_unavailable_skips_verification",
+      "fn": "install",
+      "downloads": [{"url": "https://maven.aliyun.com/repository/public/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz", "body": "maven-tarball"}],
+      "urlopens": [{"url": "https://maven.aliyun.com/repository/public/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz.sha512", "raise": "URLError: no sidecar"}],
+      "archive_members": {"tar": ["apache-maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "install_verify_disabled_never_asks_sidecar",
+      "fn": "install",
+      "config": {"toolchain": {"verify": false}},
+      "downloads": [{"url": "https://maven.aliyun.com/repository/public/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz", "body": "maven-tarball"}],
+      "archive_members": {"tar": ["apache-maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "install_unpacked_executable_missing",
+      "fn": "install",
+      "spec": {"sha512": "ea193c5bff59447b19ed1472cc08b13420f3d9ee855b0de9945aae38c15d94c0e658719aad8f2132dbdaad909e54349dec7640f80b10c5862abfb8f20652b52f"},
+      "downloads": [{"url": "https://maven.aliyun.com/repository/public/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz", "body": "maven-tarball"}],
+      "archive_members": {"tar": ["apache-maven-3.9.9/README.txt"]}
+    },
+    {
+      "id": "install_archive_illegal_member_rejected",
+      "fn": "install",
+      "spec": {"sha512": "ea193c5bff59447b19ed1472cc08b13420f3d9ee855b0de9945aae38c15d94c0e658719aad8f2132dbdaad909e54349dec7640f80b10c5862abfb8f20652b52f"},
+      "downloads": [{"url": "https://maven.aliyun.com/repository/public/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz", "body": "maven-tarball"}],
+      "archive_members": {"tar": ["apache-maven-3.9.9/", "apache-maven-3.9.9/../../evil"]}
+    },
+    {
+      "id": "install_first_source_fails_second_succeeds",
+      "fn": "install",
+      "spec": {"sha512": "ea193c5bff59447b19ed1472cc08b13420f3d9ee855b0de9945aae38c15d94c0e658719aad8f2132dbdaad909e54349dec7640f80b10c5862abfb8f20652b52f"},
+      "downloads": [
+        {"url": "https://maven.aliyun.com/repository/public/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz", "raise": "OSError: connection refused"},
+        {"url": "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz", "body": "maven-tarball"}
+      ],
+      "archive_members": {"tar": ["apache-maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "install_versioned_says_spec_version",
+      "fn": "install",
+      "spec_key": "node",
+      "version": "18",
+      "platform": {"system": "Windows", "machine": "AMD64"},
+      "spec": {"sha512": "ce3f22022abce2628ed41857bc6b6dbc077629bf6996f3d0da922da7ffb03533a50c2468441483074d872830e1fdd2f8c2def54057af8f44d65e192c96ff005a"},
+      "downloads": [{"url": "https://nodejs.org/dist/v18.20.4/node-v18.20.4-win-x64.zip", "body": "node-zip"}],
+      "archive_members": {"zip": ["node-v18.20.4-win-x64/bin/node"]}
+    },
+    {
+      "id": "install_zip_archive_uses_zip_extractor",
+      "fn": "install",
+      "spec_key": "gradle",
+      "timeout": 45,
+      "spec": {"sha512": "684d72c3a998defd24446623617e6fdcb3f293b787f3647ed2c13fecbd9ceb6f0e68cc26781adc5536c69ad200e94ee1f867dfbe49ea5dccba6959abef254369"},
+      "downloads": [{"url": "https://mirrors.cloud.tencent.com/gradle/gradle-8.10.2-bin.zip", "body": "gradle-zip"}],
+      "archive_members": {"zip": ["gradle-8.10.2/bin/gradle"]}
+    },
+    {
+      "id": "install_strip_override_flows_to_extractor",
+      "fn": "install",
+      "spec": {"sha512": "ea193c5bff59447b19ed1472cc08b13420f3d9ee855b0de9945aae38c15d94c0e658719aad8f2132dbdaad909e54349dec7640f80b10c5862abfb8f20652b52f", "strip_components": 2},
+      "downloads": [{"url": "https://maven.aliyun.com/repository/public/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz", "body": "maven-tarball"}],
+      "archive_members": {"tar": ["a/b/bin/mvn", "a/b/extra.txt"]}
+    },
+    {
+      "id": "install_versioned_java_zip_from_version_urls",
+      "fn": "install",
+      "spec_key": "java",
+      "version": "17",
+      "spec": {"sha512": "ef381d4de3567ff7645337bfedc5e9cde191cb065caef2536079067f9d5b92e06e5ea4e63069cf4938edba97be13ebd185ecf0b7976dc470c8fed8fd7769c9fe"},
+      "downloads": [{"url": "https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse", "body": "java-17-zip"}],
+      "archive_members": {"zip": ["jdk-17.0.9+9/bin/java"]}
+    }
+  ],
+
+  "shim_cases": [
+    {"id": "shim_container_command_no_m2", "fn": "container_command", "spec_key": "maven"},
+    {"id": "shim_container_command_mount_m2", "fn": "container_command", "spec_key": "maven", "mount_m2": true},
+    {"id": "shim_container_command_windows_no_m2", "fn": "container_command_windows", "spec_key": "maven"},
+    {"id": "shim_container_command_windows_mount_m2", "fn": "container_command_windows", "spec_key": "maven", "mount_m2": true},
+    {"id": "shim_container_command_java_home", "fn": "container_command", "spec_key": "java"},
+    {"id": "shim_script_posix_maven_default_wrapper", "fn": "shim_script", "spec_key": "maven", "fallback": "docker run --rm -i maven:3.9-eclipse-temurin-21 mvn"},
+    {"id": "shim_script_posix_gradle_explicit_wrapper", "fn": "shim_script", "spec_key": "gradle", "fallback": "/home/tester/.deployfix/tools/gradle-8.10.2/bin/gradle", "wrapper": "gradlew"},
+    {"id": "shim_script_posix_no_wrapper_for_python", "fn": "shim_script", "spec_key": "python", "fallback": "/home/tester/.deployfix/tools/python-3.12/python"},
+    {"id": "shim_script_windows_maven_default_wrapper", "fn": "shim_script_windows", "spec_key": "maven", "fallback": "docker run --rm -i maven:3.9-eclipse-temurin-21 mvn"},
+    {"id": "shim_script_windows_no_wrapper_for_node", "fn": "shim_script_windows", "spec_key": "node", "fallback": "C:\\tools\\node\\node.exe"},
+    {"id": "shim_path_linux_uses_host_os", "fn": "shim_path", "spec_key": "maven"},
+    {"id": "shim_path_windows_from_host_os", "fn": "shim_path", "spec_key": "maven", "host_os": "Windows"},
+    {"id": "shim_path_explicit_windows_skips_host_os", "fn": "shim_path", "spec_key": "maven", "platform_name": "Windows", "host_os": "linux"},
+    {"id": "shim_path_explicit_linux_beats_windows_host", "fn": "shim_path", "spec_key": "gradle", "platform_name": "Linux", "host_os": "Windows"},
+    {"id": "shim_path_custom_dir_python", "fn": "shim_path", "spec_key": "python", "config": {"toolchain": {"dir": "~/my-tools"}}}
+  ],
+
+  "shim_write_cases": [
+    {
+      "id": "shim_write_posix_writes_and_chmods",
+      "fn": "write_shim",
+      "spec_key": "maven",
+      "platform_name": "Linux",
+      "fallback": "/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn"
+    },
+    {
+      "id": "shim_write_windows_cmd_and_crlf",
+      "fn": "write_shim",
+      "spec_key": "maven",
+      "platform_name": "Windows",
+      "fallback": "docker run --rm -i maven:3.9-eclipse-temurin-21 mvn"
+    },
+    {
+      "id": "shim_write_windows_via_host_os_twice",
+      "fn": "write_shim",
+      "spec_key": "gradle",
+      "host_os": "Windows",
+      "fallback": "docker run --rm -i gradle:8.10-jdk21 gradle"
+    },
+    {
+      "id": "shim_write_custom_config_dir",
+      "fn": "write_shim",
+      "spec_key": "python",
+      "platform_name": "Linux",
+      "config": {"toolchain": {"dir": "~/my-tools"}},
+      "fallback": "/home/tester/my-tools/python-3.12/python"
+    },
+    {
+      "id": "shim_write_prepare_user_tool_installs",
+      "fn": "prepare_user_tool",
+      "spec_key": "maven",
+      "spec": {"sha512": "ea193c5bff59447b19ed1472cc08b13420f3d9ee855b0de9945aae38c15d94c0e658719aad8f2132dbdaad909e54349dec7640f80b10c5862abfb8f20652b52f"},
+      "downloads": [{"url": "https://maven.aliyun.com/repository/public/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz", "body": "maven-tarball"}],
+      "archive_members": {"tar": ["apache-maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "shim_write_prepare_container_shim_linux_with_m2",
+      "fn": "prepare_container_shim",
+      "spec_key": "maven",
+      "platform_name": "Linux",
+      "fs": {"dirs": ["/home/tester/.m2", "/home/tester/.deployfix/tools/bin"]}
+    },
+    {
+      "id": "shim_write_prepare_container_shim_linux_without_m2",
+      "fn": "prepare_container_shim",
+      "spec_key": "gradle",
+      "platform_name": "Linux"
+    },
+    {
+      "id": "shim_write_prepare_container_shim_windows_via_host_os",
+      "fn": "prepare_container_shim",
+      "spec_key": "maven",
+      "host_os": "Windows",
+      "fs": {"dirs": ["/home/tester/.m2"]}
+    }
+  ],
+
+  "project_version_cases": [
+    {"id": "java_norm_null", "fn": "normalize_java_version"},
+    {"id": "java_norm_empty", "fn": "normalize_java_version", "text": ""},
+    {"id": "java_norm_17", "fn": "normalize_java_version", "text": "17"},
+    {"id": "java_norm_1_8", "fn": "normalize_java_version", "text": "1.8"},
+    {"id": "java_norm_1_7", "fn": "normalize_java_version", "text": "1.7"},
+    {"id": "java_norm_1_9_not_legacy", "fn": "normalize_java_version", "text": "1.9"},
+    {"id": "java_norm_1_10_not_legacy", "fn": "normalize_java_version", "text": "1.10"},
+    {"id": "java_norm_patch_version", "fn": "normalize_java_version", "text": "17.0.9"},
+    {"id": "java_norm_underscore_build", "fn": "normalize_java_version", "text": "1.8.0_402"},
+    {"id": "java_norm_v_prefix", "fn": "normalize_java_version", "text": "v21"},
+    {"id": "java_norm_trailing_dot", "fn": "normalize_java_version", "text": "1."},
+    {"id": "java_norm_spaces", "fn": "normalize_java_version", "text": "  8  "},
+    {"id": "java_norm_no_digits", "fn": "normalize_java_version", "text": "jdk-latest"},
+    {"id": "java_norm_int_input", "fn": "normalize_java_version", "text": 21},
+    {"id": "java_version_null_root", "fn": "java_version_for"},
+    {"id": "java_version_root_not_dir", "fn": "java_version_for", "root": "/proj"},
+    {"id": "java_version_dot_java_version", "fn": "java_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/.java-version": "17.0.9\n"}}},
+    {"id": "java_version_sdkmanrc_legacy", "fn": "java_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/.sdkmanrc": "java=1.8.0_402\n"}}},
+    {"id": "java_version_dot_java_version_unparsable_falls_to_pom", "fn": "java_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/.java-version": "latest\n", "/proj/pom.xml": "<maven.compiler.release>21</maven.compiler.release>"}}},
+    {"id": "java_version_pom_release_wins_over_source", "fn": "java_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/pom.xml": "<maven.compiler.source>1.8</maven.compiler.source>\n<maven.compiler.release>21</maven.compiler.release>"}}},
+    {"id": "java_version_pom_source_legacy", "fn": "java_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/pom.xml": "<maven.compiler.source>1.8</maven.compiler.source>"}}},
+    {"id": "java_version_pom_java_version", "fn": "java_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/pom.xml": "<java.version>11</java.version>"}}},
+    {"id": "java_version_pom_placeholder_still_digits", "fn": "java_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/pom.xml": "<java.version>${env.JAVA_HOME_17}</java.version>"}}},
+    {"id": "java_version_pom_no_match", "fn": "java_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/pom.xml": "<project><artifactId>x</artifactId></project>"}}},
+    {"id": "java_version_gradle_source_compatibility", "fn": "java_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/build.gradle": "sourceCompatibility = '17'\n"}}},
+    {"id": "java_version_gradle_kts_language_version", "fn": "java_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/build.gradle.kts": "languageVersion = JavaLanguageVersion.of(21)\n"}}},
+    {"id": "java_version_gradle_kts_plain_of", "fn": "java_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/build.gradle.kts": "JavaLanguageVersion.of(8)\n"}}},
+    {"id": "java_version_pom_before_gradle", "fn": "java_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/pom.xml": "<java.version>17</java.version>", "/proj/build.gradle": "sourceCompatibility = 21"}}},
+    {"id": "java_version_nothing_declared", "fn": "java_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"]}},
+    {"id": "node_version_null_root", "fn": "node_version_for"},
+    {"id": "node_version_root_not_dir", "fn": "node_version_for", "root": "/proj"},
+    {"id": "node_version_nvmrc", "fn": "node_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/.nvmrc": "20.18.0\n"}}},
+    {"id": "node_version_node_version_v_prefix", "fn": "node_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/.node-version": "v18\n"}}},
+    {"id": "node_version_nvmrc_wins_over_package", "fn": "node_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/.nvmrc": "22\n", "/proj/package.json": "{\"engines\":{\"node\":\">=20\"}}"}}},
+    {"id": "node_version_nvmrc_unparsable_falls_to_package", "fn": "node_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/.nvmrc": "lts/*\n", "/proj/package.json": "{\"engines\":{\"node\":\">=20\"}}"}}},
+    {"id": "node_version_package_engines", "fn": "node_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/package.json": "{\"engines\": {\"node\": \"^20.11.0\"}}"}}},
+    {"id": "node_version_package_no_engines", "fn": "node_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/package.json": "{\"name\":\"x\"}"}}},
+    {"id": "node_version_package_broken_json", "fn": "node_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/package.json": "{not json"}}},
+    {"id": "go_version_null_root", "fn": "go_version_for"},
+    {"id": "go_version_root_not_dir", "fn": "go_version_for", "root": "/proj"},
+    {"id": "go_version_go_mod", "fn": "go_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/go.mod": "module example.com/x\n\ngo 1.22\n"}}},
+    {"id": "go_version_go_mod_patch", "fn": "go_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/go.mod": "module x\n\ngo 1.23.4\n"}}},
+    {"id": "go_version_go_mod_absent_falls_to_work", "fn": "go_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/go.work": "go 1.22.1\n"}}},
+    {"id": "go_version_go_mod_without_go_line", "fn": "go_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/go.mod": "module x\n"}}},
+    {"id": "python_version_null_root", "fn": "python_version_for"},
+    {"id": "python_version_root_not_dir", "fn": "python_version_for", "root": "/proj"},
+    {"id": "python_version_dot_python_version", "fn": "python_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/.python-version": "3.12.7\n"}}},
+    {"id": "python_version_pyproject_requires", "fn": "python_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/pyproject.toml": "requires-python = \">=3.10\"\n"}}},
+    {"id": "python_version_dot_file_without_minor_falls_to_pyproject", "fn": "python_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"], "read": {"/proj/.python-version": "3\n", "/proj/pyproject.toml": "requires-python = \">=3.11\""}}},
+    {"id": "python_version_nothing_declared", "fn": "python_version_for", "root": "/proj",
+     "fs": {"dirs": ["/proj"]}}
+  ],
+
+  "plans_cases": [
+    {
+      "id": "installed_java_dirs_none",
+      "fn": "installed_java_dirs"
+    },
+    {
+      "id": "installed_java_dirs_scan_skips_unpacked",
+      "fn": "installed_java_dirs",
+      "fs": {"dirs": ["/home/tester/.deployfix/tools", "/home/tester/.deployfix/tools/java-17", "/home/tester/.deployfix/tools/java-17/bin", "/home/tester/.deployfix/tools/java-21", "/home/tester/.deployfix/tools/java-21/bin", "/home/tester/.deployfix/tools/java-8", "/home/tester/.deployfix/tools/maven-3.9.9"]}
+    },
+    {
+      "id": "installed_java_dirs_custom_dir",
+      "fn": "installed_java_dirs",
+      "config": {"toolchain": {"dir": "~/my-tools"}},
+      "fs": {"dirs": ["/home/tester/my-tools", "/home/tester/my-tools/java-17", "/home/tester/my-tools/java-17/bin"]}
+    },
+    {
+      "id": "java_plan_no_declaration_host_present",
+      "fn": "java_plan",
+      "host_version": "17.0.9",
+      "installed": {}
+    },
+    {
+      "id": "java_plan_no_declaration_and_no_jdk",
+      "fn": "java_plan",
+      "host_version": "",
+      "installed": {}
+    },
+    {
+      "id": "java_plan_needed_uses_installed",
+      "fn": "java_plan",
+      "root": "/proj",
+      "host_version": "17.0.9",
+      "installed": {"17": "/home/tester/.deployfix/tools/java-17"},
+      "fs": {"dirs": ["/proj"], "read": {"/proj/pom.xml": "<maven.compiler.release>17</maven.compiler.release>"}}
+    },
+    {
+      "id": "java_plan_needed_host_ok_but_not_installed",
+      "fn": "java_plan",
+      "root": "/proj",
+      "host_version": "17.0.9",
+      "installed": {},
+      "fs": {"dirs": ["/proj"], "read": {"/proj/pom.xml": "<maven.compiler.release>17</maven.compiler.release>"}}
+    },
+    {
+      "id": "java_plan_needed_installable",
+      "fn": "java_plan",
+      "root": "/proj",
+      "host_version": "",
+      "installed": {},
+      "fs": {"dirs": ["/proj"], "read": {"/proj/pom.xml": "<maven.compiler.release>21</maven.compiler.release>"}}
+    },
+    {
+      "id": "java_plan_needed_host_below",
+      "fn": "java_plan",
+      "root": "/proj",
+      "host_version": "17.0.9",
+      "installed": {},
+      "fs": {"dirs": ["/proj"], "read": {"/proj/pom.xml": "<maven.compiler.release>21</maven.compiler.release>"}}
+    },
+    {
+      "id": "java_plan_needed_unsupported",
+      "fn": "java_plan",
+      "root": "/proj",
+      "host_version": "",
+      "installed": {},
+      "fs": {"dirs": ["/proj"], "read": {"/proj/pom.xml": "<maven.compiler.release>25</maven.compiler.release>"}}
+    },
+    {
+      "id": "java_plan_declared_legacy_1_8",
+      "fn": "java_plan",
+      "root": "/proj",
+      "host_version": "21.0.1",
+      "installed": {"8": "/home/tester/.deployfix/tools/java-8"},
+      "fs": {"dirs": ["/proj"], "read": {"/proj/.java-version": "1.8.0_402\n"}}
+    },
+    {
+      "id": "java_plan_scans_installed_dirs",
+      "fn": "java_plan",
+      "host_version": "",
+      "fs": {"dirs": ["/home/tester/.deployfix/tools", "/home/tester/.deployfix/tools/java-17", "/home/tester/.deployfix/tools/java-17/bin", "/home/tester/.deployfix/tools/java-21", "/home/tester/.deployfix/tools/java-21/bin"]}
+    },
+    {
+      "id": "node_plan_null_root_uses_installed",
+      "fn": "node_plan",
+      "host_version": "",
+      "installed": {"20": "/home/tester/.deployfix/tools/node-20"}
+    },
+    {
+      "id": "node_plan_needed_uses_installed",
+      "fn": "node_plan",
+      "root": "/proj",
+      "host_version": "18.20.4",
+      "installed": {"20": "/home/tester/.deployfix/tools/node-20"},
+      "fs": {"dirs": ["/proj"], "read": {"/proj/.nvmrc": "20\n"}}
+    },
+    {
+      "id": "node_plan_needed_host_ok",
+      "fn": "node_plan",
+      "root": "/proj",
+      "host_version": "v20.18.0",
+      "installed": {},
+      "fs": {"dirs": ["/proj"], "read": {"/proj/.nvmrc": "20\n"}}
+    },
+    {
+      "id": "node_plan_needed_host_below_installable",
+      "fn": "node_plan",
+      "root": "/proj",
+      "host_version": "18.20.4",
+      "installed": {},
+      "fs": {"dirs": ["/proj"], "read": {"/proj/.nvmrc": "22\n"}}
+    },
+    {
+      "id": "node_plan_needed_unsupported",
+      "fn": "node_plan",
+      "root": "/proj",
+      "host_version": "",
+      "installed": {},
+      "fs": {"dirs": ["/proj"], "read": {"/proj/.nvmrc": "16\n"}}
+    },
+    {
+      "id": "node_plan_no_declaration_host",
+      "fn": "node_plan",
+      "host_version": "20.18.0",
+      "installed": {}
+    },
+    {
+      "id": "node_plan_no_declaration_installed_only",
+      "fn": "node_plan",
+      "host_version": "",
+      "installed": {"18": "/home/tester/.deployfix/tools/node-18"}
+    },
+    {
+      "id": "node_plan_missing",
+      "fn": "node_plan",
+      "host_version": "",
+      "installed": {}
+    },
+    {
+      "id": "node_plan_scans_installed_dirs",
+      "fn": "node_plan",
+      "root": "/proj",
+      "host_version": "",
+      "fs": {"dirs": ["/home/tester/.deployfix/tools", "/home/tester/.deployfix/tools/node-20", "/home/tester/.deployfix/tools/node-20/bin", "/home/tester/.deployfix/tools/node-22", "/home/tester/.deployfix/tools/node-22/bin", "/home/tester/.deployfix/tools/node-18"], "read": {"/proj/.nvmrc": "20\n"}}
+    },
+    {
+      "id": "tool_plan_go_uses_installed",
+      "fn": "tool_plan",
+      "key": "go",
+      "needed": "1.22",
+      "host_version": "1.21.5",
+      "installed": {"1.22": "/home/tester/.deployfix/tools/go-1.22"}
+    },
+    {
+      "id": "tool_plan_go_host_ok",
+      "fn": "tool_plan",
+      "key": "go",
+      "needed": "1.22",
+      "host_version": "1.23.4",
+      "installed": {}
+    },
+    {
+      "id": "tool_plan_go_installable",
+      "fn": "tool_plan",
+      "key": "go",
+      "needed": "1.23",
+      "host_version": "",
+      "installed": {}
+    },
+    {
+      "id": "tool_plan_go_unsupported",
+      "fn": "tool_plan",
+      "key": "go",
+      "needed": "1.99",
+      "host_version": "",
+      "installed": {}
+    },
+    {
+      "id": "tool_plan_go_no_declaration_host",
+      "fn": "tool_plan",
+      "key": "go",
+      "needed": "",
+      "host_version": "1.23.4",
+      "installed": {}
+    },
+    {
+      "id": "tool_plan_go_missing",
+      "fn": "tool_plan",
+      "key": "go",
+      "needed": "",
+      "host_version": "",
+      "installed": {}
+    },
+    {
+      "id": "tool_plan_custom_prefix_scan",
+      "fn": "tool_plan",
+      "key": "go",
+      "needed": "1.22",
+      "host_version": "",
+      "prefix": "golang-",
+      "fs": {"dirs": ["/home/tester/.deployfix/tools", "/home/tester/.deployfix/tools/golang-1.22", "/home/tester/.deployfix/tools/golang-1.22/bin"]}
+    },
+    {
+      "id": "tool_plan_go_probes_host_when_not_given",
+      "fn": "tool_plan",
+      "key": "go",
+      "needed": "",
+      "installed": {},
+      "which": {"go": "/usr/local/go/bin/go", "/usr/local/go/bin/go": "/usr/local/go/bin/go"},
+      "probes": [{"argv": ["/usr/local/go/bin/go", "version"], "stdout": "go version go1.23.4 linux/amd64"}]
+    },
+    {
+      "id": "go_plan_reads_go_mod",
+      "fn": "go_plan",
+      "root": "/proj",
+      "host_version": "",
+      "installed": {},
+      "fs": {"dirs": ["/proj"], "read": {"/proj/go.mod": "module x\n\ngo 1.22\n"}}
+    },
+    {
+      "id": "go_plan_root_missing",
+      "fn": "go_plan",
+      "host_version": "",
+      "installed": {}
+    },
+    {
+      "id": "python_plan_reads_pyproject",
+      "fn": "python_plan",
+      "root": "/proj",
+      "host_version": "",
+      "installed": {},
+      "fs": {"dirs": ["/proj"], "read": {"/proj/pyproject.toml": "requires-python = \">=3.12\""}}
+    },
+    {
+      "id": "python_plan_needed_unsupported",
+      "fn": "python_plan",
+      "root": "/proj",
+      "host_version": "",
+      "installed": {},
+      "fs": {"dirs": ["/proj"], "read": {"/proj/.python-version": "3.9"}}
+    }
+  ],
+
+  "env_cases": [
+    {"id": "env_nothing_installed", "fn": "toolchain_env"},
+    {
+      "id": "env_maven_installed_and_shim_dir",
+      "fn": "toolchain_env",
+      "environ": {"PATH": "/usr/bin:/bin"},
+      "fs": {"dirs": ["/home/tester/.deployfix/tools/bin", "/home/tester/.deployfix/tools/maven-3.9.9/bin"], "exists": ["/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "env_shim_dir_only",
+      "fn": "toolchain_env",
+      "environ": {"PATH": "/usr/bin"},
+      "fs": {"dirs": ["/home/tester/.deployfix/tools/bin"]}
+    },
+    {
+      "id": "env_environ_without_path",
+      "fn": "toolchain_env",
+      "fs": {"dirs": ["/home/tester/.deployfix/tools/bin"]}
+    },
+    {
+      "id": "env_java_picks_highest_installed",
+      "fn": "toolchain_env",
+      "environ": {"PATH": "/usr/bin"},
+      "fs": {"dirs": ["/home/tester/.deployfix/tools", "/home/tester/.deployfix/tools/java-17", "/home/tester/.deployfix/tools/java-17/bin", "/home/tester/.deployfix/tools/java-21", "/home/tester/.deployfix/tools/java-21/bin"]}
+    },
+    {
+      "id": "env_java_explicit_version_wins",
+      "fn": "toolchain_env",
+      "config": {"toolchain": {"java_version": "17"}},
+      "environ": {"PATH": "/usr/bin"},
+      "fs": {"dirs": ["/home/tester/.deployfix/tools", "/home/tester/.deployfix/tools/java-17", "/home/tester/.deployfix/tools/java-17/bin", "/home/tester/.deployfix/tools/java-21", "/home/tester/.deployfix/tools/java-21/bin"]}
+    },
+    {
+      "id": "env_java_project_declared_used_when_explicit_missing",
+      "fn": "toolchain_env",
+      "config": {"toolchain": {"java_version": "11", "_project_java": "1.8"}},
+      "environ": {"PATH": "/usr/bin"},
+      "fs": {"dirs": ["/home/tester/.deployfix/tools", "/home/tester/.deployfix/tools/java-8", "/home/tester/.deployfix/tools/java-8/bin", "/home/tester/.deployfix/tools/java-21", "/home/tester/.deployfix/tools/java-21/bin"]}
+    },
+    {
+      "id": "env_java_all_fallbacks_use_highest",
+      "fn": "toolchain_env",
+      "config": {"toolchain": {"java_version": "11", "_project_java": "1.6"}},
+      "environ": {"PATH": "/usr/bin"},
+      "fs": {"dirs": ["/home/tester/.deployfix/tools", "/home/tester/.deployfix/tools/java-17", "/home/tester/.deployfix/tools/java-17/bin", "/home/tester/.deployfix/tools/java-21", "/home/tester/.deployfix/tools/java-21/bin"]}
+    },
+    {
+      "id": "env_pathsep_windows_semicolon",
+      "fn": "toolchain_env",
+      "pathsep": ";",
+      "environ": {"PATH": "C:\\Windows\\system32"},
+      "fs": {"dirs": ["/home/tester/.deployfix/tools/bin"]}
+    },
+    {
+      "id": "env_platform_name_is_unused",
+      "fn": "toolchain_env",
+      "platform_name": "Windows",
+      "environ": {"PATH": "/usr/bin"},
+      "fs": {"dirs": ["/home/tester/.deployfix/tools/bin"]}
+    },
+    {
+      "id": "env_python_root_bin_treated_as_bin",
+      "fn": "toolchain_env",
+      "environ": {"PATH": "/usr/bin"},
+      "fs": {"dirs": ["/home/tester/.deployfix/tools/python-3.12/bin"], "exists": ["/home/tester/.deployfix/tools/python-3.12/python"]}
+    }
+  ],
+
+  "listing_cases": [
+    {"id": "list_installed_nothing", "fn": "list_installed"},
+    {
+      "id": "list_installed_maven_ready_with_shim",
+      "fn": "list_installed",
+      "fs": {"files": ["/home/tester/.deployfix/tools/bin/mvn"], "exists": ["/home/tester/.deployfix/tools/maven-3.9.9/bin/mvn"]}
+    },
+    {
+      "id": "list_installed_host_version_probed",
+      "fn": "list_installed",
+      "which": {"mvn": "/usr/bin/mvn", "/usr/bin/mvn": "/usr/bin/mvn"},
+      "probes": [{"argv": ["/usr/bin/mvn", "-v"], "stdout": "Apache Maven 3.9.9"}]
+    },
+    {
+      "id": "list_installed_which_miss_skips_probe",
+      "fn": "list_installed",
+      "which": {"mvn": ""}
+    },
+    {
+      "id": "list_installed_custom_dir",
+      "fn": "list_installed",
+      "config": {"toolchain": {"dir": "~/my-tools"}},
+      "fs": {"files": ["/home/tester/my-tools/bin/mvn"]}
+    },
+    {"id": "remove_unknown_key_is_false", "fn": "remove", "key": "ghost", "sort_calls": true},
+    {
+      "id": "remove_installed_and_posix_shim",
+      "fn": "remove",
+      "key": "maven",
+      "sort_calls": true,
+      "fs": {"exists": ["/home/tester/.deployfix/tools/maven-3.9.9", "/home/tester/.deployfix/tools/bin/mvn"]}
+    },
+    {
+      "id": "remove_cmd_shim_only",
+      "fn": "remove",
+      "key": "maven",
+      "sort_calls": true,
+      "fs": {"exists": ["/home/tester/.deployfix/tools/bin/mvn.cmd"]}
+    },
+    {
+      "id": "remove_versioned_java_dir",
+      "fn": "remove",
+      "key": "java",
+      "sort_calls": true,
+      "fs": {"exists": ["/home/tester/.deployfix/tools/java-17"]}
+    },
+    {
+      "id": "remove_custom_dir_gradle",
+      "fn": "remove",
+      "key": "gradle",
+      "sort_calls": true,
+      "config": {"toolchain": {"dir": "~/my-tools"}},
+      "fs": {"exists": ["/home/tester/my-tools/gradle-8.10.2", "/home/tester/my-tools/bin/gradle"]}
+    }
+  ]
+}

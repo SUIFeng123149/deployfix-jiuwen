@@ -1,0 +1,578 @@
+{
+  "note": "P2 第十八块：项目复用判定面（intake/reuse.py，721 行）。假 pathlib.Path（expanduser/is_dir/is_file/iterdir/glob/stat/read_text）/ 假 os.scandir / 假 subprocess.run —— 不读真文件系统、不起真子进程。目录项按声明序枚举（枚举顺序只在参考实现自己 sorted 的地方才是契约）。",
+  "cases": [
+    {
+      "id": "reuse_normalize_repo_url",
+      "fn": "normalize_repo_url",
+      "url": "https://GitHub.com/A/B.git/"
+    },
+    {
+      "id": "reuse_normalize_repo_url_empty",
+      "fn": "normalize_repo_url",
+      "url": ""
+    },
+    {
+      "id": "reuse_is_repo_url_windows_path",
+      "fn": "is_repo_url",
+      "text": "D:\\work\\demo"
+    },
+    {
+      "id": "reuse_is_repo_url_padded",
+      "fn": "is_repo_url",
+      "text": "  HTTPS://github.com/a/b"
+    },
+    {
+      "id": "reuse_is_env_key_exact",
+      "fn": "is_env_key",
+      "key": "JAVA_HOME"
+    },
+    {
+      "id": "reuse_is_env_key_prefix",
+      "fn": "is_env_key",
+      "key": "npm_config_registry"
+    },
+    {
+      "id": "reuse_is_env_key_tool_suffix",
+      "fn": "is_env_key",
+      "key": "MAVEN_OPTS"
+    },
+    {
+      "id": "reuse_is_env_key_rejects_custom_home",
+      "fn": "is_env_key",
+      "key": "USERPROFILE_HOME"
+    },
+    {
+      "id": "reuse_is_env_key_rejects_proxy",
+      "fn": "is_env_key",
+      "key": "HTTP_PROXY"
+    },
+    {
+      "id": "reuse_extract_env_cmd_chain",
+      "fn": "extract_env",
+      "text": "cmd /c set JAVA_HOME=C:\\jdk21 && mvn package\n"
+    },
+    {
+      "id": "reuse_extract_env_quoted_set",
+      "fn": "extract_env",
+      "text": "set \"NODE_OPTIONS=--openssl-legacy-provider\"\n"
+    },
+    {
+      "id": "reuse_extract_env_setx",
+      "fn": "extract_env",
+      "text": "setx MAVEN_HOME \"C:\\tools\\mvn\"\n"
+    },
+    {
+      "id": "reuse_extract_env_export",
+      "fn": "extract_env",
+      "text": "export GOROOT=/usr/local/go\n"
+    },
+    {
+      "id": "reuse_extract_env_powershell",
+      "fn": "extract_env",
+      "text": "$env:NODE_ENV = \"production\"\n"
+    },
+    {
+      "id": "reuse_extract_env_prefix_form",
+      "fn": "extract_env",
+      "text": "JAVA_HOME=/opt/jdk mvn -v\n"
+    },
+    {
+      "id": "reuse_extract_env_skips_comments_and_noise",
+      "fn": "extract_env",
+      "text": "rem set JAVA_HOME=x\n# export GOROOT=x\n:: set NODE_HOME=y\naset JAVA_HOME=z\nset HTTP_PROXY=http://127.0.0.1:7890\nset CD=%CD%\n"
+    },
+    {
+      "id": "reuse_extract_env_bare_set_after_whitespace",
+      "fn": "extract_env",
+      "text": "aset JAVA_HOME=z run\n"
+    },
+    {
+      "id": "reuse_iso_timestamp",
+      "fn": "iso",
+      "stamp": 1700000000.0
+    },
+    {
+      "id": "reuse_iso_zero",
+      "fn": "iso",
+      "stamp": 0.0
+    },
+    {
+      "id": "reuse_git_facts_clean_repo",
+      "fn": "git_facts",
+      "root": "/proj",
+      "fs": {"dirs": ["/proj"]},
+      "runner": {
+        "git -C /proj rev-parse --is-inside-work-tree": {"returncode": 0, "stdout": "true\n"},
+        "git -C /proj rev-parse --short HEAD": {"returncode": 0, "stdout": "cafe123\n"},
+        "git -C /proj rev-parse --abbrev-ref HEAD": {"returncode": 0, "stdout": "main\n"},
+        "git -C /proj config --get remote.origin.url": {"returncode": 0, "stdout": "https://github.com/a/b.git\n"},
+        "git -C /proj status --porcelain": {"returncode": 0, "stdout": ""}
+      }
+    },
+    {
+      "id": "reuse_git_facts_dirty_and_untracked",
+      "fn": "git_facts",
+      "root": "/proj",
+      "fs": {"dirs": ["/proj"]},
+      "runner": {
+        "git -C /proj rev-parse --is-inside-work-tree": {"returncode": 0, "stdout": "true\n"},
+        "git -C /proj rev-parse --short HEAD": {"returncode": 0, "stdout": "cafe123\n"},
+        "git -C /proj rev-parse --abbrev-ref HEAD": {"returncode": 0, "stdout": "HEAD\n"},
+        "git -C /proj config --get remote.origin.url": {"returncode": 1, "stdout": ""},
+        "git -C /proj status --porcelain": {"returncode": 0, "stdout": " M src/app.js\n?? .deploy/\n?? target/\n"}
+      }
+    },
+    {
+      "id": "reuse_git_facts_not_a_repo",
+      "fn": "git_facts",
+      "root": "/proj",
+      "fs": {"dirs": ["/proj"]},
+      "runner": {
+        "git -C /proj rev-parse --is-inside-work-tree": {"returncode": 128, "stdout": "fatal: not a git repository\n"}
+      }
+    },
+    {
+      "id": "reuse_git_facts_missing_dir",
+      "fn": "git_facts",
+      "root": "/nope",
+      "fs": {"dirs": ["/proj"]}
+    },
+    {
+      "id": "reuse_git_facts_runner_unavailable",
+      "fn": "git_facts",
+      "root": "/proj",
+      "fs": {"dirs": ["/proj"]},
+      "runner_raise": {"git -C /proj rev-parse --is-inside-work-tree": "oserror"}
+    },
+    {
+      "id": "reuse_git_facts_head_timeout",
+      "fn": "git_facts",
+      "root": "/proj",
+      "fs": {"dirs": ["/proj"]},
+      "runner": {
+        "git -C /proj rev-parse --is-inside-work-tree": {"returncode": 0, "stdout": "true\n"},
+        "git -C /proj rev-parse --abbrev-ref HEAD": {"returncode": 0, "stdout": "main\n"},
+        "git -C /proj config --get remote.origin.url": {"returncode": 0, "stdout": "git@github.com:a/b.git\n"},
+        "git -C /proj status --porcelain": {"returncode": 0, "stdout": ""}
+      },
+      "runner_raise": {"git -C /proj rev-parse --short HEAD": "timeout"}
+    },
+    {
+      "id": "reuse_remote_of_not_a_repo",
+      "fn": "remote_of",
+      "root": "/proj",
+      "fs": {"dirs": ["/proj"]},
+      "runner": {"git -C /proj rev-parse --is-inside-work-tree": {"returncode": 1, "stdout": ""}}
+    },
+    {
+      "id": "reuse_same_origin_true",
+      "fn": "same_origin",
+      "root": "/proj",
+      "url": "https://GitHub.com/a/b",
+      "fs": {"dirs": ["/proj"]},
+      "runner": {
+        "git -C /proj rev-parse --is-inside-work-tree": {"returncode": 0, "stdout": "true\n"},
+        "git -C /proj config --get remote.origin.url": {"returncode": 0, "stdout": "https://github.com/a/b.git\n"}
+      }
+    },
+    {
+      "id": "reuse_same_origin_different_host",
+      "fn": "same_origin",
+      "root": "/proj",
+      "url": "https://github.com/a/b",
+      "fs": {"dirs": ["/proj"]},
+      "runner": {
+        "git -C /proj rev-parse --is-inside-work-tree": {"returncode": 0, "stdout": "true\n"},
+        "git -C /proj config --get remote.origin.url": {"returncode": 0, "stdout": "https://gitlab.com/a/b.git\n"}
+      }
+    },
+    {
+      "id": "reuse_walk_newest_source_basic",
+      "fn": "walk_newest_source",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj", "/proj/src", "/proj/target", "/proj/.hidden", "/proj/node_modules"],
+        "files": {
+          "/proj/src/a.js": {"mtime": 100.0, "size": 1},
+          "/proj/src/b.py": {"mtime": 300.0, "size": 1},
+          "/proj/target/app.jar": {"mtime": 900.0, "size": 1},
+          "/proj/.hidden/c.js": {"mtime": 800.0, "size": 1},
+          "/proj/node_modules/d.js": {"mtime": 700.0, "size": 1},
+          "/proj/README.md": {"mtime": 950.0, "size": 1},
+          "/proj/build.gradle": {"mtime": 50.0, "size": 1}
+        }
+      }
+    },
+    {
+      "id": "reuse_walk_newest_source_tie_keeps_first",
+      "fn": "walk_newest_source",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj"],
+        "files": {
+          "/proj/a.js": {"mtime": 500.0, "size": 1},
+          "/proj/b.py": {"mtime": 500.0, "size": 1}
+        }
+      }
+    },
+    {
+      "id": "reuse_first_level_bases_sorted_and_pruned",
+      "fn": "first_level_bases",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj", "/proj/zeta", "/proj/alpha", "/proj/target", "/proj/.git", "/proj/backend"],
+        "files": {"/proj/pom.xml": {"mtime": 1.0, "size": 1}}
+      }
+    },
+    {
+      "id": "reuse_first_level_bases_cap",
+      "fn": "first_level_bases",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj", "/proj/d01", "/proj/d02", "/proj/d03", "/proj/d04", "/proj/d05",
+                 "/proj/d06", "/proj/d07", "/proj/d08", "/proj/d09", "/proj/d10", "/proj/d11",
+                 "/proj/d12", "/proj/d13"]
+      }
+    },
+    {
+      "id": "reuse_jars_filters_and_sorts",
+      "fn": "jars",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj", "/proj/backend", "/proj/backend/target", "/proj/backend/build/libs"],
+        "files": {
+          "/proj/backend/target/app.jar": {"mtime": 100.0, "size": 1},
+          "/proj/backend/target/app-sources.jar": {"mtime": 900.0, "size": 1},
+          "/proj/backend/target/app-javadoc.jar": {"mtime": 900.0, "size": 1},
+          "/proj/backend/target/original-app.jar": {"mtime": 900.0, "size": 1},
+          "/proj/backend/build/libs/lib.jar": {"mtime": 200.0, "size": 1},
+          "/proj/backend/target/notes.txt": {"mtime": 900.0, "size": 1}
+        }
+      }
+    },
+    {
+      "id": "reuse_web_dist_ignores_source_templates",
+      "fn": "web_dist",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj", "/proj/frontend", "/proj/backend"],
+        "files": {
+          "/proj/frontend/public/index.html": {"mtime": 900.0, "size": 1},
+          "/proj/frontend/dist/index.html": {"mtime": 300.0, "size": 1},
+          "/proj/backend/build/asset-manifest.json": {"mtime": 400.0, "size": 1}
+        }
+      }
+    },
+    {
+      "id": "reuse_build_facts_maven_fresh",
+      "fn": "build_facts",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj", "/proj/target"],
+        "files": {
+          "/proj/pom.xml": {"mtime": 100.0, "size": 1},
+          "/proj/target/app.jar": {"mtime": 300.0, "size": 1}
+        }
+      }
+    },
+    {
+      "id": "reuse_build_facts_maven_stale",
+      "fn": "build_facts",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj", "/proj/target"],
+        "files": {
+          "/proj/pom.xml": {"mtime": 900.0, "size": 1},
+          "/proj/target/app.jar": {"mtime": 300.0, "size": 1}
+        }
+      }
+    },
+    {
+      "id": "reuse_build_facts_gradle",
+      "fn": "build_facts",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj", "/proj/build/libs"],
+        "files": {
+          "/proj/build.gradle": {"mtime": 100.0, "size": 1},
+          "/proj/build/libs/lib.jar": {"mtime": 300.0, "size": 1}
+        }
+      }
+    },
+    {
+      "id": "reuse_build_facts_npm_build",
+      "fn": "build_facts",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj", "/proj/dist"],
+        "files": {
+          "/proj/package.json": {"mtime": 100.0, "size": 1},
+          "/proj/dist/index.html": {"mtime": 250.0, "size": 1}
+        }
+      }
+    },
+    {
+      "id": "reuse_build_facts_no_artifact",
+      "fn": "build_facts",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj"],
+        "files": {"/proj/pom.xml": {"mtime": 100.0, "size": 1}}
+      }
+    },
+    {
+      "id": "reuse_dep_facts_node_stale_lock",
+      "fn": "dep_facts",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj", "/proj/node_modules"],
+        "files": {
+          "/proj/package-lock.json": {"mtime": 900.0, "size": 1},
+          "/proj/node_modules/a/index.js": {"mtime": 100.0, "size": 1},
+          "/proj/node_modules/b/index.js": {"mtime": 100.0, "size": 1}
+        }
+      }
+    },
+    {
+      "id": "reuse_dep_facts_node_fresh_lock",
+      "fn": "dep_facts",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj", "/proj/node_modules"],
+        "files": {
+          "/proj/yarn.lock": {"mtime": 10.0, "size": 1},
+          "/proj/node_modules/a/index.js": {"mtime": 100.0, "size": 1}
+        }
+      }
+    },
+    {
+      "id": "reuse_dep_facts_python_venv",
+      "fn": "dep_facts",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj", "/proj/.venv"],
+        "files": {
+          "/proj/requirements.txt": {"mtime": 50.0, "size": 1},
+          "/proj/.venv/pyvenv.cfg": {"mtime": 100.0, "size": 1}
+        }
+      }
+    },
+    {
+      "id": "reuse_dep_facts_nothing_installed",
+      "fn": "dep_facts",
+      "root": "/proj",
+      "fs": {"dirs": ["/proj"], "files": {"/proj/pom.xml": {"mtime": 1.0, "size": 1}}}
+    },
+    {
+      "id": "reuse_env_patches_from_scripts_first_wins",
+      "fn": "env_patches_from_scripts",
+      "root": "/proj",
+      "fs": {
+        "dirs": ["/proj", "/proj/scripts"],
+        "files": {
+          "/proj/run.cmd": {"mtime": 1.0, "size": 40, "text": "set JAVA_HOME=C:\\jdk21\r\nset NODE_OPTIONS=--openssl-legacy-provider\r\n"},
+          "/proj/scripts/deploy.sh": {"mtime": 1.0, "size": 30, "text": "export JAVA_HOME=/usr/lib/jvm/21\n"},
+          "/proj/scripts/too-big.sh": {"mtime": 1.0, "size": 70000, "text": "export GOROOT=/big\n"},
+          "/proj/scripts/unreadable.sh": {"mtime": 1.0, "size": 10, "read_fail": true}
+        }
+      }
+    },
+    {
+      "id": "reuse_env_patches_from_commands_mixed",
+      "fn": "env_patches_from_commands",
+      "label": "会话命令",
+      "commands": [
+        {"argv": ["cmd", "/c", "set", "JAVA_HOME=C:\\jdk21", "&&", "mvn", "package"]},
+        {"argv": "[\"sh\", \"-c\", \"export GOROOT=/usr/local/go\"]"},
+        ["setx", "MAVEN_HOME", "C:\\tools\\mvn"],
+        "set NODE_OPTIONS=--openssl-legacy-provider && npm run build",
+        {"argv": ["set", "HTTP_PROXY=http://127.0.0.1:7890", "curl", "x"]},
+        {"argv": []},
+        {"no_argv": true},
+        "",
+        "set GOROOT=/second"
+      ]
+    },
+    {
+      "id": "reuse_norm_patches_tolerates_junk",
+      "fn": "norm_patches",
+      "patches": [
+        {"key": " JAVA_HOME ", "value": " /jdk ", "source": "s1"},
+        {"key": "JAVA_HOME", "value": "/other", "source": "s2"},
+        {"key": "HTTP_PROXY", "value": "http://x", "source": "s3"},
+        {"key": "", "value": "x"},
+        {"key": "NODE_OPTIONS", "value": ""},
+        {"key": "NODE_ENV", "value": "production"},
+        "not-a-dict",
+        null
+      ]
+    },
+    {
+      "id": "reuse_merge_env_patches_priority",
+      "fn": "merge_env_patches",
+      "group_a": [{"key": "JAVA_HOME", "value": "/a", "source": "row"}],
+      "group_b": [{"key": "JAVA_HOME", "value": "/b", "source": "scan"},
+                  {"key": "GOROOT", "value": "/go", "source": "scan"}],
+      "group_c": null
+    },
+    {
+      "id": "reuse_row_facts_none",
+      "fn": "row_facts"
+    },
+    {
+      "id": "reuse_row_facts_full",
+      "fn": "row_facts",
+      "row": {
+        "name": "demo",
+        "session_id": "s123",
+        "port": 8080,
+        "ports": [8080, 9527, 0, 70000, 9527],
+        "start_cmds": [["cmd", "/c", "run.bat"], [], ["npm", "run", "dev"]],
+        "start_cmd": ["cmd", "/c", "old.bat"],
+        "env_patches": [{"key": "JAVA_HOME", "value": "/jdk", "source": "row"}]
+      }
+    },
+    {
+      "id": "reuse_row_facts_legacy_port_only",
+      "fn": "row_facts",
+      "row": {"name": "old", "port": "8080", "start_cmd": []}
+    },
+    {
+      "id": "reuse_inspect_missing_dir",
+      "fn": "inspect",
+      "root": "/nope",
+      "fs": {"dirs": ["/proj"]}
+    },
+    {
+      "id": "reuse_inspect_empty_dir",
+      "fn": "inspect",
+      "root": "/proj",
+      "fs": {"dirs": ["/proj"]}
+    },
+    {
+      "id": "reuse_inspect_full_reuse",
+      "fn": "inspect",
+      "root": "/proj",
+      "source": "/proj",
+      "row": {
+        "name": "demo",
+        "session_id": "s123",
+        "port": 8080,
+        "start_cmds": [["cmd", "/c", "run.bat"]],
+        "env_patches": [{"key": "NODE_ENV", "value": "production", "source": "row"}]
+      },
+      "fs": {
+        "dirs": ["/proj", "/proj/target", "/proj/node_modules"],
+        "files": {
+          "/proj/pom.xml": {"mtime": 100.0, "size": 1},
+          "/proj/target/app.jar": {"mtime": 300.0, "size": 1},
+          "/proj/node_modules/a/index.js": {"mtime": 100.0, "size": 1},
+          "/proj/package-lock.json": {"mtime": 10.0, "size": 1},
+          "/proj/run.cmd": {"mtime": 1.0, "size": 30, "text": "set JAVA_HOME=C:\\jdk21\r\n"}
+        }
+      },
+      "runner": {
+        "git -C /proj rev-parse --is-inside-work-tree": {"returncode": 0, "stdout": "true\n"},
+        "git -C /proj rev-parse --short HEAD": {"returncode": 0, "stdout": "cafe123\n"},
+        "git -C /proj rev-parse --abbrev-ref HEAD": {"returncode": 0, "stdout": "main\n"},
+        "git -C /proj config --get remote.origin.url": {"returncode": 0, "stdout": "https://github.com/a/b.git\n"},
+        "git -C /proj status --porcelain": {"returncode": 0, "stdout": "?? .deploy/\n"}
+      }
+    },
+    {
+      "id": "reuse_inspect_dirty_and_stale",
+      "fn": "inspect",
+      "root": "/proj",
+      "source": "https://github.com/other/thing.git",
+      "fs": {
+        "dirs": ["/proj", "/proj/target"],
+        "files": {
+          "/proj/pom.xml": {"mtime": 900.0, "size": 1},
+          "/proj/target/app.jar": {"mtime": 300.0, "size": 1}
+        }
+      },
+      "runner": {
+        "git -C /proj rev-parse --is-inside-work-tree": {"returncode": 0, "stdout": "true\n"},
+        "git -C /proj rev-parse --short HEAD": {"returncode": 0, "stdout": "cafe123\n"},
+        "git -C /proj rev-parse --abbrev-ref HEAD": {"returncode": 0, "stdout": "main\n"},
+        "git -C /proj config --get remote.origin.url": {"returncode": 0, "stdout": "https://github.com/a/b.git\n"},
+        "git -C /proj status --porcelain": {"returncode": 0, "stdout": " M src/app.js\n M src/b.js\n"}
+      }
+    },
+    {
+      "id": "reuse_inspect_git_injected_and_not_repo",
+      "fn": "inspect",
+      "root": "/proj",
+      "source": "https://github.com/a/b.git",
+      "git": {"present": false, "remote": "", "branch": "", "head": "", "dirty": [], "clean": true,
+              "problem": "不是 git 仓库（或 git 不可用）"},
+      "fs": {"dirs": ["/proj"], "files": {"/proj/package.json": {"mtime": 10.0, "size": 1}}}
+    },
+    {
+      "id": "reuse_inspect_for_location_prefers_deploy_dir",
+      "fn": "inspect_for_location",
+      "location": "https://github.com/a/b.git",
+      "deploy_dir": "/proj",
+      "fs": {"dirs": ["/proj"], "files": {"/proj/package.json": {"mtime": 10.0, "size": 1}}},
+      "runner": {"git -C /proj rev-parse --is-inside-work-tree": {"returncode": 1, "stdout": ""}}
+    },
+    {
+      "id": "reuse_inspect_for_location_no_candidate",
+      "fn": "inspect_for_location",
+      "location": "https://github.com/a/b.git",
+      "deploy_dir": "",
+      "fs": {"dirs": ["/proj"]}
+    },
+    {
+      "id": "reuse_render_full_report",
+      "fn": "render",
+      "root": "/proj",
+      "source": "/proj",
+      "row": {
+        "name": "demo",
+        "session_id": "s123",
+        "port": 8080,
+        "start_cmds": [["cmd", "/c", "run.bat"]],
+        "env_patches": [{"key": "NODE_ENV", "value": "production", "source": "row"}]
+      },
+      "fs": {
+        "dirs": ["/proj", "/proj/target", "/proj/node_modules"],
+        "files": {
+          "/proj/pom.xml": {"mtime": 100.0, "size": 1},
+          "/proj/target/app.jar": {"mtime": 300.0, "size": 1},
+          "/proj/node_modules/a/index.js": {"mtime": 100.0, "size": 1},
+          "/proj/package-lock.json": {"mtime": 10.0, "size": 1}
+        }
+      },
+      "runner": {
+        "git -C /proj rev-parse --is-inside-work-tree": {"returncode": 0, "stdout": "true\n"},
+        "git -C /proj rev-parse --short HEAD": {"returncode": 0, "stdout": "cafe123\n"},
+        "git -C /proj rev-parse --abbrev-ref HEAD": {"returncode": 0, "stdout": "main\n"},
+        "git -C /proj config --get remote.origin.url": {"returncode": 0, "stdout": "https://github.com/a/b.git\n"},
+        "git -C /proj status --porcelain": {"returncode": 0, "stdout": "?? .deploy/\n"}
+      }
+    },
+    {
+      "id": "reuse_render_clean_dir_is_silent",
+      "fn": "render",
+      "root": "/proj",
+      "fs": {"dirs": ["/proj"], "files": {"/proj/package.json": {"mtime": 10.0, "size": 1}}},
+      "runner": {"git -C /proj rev-parse --is-inside-work-tree": {"returncode": 1, "stdout": ""}}
+    },
+    {
+      "id": "reuse_worth_reporting_literal_false",
+      "fn": "worth_reporting",
+      "report": {"exists": true, "reuse": false, "env_patches": [], "known": {"registered": false}}
+    },
+    {
+      "id": "reuse_worth_reporting_missing_dir",
+      "fn": "worth_reporting",
+      "report": {"exists": false, "reuse": true}
+    },
+    {
+      "id": "reuse_summary_line_literal",
+      "fn": "summary_line",
+      "report": {"summary": "增量部署：可跳过 git clone"}
+    }
+  ]
+}

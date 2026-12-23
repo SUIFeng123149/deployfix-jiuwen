@@ -1,0 +1,922 @@
+{
+  "cases": {
+    "add_vote_hit": {
+      "calls": [
+        {
+          "params": [
+            3,
+            "c1"
+          ],
+          "sql": "UPDATE cases SET votes=votes+? WHERE id=?",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "c1"
+          ],
+          "sql": "SELECT votes FROM cases WHERE id=?",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "found": true,
+        "votes": 5
+      }
+    },
+    "add_vote_miss": {
+      "calls": [
+        {
+          "params": [
+            1,
+            "c9"
+          ],
+          "sql": "UPDATE cases SET votes=votes+? WHERE id=?",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "found": false,
+        "votes": null
+      }
+    },
+    "add_vote_negative": {
+      "calls": [
+        {
+          "params": [
+            -1,
+            "c1"
+          ],
+          "sql": "UPDATE cases SET votes=votes+? WHERE id=?",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "c1"
+          ],
+          "sql": "SELECT votes FROM cases WHERE id=?",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "found": true,
+        "votes": -1
+      }
+    },
+    "build_search_queries": {
+      "calls": [],
+      "opens": [],
+      "result": {
+        "queries": [
+          "repo:docker/compose type:issue is:issue state:closed (error OR failed OR exception OR panic OR cannot)",
+          "repo:docker/compose type:issue is:issue state:closed (port OR \"already in use\" OR allocated OR bind OR network OR permission)"
+        ]
+      }
+    },
+    "constants": {
+      "calls": [],
+      "opens": [],
+      "result": {
+        "accept_header": "application/vnd.github+json",
+        "delay_seconds": 6.0,
+        "doc_id_separator": "#c",
+        "doc_title_chars": 180,
+        "error_keyword_pattern": "(error|failed|exception|traceback|panic|not found|cannot|denied|fatal|报错|失败|不可用)",
+        "max_issues_default": 30,
+        "order": "desc",
+        "quality_min_body": 60,
+        "search_api_url": "https://api.github.com/search/issues",
+        "search_queries": [
+          "(error OR failed OR exception OR panic OR cannot)",
+          "(port OR \"already in use\" OR allocated OR bind OR network OR permission)"
+        ],
+        "sort": "updated",
+        "timeout_seconds": 30,
+        "vector_deps_missing_message": "向量检索需要可选依赖（缺少 chromadb）：安装 `pip install 'deployfix[vector]'`（或 `uv pip install 'deployfix[vector]'`）并把配置 [kb].vector 设为 true；不安装也可正常使用：默认纯 BM25 关键词检索（中文可命中），只是没有语义召回。"
+      }
+    },
+    "drop_docs_hit": {
+      "calls": [
+        {
+          "params": [
+            "https://github.com/docker/%"
+          ],
+          "sql": "SELECT doc_id FROM kb_fts WHERE url LIKE ?",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "docker_compose_issues_1#c0",
+            "docker_compose_issues_2#c0"
+          ],
+          "sql": "DELETE FROM kb_fts WHERE doc_id IN (?,?)",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "docker_compose_issues_1#c0",
+            "docker_compose_issues_2#c0"
+          ],
+          "sql": "DELETE FROM kb_chunks WHERE doc_id IN (?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "removed": 2
+      }
+    },
+    "drop_docs_miss": {
+      "calls": [
+        {
+          "params": [
+            "https://gitlab.com/%"
+          ],
+          "sql": "SELECT doc_id FROM kb_fts WHERE url LIKE ?",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "removed": 0
+      }
+    },
+    "fetch_bad_json_is_loud": {
+      "calls": [
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fcompose+type%3Aissue+is%3Aissue+state%3Aclosed+%28error+OR+failed+OR+exception+OR+panic+OR+cannot%29&per_page=30&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ]
+            ],
+            30
+          ]
+        }
+      ],
+      "opens": [],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "fetch_dedup_within_repo": {
+      "calls": [
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fcompose+type%3Aissue+is%3Aissue+state%3Aclosed+%28error+OR+failed+OR+exception+OR+panic+OR+cannot%29&per_page=30&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ]
+            ],
+            30
+          ]
+        },
+        {
+          "sleep": 6.0
+        },
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fcompose+type%3Aissue+is%3Aissue+state%3Aclosed+%28port+OR+%22already+in+use%22+OR+allocated+OR+bind+OR+network+OR+permission%29&per_page=30&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ]
+            ],
+            30
+          ]
+        },
+        {
+          "sleep": 6.0
+        }
+      ],
+      "opens": [],
+      "result": {
+        "failed": [],
+        "items": [
+          {
+            "body": "ERROR: for web Cannot start service web",
+            "html_url": "https://github.com/docker/compose/issues/11",
+            "number": 11,
+            "repo": "docker/compose",
+            "title": "compose error"
+          },
+          {
+            "body": "bind: address already in use",
+            "html_url": "https://github.com/docker/compose/issues/13",
+            "number": 13,
+            "repo": "docker/compose",
+            "title": "cannot bind"
+          }
+        ]
+      }
+    },
+    "fetch_http_status_failed": {
+      "calls": [
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fcompose+type%3Aissue+is%3Aissue+state%3Aclosed+%28error+OR+failed+OR+exception+OR+panic+OR+cannot%29&per_page=30&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ]
+            ],
+            30
+          ]
+        },
+        {
+          "sleep": 6.0
+        },
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fcompose+type%3Aissue+is%3Aissue+state%3Aclosed+%28port+OR+%22already+in+use%22+OR+allocated+OR+bind+OR+network+OR+permission%29&per_page=30&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ]
+            ],
+            30
+          ]
+        },
+        {
+          "sleep": 6.0
+        }
+      ],
+      "opens": [],
+      "result": {
+        "failed": [
+          "docker/compose (HTTP 403)"
+        ],
+        "items": []
+      }
+    },
+    "fetch_ok_single_repo": {
+      "calls": [
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fcompose+type%3Aissue+is%3Aissue+state%3Aclosed+%28error+OR+failed+OR+exception+OR+panic+OR+cannot%29&per_page=30&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ]
+            ],
+            30
+          ]
+        },
+        {
+          "sleep": 6.0
+        },
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fcompose+type%3Aissue+is%3Aissue+state%3Aclosed+%28port+OR+%22already+in+use%22+OR+allocated+OR+bind+OR+network+OR+permission%29&per_page=30&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ]
+            ],
+            30
+          ]
+        },
+        {
+          "sleep": 6.0
+        }
+      ],
+      "opens": [],
+      "result": {
+        "failed": [],
+        "items": [
+          {
+            "body": "ERROR: for web Cannot start service web: driver failed programming external connectivity on endpoint",
+            "html_url": "https://github.com/docker/compose/issues/11",
+            "number": 11,
+            "repo": "docker/compose",
+            "title": "compose error: port already in use"
+          },
+          {
+            "body": "failed to solve: process did not complete successfully",
+            "html_url": "https://github.com/docker/compose/issues/12",
+            "number": 12,
+            "repo": "docker/compose",
+            "title": "permission denied"
+          }
+        ]
+      }
+    },
+    "fetch_token_header": {
+      "calls": [
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fcompose+type%3Aissue+is%3Aissue+state%3Aclosed+%28error+OR+failed+OR+exception+OR+panic+OR+cannot%29&per_page=7&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ],
+              [
+                "Authorization",
+                "Bearer ghp_fakefakefakefakefakefakefakefakefake"
+              ]
+            ],
+            30
+          ]
+        },
+        {
+          "sleep": 1.5
+        },
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fcompose+type%3Aissue+is%3Aissue+state%3Aclosed+%28port+OR+%22already+in+use%22+OR+allocated+OR+bind+OR+network+OR+permission%29&per_page=7&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ],
+              [
+                "Authorization",
+                "Bearer ghp_fakefakefakefakefakefakefakefakefake"
+              ]
+            ],
+            30
+          ]
+        },
+        {
+          "sleep": 1.5
+        }
+      ],
+      "opens": [],
+      "result": {
+        "failed": [],
+        "items": []
+      }
+    },
+    "fetch_transport_error": {
+      "calls": [
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fcompose+type%3Aissue+is%3Aissue+state%3Aclosed+%28error+OR+failed+OR+exception+OR+panic+OR+cannot%29&per_page=30&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ]
+            ],
+            30
+          ]
+        },
+        {
+          "sleep": 6.0
+        },
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fcompose+type%3Aissue+is%3Aissue+state%3Aclosed+%28port+OR+%22already+in+use%22+OR+allocated+OR+bind+OR+network+OR+permission%29&per_page=30&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ]
+            ],
+            30
+          ]
+        },
+        {
+          "sleep": 6.0
+        }
+      ],
+      "opens": [],
+      "result": {
+        "failed": [
+          "docker/compose (ConnectError)"
+        ],
+        "items": []
+      }
+    },
+    "fetch_two_repos_sleeps_four": {
+      "calls": [
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fcompose+type%3Aissue+is%3Aissue+state%3Aclosed+%28error+OR+failed+OR+exception+OR+panic+OR+cannot%29&per_page=30&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ]
+            ],
+            30
+          ]
+        },
+        {
+          "sleep": 6.0
+        },
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fcompose+type%3Aissue+is%3Aissue+state%3Aclosed+%28port+OR+%22already+in+use%22+OR+allocated+OR+bind+OR+network+OR+permission%29&per_page=30&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ]
+            ],
+            30
+          ]
+        },
+        {
+          "sleep": 6.0
+        },
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fbuildx+type%3Aissue+is%3Aissue+state%3Aclosed+%28error+OR+failed+OR+exception+OR+panic+OR+cannot%29&per_page=30&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ]
+            ],
+            30
+          ]
+        },
+        {
+          "sleep": 6.0
+        },
+        {
+          "get": [
+            "https://api.github.com/search/issues?q=repo%3Adocker%2Fbuildx+type%3Aissue+is%3Aissue+state%3Aclosed+%28port+OR+%22already+in+use%22+OR+allocated+OR+bind+OR+network+OR+permission%29&per_page=30&sort=updated&order=desc",
+            [
+              [
+                "Accept",
+                "application/vnd.github+json"
+              ]
+            ],
+            30
+          ]
+        },
+        {
+          "sleep": 6.0
+        }
+      ],
+      "opens": [],
+      "result": {
+        "failed": [],
+        "items": []
+      }
+    },
+    "index_docs_two": {
+      "calls": [
+        {
+          "params": [
+            "docker_compose_issues_1#c0"
+          ],
+          "sql": "DELETE FROM kb_fts WHERE doc_id=?",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "docker_compose_issues_1#c0",
+            "ERROR: for web Cannot start service web: driver failed programming external connectivity"
+          ],
+          "sql": "INSERT OR REPLACE INTO kb_chunks (doc_id, text) VALUES (?,?)",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "ERROR: for web Cannot start service web: driver failed programming external connectivity",
+            "compose error: port already in use",
+            "https://github.com/docker/compose/issues/1",
+            "docker_compose_issues_1#c0"
+          ],
+          "sql": "INSERT INTO kb_fts (text, title, url, doc_id) VALUES (?,?,?,?)",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "docker_compose_issues_1#c1"
+          ],
+          "sql": "DELETE FROM kb_fts WHERE doc_id=?",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "docker_compose_issues_1#c1",
+            "bind: address already in use"
+          ],
+          "sql": "INSERT OR REPLACE INTO kb_chunks (doc_id, text) VALUES (?,?)",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "bind: address already in use",
+            "compose error: port already in use",
+            "https://github.com/docker/compose/issues/1",
+            "docker_compose_issues_1#c1"
+          ],
+          "sql": "INSERT INTO kb_fts (text, title, url, doc_id) VALUES (?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "count": 2
+      }
+    },
+    "ingest_long_body_chunks": {
+      "calls": [
+        {
+          "fetch": {
+            "max_issues": 30,
+            "token": "",
+            "whitelist": [
+              "docker/compose"
+            ]
+          }
+        },
+        {
+          "params": [],
+          "sql": "SELECT url FROM kb_seen",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "https://github.com/docker/compose/issues/21",
+            "2026-09-22T00:00:00+00:00"
+          ],
+          "sql": "INSERT OR IGNORE INTO kb_seen (url, ts) VALUES (?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/fetch_state.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "docs": [
+          {
+            "chunk_index": 0,
+            "created_at": "2026-09-22T00:00:00+00:00",
+            "doc_id": "https:__github.com_docker_compose_issues_21#c0",
+            "source": "github",
+            "stack": "compose",
+            "text": "compose error: 500\n\nERROR: failed to start service 01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678",
+            "title": "compose error: 500",
+            "url": "https://github.com/docker/compose/issues/21"
+          },
+          {
+            "chunk_index": 1,
+            "created_at": "2026-09-22T00:00:00+00:00",
+            "doc_id": "https:__github.com_docker_compose_issues_21#c1",
+            "source": "github",
+            "stack": "compose",
+            "text": "9012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789",
+            "title": "compose error: 500",
+            "url": "https://github.com/docker/compose/issues/21"
+          }
+        ],
+        "failed": [
+          "docker/buildx (HTTP 403)"
+        ]
+      }
+    },
+    "ingest_new_docs": {
+      "calls": [
+        {
+          "fetch": {
+            "max_issues": 30,
+            "token": "",
+            "whitelist": [
+              "docker/compose"
+            ]
+          }
+        },
+        {
+          "params": [],
+          "sql": "SELECT url FROM kb_seen",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "https://github.com/docker/compose/issues/7",
+            "2026-09-22T00:00:00+00:00"
+          ],
+          "sql": "INSERT OR IGNORE INTO kb_seen (url, ts) VALUES (?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/fetch_state.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "docs": [
+          {
+            "chunk_index": 0,
+            "created_at": "2026-09-22T00:00:00+00:00",
+            "doc_id": "https:__github.com_docker_compose_issues_7#c0",
+            "source": "github",
+            "stack": "compose",
+            "text": "compose error: port already in use\n\nERROR: for web Cannot start service web: driver failed programming external connectivity on endpoint web",
+            "title": "compose error: port already in use",
+            "url": "https://github.com/docker/compose/issues/7"
+          }
+        ],
+        "failed": []
+      }
+    },
+    "ingest_one_new_one_seen": {
+      "calls": [
+        {
+          "fetch": {
+            "max_issues": 30,
+            "token": "",
+            "whitelist": [
+              "docker/compose"
+            ]
+          }
+        },
+        {
+          "params": [],
+          "sql": "SELECT url FROM kb_seen",
+          "sqlite": "execute"
+        },
+        {
+          "params": [
+            "https://github.com/docker/compose/issues/31",
+            "2026-09-22T00:00:00+00:00"
+          ],
+          "sql": "INSERT OR IGNORE INTO kb_seen (url, ts) VALUES (?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/fetch_state.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "docs": [
+          {
+            "chunk_index": 0,
+            "created_at": "2026-09-22T00:00:00+00:00",
+            "doc_id": "https:__github.com_docker_compose_issues_31#c0",
+            "source": "github",
+            "stack": "compose",
+            "text": "panic in bootstrap\n\npanic: runtime error 0123456789012345678901234567890123456789012345678901234567890123456789",
+            "title": "panic in bootstrap",
+            "url": "https://github.com/docker/compose/issues/31"
+          }
+        ],
+        "failed": []
+      }
+    },
+    "ingest_quality_filtered": {
+      "calls": [
+        {
+          "fetch": {
+            "max_issues": 30,
+            "token": "",
+            "whitelist": [
+              "docker/compose"
+            ]
+          }
+        },
+        {
+          "params": [],
+          "sql": "SELECT url FROM kb_seen",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/fetch_state.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "docs": [],
+        "failed": []
+      }
+    },
+    "ingest_seen_skips": {
+      "calls": [
+        {
+          "fetch": {
+            "max_issues": 30,
+            "token": "",
+            "whitelist": [
+              "docker/compose"
+            ]
+          }
+        },
+        {
+          "params": [],
+          "sql": "SELECT url FROM kb_seen",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/fetch_state.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "docs": [],
+        "failed": []
+      }
+    },
+    "quality_gate_body_61_passes": {
+      "calls": [],
+      "opens": [],
+      "result": {
+        "pass": true
+      }
+    },
+    "quality_gate_body_exactly_60_filtered": {
+      "calls": [],
+      "opens": [],
+      "result": {
+        "pass": false
+      }
+    },
+    "quality_gate_chinese_codepoints": {
+      "calls": [],
+      "opens": [],
+      "result": {
+        "pass": true
+      }
+    },
+    "quality_gate_no_keyword": {
+      "calls": [],
+      "opens": [],
+      "result": {
+        "pass": false
+      }
+    },
+    "quality_gate_pass": {
+      "calls": [],
+      "opens": [],
+      "result": {
+        "pass": true
+      }
+    },
+    "quality_gate_short_body": {
+      "calls": [],
+      "opens": [],
+      "result": {
+        "pass": false
+      }
+    },
+    "quality_gate_uppercase_hits": {
+      "calls": [],
+      "opens": [],
+      "result": {
+        "pass": true
+      }
+    },
+    "reindex_without_vector": {
+      "calls": [],
+      "opens": [],
+      "result": {
+        "count": 0,
+        "mode": "bm25",
+        "vector_error": "向量检索需要可选依赖（缺少 chromadb）：安装 `pip install 'deployfix[vector]'`（或 `uv pip install 'deployfix[vector]'`）并把配置 [kb].vector 设为 true；不安装也可正常使用：默认纯 BM25 关键词检索（中文可命中），只是没有语义召回。"
+      }
+    },
+    "set_case_status_hit": {
+      "calls": [
+        {
+          "params": [
+            "confirmed",
+            "c1"
+          ],
+          "sql": "UPDATE cases SET status=? WHERE id=?",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    "set_case_status_miss": {
+      "calls": [
+        {
+          "params": [
+            "rejected",
+            "c9"
+          ],
+          "sql": "UPDATE cases SET status=? WHERE id=?",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "ok": false
+      }
+    },
+    "upsert_case_masked": {
+      "calls": [
+        {
+          "params": [
+            "c7",
+            "sig7",
+            "structured",
+            "compose",
+            "docker-compose",
+            "docker compose up 失败：token=••••",
+            "密码 PASSWORD=•••• 写错了",
+            "[\"export API_KEY=•••• && docker compose up -d\"]",
+            "会话验证通过（verify_probe OK）",
+            "s7",
+            "{\"SLACK_TOKEN\": \"xoxb-••••\", \"stack\": \"compose\"}",
+            "candidate",
+            0,
+            "2026-09-22T00:00:00+00:00"
+          ],
+          "sql": "INSERT OR REPLACE INTO cases (id, sig_hash, kind, stack, deploy_method, symptom, root_cause, steps, verification, session_id, env_snapshot, status, votes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "sqlite": "execute"
+        }
+      ],
+      "opens": [
+        {
+          "dsn": "<HOME>/deployfix-data/kb/kb.db",
+          "sqlite": "connect"
+        }
+      ],
+      "result": {
+        "created_at": "2026-09-22T00:00:00+00:00",
+        "deploy_method": "docker-compose",
+        "env_snapshot": {
+          "SLACK_TOKEN": "xoxb-1234567890-abcdefghijkl",
+          "stack": "compose"
+        },
+        "id": "c7",
+        "kind": "structured",
+        "root_cause": "密码 PASSWORD=hunter2hunter2 写错了",
+        "session_id": "s7",
+        "sig_hash": "sig7",
+        "stack": "compose",
+        "status": "candidate",
+        "steps": [
+          "export API_KEY=sk-live-abcdefghijklmnopqrstuvwxyz && docker compose up -d"
+        ],
+        "symptom": "docker compose up 失败：token=sk-live-abcdefghijklmnopqrstuvwxyz",
+        "verification": "会话验证通过（verify_probe OK）",
+        "votes": 0
+      }
+    }
+  },
+  "note": "由 regen.py 跑参考实现（`kb/db.py` 116 行里的写面四条 + `kb/search.py` 的 `drop_docs`/`index_docs`/`reindex` + `kb/ingest.py` 143 行的整条摄取链 + `rag/store.py::VectorDepsMissing` 的**真实现**）生成；注入面：假**可写**连接（connect 的 DSN 进 opens、DML 的 SQL+参数进 calls，带一个只认那几条语句的迷你内存模型）/ 假 httpx client（URL 用真 `httpx.URL(url, params=…)` 算）/ 假 `time.sleep`。**一次真连接、一次真写盘、一次真出网、一次真 sleep 都没有**。建表 / `commit()` / `SELECT changes()` / `executemany` 是驱动形态 → 不进 calls；`deployfix.secrets_store.mask_patterns` 是**真实现**（落库那一份必须打码）。传输层失败的类名（httpx 的 `ConnectError`）与 Go 的 `NetworkError` 逐用例登记在 allowed_differences.json。异常分支只冻类名（`<EXC>`）。敏感值已掩码（含机器 home/用户名/主机名），**不要手改**"
+}

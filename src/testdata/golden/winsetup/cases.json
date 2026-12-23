@@ -1,0 +1,283 @@
+{
+  "note": "P4 第七块：`win_setup.py`（628 行）的**入口面** —— `main`（Setup.exe 的唯一入口）与 `attach_parent_console`。P4 第五块已经落地的那批（ARP / 静默参数 / 内嵌产物 / winget 三件套 / 安装编排 / 向导 / 装完前置检查）由金标域 `wininstall` 的 91 例逐条冻住，**本域不重复冻它们**：`perform_install` 在本域是一条**记录形参的假件**（判据只有一份，与 `ClientInstall` 同一条口径）。本域冻的是入口的**分支编排**：哪一档进向导、哪一档走 GUI、退出码 0/1/2 分别在哪、结果 JSON 在什么时候写、写的是哪一份。**一次真子进程、一次真连接、一次真写盘、一次真改注册表、一次真开窗口都没有**。",
+  "home": "/home/tester",
+  "cases": [
+    {
+      "id": "attach_posix_short_circuits",
+      "fn": "attach_parent_console",
+      "machine": {"osname": "posix", "stdout_present": true, "attach_ok": true}
+    },
+    {
+      "id": "attach_nt_stdout_present_untouched",
+      "fn": "attach_parent_console",
+      "machine": {"osname": "nt", "stdout_present": true, "attach_ok": true}
+    },
+    {
+      "id": "attach_nt_no_stdout_attach_fails",
+      "fn": "attach_parent_console",
+      "machine": {"osname": "nt", "stdout_present": false, "attach_ok": false}
+    },
+    {
+      "id": "attach_nt_no_stdout_attach_ok",
+      "fn": "attach_parent_console",
+      "machine": {"osname": "nt", "stdout_present": false, "attach_ok": true}
+    },
+    {
+      "id": "main_silent_dry_run_root",
+      "fn": "main",
+      ":": "预演 + 显式 --root + 没给 docker 开关 ⇒ **实地探一次**（docker_plan 进 calls）",
+      "argv": ["/S", "--dry-run", "--root", "/opt/df"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "docker": {"plan": {"kind": "ready", "message": "已就绪", "blocked": false}}
+    },
+    {
+      "id": "main_silent_dry_run_with_docker",
+      "fn": "main",
+      ":": "给了 --with-docker ⇒ **不探**（docker_text 由开关决定）",
+      "argv": ["/S", "--dry-run", "--with-docker", "--root", "/opt/df"],
+      "machine": {"osname": "nt", "stdin_tty": false, "stdout_present": true},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"}
+    },
+    {
+      "id": "main_silent_dry_run_no_docker",
+      "fn": "main",
+      "argv": ["/S", "--dry-run", "--no-docker", "--root", "/opt/df"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"}
+    },
+    {
+      "id": "main_silent_dry_run_root_from_env",
+      "fn": "main",
+      ":": "`DEPLOYFIX_SETUP_ROOT` 通道（winget 场景下没法传命令行参数）",
+      "argv": ["/S", "--dry-run", "--with-docker"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true},
+      "env": {"DEPLOYFIX_SETUP_ROOT": "/opt/env-root", "DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"}
+    },
+    {
+      "id": "main_silent_dry_run_root_from_client",
+      "fn": "main",
+      ":": "既没 --root 也没环境变量 ⇒ 问 `client_installer.default_root()`",
+      "argv": ["/S", "--dry-run", "--with-docker"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "client": {"default_root": "<LIVE_HOME>/AppData/Local/DeployFix"}
+    },
+    {
+      "id": "main_dry_run_docker_plan_error",
+      "fn": "main",
+      ":": "这一句参考实现**不吞异常** ⇒ 探不了就响亮（Go 侧 error ⇒ 掩码 <EXC>）",
+      "argv": ["/S", "--dry-run"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "docker": {"plan_error": "docker_setup 没装"}
+    },
+    {
+      "id": "main_wizard_cancelled",
+      "fn": "main",
+      ":": "向导里输 q ⇒ 什么都没改（结果 JSON 记 cancelled，退出码 0）",
+      "argv": ["--dry-run"],
+      "machine": {"osname": "posix", "stdin_tty": true, "stdout_present": true},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "ask": ["q"]
+    },
+    {
+      "id": "main_wizard_defaults_install_docker",
+      "fn": "main",
+      ":": "回车取默认 + 快捷方式 y + Docker 问 y（kind=install ⇒ 问的是「现在安装」）+ 开始安装 y",
+      "argv": ["--dry-run"],
+      "machine": {"osname": "posix", "stdin_tty": true, "stdout_present": true},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "client": {"default_root": "<LIVE_HOME>/AppData/Local/DeployFix"},
+      "docker": {"plan": {"kind": "install", "message": "本机没有 Docker", "blocked": false}},
+      "ask": ["", "y", "y", "y"]
+    },
+    {
+      "id": "main_wizard_blocked_docker",
+      "fn": "main",
+      ":": "Docker 计划 blocked ⇒ **不问**，如实说跳过；最后仍问「开始安装？」",
+      "argv": ["--dry-run"],
+      "machine": {"osname": "posix", "stdin_tty": true, "stdout_present": true},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "client": {"default_root": "<LIVE_HOME>/AppData/Local/DeployFix"},
+      "docker": {"plan": {"kind": "start", "message": "需要管理员权限", "blocked": true}},
+      "ask": ["", "y", "y"]
+    },
+    {
+      "id": "main_wizard_yes_flag_skips_final_ask",
+      "fn": "main",
+      ":": "`--yes` ⇒ 向导**不问**最后那一次确认（三次问答而不是四次）",
+      "argv": ["--yes", "--dry-run"],
+      "machine": {"osname": "posix", "stdin_tty": true, "stdout_present": true},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "client": {"default_root": "<LIVE_HOME>/AppData/Local/DeployFix"},
+      "docker": {"plan": {"kind": "start", "message": "装了没跑", "blocked": false}},
+      "ask": ["", "n", "n"]
+    },
+    {
+      "id": "main_uninstall_keeps_data",
+      "fn": "main",
+      ":": "卸载（非 Windows：`unregister_arp` 一句都不碰注册表）+ 结果 JSON 合并 action",
+      "argv": ["/S", "--uninstall", "--root", "/opt/df"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "client": {"uninstall": {"root": "/opt/df", "removed": true, "reason": ""}}
+    },
+    {
+      "id": "main_uninstall_purge_nt_unregisters_arp",
+      "fn": "main",
+      ":": "Windows 上卸载**顺手删 ARP 条目**（删不存在的不算失败）；purge ⇒ 文案写「已删」",
+      "argv": ["/S", "--uninstall", "--purge", "--root", "/opt/df"],
+      "machine": {"osname": "nt", "stdin_tty": false, "stdout_present": true},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "client": {"uninstall": {"root": "/opt/df", "removed": true, "purged": "/opt/df"}}
+    },
+    {
+      "id": "main_payload_missing",
+      "fn": "main",
+      ":": "肚子里没有内嵌安装包 ⇒ **退出码 2** + 结果 JSON 里那句 payload missing",
+      "argv": ["/S", "--root", "/opt/df"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true, "embed": "/app/meipass"},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "fs": {"glob": [["/app/meipass", "deployfix-client-*.zip", []], ["/app/meipass", "payload/*.zip", []], ["/app/meipass", "payload/*/*.zip", []], ["/app/meipass", "*.zip", ["/app/meipass/base_library.zip"]]], "files": {"/app/meipass/base_library.zip": "PK"}},
+      "zips": {"/app/meipass/base_library.zip": {"names": ["base_library.zip"]}}
+    },
+    {
+      "id": "main_payload_missing_json_flag",
+      "fn": "main",
+      ":": "`--json <路径>` 优先于 `DEPLOYFIX_SETUP_RESULT`（两个都给了）",
+      "argv": ["/S", "--root", "/opt/df", "--json", "/tmp/explicit.json"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true, "embed": "/app/meipass"},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/env.json"},
+      "fs": {"glob": [["/app/meipass", "deployfix-client-*.zip", []], ["/app/meipass", "payload/*.zip", []], ["/app/meipass", "payload/*/*.zip", []], ["/app/meipass", "*.zip", []]]}
+    },
+    {
+      "id": "main_silent_install_ok",
+      "fn": "main",
+      ":": "控制台安装成功（`--silent` ⇒ 连 GUI 那一问都不进）",
+      "argv": ["/S", "--root", "/opt/df"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true, "embed": "/app/meipass"},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "fs": {"glob": [["/app/meipass", "deployfix-client-*.zip", ["/app/meipass/deployfix-client-0.56.55.zip"]]], "files": {"/app/meipass/deployfix-client-0.56.55.zip": "PAYLOAD"}},
+      "zips": {"/app/meipass/deployfix-client-0.56.55.zip": {"names": ["DeployFix/DeployFix.exe"]}},
+      "perform": {"result": {"action": "install", "ok": true, "prereqs": [], "root": "/opt/df", "version": "0.56.55", "files": 42, "shortcut": false, "arp": false, "arp_error": "不是 Windows", "docker": {}}}
+    },
+    {
+      "id": "main_silent_install_failed",
+      "fn": "main",
+      ":": "装失败 ⇒ **退出码 1**（结果 JSON 照写 —— 脚本靠它判成败）",
+      "argv": ["/S", "--root", "/opt/df"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true, "embed": "/app/meipass"},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "fs": {"glob": [["/app/meipass", "deployfix-client-*.zip", ["/app/meipass/deployfix-client-0.56.55.zip"]]], "files": {"/app/meipass/deployfix-client-0.56.55.zip": "PAYLOAD"}},
+      "zips": {"/app/meipass/deployfix-client-0.56.55.zip": {"names": ["DeployFix/DeployFix.exe"]}},
+      "perform": {"result": {"action": "install", "ok": false, "prereqs": [], "root": "/opt/df", "version": "", "files": 0, "shortcut": false, "arp": false, "arp_error": "", "docker": {}}}
+    },
+    {
+      "id": "main_install_needs_admin_hint",
+      "fn": "main",
+      ":": "装成功且 Docker 那一步要管理员 ⇒ 多打一行**可复制的建议**（D4：不代跑）",
+      "argv": ["/S", "--with-docker", "--root", "/opt/df"],
+      "machine": {"osname": "nt", "stdin_tty": false, "stdout_present": true, "embed": "/app/meipass"},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "fs": {"glob": [["/app/meipass", "deployfix-client-*.zip", ["/app/meipass/deployfix-client-0.56.55.zip"]]], "files": {"/app/meipass/deployfix-client-0.56.55.zip": "PAYLOAD"}},
+      "zips": {"/app/meipass/deployfix-client-0.56.55.zip": {"names": ["DeployFix/DeployFix.exe"]}},
+      "perform": {"result": {"action": "install", "ok": true, "root": "/opt/df", "docker": {"requested": "install", "ok": false, "needs_admin": true}}}
+    },
+    {
+      "id": "main_console_flag_skips_gui",
+      "fn": "main",
+      ":": "`--console` ⇒ 不试 GUI（哪怕不是 --silent）",
+      "argv": ["--console", "--root", "/opt/df"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true, "embed": "/app/meipass"},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "fs": {"glob": [["/app/meipass", "deployfix-client-*.zip", ["/app/meipass/deployfix-client-0.56.55.zip"]]], "files": {"/app/meipass/deployfix-client-0.56.55.zip": "PAYLOAD"}},
+      "zips": {"/app/meipass/deployfix-client-0.56.55.zip": {"names": ["DeployFix/DeployFix.exe"]}},
+      "perform": {"result": {"action": "install", "ok": true, "root": "/opt/df", "docker": {}}}
+    },
+    {
+      "id": "main_gui_available_runs_gui",
+      "fn": "main",
+      ":": "双击（没给 --silent / --console）且界面可用 ⇒ 走 GUI，结果 JSON 写**界面那一份**",
+      "argv": ["--root", "/opt/df"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true, "embed": "/app/meipass"},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "docker": {"plan": {"kind": "ready", "message": "已就绪", "blocked": false}},
+      "fs": {"glob": [["/app/meipass", "deployfix-client-*.zip", ["/app/meipass/deployfix-client-0.56.55.zip"]]], "files": {"/app/meipass/deployfix-client-0.56.55.zip": "PAYLOAD"}},
+      "zips": {"/app/meipass/deployfix-client-0.56.55.zip": {"names": ["DeployFix/DeployFix.exe"]}},
+      "gui": {"available": true, "run": {"ok": true, "action": "install", "gui": "dpi=96;theme=dark", "root": "/opt/df"}}
+    },
+    {
+      "id": "main_gui_cancelled_is_zero",
+      "fn": "main",
+      ":": "在界面里取消 ⇒ 退出码 0（不是失败）",
+      "argv": ["--root", "/opt/df", "--json", "/tmp/diag.json"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true, "embed": "/app/meipass"},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "docker": {"plan": {"kind": "ready", "message": "已就绪", "blocked": false}},
+      "fs": {"glob": [["/app/meipass", "deployfix-client-*.zip", ["/app/meipass/deployfix-client-0.56.55.zip"]]], "files": {"/app/meipass/deployfix-client-0.56.55.zip": "PAYLOAD"}},
+      "zips": {"/app/meipass/deployfix-client-0.56.55.zip": {"names": ["DeployFix/DeployFix.exe"]}},
+      "gui": {"available": true, "run": {"ok": false, "action": "cancelled", "gui": "dpi=120"}}
+    },
+    {
+      "id": "main_gui_dry_run_is_zero",
+      "fn": "main",
+      "argv": ["--root", "/opt/df"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true, "embed": "/app/meipass"},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "docker": {"plan": {"kind": "ready", "message": "已就绪", "blocked": false}},
+      "fs": {"glob": [["/app/meipass", "deployfix-client-*.zip", ["/app/meipass/deployfix-client-0.56.55.zip"]]], "files": {"/app/meipass/deployfix-client-0.56.55.zip": "PAYLOAD"}},
+      "zips": {"/app/meipass/deployfix-client-0.56.55.zip": {"names": ["DeployFix/DeployFix.exe"]}},
+      "gui": {"available": true, "run": {"ok": false, "action": "dry-run", "gui": "dpi=96"}}
+    },
+    {
+      "id": "main_gui_failed_is_one",
+      "fn": "main",
+      ":": "界面里装失败 ⇒ 退出码 1（ok=false 且 action 不是那两个）",
+      "argv": ["--root", "/opt/df"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true, "embed": "/app/meipass"},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "docker": {"plan": {"kind": "ready", "message": "已就绪", "blocked": false}},
+      "fs": {"glob": [["/app/meipass", "deployfix-client-*.zip", ["/app/meipass/deployfix-client-0.56.55.zip"]]], "files": {"/app/meipass/deployfix-client-0.56.55.zip": "PAYLOAD"}},
+      "zips": {"/app/meipass/deployfix-client-0.56.55.zip": {"names": ["DeployFix/DeployFix.exe"]}},
+      "gui": {"available": true, "run": {"ok": false, "action": "install", "gui": "dpi=96"}}
+    },
+    {
+      "id": "main_gui_unavailable_falls_back_to_console",
+      "fn": "main",
+      ":": "**没有界面（或没迁）⇒ 退回控制台**（参考实现 `except Exception: use_gui = False`）",
+      "argv": ["--root", "/opt/df"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true, "embed": "/app/meipass"},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "docker": {"plan": {"kind": "ready", "message": "已就绪", "blocked": false}},
+      "fs": {"glob": [["/app/meipass", "deployfix-client-*.zip", ["/app/meipass/deployfix-client-0.56.55.zip"]]], "files": {"/app/meipass/deployfix-client-0.56.55.zip": "PAYLOAD"}},
+      "zips": {"/app/meipass/deployfix-client-0.56.55.zip": {"names": ["DeployFix/DeployFix.exe"]}},
+      "gui": {"available_error": "No module named 'tkinter'"},
+      "perform": {"result": {"action": "install", "ok": true, "root": "/opt/df", "docker": {}}}
+    },
+    {
+      "id": "main_gui_requested_loud_when_broken",
+      "fn": "main",
+      ":": "显式 `--gui` ⇒ **跳过可用性检查**直接起界面；起不来就响亮（不静默退到控制台）",
+      "argv": ["--gui", "--dry-run", "--root", "/opt/df"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true, "embed": "/app/meipass"},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "docker": {"plan": {"kind": "ready", "message": "已就绪", "blocked": false}},
+      "fs": {"glob": [["/app/meipass", "deployfix-client-*.zip", ["/app/meipass/deployfix-client-0.56.55.zip"]]], "files": {"/app/meipass/deployfix-client-0.56.55.zip": "PAYLOAD"}},
+      "zips": {"/app/meipass/deployfix-client-0.56.55.zip": {"names": ["DeployFix/DeployFix.exe"]}},
+      "gui": {"run_error": "win_setup_gui 未迁移"}
+    },
+    {
+      "id": "main_gui_docker_plan_loud",
+      "fn": "main",
+      ":": "`docker_plan=ds.plan_docker()` 是**实参求值**、在起界面之前 ⇒ 探不了就响亮（绝不当成「不用管」）",
+      "argv": ["--root", "/opt/df"],
+      "machine": {"osname": "posix", "stdin_tty": false, "stdout_present": true, "embed": "/app/meipass"},
+      "env": {"DEPLOYFIX_SETUP_RESULT": "/tmp/out.json"},
+      "docker": {"plan_error": "docker_setup 没装"},
+      "fs": {"glob": [["/app/meipass", "deployfix-client-*.zip", ["/app/meipass/deployfix-client-0.56.55.zip"]]], "files": {"/app/meipass/deployfix-client-0.56.55.zip": "PAYLOAD"}},
+      "zips": {"/app/meipass/deployfix-client-0.56.55.zip": {"names": ["DeployFix/DeployFix.exe"]}},
+      "gui": {"available": true, "run": {"ok": true, "action": "install", "gui": "dpi=96"}}
+    }
+  ]
+}

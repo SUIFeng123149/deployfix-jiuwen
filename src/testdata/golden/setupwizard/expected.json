@@ -1,0 +1,1984 @@
+{
+  "cases": {
+    "container_daemon_float_version": {
+      "calls": [],
+      "result": {
+        "actions": [],
+        "applied": false,
+        "changed": false,
+        "detail": "docker 27.0（compose 2.5）",
+        "key": "container",
+        "status": "ok",
+        "title": "容器后端"
+      }
+    },
+    "container_daemon_ok": {
+      "calls": [],
+      "result": {
+        "actions": [],
+        "applied": false,
+        "changed": false,
+        "detail": "docker 27.0.3（compose 2.29.1）",
+        "key": "container",
+        "status": "ok",
+        "title": "容器后端"
+      }
+    },
+    "container_daemon_remote": {
+      "calls": [],
+      "result": {
+        "actions": [],
+        "applied": false,
+        "changed": false,
+        "detail": "docker （compose —）｜远程 Docker",
+        "key": "container",
+        "status": "ok",
+        "title": "容器后端"
+      }
+    },
+    "container_install_docker_cask": {
+      "calls": [
+        {
+          "which": "brew"
+        },
+        {
+          "say": "需要你手动执行：brew install --cask docker（该命令需要管理员/提权：DeployFix 不代跑（sudo/UAC 超出边界），请手动执行）"
+        }
+      ],
+      "result": {
+        "actions": [
+          "install:docker",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "未检测到容器后端：compose/dockerfile/k8s/依赖编排将不可用。推荐 Docker —— 企业规模需 Docker Desktop 订阅（>250 人或 >1000 万美元年收入）｜安装命令：brew install --cask docker",
+        "key": "container",
+        "status": "warn",
+        "title": "容器后端"
+      }
+    },
+    "container_install_elevation": {
+      "calls": [
+        {
+          "which": "sudo"
+        },
+        {
+          "say": "需要你手动执行：sudo apt install podman（该命令需要管理员/提权：DeployFix 不代跑（sudo/UAC 超出边界），请手动执行）"
+        }
+      ],
+      "result": {
+        "actions": [
+          "install:podman",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "未检测到容器后端：compose/dockerfile/k8s/依赖编排将不可用。推荐 Podman —— 免费（Apache-2.0）｜安装命令：sudo apt install podman",
+        "key": "container",
+        "status": "warn",
+        "title": "容器后端"
+      }
+    },
+    "container_install_no": {
+      "calls": [
+        {
+          "which": "brew"
+        },
+        {
+          "which": "brew"
+        }
+      ],
+      "result": {
+        "actions": [
+          "install:podman",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "未检测到容器后端：compose/dockerfile/k8s/依赖编排将不可用。推荐 Podman —— 免费（Apache-2.0）｜安装命令：brew install podman",
+        "key": "container",
+        "status": "warn",
+        "title": "容器后端"
+      }
+    },
+    "container_install_no_provisioner": {
+      "calls": [
+        {
+          "which": "brew"
+        },
+        {
+          "which": "brew"
+        }
+      ],
+      "result": {
+        "actions": [
+          "install:podman",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "未检测到容器后端：compose/dockerfile/k8s/依赖编排将不可用。推荐 Podman —— 免费（Apache-2.0）｜安装命令：brew install podman",
+        "key": "container",
+        "status": "warn",
+        "title": "容器后端"
+      }
+    },
+    "container_install_unavailable": {
+      "calls": [
+        {
+          "which": "用"
+        }
+      ],
+      "result": {
+        "actions": [
+          "install:nerdctl",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "未检测到容器后端：compose/dockerfile/k8s/依赖编排将不可用。推荐 nerdctl（Rancher Desktop / containerd） —— 免费（Apache-2.0）；Rancher Desktop 免费｜安装命令：用 podman 更省事；需要 nerdctl 请装 Rancher Desktop 或 containerd + nerdctl 二进制",
+        "key": "container",
+        "status": "warn",
+        "title": "容器后端"
+      }
+    },
+    "container_install_windows_winget": {
+      "calls": [
+        {
+          "which": "winget"
+        },
+        {
+          "which": "winget"
+        },
+        {
+          "say": "将执行：winget install RedHat.Podman-Desktop"
+        },
+        {
+          "ask": "确认安装？[y/N] "
+        },
+        {
+          "provisioner": "podman"
+        }
+      ],
+      "result": {
+        "actions": [],
+        "applied": true,
+        "changed": false,
+        "detail": "已执行安装：winget install RedHat.Podman-Desktop｜winget 完成",
+        "key": "container",
+        "status": "ok",
+        "title": "容器后端"
+      }
+    },
+    "container_install_yes_fail": {
+      "calls": [
+        {
+          "which": "brew"
+        },
+        {
+          "which": "brew"
+        },
+        {
+          "say": "将执行：brew install podman"
+        },
+        {
+          "ask": "确认安装？[y/N] "
+        },
+        {
+          "provisioner": "podman"
+        }
+      ],
+      "result": {
+        "actions": [
+          "install:podman",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "安装失败：brew 报错｜可手动执行：brew install podman",
+        "key": "container",
+        "status": "warn",
+        "title": "容器后端"
+      }
+    },
+    "container_install_yes_ok": {
+      "calls": [
+        {
+          "which": "brew"
+        },
+        {
+          "which": "brew"
+        },
+        {
+          "say": "将执行：brew install podman"
+        },
+        {
+          "ask": "确认安装？[y/N] "
+        },
+        {
+          "provisioner": "podman"
+        }
+      ],
+      "result": {
+        "actions": [],
+        "applied": true,
+        "changed": false,
+        "detail": "已执行安装：brew install podman｜brew 完成",
+        "key": "container",
+        "status": "ok",
+        "title": "容器后端"
+      }
+    },
+    "container_install_yes_raises": {
+      "calls": [
+        {
+          "which": "brew"
+        },
+        {
+          "which": "brew"
+        },
+        {
+          "say": "将执行：brew install podman"
+        },
+        {
+          "ask": "确认安装？[y/N] "
+        },
+        {
+          "provisioner": "podman"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "container_installed_linux_cmd_none": {
+      "calls": [],
+      "result": {
+        "actions": [
+          "start:podman",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "podman 已安装但守护进程不可达（该平台的启动命令需要提权，需你手动执行）",
+        "key": "container",
+        "status": "warn",
+        "title": "容器后端"
+      }
+    },
+    "container_installed_no_runner": {
+      "calls": [
+        {
+          "which": "open"
+        }
+      ],
+      "result": {
+        "actions": [
+          "start:docker",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "docker 已安装但守护进程不可达",
+        "key": "container",
+        "status": "warn",
+        "title": "容器后端"
+      }
+    },
+    "container_installed_noninteractive": {
+      "calls": [],
+      "result": {
+        "actions": [
+          "start:podman",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "podman 已安装但守护进程不可达（该平台的启动命令需要提权，需你手动执行）",
+        "key": "container",
+        "status": "warn",
+        "title": "容器后端"
+      }
+    },
+    "container_installed_start_ok": {
+      "calls": [
+        {
+          "which": "open"
+        },
+        {
+          "say": "尝试启动 docker：open -a Docker"
+        },
+        {
+          "runner": [
+            [
+              "open",
+              "-a",
+              "Docker"
+            ],
+            60
+          ]
+        }
+      ],
+      "result": {
+        "actions": [],
+        "applied": true,
+        "changed": false,
+        "detail": "已尝试启动 docker（请稍候重跑 deployfix setup 确认）",
+        "key": "container",
+        "status": "ok",
+        "title": "容器后端"
+      }
+    },
+    "container_installed_start_raises": {
+      "calls": [
+        {
+          "which": "open"
+        },
+        {
+          "say": "尝试启动 docker：open -a Docker"
+        },
+        {
+          "runner": [
+            [
+              "open",
+              "-a",
+              "Docker"
+            ],
+            60
+          ]
+        }
+      ],
+      "result": {
+        "actions": [
+          "start:docker",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "docker 已安装但守护进程不可达（自动启动失败：no display）",
+        "key": "container",
+        "status": "warn",
+        "title": "容器后端"
+      }
+    },
+    "container_missing_nerdctl_candidate": {
+      "calls": [
+        {
+          "which": "用"
+        }
+      ],
+      "result": {
+        "actions": [
+          "install:nerdctl",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "未检测到容器后端：compose/dockerfile/k8s/依赖编排将不可用。推荐 nerdctl（Rancher Desktop / containerd） —— 免费（Apache-2.0）；Rancher Desktop 免费｜安装命令：用 podman 更省事；需要 nerdctl 请装 Rancher Desktop 或 containerd + nerdctl 二进制",
+        "key": "container",
+        "status": "warn",
+        "title": "容器后端"
+      }
+    },
+    "container_missing_podman": {
+      "calls": [
+        {
+          "which": "sudo"
+        }
+      ],
+      "result": {
+        "actions": [
+          "install:podman",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "未检测到容器后端：compose/dockerfile/k8s/依赖编排将不可用。推荐 Podman —— 免费（Apache-2.0）｜安装命令：sudo apt install podman",
+        "key": "container",
+        "status": "warn",
+        "title": "容器后端"
+      }
+    },
+    "container_missing_remote_candidate": {
+      "calls": [
+        {
+          "which": "sudo"
+        }
+      ],
+      "result": {
+        "actions": [
+          "install:podman",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "未检测到容器后端：compose/dockerfile/k8s/依赖编排将不可用。推荐 Podman —— 免费（Apache-2.0）｜安装命令：sudo apt install podman",
+        "key": "container",
+        "status": "warn",
+        "title": "容器后端"
+      }
+    },
+    "llm_all_missing": {
+      "calls": [],
+      "result": {
+        "actions": [
+          "config:llm.api_key",
+          "use:local-ollama",
+          "help:https://platform.deepseek.com/api_keys"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "未配置任何可用的 LLM（在线 provider 无 api_key 且本地 Ollama 不可达）",
+        "key": "llm",
+        "status": "block",
+        "title": "LLM"
+      }
+    },
+    "llm_configured_false": {
+      "calls": [],
+      "result": {
+        "actions": [
+          "config:llm.api_key",
+          "use:local-ollama",
+          "help:https://platform.deepseek.com/api_keys"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "未配置任何可用的 LLM（在线 provider 无 api_key 且本地 Ollama 不可达）",
+        "key": "llm",
+        "status": "block",
+        "title": "LLM"
+      }
+    },
+    "llm_interactive_blank": {
+      "calls": [
+        {
+          "say": "获取 API key：https://platform.deepseek.com/api_keys（也可用其它 OpenAI 兼容端点）"
+        },
+        {
+          "ask": "粘贴 API key（直接回车跳过，不写入任何文件）: "
+        }
+      ],
+      "result": {
+        "actions": [
+          "config:llm.api_key",
+          "use:local-ollama",
+          "help:https://platform.deepseek.com/api_keys"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "未配置任何可用的 LLM（在线 provider 无 api_key 且本地 Ollama 不可达）",
+        "key": "llm",
+        "status": "block",
+        "title": "LLM"
+      }
+    },
+    "llm_interactive_write": {
+      "calls": [
+        {
+          "say": "获取 API key：https://platform.deepseek.com/api_keys（也可用其它 OpenAI 兼容端点）"
+        },
+        {
+          "ask": "粘贴 API key（直接回车跳过，不写入任何文件）: "
+        },
+        {
+          "set_key": "sk-test-123"
+        },
+        {
+          "say": "已写入 <HOME>/.config/deployfix/config.toml（原文件已备份为 .bak）"
+        }
+      ],
+      "result": {
+        "actions": [],
+        "applied": true,
+        "changed": true,
+        "detail": "已写入 API key 到 <HOME>/.config/deployfix/config.toml（重启引擎/新会话后生效）",
+        "key": "llm",
+        "status": "ok",
+        "title": "LLM"
+      }
+    },
+    "llm_interactive_write_raises": {
+      "calls": [
+        {
+          "say": "获取 API key：https://platform.deepseek.com/api_keys（也可用其它 OpenAI 兼容端点）"
+        },
+        {
+          "ask": "粘贴 API key（直接回车跳过，不写入任何文件）: "
+        },
+        {
+          "set_key": "sk-x"
+        }
+      ],
+      "result": {
+        "actions": [
+          "config:llm.api_key",
+          "use:local-ollama",
+          "help:https://platform.deepseek.com/api_keys"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "未配置任何可用的 LLM（在线 provider 无 api_key 且本地 Ollama 不可达）（写入配置失败：目录只读）",
+        "key": "llm",
+        "status": "block",
+        "title": "LLM"
+      }
+    },
+    "llm_no_ask": {
+      "calls": [],
+      "result": {
+        "actions": [
+          "config:llm.api_key",
+          "use:local-ollama",
+          "help:https://platform.deepseek.com/api_keys"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "未配置任何可用的 LLM（在线 provider 无 api_key 且本地 Ollama 不可达）",
+        "key": "llm",
+        "status": "block",
+        "title": "LLM"
+      }
+    },
+    "llm_ollama_only": {
+      "calls": [],
+      "result": {
+        "actions": [
+          "config:llm.api_key",
+          "help:https://platform.deepseek.com/api_keys"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "只有本地 Ollama 兜底（效果弱于在线 API）；建议填一个 API key",
+        "key": "llm",
+        "status": "warn",
+        "title": "LLM"
+      }
+    },
+    "llm_online_one": {
+      "calls": [],
+      "result": {
+        "actions": [],
+        "applied": false,
+        "changed": false,
+        "detail": "已配置在线 provider：deepseek/deepseek-chat",
+        "key": "llm",
+        "status": "ok",
+        "title": "LLM"
+      }
+    },
+    "llm_online_skips_ask": {
+      "calls": [],
+      "result": {
+        "actions": [],
+        "applied": false,
+        "changed": false,
+        "detail": "已配置在线 provider：deepseek/deepseek-chat",
+        "key": "llm",
+        "status": "ok",
+        "title": "LLM"
+      }
+    },
+    "llm_online_two": {
+      "calls": [],
+      "result": {
+        "actions": [],
+        "applied": false,
+        "changed": false,
+        "detail": "已配置在线 provider：deepseek/deepseek-chat、openai/gpt-4o-mini",
+        "key": "llm",
+        "status": "ok",
+        "title": "LLM"
+      }
+    },
+    "llm_providers_not_dicts": {
+      "calls": [],
+      "result": {
+        "actions": [],
+        "applied": false,
+        "changed": false,
+        "detail": "已配置在线 provider：deepseek/m",
+        "key": "llm",
+        "status": "ok",
+        "title": "LLM"
+      }
+    },
+    "os_key_darwin": {
+      "calls": [],
+      "result": "macos"
+    },
+    "os_key_empty": {
+      "calls": [],
+      "result": "linux"
+    },
+    "os_key_linux": {
+      "calls": [],
+      "result": "linux"
+    },
+    "os_key_mac": {
+      "calls": [],
+      "result": "macos"
+    },
+    "os_key_macos_mixed": {
+      "calls": [],
+      "result": "macos"
+    },
+    "os_key_none": {
+      "calls": [],
+      "result": "linux"
+    },
+    "os_key_osx_padded": {
+      "calls": [],
+      "result": "macos"
+    },
+    "os_key_ubuntu": {
+      "calls": [],
+      "result": "linux"
+    },
+    "os_key_win32": {
+      "calls": [],
+      "result": "windows"
+    },
+    "os_key_windows_upper": {
+      "calls": [],
+      "result": "windows"
+    },
+    "plan_host_os_fallback": {
+      "calls": [
+        {
+          "which": "winget"
+        },
+        {
+          "which": "winget"
+        }
+      ],
+      "result": {
+        "available": true,
+        "backend": "podman",
+        "command": "winget install RedHat.Podman-Desktop",
+        "detail": "",
+        "licensing": "免费（Apache-2.0）",
+        "needs_elevation": false,
+        "os": "windows",
+        "title": "Podman"
+      }
+    },
+    "plan_linux_nerdctl_sentence": {
+      "calls": [
+        {
+          "which": "用"
+        },
+        {
+          "which": "apt-get"
+        }
+      ],
+      "result": {
+        "available": false,
+        "backend": "nerdctl",
+        "command": "用 podman 更省事；需要 nerdctl 请装 Rancher Desktop 或 containerd + nerdctl 二进制",
+        "detail": "未找到包管理器 apt-get：请手动安装，或改用其它后端",
+        "licensing": "免费（Apache-2.0）；Rancher Desktop 免费",
+        "needs_elevation": false,
+        "os": "linux",
+        "title": "nerdctl（Rancher Desktop / containerd）"
+      }
+    },
+    "plan_linux_podman_no_sudo": {
+      "calls": [
+        {
+          "which": "sudo"
+        }
+      ],
+      "result": {
+        "available": false,
+        "backend": "podman",
+        "command": "sudo apt install podman",
+        "detail": "该平台没有一键命令，需按说明手动处理：sudo apt install podman",
+        "licensing": "免费（Apache-2.0）",
+        "needs_elevation": true,
+        "os": "linux",
+        "title": "Podman"
+      }
+    },
+    "plan_linux_podman_sudo": {
+      "calls": [
+        {
+          "which": "sudo"
+        }
+      ],
+      "result": {
+        "available": true,
+        "backend": "podman",
+        "command": "sudo apt install podman",
+        "detail": "该命令需要管理员/提权：DeployFix 不代跑（sudo/UAC 超出边界），请手动执行",
+        "licensing": "免费（Apache-2.0）",
+        "needs_elevation": true,
+        "os": "linux",
+        "title": "Podman"
+      }
+    },
+    "plan_linux_remote_export_no_aptget": {
+      "calls": [
+        {
+          "which": "export"
+        },
+        {
+          "which": "apt-get"
+        }
+      ],
+      "result": {
+        "available": false,
+        "backend": "remote",
+        "command": "export DOCKER_HOST=ssh://user@host   # 或 docker context use <name>",
+        "detail": "未找到包管理器 apt-get：请手动安装，或改用其它后端",
+        "licensing": "取决于远端主机（本机客户端无额外许可）",
+        "needs_elevation": false,
+        "os": "linux",
+        "title": "远程 Docker（DOCKER_HOST / docker context）"
+      }
+    },
+    "plan_macos_docker_cask": {
+      "calls": [
+        {
+          "which": "brew"
+        }
+      ],
+      "result": {
+        "available": true,
+        "backend": "docker",
+        "command": "brew install --cask docker",
+        "detail": "该命令需要管理员/提权：DeployFix 不代跑（sudo/UAC 超出边界），请手动执行",
+        "licensing": "企业规模需 Docker Desktop 订阅（>250 人或 >1000 万美元年收入）",
+        "needs_elevation": true,
+        "os": "macos",
+        "title": "Docker"
+      }
+    },
+    "plan_macos_podman_brew": {
+      "calls": [
+        {
+          "which": "brew"
+        },
+        {
+          "which": "brew"
+        }
+      ],
+      "result": {
+        "available": true,
+        "backend": "podman",
+        "command": "brew install podman",
+        "detail": "",
+        "licensing": "免费（Apache-2.0）",
+        "needs_elevation": false,
+        "os": "macos",
+        "title": "Podman"
+      }
+    },
+    "plan_macos_remote_export_no_brew": {
+      "calls": [
+        {
+          "which": "export"
+        },
+        {
+          "which": "brew"
+        }
+      ],
+      "result": {
+        "available": false,
+        "backend": "remote",
+        "command": "export DOCKER_HOST=ssh://user@host   # 或 docker context use <name>",
+        "detail": "未找到包管理器 brew：请手动安装，或改用其它后端",
+        "licensing": "取决于远端主机（本机客户端无额外许可）",
+        "needs_elevation": false,
+        "os": "macos",
+        "title": "远程 Docker（DOCKER_HOST / docker context）"
+      }
+    },
+    "plan_system_overrides_host": {
+      "calls": [
+        {
+          "which": "brew"
+        },
+        {
+          "which": "brew"
+        }
+      ],
+      "result": {
+        "available": true,
+        "backend": "podman",
+        "command": "brew install podman",
+        "detail": "",
+        "licensing": "免费（Apache-2.0）",
+        "needs_elevation": false,
+        "os": "macos",
+        "title": "Podman"
+      }
+    },
+    "plan_unknown_backend": {
+      "calls": [],
+      "result": null
+    },
+    "plan_win_docker_winget": {
+      "calls": [
+        {
+          "which": "winget"
+        }
+      ],
+      "result": {
+        "available": true,
+        "backend": "docker",
+        "command": "winget install Docker.DockerDesktop",
+        "detail": "该命令需要管理员/提权：DeployFix 不代跑（sudo/UAC 超出边界），请手动执行",
+        "licensing": "企业规模需 Docker Desktop 订阅（>250 人或 >1000 万美元年收入）",
+        "needs_elevation": true,
+        "os": "windows",
+        "title": "Docker"
+      }
+    },
+    "plan_win_nerdctl_no_winget": {
+      "calls": [
+        {
+          "which": "winget"
+        }
+      ],
+      "result": {
+        "available": false,
+        "backend": "nerdctl",
+        "command": "winget install SUSE.RancherDesktop",
+        "detail": "该平台没有一键命令，需按说明手动处理：winget install SUSE.RancherDesktop",
+        "licensing": "免费（Apache-2.0）；Rancher Desktop 免费",
+        "needs_elevation": false,
+        "os": "windows",
+        "title": "nerdctl（Rancher Desktop / containerd）"
+      }
+    },
+    "plan_win_nerdctl_winget": {
+      "calls": [
+        {
+          "which": "winget"
+        },
+        {
+          "which": "winget"
+        }
+      ],
+      "result": {
+        "available": true,
+        "backend": "nerdctl",
+        "command": "winget install SUSE.RancherDesktop",
+        "detail": "",
+        "licensing": "免费（Apache-2.0）；Rancher Desktop 免费",
+        "needs_elevation": false,
+        "os": "windows",
+        "title": "nerdctl（Rancher Desktop / containerd）"
+      }
+    },
+    "plan_win_remote_setx_no_winget": {
+      "calls": [
+        {
+          "which": "setx"
+        },
+        {
+          "which": "winget"
+        }
+      ],
+      "result": {
+        "available": false,
+        "backend": "remote",
+        "command": "setx DOCKER_HOST ssh://user@host   # 或 docker context use <name>",
+        "detail": "未找到包管理器 winget：请手动安装，或改用其它后端",
+        "licensing": "取决于远端主机（本机客户端无额外许可）",
+        "needs_elevation": false,
+        "os": "windows",
+        "title": "远程 Docker（DOCKER_HOST / docker context）"
+      }
+    },
+    "row_candidate": {
+      "calls": [],
+      "result": {
+        "backend": "podman",
+        "note": "4.9.3",
+        "present": true
+      }
+    },
+    "row_empty_caps": {
+      "calls": [],
+      "result": {}
+    },
+    "row_no_candidates": {
+      "calls": [],
+      "result": {}
+    },
+    "row_selected": {
+      "calls": [],
+      "result": {
+        "note": "27.0.3",
+        "present": true
+      }
+    },
+    "rp_blank_lines": {
+      "calls": [
+        {
+          "runner": [
+            "x"
+          ]
+        }
+      ],
+      "result": [
+        true,
+        "real"
+      ]
+    },
+    "rp_empty_out": {
+      "calls": [
+        {
+          "runner": [
+            "x"
+          ]
+        }
+      ],
+      "result": [
+        false,
+        "退出码 3"
+      ]
+    },
+    "rp_list_command": {
+      "calls": [
+        {
+          "runner": [
+            "winget",
+            "install",
+            "RedHat.Podman-Desktop"
+          ]
+        }
+      ],
+      "result": [
+        true,
+        "ok"
+      ]
+    },
+    "rp_no_runner": {
+      "calls": [
+        {
+          "run_text": [
+            [
+              "podman",
+              "--version"
+            ],
+            900
+          ]
+        }
+      ],
+      "result": [
+        true,
+        "podman version 4.9.3"
+      ]
+    },
+    "rp_proc_multiline_tail": {
+      "calls": [
+        {
+          "run_text": [
+            [
+              "x"
+            ],
+            900
+          ]
+        }
+      ],
+      "result": [
+        true,
+        "c｜d｜tail"
+      ]
+    },
+    "rp_proc_raises": {
+      "calls": [
+        {
+          "run_text": [
+            [
+              "x"
+            ],
+            900
+          ]
+        }
+      ],
+      "result": [
+        false,
+        "执行失败：no such file"
+      ]
+    },
+    "rp_raises": {
+      "calls": [
+        {
+          "runner": [
+            "x"
+          ]
+        }
+      ],
+      "result": [
+        false,
+        "执行失败：boom"
+      ]
+    },
+    "rp_runner_fail": {
+      "calls": [
+        {
+          "runner": [
+            "podman",
+            "--version"
+          ]
+        }
+      ],
+      "result": [
+        false,
+        "boom"
+      ]
+    },
+    "rp_runner_ok": {
+      "calls": [
+        {
+          "runner": [
+            "podman",
+            "--version"
+          ]
+        }
+      ],
+      "result": [
+        true,
+        "podman version 4.9.3"
+      ]
+    },
+    "rp_tail3": {
+      "calls": [
+        {
+          "runner": [
+            "winget",
+            "install",
+            "X"
+          ]
+        }
+      ],
+      "result": [
+        true,
+        "l3｜l4｜l5"
+      ]
+    },
+    "rp_timeout_param": {
+      "calls": [
+        {
+          "runner": [
+            "x"
+          ]
+        }
+      ],
+      "result": [
+        false,
+        "timeout > 30s"
+      ]
+    },
+    "sc_all_ok": {
+      "calls": [
+        {
+          "say": "正在跑部署前自检（docker / 端口 / 资源 / 工具链 / 文件卫生）…"
+        },
+        {
+          "selfcheck": {
+            "auto_fix": true,
+            "has_config": true,
+            "project_root": null
+          }
+        }
+      ],
+      "result": {
+        "actions": [],
+        "applied": false,
+        "changed": false,
+        "detail": "5 通过 / 0 警告 / 0 阻断",
+        "extra": {
+          "counts": {
+            "block": 0,
+            "ok": 5,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": []
+        },
+        "key": "selfcheck",
+        "status": "ok",
+        "title": "部署前自检"
+      }
+    },
+    "sc_blocked": {
+      "calls": [
+        {
+          "say": "正在跑部署前自检（docker / 端口 / 资源 / 工具链 / 文件卫生）…"
+        },
+        {
+          "selfcheck": {
+            "auto_fix": true,
+            "has_config": true,
+            "project_root": null
+          }
+        }
+      ],
+      "result": {
+        "actions": [
+          "manual:docker_cli"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "1 通过 / 0 警告 / 1 阻断｜需人工：Docker CLI",
+        "extra": {
+          "counts": {
+            "block": 1,
+            "ok": 1,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": [
+            "docker_cli"
+          ]
+        },
+        "key": "selfcheck",
+        "status": "block",
+        "title": "部署前自检"
+      }
+    },
+    "sc_empty": {
+      "calls": [
+        {
+          "say": "正在跑部署前自检（docker / 端口 / 资源 / 工具链 / 文件卫生）…"
+        },
+        {
+          "selfcheck": {
+            "auto_fix": true,
+            "has_config": true,
+            "project_root": null
+          }
+        }
+      ],
+      "result": {
+        "actions": [],
+        "applied": false,
+        "changed": false,
+        "detail": "0 通过 / 0 警告 / 0 阻断",
+        "extra": {
+          "counts": {
+            "block": 0,
+            "ok": 0,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": []
+        },
+        "key": "selfcheck",
+        "status": "ok",
+        "title": "部署前自检"
+      }
+    },
+    "sc_fix_false": {
+      "calls": [
+        {
+          "say": "正在跑部署前自检（docker / 端口 / 资源 / 工具链 / 文件卫生）…"
+        },
+        {
+          "selfcheck": {
+            "auto_fix": false,
+            "has_config": true,
+            "project_root": null
+          }
+        }
+      ],
+      "result": {
+        "actions": [],
+        "applied": false,
+        "changed": false,
+        "detail": "1 通过 / 0 警告 / 0 阻断",
+        "extra": {
+          "counts": {
+            "block": 0,
+            "ok": 1,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": []
+        },
+        "key": "selfcheck",
+        "status": "ok",
+        "title": "部署前自检"
+      }
+    },
+    "sc_fixed": {
+      "calls": [
+        {
+          "say": "正在跑部署前自检（docker / 端口 / 资源 / 工具链 / 文件卫生）…"
+        },
+        {
+          "selfcheck": {
+            "auto_fix": true,
+            "has_config": true,
+            "project_root": null
+          }
+        }
+      ],
+      "result": {
+        "actions": [],
+        "applied": true,
+        "changed": false,
+        "detail": "2 通过 / 0 警告 / 0 阻断｜已自动修复 2 项",
+        "extra": {
+          "counts": {
+            "block": 0,
+            "ok": 2,
+            "warn": 0
+          },
+          "fixed": [
+            "ports",
+            "hygiene"
+          ],
+          "manual": []
+        },
+        "key": "selfcheck",
+        "status": "ok",
+        "title": "部署前自检"
+      }
+    },
+    "sc_manual_many": {
+      "calls": [
+        {
+          "say": "正在跑部署前自检（docker / 端口 / 资源 / 工具链 / 文件卫生）…"
+        },
+        {
+          "selfcheck": {
+            "auto_fix": true,
+            "has_config": true,
+            "project_root": null
+          }
+        }
+      ],
+      "result": {
+        "actions": [
+          "manual:m1",
+          "manual:m2",
+          "manual:m3"
+        ],
+        "applied": false,
+        "changed": false,
+        "detail": "0 通过 / 3 警告 / 1 阻断｜需人工：第一项、第二项、第三项",
+        "extra": {
+          "counts": {
+            "block": 1,
+            "ok": 0,
+            "warn": 3
+          },
+          "fixed": [],
+          "manual": [
+            "m1",
+            "m2",
+            "m3",
+            "m4"
+          ]
+        },
+        "key": "selfcheck",
+        "status": "block",
+        "title": "部署前自检"
+      }
+    },
+    "sc_no_config": {
+      "calls": [
+        {
+          "say": "正在跑部署前自检（docker / 端口 / 资源 / 工具链 / 文件卫生）…"
+        },
+        {
+          "selfcheck": {
+            "auto_fix": true,
+            "has_config": false,
+            "project_root": null
+          }
+        },
+        {
+          "say": "假自检进度：正在探 docker"
+        }
+      ],
+      "result": {
+        "actions": [],
+        "applied": false,
+        "changed": false,
+        "detail": "1 通过 / 0 警告 / 0 阻断",
+        "extra": {
+          "counts": {
+            "block": 0,
+            "ok": 1,
+            "warn": 0
+          },
+          "fixed": [],
+          "manual": []
+        },
+        "key": "selfcheck",
+        "status": "ok",
+        "title": "部署前自检"
+      }
+    },
+    "sc_warn": {
+      "calls": [
+        {
+          "say": "正在跑部署前自检（docker / 端口 / 资源 / 工具链 / 文件卫生）…"
+        },
+        {
+          "selfcheck": {
+            "auto_fix": true,
+            "has_config": true,
+            "project_root": null
+          }
+        }
+      ],
+      "result": {
+        "actions": [],
+        "applied": false,
+        "changed": false,
+        "detail": "2 通过 / 2 警告 / 0 阻断",
+        "extra": {
+          "counts": {
+            "block": 0,
+            "ok": 2,
+            "warn": 2
+          },
+          "fixed": [],
+          "manual": []
+        },
+        "key": "selfcheck",
+        "status": "warn",
+        "title": "部署前自检"
+      }
+    },
+    "setup_blocked_next6": {
+      "calls": [
+        {
+          "build_caps": true
+        },
+        {
+          "say": "正在跑部署前自检（docker / 端口 / 资源 / 工具链 / 文件卫生）…"
+        },
+        {
+          "selfcheck": {
+            "auto_fix": false,
+            "has_config": true,
+            "project_root": null
+          }
+        }
+      ],
+      "result": {
+        "blocked": true,
+        "config_path": "<HOME>/.config/deployfix/config.toml",
+        "next": [
+          "config:llm.api_key",
+          "use:local-ollama",
+          "help:https://platform.deepseek.com/api_keys",
+          "install:podman",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "steps": [
+          {
+            "actions": [
+              "config:llm.api_key",
+              "use:local-ollama",
+              "help:https://platform.deepseek.com/api_keys"
+            ],
+            "applied": false,
+            "changed": false,
+            "detail": "未配置任何可用的 LLM（在线 provider 无 api_key 且本地 Ollama 不可达）",
+            "key": "llm",
+            "status": "block",
+            "title": "LLM"
+          },
+          {
+            "actions": [
+              "install:podman",
+              "use:remote-docker",
+              "continue:local-only"
+            ],
+            "applied": false,
+            "changed": false,
+            "detail": "未检测到容器后端：compose/dockerfile/k8s/依赖编排将不可用。推荐 Podman —— 免费（Apache-2.0）｜安装命令：sudo apt install podman",
+            "key": "container",
+            "status": "warn",
+            "title": "容器后端"
+          },
+          {
+            "actions": [
+              "manual:docker_cli"
+            ],
+            "applied": false,
+            "changed": false,
+            "detail": "0 通过 / 0 警告 / 1 阻断｜需人工：Docker CLI",
+            "extra": {
+              "counts": {
+                "block": 1,
+                "ok": 0,
+                "warn": 0
+              },
+              "fixed": [],
+              "manual": [
+                "docker_cli"
+              ]
+            },
+            "key": "selfcheck",
+            "status": "block",
+            "title": "部署前自检"
+          }
+        ]
+      }
+    },
+    "setup_config_none": {
+      "calls": [
+        {
+          "load_config": true
+        },
+        {
+          "build_caps": true
+        },
+        {
+          "say": "正在跑部署前自检（docker / 端口 / 资源 / 工具链 / 文件卫生）…"
+        },
+        {
+          "selfcheck": {
+            "auto_fix": false,
+            "has_config": true,
+            "project_root": null
+          }
+        }
+      ],
+      "result": {
+        "blocked": false,
+        "config_path": "<HOME>/.config/deployfix/config.toml",
+        "next": [],
+        "steps": [
+          {
+            "actions": [],
+            "applied": false,
+            "changed": false,
+            "detail": "已配置在线 provider：deepseek/m",
+            "key": "llm",
+            "status": "ok",
+            "title": "LLM"
+          },
+          {
+            "actions": [],
+            "applied": false,
+            "changed": false,
+            "detail": "docker （compose —）",
+            "key": "container",
+            "status": "ok",
+            "title": "容器后端"
+          },
+          {
+            "actions": [],
+            "applied": false,
+            "changed": false,
+            "detail": "1 通过 / 0 警告 / 0 阻断",
+            "extra": {
+              "counts": {
+                "block": 0,
+                "ok": 1,
+                "warn": 0
+              },
+              "fixed": [],
+              "manual": []
+            },
+            "key": "selfcheck",
+            "status": "ok",
+            "title": "部署前自检"
+          }
+        ]
+      }
+    },
+    "setup_interactive_installed": {
+      "calls": [
+        {
+          "build_caps": true
+        },
+        {
+          "say": "正在跑部署前自检（docker / 端口 / 资源 / 工具链 / 文件卫生）…"
+        },
+        {
+          "selfcheck": {
+            "auto_fix": true,
+            "has_config": true,
+            "project_root": null
+          }
+        }
+      ],
+      "result": {
+        "blocked": false,
+        "config_path": "<HOME>/.config/deployfix/config.toml",
+        "next": [
+          "start:docker",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "steps": [
+          {
+            "actions": [],
+            "applied": false,
+            "changed": false,
+            "detail": "已配置在线 provider：deepseek/deepseek-chat",
+            "key": "llm",
+            "status": "ok",
+            "title": "LLM"
+          },
+          {
+            "actions": [
+              "start:docker",
+              "use:remote-docker",
+              "continue:local-only"
+            ],
+            "applied": false,
+            "changed": false,
+            "detail": "docker 已安装但守护进程不可达（该平台的启动命令需要提权，需你手动执行）",
+            "key": "container",
+            "status": "warn",
+            "title": "容器后端"
+          },
+          {
+            "actions": [],
+            "applied": false,
+            "changed": false,
+            "detail": "1 通过 / 0 警告 / 0 阻断",
+            "extra": {
+              "counts": {
+                "block": 0,
+                "ok": 1,
+                "warn": 0
+              },
+              "fixed": [],
+              "manual": []
+            },
+            "key": "selfcheck",
+            "status": "ok",
+            "title": "部署前自检"
+          }
+        ]
+      }
+    },
+    "setup_interactive_llm_write": {
+      "calls": [
+        {
+          "build_caps": true
+        },
+        {
+          "say": "获取 API key：https://platform.deepseek.com/api_keys（也可用其它 OpenAI 兼容端点）"
+        },
+        {
+          "ask": "粘贴 API key（直接回车跳过，不写入任何文件）: "
+        },
+        {
+          "set_key": "sk-live-42"
+        },
+        {
+          "say": "已写入 <HOME>/.config/deployfix/config.toml（原文件已备份为 .bak）"
+        },
+        {
+          "say": "正在跑部署前自检（docker / 端口 / 资源 / 工具链 / 文件卫生）…"
+        },
+        {
+          "selfcheck": {
+            "auto_fix": true,
+            "has_config": true,
+            "project_root": null
+          }
+        }
+      ],
+      "result": {
+        "blocked": false,
+        "config_path": "<HOME>/.config/deployfix/config.toml",
+        "next": [],
+        "steps": [
+          {
+            "actions": [],
+            "applied": true,
+            "changed": true,
+            "detail": "已写入 API key 到 <HOME>/.config/deployfix/config.toml（重启引擎/新会话后生效）",
+            "key": "llm",
+            "status": "ok",
+            "title": "LLM"
+          },
+          {
+            "actions": [],
+            "applied": false,
+            "changed": false,
+            "detail": "docker 27.0.3（compose —）",
+            "key": "container",
+            "status": "ok",
+            "title": "容器后端"
+          },
+          {
+            "actions": [],
+            "applied": false,
+            "changed": false,
+            "detail": "1 通过 / 0 警告 / 0 阻断",
+            "extra": {
+              "counts": {
+                "block": 0,
+                "ok": 1,
+                "warn": 0
+              },
+              "fixed": [],
+              "manual": []
+            },
+            "key": "selfcheck",
+            "status": "ok",
+            "title": "部署前自检"
+          }
+        ]
+      }
+    },
+    "setup_no_selfcheck": {
+      "calls": [
+        {
+          "build_caps": true
+        }
+      ],
+      "result": {
+        "blocked": false,
+        "config_path": "<HOME>/.config/deployfix/config.toml",
+        "next": [],
+        "steps": [
+          {
+            "actions": [],
+            "applied": false,
+            "changed": false,
+            "detail": "已配置在线 provider：deepseek/deepseek-chat",
+            "key": "llm",
+            "status": "ok",
+            "title": "LLM"
+          },
+          {
+            "actions": [],
+            "applied": false,
+            "changed": false,
+            "detail": "docker 27.0.3（compose —）",
+            "key": "container",
+            "status": "ok",
+            "title": "容器后端"
+          }
+        ]
+      }
+    },
+    "setup_readonly_ready": {
+      "calls": [
+        {
+          "build_caps": true
+        },
+        {
+          "say": "正在跑部署前自检（docker / 端口 / 资源 / 工具链 / 文件卫生）…"
+        },
+        {
+          "selfcheck": {
+            "auto_fix": false,
+            "has_config": true,
+            "project_root": null
+          }
+        }
+      ],
+      "result": {
+        "blocked": false,
+        "config_path": "<HOME>/.config/deployfix/config.toml",
+        "next": [],
+        "steps": [
+          {
+            "actions": [],
+            "applied": false,
+            "changed": false,
+            "detail": "已配置在线 provider：deepseek/deepseek-chat",
+            "key": "llm",
+            "status": "ok",
+            "title": "LLM"
+          },
+          {
+            "actions": [],
+            "applied": false,
+            "changed": false,
+            "detail": "docker 27.0.3（compose 2.29.1）",
+            "key": "container",
+            "status": "ok",
+            "title": "容器后端"
+          },
+          {
+            "actions": [],
+            "applied": false,
+            "changed": false,
+            "detail": "1 通过 / 0 警告 / 0 阻断",
+            "extra": {
+              "counts": {
+                "block": 0,
+                "ok": 1,
+                "warn": 0
+              },
+              "fixed": [],
+              "manual": []
+            },
+            "key": "selfcheck",
+            "status": "ok",
+            "title": "部署前自检"
+          }
+        ]
+      }
+    },
+    "setup_system_passed_down": {
+      "calls": [
+        {
+          "build_caps": true
+        },
+        {
+          "say": "正在跑部署前自检（docker / 端口 / 资源 / 工具链 / 文件卫生）…"
+        },
+        {
+          "selfcheck": {
+            "auto_fix": false,
+            "has_config": true,
+            "project_root": null
+          }
+        }
+      ],
+      "result": {
+        "blocked": true,
+        "config_path": "<HOME>/.config/deployfix/config.toml",
+        "next": [
+          "config:llm.api_key",
+          "use:local-ollama",
+          "help:https://platform.deepseek.com/api_keys",
+          "install:podman",
+          "use:remote-docker",
+          "continue:local-only"
+        ],
+        "steps": [
+          {
+            "actions": [
+              "config:llm.api_key",
+              "use:local-ollama",
+              "help:https://platform.deepseek.com/api_keys"
+            ],
+            "applied": false,
+            "changed": false,
+            "detail": "未配置任何可用的 LLM（在线 provider 无 api_key 且本地 Ollama 不可达）",
+            "key": "llm",
+            "status": "block",
+            "title": "LLM"
+          },
+          {
+            "actions": [
+              "install:podman",
+              "use:remote-docker",
+              "continue:local-only"
+            ],
+            "applied": false,
+            "changed": false,
+            "detail": "未检测到容器后端：compose/dockerfile/k8s/依赖编排将不可用。推荐 Podman —— 免费（Apache-2.0）｜安装命令：sudo apt install podman",
+            "key": "container",
+            "status": "warn",
+            "title": "容器后端"
+          },
+          {
+            "actions": [],
+            "applied": false,
+            "changed": false,
+            "detail": "1 通过 / 0 警告 / 0 阻断",
+            "extra": {
+              "counts": {
+                "block": 0,
+                "ok": 1,
+                "warn": 0
+              },
+              "fixed": [],
+              "manual": []
+            },
+            "key": "selfcheck",
+            "status": "ok",
+            "title": "部署前自检"
+          }
+        ]
+      }
+    },
+    "spec_docker": {
+      "calls": [],
+      "result": {
+        "compose_cmd": [
+          "docker",
+          "compose"
+        ],
+        "compose_probe": [
+          "docker",
+          "compose",
+          "version",
+          "--short"
+        ],
+        "compose_probe_fallback": [
+          "docker",
+          "compose",
+          "version"
+        ],
+        "compose_style": "v2",
+        "install": {
+          "linux": "sudo apt install docker.io && sudo usermod -aG docker $USER",
+          "macos": "brew install --cask docker",
+          "windows": "winget install Docker.DockerDesktop"
+        },
+        "licensing": "企业规模需 Docker Desktop 订阅（>250 人或 >1000 万美元年收入）",
+        "note": "最通用、生态最好；企业规模需 Docker Desktop 订阅（法务风险请自行评估）",
+        "probe": [
+          "docker",
+          "info",
+          "--format",
+          "{{.ServerVersion}}"
+        ],
+        "recommended": {
+          "linux": true,
+          "macos": true,
+          "windows": true
+        },
+        "title": "Docker",
+        "version_re": "(\\S+)"
+      }
+    },
+    "spec_podman": {
+      "calls": [],
+      "result": {
+        "compose_cmd": [
+          "podman",
+          "compose"
+        ],
+        "compose_probe": [
+          "podman",
+          "compose",
+          "version"
+        ],
+        "compose_style": "podman",
+        "install": {
+          "linux": "sudo apt install podman",
+          "macos": "brew install podman",
+          "windows": "winget install RedHat.Podman-Desktop"
+        },
+        "licensing": "免费（Apache-2.0）",
+        "note": "免费、无 Docker Desktop 企业许可限制（企业环境优先推荐）",
+        "probe": [
+          "podman",
+          "info",
+          "--format",
+          "{{.Version.Version}}"
+        ],
+        "recommended": {
+          "linux": true,
+          "macos": true,
+          "windows": true
+        },
+        "title": "Podman",
+        "version_re": "(\\S+)"
+      }
+    },
+    "spec_unknown": {
+      "calls": [],
+      "result": {}
+    },
+    "start_linux_docker": {
+      "calls": [],
+      "result": null
+    },
+    "start_macos_docker": {
+      "calls": [
+        {
+          "which": "open"
+        }
+      ],
+      "result": [
+        "open",
+        "-a",
+        "Docker"
+      ]
+    },
+    "start_macos_docker_no_open": {
+      "calls": [
+        {
+          "which": "open"
+        }
+      ],
+      "result": null
+    },
+    "start_win_docker_exe": {
+      "calls": [
+        {
+          "probe": true
+        },
+        {
+          "isfile": "C:/Program Files/Docker/Docker/Docker Desktop.exe"
+        }
+      ],
+      "result": [
+        "powershell.exe",
+        "-NoProfile",
+        "-Command",
+        "Start-Process 'C:/Program Files/Docker/Docker/Docker Desktop.exe'"
+      ]
+    },
+    "start_win_docker_not_exe": {
+      "calls": [
+        {
+          "probe": true
+        }
+      ],
+      "result": null
+    },
+    "start_win_docker_not_file": {
+      "calls": [
+        {
+          "probe": true
+        },
+        {
+          "isfile": "C:/x/Docker Desktop.exe"
+        }
+      ],
+      "result": null
+    },
+    "start_win_docker_probe_raises": {
+      "calls": [
+        {
+          "probe": true
+        }
+      ],
+      "result": null
+    },
+    "start_win_docker_upper_exe": {
+      "calls": [
+        {
+          "probe": true
+        },
+        {
+          "isfile": "C:/x/DOCKER DESKTOP.EXE"
+        }
+      ],
+      "result": [
+        "powershell.exe",
+        "-NoProfile",
+        "-Command",
+        "Start-Process 'C:/x/DOCKER DESKTOP.EXE'"
+      ]
+    },
+    "start_win_podman_no_probe": {
+      "calls": [],
+      "result": null
+    }
+  },
+  "note": "由 regen.py 跑参考实现（`src/deployfix/setup_wizard.py`，11 个公开名）生成；注入面：假 which / 假 `container_env.probe` / 假 `os.path.isfile`（只在 start_plan 期间武装）/ 假 `config.set_llm_api_key` / 假 `preflight.selfcheck.run_selfcheck`（喂**真** `Report`）/ 假 `proc.run_text` / 假 `capabilities.build_capabilities`（安全网）/ 假 `config.load_config` + 覆写 `config.CONFIG_FILE`。**一次真子进程、一次真写盘、一次真出网、一次真探测都没有**。生产闸门（`DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS` / `DEPLOYFIX_SETUPWIZARD_ALLOW_WRITE`）**不进本域契约**：重放走的永远是注入的假件，闸门关着时零落痕由 `assembly_test.go` 与真机 `acceptance/50` 单独钉。敏感值已掩码，**不要手改**"
+}

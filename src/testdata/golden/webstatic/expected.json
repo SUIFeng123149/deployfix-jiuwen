@@ -1,0 +1,174 @@
+{
+  "cases": {
+    "constants": {
+      "calls": [],
+      "result": {
+        "EMBED_RELATIVE_DIR": "internal/webstatic/static",
+        "INDEX_BYTES": 411585,
+        "INDEX_CACHE_CONTROL": "no-store",
+        "INDEX_CONTENT_TYPE": "text/html; charset=utf-8",
+        "INDEX_FILE_NAME": "index.html",
+        "INDEX_ROUTE_METHODS": [
+          "GET"
+        ],
+        "INDEX_ROUTE_PATH": "/",
+        "INDEX_SHA256": "9ff71d6440335eaa79ce0f8604ef1ae0f3672dfa96ec9ad9977a6542c4f9fc20",
+        "MOUNTS": [],
+        "RESOURCES": [
+          "index.html"
+        ],
+        "SOURCE_RELATIVE_PATH": "internal/webstatic/static/index.html",
+        "STATIC_DIR_NAME": "static",
+        "TEXT_LIMIT": 400
+      }
+    },
+    "index_delete": {
+      "calls": [],
+      "result": {
+        "allow": "GET",
+        "bytes": 31,
+        "cache_control": "",
+        "content_length": "31",
+        "content_type": "application/json",
+        "sha256": "83c09ba9a8daedb136f90b17a294caa90ad471a016e430df6e229acb5a81e100",
+        "status": 405,
+        "text": "{\"detail\":\"Method Not Allowed\"}"
+      }
+    },
+    "index_get": {
+      "calls": [],
+      "result": {
+        "allow": "",
+        "cache_control": "no-store",
+        "content_type": "text/html; charset=utf-8",
+        "status": 200
+      }
+    },
+    "index_head": {
+      "calls": [],
+      "result": {
+        "allow": "GET",
+        "bytes": 0,
+        "cache_control": "",
+        "content_length": "31",
+        "content_type": "application/json",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": 405
+      }
+    },
+    "index_named": {
+      "calls": [],
+      "result": {
+        "allow": "",
+        "bytes": 22,
+        "cache_control": "",
+        "content_length": "22",
+        "content_type": "application/json",
+        "sha256": "37ec4665a8102d115ffd1ac20dae94c98b4dac64b0c1a68228aa2a531caeb35d",
+        "status": 404,
+        "text": "{\"detail\":\"Not Found\"}"
+      }
+    },
+    "index_post": {
+      "calls": [],
+      "result": {
+        "allow": "GET",
+        "bytes": 31,
+        "cache_control": "",
+        "content_length": "31",
+        "content_type": "application/json",
+        "sha256": "83c09ba9a8daedb136f90b17a294caa90ad471a016e430df6e229acb5a81e100",
+        "status": 405,
+        "text": "{\"detail\":\"Method Not Allowed\"}"
+      }
+    },
+    "index_put": {
+      "calls": [],
+      "result": {
+        "allow": "GET",
+        "bytes": 31,
+        "cache_control": "",
+        "content_length": "31",
+        "content_type": "application/json",
+        "sha256": "83c09ba9a8daedb136f90b17a294caa90ad471a016e430df6e229acb5a81e100",
+        "status": 405,
+        "text": "{\"detail\":\"Method Not Allowed\"}"
+      }
+    },
+    "index_query": {
+      "calls": [],
+      "result": {
+        "allow": "",
+        "cache_control": "no-store",
+        "content_type": "text/html; charset=utf-8",
+        "status": 200
+      }
+    },
+    "static_asset": {
+      "calls": [],
+      "result": {
+        "allow": "",
+        "bytes": 22,
+        "cache_control": "",
+        "content_length": "22",
+        "content_type": "application/json",
+        "sha256": "37ec4665a8102d115ffd1ac20dae94c98b4dac64b0c1a68228aa2a531caeb35d",
+        "status": 404,
+        "text": "{\"detail\":\"Not Found\"}"
+      }
+    },
+    "static_dir": {
+      "calls": [],
+      "result": {
+        "allow": "",
+        "bytes": 22,
+        "cache_control": "",
+        "content_length": "22",
+        "content_type": "application/json",
+        "sha256": "37ec4665a8102d115ffd1ac20dae94c98b4dac64b0c1a68228aa2a531caeb35d",
+        "status": 404,
+        "text": "{\"detail\":\"Not Found\"}"
+      }
+    },
+    "unknown_asset": {
+      "calls": [],
+      "result": {
+        "allow": "",
+        "bytes": 22,
+        "cache_control": "",
+        "content_length": "22",
+        "content_type": "application/json",
+        "sha256": "37ec4665a8102d115ffd1ac20dae94c98b4dac64b0c1a68228aa2a531caeb35d",
+        "status": 404,
+        "text": "{\"detail\":\"Not Found\"}"
+      }
+    },
+    "unknown_path": {
+      "calls": [],
+      "result": {
+        "allow": "",
+        "bytes": 22,
+        "cache_control": "",
+        "content_length": "22",
+        "content_type": "application/json",
+        "sha256": "37ec4665a8102d115ffd1ac20dae94c98b4dac64b0c1a68228aa2a531caeb35d",
+        "status": 404,
+        "text": "{\"detail\":\"Not Found\"}"
+      }
+    },
+    "unknown_post": {
+      "calls": [],
+      "result": {
+        "allow": "",
+        "bytes": 22,
+        "cache_control": "",
+        "content_length": "22",
+        "content_type": "application/json",
+        "sha256": "37ec4665a8102d115ffd1ac20dae94c98b4dac64b0c1a68228aa2a531caeb35d",
+        "status": 404,
+        "text": "{\"detail\":\"Not Found\"}"
+      }
+    }
+  },
+  "note": "由 regen.py 跑**参考实现**（真 FastAPI app + TestClient + 临时数据目录）生成：`web/app.py` 的 `STATIC_DIR` / `@app.get(\"/\")` → `FileResponse(...)` + Starlette 的路由方法判定。**不起网络端口、不出网、不起子进程**；`calls` 恒为 `[]`（这一层没有可注入的机器原语）。`last-modified` / `etag` **刻意不记**（参考实现从盘上文件的 stat 派生，Go 侧读 `go:embed`，没有 mtime —— 见 docs_section ④）。**不要手改**"
+}

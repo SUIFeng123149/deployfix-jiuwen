@@ -1,0 +1,1411 @@
+{
+  "cases": {
+    "apply_scaffold_port_existing_key": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": {
+          "a": "1",
+          "port": "9000"
+        }
+      }
+    },
+    "apply_scaffold_port_new_key": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": {
+          "a": "1",
+          "port": "9000"
+        }
+      }
+    },
+    "apply_scaffold_port_no_port": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": {
+          "a": "1"
+        }
+      }
+    },
+    "apply_scaffold_port_no_tpl_key": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": {
+          "a": "1"
+        }
+      }
+    },
+    "apply_scaffold_port_null_params": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": {}
+      }
+    },
+    "apply_scaffold_port_string_port": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": {
+          "port": "9000"
+        }
+      }
+    },
+    "compose_host_port_basic": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "compose_host_port_comment_tail": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "compose_host_port_commented_line": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "compose_host_port_crlf": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "compose_host_port_empty_section": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "compose_host_port_leaves_section": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "compose_host_port_none": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "compose_host_port_only_in_command": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "compose_host_port_ports_key_ideographic_space": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "compose_host_port_same_indent_key_exits": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "compose_host_port_stops_after_key": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "compose_host_port_tcp_suffix": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "compose_host_port_two_mappings": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 9999
+      }
+    },
+    "compose_host_port_unquoted": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 5432
+      }
+    },
+    "compose_host_port_with_host_ip": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 3000
+      }
+    },
+    "detect_port_compose_first_name": {
+      "calls": [
+        {
+          "expanduser": "/proj"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "read": "/proj/docker-compose.yml"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": 9090
+      }
+    },
+    "detect_port_compose_only": {
+      "calls": [
+        {
+          "expanduser": "/proj"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "is_file": "/proj/docker-compose.yaml"
+        },
+        {
+          "is_file": "/proj/compose.yml"
+        },
+        {
+          "read": "/proj/compose.yml"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "detect_port_compose_read_fail": {
+      "calls": [
+        {
+          "expanduser": "/proj"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "is_file": "/proj/docker-compose.yaml"
+        },
+        {
+          "is_file": "/proj/compose.yml"
+        },
+        {
+          "read": "/proj/compose.yml"
+        },
+        {
+          "is_file": "/proj/compose.yaml"
+        },
+        {
+          "is_file": "/proj/Dockerfile"
+        },
+        {
+          "read": "/proj/Dockerfile"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": 5000
+      }
+    },
+    "detect_port_dockerfile_expose": {
+      "calls": [
+        {
+          "expanduser": "/proj"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "is_file": "/proj/docker-compose.yaml"
+        },
+        {
+          "is_file": "/proj/compose.yml"
+        },
+        {
+          "is_file": "/proj/compose.yaml"
+        },
+        {
+          "is_file": "/proj/Dockerfile"
+        },
+        {
+          "read": "/proj/Dockerfile"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": 3000
+      }
+    },
+    "detect_port_dockerfile_lowercase": {
+      "calls": [
+        {
+          "expanduser": "/proj"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "is_file": "/proj/docker-compose.yaml"
+        },
+        {
+          "is_file": "/proj/compose.yml"
+        },
+        {
+          "is_file": "/proj/compose.yaml"
+        },
+        {
+          "is_file": "/proj/Dockerfile"
+        },
+        {
+          "is_file": "/proj/dockerfile"
+        },
+        {
+          "read": "/proj/dockerfile"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": 4321
+      }
+    },
+    "detect_port_meta_wins": {
+      "calls": [
+        {
+          "expanduser": "/proj"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "detect_port_none": {
+      "calls": [
+        {
+          "expanduser": "/proj"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "is_file": "/proj/docker-compose.yaml"
+        },
+        {
+          "is_file": "/proj/compose.yml"
+        },
+        {
+          "is_file": "/proj/compose.yaml"
+        },
+        {
+          "is_file": "/proj/Dockerfile"
+        },
+        {
+          "is_file": "/proj/dockerfile"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "detect_port_not_a_dir": {
+      "calls": [
+        {
+          "expanduser": "/proj"
+        },
+        {
+          "is_dir": "/proj"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "detect_port_root_null": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "detect_port_tilde_root": {
+      "calls": [
+        {
+          "expanduser": "~/proj"
+        },
+        {
+          "is_dir": "/home/tester/proj"
+        },
+        {
+          "read": "/home/tester/proj/.deployfix-scaffold.json"
+        },
+        {
+          "is_file": "/home/tester/proj/docker-compose.yml"
+        },
+        {
+          "is_file": "/home/tester/proj/docker-compose.yaml"
+        },
+        {
+          "is_file": "/home/tester/proj/compose.yml"
+        },
+        {
+          "is_file": "/home/tester/proj/compose.yaml"
+        },
+        {
+          "is_file": "/home/tester/proj/Dockerfile"
+        },
+        {
+          "is_file": "/home/tester/proj/dockerfile"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "ensure_dir_existing": {
+      "calls": [
+        {
+          "expanduser": "/opt/apps/demo"
+        },
+        {
+          "mkdir": "/opt/apps/demo"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": "/opt/apps/demo"
+      }
+    },
+    "ensure_dir_fail": {
+      "calls": [
+        {
+          "expanduser": "/opt/apps/demo"
+        },
+        {
+          "mkdir": "/opt/apps/demo"
+        }
+      ],
+      "result": {
+        "error": "<EXC>",
+        "message": "部署目录 /opt/apps/demo 不可用（<EXC>）",
+        "result": null
+      }
+    },
+    "ensure_dir_new": {
+      "calls": [
+        {
+          "expanduser": "/opt/apps/demo"
+        },
+        {
+          "mkdir": "/opt/apps/demo"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": "/opt/apps/demo"
+      }
+    },
+    "is_empty_blank": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": true
+      }
+    },
+    "is_empty_dir": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": false
+      }
+    },
+    "is_empty_null": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": true
+      }
+    },
+    "is_empty_port": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": false
+      }
+    },
+    "is_remote_alias": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": true
+      }
+    },
+    "is_url_source_false": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": false
+      }
+    },
+    "is_url_source_null": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": false
+      }
+    },
+    "is_url_source_true": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": true
+      }
+    },
+    "location_kind_empty": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": ""
+      }
+    },
+    "location_kind_git_at": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "git"
+      }
+    },
+    "location_kind_https": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "git"
+      }
+    },
+    "location_kind_none": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": ""
+      }
+    },
+    "location_kind_padded": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "git"
+      }
+    },
+    "location_kind_path": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "path"
+      }
+    },
+    "location_kind_ssh": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "git"
+      }
+    },
+    "location_kind_windows_path": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "path"
+      }
+    },
+    "meta_port_bad_json": {
+      "calls": [
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "meta_port_empty_list": {
+      "calls": [
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "meta_port_invalid_then_good": {
+      "calls": [
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "meta_port_list_int": {
+      "calls": [
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "meta_port_list_str": {
+      "calls": [
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "meta_port_missing_file": {
+      "calls": [
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "meta_port_ports_is_string": {
+      "calls": [
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": 8
+      }
+    },
+    "meta_port_zero_then_good": {
+      "calls": [
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "normalize_bad_port": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>",
+        "message": "端口必须是 1-65535 的数字，收到「abc」",
+        "result": null
+      }
+    },
+    "normalize_both": {
+      "calls": [
+        {
+          "expanduser": "/opt/apps/demo"
+        },
+        {
+          "exists": "/opt/apps/demo"
+        },
+        {
+          "is_dir": "/opt/apps/demo"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": {
+          "deploy_dir": "/opt/apps/demo",
+          "port": 8080
+        }
+      }
+    },
+    "normalize_dir_absolute_dir": {
+      "calls": [
+        {
+          "expanduser": "/opt/apps/demo"
+        },
+        {
+          "exists": "/opt/apps/demo"
+        },
+        {
+          "is_dir": "/opt/apps/demo"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": "/opt/apps/demo"
+      }
+    },
+    "normalize_dir_absolute_file": {
+      "calls": [
+        {
+          "expanduser": "/opt/apps/demo"
+        },
+        {
+          "exists": "/opt/apps/demo"
+        },
+        {
+          "is_dir": "/opt/apps/demo"
+        }
+      ],
+      "result": {
+        "error": "<EXC>",
+        "message": "部署目录 /opt/apps/demo 是一个文件，不能作为目录使用",
+        "result": null
+      }
+    },
+    "normalize_dir_empty": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": ""
+      }
+    },
+    "normalize_dir_is_file": {
+      "calls": [
+        {
+          "expanduser": "/opt/apps/x"
+        },
+        {
+          "exists": "/opt/apps/x"
+        },
+        {
+          "is_dir": "/opt/apps/x"
+        }
+      ],
+      "result": {
+        "error": "<EXC>",
+        "message": "部署目录 /opt/apps/x 是一个文件，不能作为目录使用",
+        "result": null
+      }
+    },
+    "normalize_dir_missing": {
+      "calls": [
+        {
+          "expanduser": "/opt/apps/demo"
+        },
+        {
+          "exists": "/opt/apps/demo"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": "/opt/apps/demo"
+      }
+    },
+    "normalize_dir_none": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": ""
+      }
+    },
+    "normalize_dir_quoted": {
+      "calls": [
+        {
+          "expanduser": "~/apps/demo"
+        },
+        {
+          "exists": "/home/tester/apps/demo"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": "/home/tester/apps/demo"
+      }
+    },
+    "normalize_dir_relative_with_base": {
+      "calls": [
+        {
+          "expanduser": "apps/demo"
+        },
+        {
+          "expanduser": "/work"
+        },
+        {
+          "exists": "/work/apps/demo"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": "/work/apps/demo"
+      }
+    },
+    "normalize_dir_relative_without_base": {
+      "calls": [
+        {
+          "expanduser": "apps/demo"
+        },
+        {
+          "exists": "apps/demo"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": "apps/demo"
+      }
+    },
+    "normalize_dir_tilde": {
+      "calls": [
+        {
+          "expanduser": "~/apps/demo"
+        },
+        {
+          "exists": "/home/tester/apps/demo"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": "/home/tester/apps/demo"
+      }
+    },
+    "normalize_dir_tilde_base": {
+      "calls": [
+        {
+          "expanduser": "apps/demo"
+        },
+        {
+          "expanduser": "~/work"
+        },
+        {
+          "exists": "/home/tester/work/apps/demo"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": "/home/tester/work/apps/demo"
+      }
+    },
+    "normalize_empty_raw": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": {
+          "deploy_dir": "",
+          "port": null
+        }
+      }
+    },
+    "normalize_port_only": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": {
+          "deploy_dir": "",
+          "port": 9000
+        }
+      }
+    },
+    "parse_port_false": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>",
+        "message": "端口必须是数字",
+        "result": null
+      }
+    },
+    "parse_port_float_value": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>",
+        "message": "端口必须是 1-65535 的数字，收到「8080.0」",
+        "result": null
+      }
+    },
+    "parse_port_int": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "parse_port_int_max": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 65535
+      }
+    },
+    "parse_port_int_min": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 1
+      }
+    },
+    "parse_port_int_negative": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>",
+        "message": "端口 -1 超出范围 1-65535",
+        "result": null
+      }
+    },
+    "parse_port_int_too_big": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>",
+        "message": "端口 70000 超出范围 1-65535",
+        "result": null
+      }
+    },
+    "parse_port_int_zero": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>",
+        "message": "端口 0 超出范围 1-65535",
+        "result": null
+      }
+    },
+    "parse_port_list": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>",
+        "message": "端口必须是 1-65535 的数字，收到「[8080]」",
+        "result": null
+      }
+    },
+    "parse_port_none": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "parse_port_text": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "parse_port_text_auto": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "parse_port_text_chinese_alias": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "parse_port_text_dash": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "parse_port_text_default": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "parse_port_text_empty": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "parse_port_text_float_like": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>",
+        "message": "端口必须是 1-65535 的数字，收到「8080.0」",
+        "result": null
+      }
+    },
+    "parse_port_text_negative": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>",
+        "message": "端口必须是 1-65535 的数字，收到「-1」",
+        "result": null
+      }
+    },
+    "parse_port_text_overflow": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>",
+        "message": "端口 99999 超出范围 1-65535",
+        "result": null
+      }
+    },
+    "parse_port_text_quoted": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "parse_port_text_single_quoted": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "parse_port_text_spaces": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "parse_port_text_unicode_digits": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "parse_port_true": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>",
+        "message": "端口必须是数字",
+        "result": null
+      }
+    },
+    "port_conflict_empty_list": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": ""
+      }
+    },
+    "port_conflict_hit": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "端口 8080 当前已被本机其他进程占用：部署时可能需要先停掉占用者，或换一个端口"
+      }
+    },
+    "port_conflict_miss": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": ""
+      }
+    },
+    "port_conflict_null_list": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": ""
+      }
+    },
+    "port_conflict_null_port": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": ""
+      }
+    },
+    "port_conflict_zero_port": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": ""
+      }
+    },
+    "primary_port_param_empty": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": ""
+      }
+    },
+    "primary_port_param_exact": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "port"
+      }
+    },
+    "primary_port_param_none": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": ""
+      }
+    },
+    "primary_port_param_suffix": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "ui_port"
+      }
+    },
+    "probe_port_in_use_hit": {
+      "calls": [
+        {
+          "bind": [
+            "",
+            8080
+          ]
+        },
+        {
+          "close": true
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": true
+      }
+    },
+    "probe_port_in_use_miss": {
+      "calls": [
+        {
+          "bind": [
+            "",
+            8080
+          ]
+        },
+        {
+          "close": true
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": false
+      }
+    },
+    "probe_port_in_use_null": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": false
+      }
+    },
+    "probe_port_in_use_zero": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": false
+      }
+    },
+    "requirements_block_dir": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "# 用户指定的部署要求（硬性，优先于项目默认值）\n- 部署目录（用户指定）：/opt/apps/demo\n  · compose/项目工作目录请指向它（`--project-directory` 或 cd 到该目录）；文件落地、数据卷相对路径都按它算；目录不存在请先创建。\n  · 不要把项目部署到其它目录（用户已明确指定）；确有必要改，先说明原因。"
+      }
+    },
+    "requirements_block_dir_port": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "# 用户指定的部署要求（硬性，优先于项目默认值）\n- 部署目录（用户指定）：/opt/apps/demo\n  · compose/项目工作目录请指向它（`--project-directory` 或 cd 到该目录）；文件落地、数据卷相对路径都按它算；目录不存在请先创建。\n  · 不要把项目部署到其它目录（用户已明确指定）；确有必要改，先说明原因。\n- 对外端口（用户指定）：8080\n  · 必须让服务**实际监听 8080**：改 compose 的 ports 映射（`\"8080:<容器端口>\"`）、启动参数（`--port`）或配置文件；\n  · 验证要给出证据（`docker compose ps` / `ss -ltnp` / 探测该端口的输出）；\n  · 端口被占用时先查占用者并说明，**不允许静默换端口**；确实无法满足 → mark_stuck。\n  · 若占用者是**妙手已登记的项目**（「我的项目」里那条，或 ~/.deployfix/procs.json 里记的进程），**必须先让用户选**（停掉旧项目 / 换端口 / 取消），**不许直接 taskkill** —— 那是另一个项目正在跑的服务；用户没答复就用别的端口或 mark_stuck，不要替他决定。"
+      }
+    },
+    "requirements_block_empty_dir": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": ""
+      }
+    },
+    "requirements_block_null": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": ""
+      }
+    },
+    "requirements_block_port": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "# 用户指定的部署要求（硬性，优先于项目默认值）\n- 对外端口（用户指定）：8080\n  · 必须让服务**实际监听 8080**：改 compose 的 ports 映射（`\"8080:<容器端口>\"`）、启动参数（`--port`）或配置文件；\n  · 验证要给出证据（`docker compose ps` / `ss -ltnp` / 探测该端口的输出）；\n  · 端口被占用时先查占用者并说明，**不允许静默换端口**；确实无法满足 → mark_stuck。\n  · 若占用者是**妙手已登记的项目**（「我的项目」里那条，或 ~/.deployfix/procs.json 里记的进程），**必须先让用户选**（停掉旧项目 / 换端口 / 取消），**不许直接 taskkill** —— 那是另一个项目正在跑的服务；用户没答复就用别的端口或 mark_stuck，不要替他决定。"
+      }
+    },
+    "requirements_block_reuse": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "# 用户指定的部署要求（硬性，优先于项目默认值）\n- 部署目录（用户指定）：/opt/apps/demo\n  · compose/项目工作目录请指向它（`--project-directory` 或 cd 到该目录）；文件落地、数据卷相对路径都按它算；目录不存在请先创建。\n  · 不要把项目部署到其它目录（用户已明确指定）；确有必要改，先说明原因。\n- 对外端口（用户指定）：8080\n  · 必须让服务**实际监听 8080**：改 compose 的 ports 映射（`\"8080:<容器端口>\"`）、启动参数（`--port`）或配置文件；\n  · 验证要给出证据（`docker compose ps` / `ss -ltnp` / 探测该端口的输出）；\n  · 端口被占用时先查占用者并说明，**不允许静默换端口**；确实无法满足 → mark_stuck。\n  · 若占用者是**妙手已登记的项目**（「我的项目」里那条，或 ~/.deployfix/procs.json 里记的进程），**必须先让用户选**（停掉旧项目 / 换端口 / 取消），**不许直接 taskkill** —— 那是另一个项目正在跑的服务；用户没答复就用别的端口或 mark_stuck，不要替他决定。"
+      }
+    },
+    "requirements_block_reuse_empty": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "# 用户指定的部署要求（硬性，优先于项目默认值）\n- 部署目录（用户指定）：/opt/apps/demo\n  · compose/项目工作目录请指向它（`--project-directory` 或 cd 到该目录）；文件落地、数据卷相对路径都按它算；目录不存在请先创建。\n  · 不要把项目部署到其它目录（用户已明确指定）；确有必要改，先说明原因。"
+      }
+    },
+    "requirements_block_reuse_only": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": ""
+      }
+    },
+    "suggest_null_location": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": {
+          "deploy_dir": "",
+          "port": null
+        }
+      }
+    },
+    "suggest_path_location": {
+      "calls": [
+        {
+          "expanduser": "/proj"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "is_file": "/proj/docker-compose.yaml"
+        },
+        {
+          "is_file": "/proj/compose.yml"
+        },
+        {
+          "read": "/proj/compose.yml"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": {
+          "deploy_dir": "/proj",
+          "port": 8080
+        }
+      }
+    },
+    "suggest_scaffold_dir": {
+      "calls": [
+        {
+          "expanduser": "/proj"
+        },
+        {
+          "is_dir": "/proj"
+        },
+        {
+          "read": "/proj/.deployfix-scaffold.json"
+        },
+        {
+          "is_file": "/proj/docker-compose.yml"
+        },
+        {
+          "is_file": "/proj/docker-compose.yaml"
+        },
+        {
+          "is_file": "/proj/compose.yml"
+        },
+        {
+          "is_file": "/proj/compose.yaml"
+        },
+        {
+          "is_file": "/proj/Dockerfile"
+        },
+        {
+          "is_file": "/proj/dockerfile"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": {
+          "deploy_dir": "/proj",
+          "port": null
+        }
+      }
+    },
+    "suggest_scaffold_port_wins": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": {
+          "deploy_dir": "/proj",
+          "port": 9000
+        }
+      }
+    },
+    "suggest_url_location": {
+      "calls": [
+        {
+          "expanduser": "https://github.com/a/b"
+        },
+        {
+          "is_dir": "https://github.com/a/b"
+        }
+      ],
+      "result": {
+        "error": null,
+        "result": {
+          "deploy_dir": "",
+          "port": null
+        }
+      }
+    },
+    "summary_both": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "部署目录 /opt/apps/demo；对外端口 8080"
+      }
+    },
+    "summary_dir": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "部署目录 /opt/apps/demo"
+      }
+    },
+    "summary_null": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "使用默认部署参数"
+      }
+    },
+    "summary_port": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": "对外端口 8080"
+      }
+    },
+    "template_default_port_alias": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "template_default_port_int": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8080
+      }
+    },
+    "template_default_port_missing_key": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": null
+      }
+    },
+    "template_default_port_suffix_key": {
+      "calls": [],
+      "result": {
+        "error": null,
+        "result": 8081
+      }
+    }
+  },
+  "constants": {
+    "COMPOSE_NAMES": [
+      "docker-compose.yml",
+      "docker-compose.yaml",
+      "compose.yml",
+      "compose.yaml"
+    ],
+    "EXPOSE": "^\\s*EXPOSE\\s+([0-9]{1,5})",
+    "PORTS_KEY": "^ports\\s*:\\s*$",
+    "PORT_ENTRY": "^-\\s*[\\\"']?(?:[0-9.]*:)?([0-9]{1,5}):([0-9]{1,5})(?:/(?:tcp|udp))?[\\\"']?\\s*(?:#.*)?$",
+    "PORT_MAX": 65535,
+    "PORT_MIN": 1
+  },
+  "note": "由 regen.py 跑参考实现（`intake/deploy_options.py`）生成；三处注入面 = 假 `intake.deploy_options.Path` + 假 `intake.scaffold.Path`（同一个 FakePath）+ 假 `socket.socket`（bind 命中用例声明的占用端口就抛 OSError）。**一次真读盘/真写盘/真 bind 都没有**；复用段走真 `reuse.render`（纯函数）。`ensure_dir` 的失败文案里异常细节掩码成 `（<EXC>）`。**不要手改**"
+}

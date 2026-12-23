@@ -18,9 +18,6 @@
 
 ### 2.1 Go 单元测试与构建
 
-下列 Go 测试需要在完整 DeployFix 产品工作区中执行；公开快照不包含工具注册表，
-不能在单独检出本仓库时完成全部 Go 构建。
-
 ```bash
 cd integrations/jiuwen
 go test ./internal/export ./internal/mcp ./internal/panel ./internal/sandboxadapter
@@ -36,11 +33,18 @@ go build ./cmd/deployfix-mcp
 
 ```bash
 cd integrations/jiuwen/python
-python -m pytest -q tests
+python -m pytest -q
 ```
 
-通过条件：当前测试环境应报告 `0 failed`；依赖 openJiuwen 的用例若受环境限制
-应明确报告跳过或失败原因。
+通过条件：`0 failed`。跳过项须说明依赖原因。
+
+专项检查：
+
+```bash
+python -m pytest -q tests/test_assembly.py
+python -m pytest -q tests/test_memory_backend.py
+python -m pytest -q tests/test_no_jiuwen.py
+```
 
 ### 2.3 文档检查
 
@@ -63,7 +67,7 @@ git diff --check
 
 ```bash
 python integrations/jiuwen/verify/agents-e2e.py \
-  --project <fixture-project>
+  --project examples/failing-compose
 ```
 
 通过条件：
@@ -164,7 +168,7 @@ embedding 配置不完整时报告 `SKIP` 或明确错误，不使用隐式服�
 
 ```bash
 bash integrations/jiuwen/skills/deployfix-check/scripts/run.sh \
-  --project <fixture-project>
+  --project examples/failing-compose
 ```
 
 输出状态含义：
@@ -237,9 +241,11 @@ python integrations/jiuwen/verify/report.py \
 
 | 检查 | 结果 | 说明 |
 |---|---|---|
-| Python 装配、记忆和降级测试 | **通过** | `26 passed, 10 skipped`，跳过项依赖 openJiuwen |
+| Python 装配、记忆和降级测试 | **通过** | Python 3.11.9、openJiuwen 0.1.21；`75 passed` |
 | Go `internal/export` | **通过** | 开关默认值和显式关闭值通过 |
-| 集成层全量 Go 构建 | **未执行** | 公开快照不包含完整产品工作区，需在标准开发树中执行 |
+| 当前工作区全量 Go 构建 | **阻塞** | `src/internal/tools/exec.go` 引用不存在的 `ExecutionEnv`，属于既有工作区变更 |
+| openJiuwen 导入和装配依赖 | **通过** | `jiuwen_available=True`，四张工具白名单已加载 |
+| 四个 Agent 真模型运行 | **SKIP** | `DEPLOYFIX_API_KEY` 未设置，未跑不算通过 |
 
 ### 10.2 历史组件结果
 
@@ -254,9 +260,8 @@ python integrations/jiuwen/verify/report.py \
 
 ## 11. 对照结果
 
-最近一次完整评估使用 18 个固定场景，两档各运行一轮。评估使用
-`mistral-large-latest` 作为固定测试模型。该模型仅用于设计可重复实验，不是
-产品默认模型。
+最近一次完整评估使用 18 个固定场景，两档各运行一轮。评估固定采用实验选定的
+模型配置。该模型仅用于设计可重复实验，不是产品默认模型。
 
 | 档位 | 成功率 | 平均耗时 | 平均 token | 样本数 |
 |---|---|---|---|---|
@@ -276,9 +281,3 @@ python integrations/jiuwen/verify/report.py \
 - 对照评估必须给出原始计数、耗时和 token；
 - 外部服务或产品缺陷导致的结果须在技术报告中说明；
 - 单轮评估不得作为稳定性结论。
-
-## 13. 公开快照范围
-
-公开快照保留 Go 源码、openJiuwen 接入和本目录的验证材料。旧产品测试、
-真机验收程序及跨语言金标数据不在快照中，也不是 DEMO 的运行前置。验证入口
-统一位于 `integrations/jiuwen`，历史组件结果不代表当前外部环境已重新验收。

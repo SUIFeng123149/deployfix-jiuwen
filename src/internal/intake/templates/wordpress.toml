@@ -1,0 +1,71 @@
+key = "wordpress"
+title = "WordPress"
+description = "WordPress + MySQL 多服务编排（博客/建站，一条命令跑起来）"
+aliases = ["wordpress", "博客系统"]
+category = "app"
+service = "wordpress"
+
+[[params]]
+key = "port"
+label = "宿主端口"
+default = "8080"
+
+[[params]]
+key = "db_password"
+label = "数据库密码"
+default = "deployfix-pass"
+
+[facts]
+ports = ["{port}"]
+health_url = "http://localhost:{port}/"
+mem_mb = 1024
+disk_gb = 2.0
+notes = ["多服务编排：wordpress + mysql（MySQL 就绪后 WordPress 才启动）",
+         "首次访问 http://localhost:{port} 会进入安装向导"]
+
+[files]
+
+"docker-compose.yml" = '''# WordPress + MySQL（由 deployfix 生成）
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: {db_password}
+      MYSQL_DATABASE: wordpress
+    volumes:
+      - wp-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  wordpress:
+    image: {image}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "{port}:80"
+    environment:
+      WORDPRESS_DB_HOST: mysql:3306
+      WORDPRESS_DB_USER: root
+      WORDPRESS_DB_PASSWORD: {db_password}
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wp-content:/var/www/html/wp-content
+    restart: unless-stopped
+
+volumes:
+  wp-db:
+  wp-content:
+'''
+
+"README.md" = '''# WordPress + MySQL
+
+- 启动：`docker compose up -d`（MySQL 健康后 WordPress 才启动）
+- 访问：http://localhost:{port} → 按向导完成安装
+- 数据库密码：`{db_password}`（库名 wordpress）
+- 数据持久化：命名卷 `wp-db`（数据库）、`wp-content`（主题/插件/上传）
+'''

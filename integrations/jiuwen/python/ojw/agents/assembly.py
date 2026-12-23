@@ -9,12 +9,13 @@
 分成两个模块的好处：**编排正确**与**连得上 openJiuwen** 是两条独立判据 ——
 没有 openJiuwen 的机器照样能跑编排判据，装了之后跑装配判据。
 
-## 启用与降级（开关 `DEPLOYFIX_JIUWEN_AGENTS`）
+## 开关（`DEPLOYFIX_JIUWEN_AGENTS`）
 
-- 未设置或为空（默认）：启用多 Agent；
-- 设为 `0` / `false` / `no` / `off`：`build()` 返回 `None`，调用方回落单体；
-- 启用但 openJiuwen 不可用：抛 `AssemblyUnavailable`（不假装建好了）；
-- 启用且可用：建四个 ReActAgent，把白名单用 `set_mcp_tool_allowlist` 钉上去。
+- 默认开；`0` / `false` / `no` / `off` 显式关闭：`build()` 返回 `None`，
+  调用方回落单体，**不 import openjiuwen**；
+- 开但 openJiuwen 或模型配置不可用：返回 `None` 并记录原因，
+  避免普通部署因可选依赖缺失而中断；
+- 开且可用：真的建四个 ReActAgent，把白名单用 `set_mcp_tool_allowlist` 钉上去。
 
 `build()` **不调用模型**：建 Agent 与跑 Agent 是两件事，建的成本应该在
 启动时一次付清，而不是每次排障都重新付。
@@ -46,9 +47,11 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import os
+import tomllib
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from ojw import jiuwen_available
@@ -67,15 +70,10 @@ MCP_SERVER_NAME = "deployfix"
 #: 开关名（与 Go 侧 `export.GatesFrom` 读的是同一个环境变量）。
 GATE_ENV = "DEPLOYFIX_JIUWEN_AGENTS"
 
-#: 仅以下值表示启用。
-TRUTHY = frozenset({"1", "true", "yes"})
+#: 与 Go 侧同口径：只认这几个显式假值，未设置或空值使用默认开。
+FALSEY = frozenset({"0", "false", "no", "off"})
 
-#: 仅以下值表示显式关闭；未设置时默认启用。
-FALSY = frozenset({"0", "false", "no", "off"})
-
-#: 模型侧的回退值。仓库不绑定服务商，实际使用时应通过配置或环境变量指定。
-DEFAULT_MODEL = ""
-DEFAULT_API_BASE = ""
+#: OpenJiuwen 使用 OpenAI 兼容协议；地址和模型从 DeployFix 配置读取。
 DEFAULT_PROVIDER = "OpenAI"
 
 WORKFLOW_ID = "deployfix-fixed-flow"
@@ -100,6 +98,9 @@ class AssemblyUnavailable(RuntimeError):
     静默回落是危险的：运维以为多 Agent 生效了，实际跑的还是单体，于是对照数据
     测的是同一件事的两遍。
     """
+
+
+_last_unavailable = ""
 
 
 @dataclass
@@ -183,18 +184,21 @@ class Assembled:
         return raw
 
 def gate_value(raw: str | None) -> bool:
-    """读一个开关值：`1` / `true` / `yes`（大小写不敏感）为开，其余为关。"""
-    return (raw or "").strip().lower() in TRUTHY
+    """读一个开关值：显式假值关闭，其余值（含未设置）为开。"""
+    return (raw or "").strip().lower() not in FALSEY
 
 
 def enabled(getenv=os.environ.get) -> bool:
-    """`DEPLOYFIX_JIUWEN_AGENTS` 是否启用（默认开，显式假值关闭）。"""
-    raw = (getenv(GATE_ENV) or "").strip().lower()
-    if not raw:
+    """`DEPLOYFIX_JIUWEN_AGENTS` 是否打开（默认开，仅显式假值关闭）。"""
+    raw = getenv(GATE_ENV)
+    if raw is None or not raw.strip():
         return True
-    if raw in FALSY:
-        return False
-    return raw in TRUTHY
+    return gate_value(raw)
+
+
+def unavailable_reason() -> str:
+    """最近一次未能装配的原因；空串表示没有失败，或尚未尝试。"""
+    return _last_unavailable
 
 
 def _recorded_steps(assembled):
@@ -325,31 +329,80 @@ def model_config(getenv=os.environ.get) -> Any:
     `model_client_config` 的入口，只赋属性不调它 ⇒ 首次推理直接 ValueError。
     把它收在这里，四个 Agent 就不会漏掉任何一个。
     """
-    model_name = ((getenv("DEPLOYFIX_JIUWEN_MODEL") or DEFAULT_MODEL).strip())
-    api_base = ((getenv("DEPLOYFIX_JIUWEN_API_BASE") or DEFAULT_API_BASE).strip())
-    api_key = ((getenv("DEPLOYFIX_API_KEY") or "").strip())
-    missing = [
-        name
-        for name, value in (
-            ("DEPLOYFIX_JIUWEN_API_BASE", api_base),
-            ("DEPLOYFIX_JIUWEN_MODEL", model_name),
-            ("DEPLOYFIX_API_KEY", api_key),
-        )
-        if not value
-    ]
-    if missing:
-        raise AssemblyUnavailable("模型配置缺失: " + ", ".join(missing))
-
     from openjiuwen.core.single_agent import ReActAgentConfig
 
     config = ReActAgentConfig(max_iterations=6, on_max_iterations="final_answer")
+    model = resolve_model_settings(None, getenv)
     config.configure_model_client(
-        provider=getenv("DEPLOYFIX_JIUWEN_MODEL_PROVIDER") or DEFAULT_PROVIDER,
-        api_key=api_key,
-        api_base=api_base,
-        model_name=model_name,
+        provider=model["provider"],
+        api_key=model["api_key"],
+        api_base=model["api_base"],
+        model_name=model["model"],
     )
     return config
+
+
+def _config_path(getenv=os.environ.get) -> Path:
+    root = (getenv("DEPLOYFIX_HOME") or "").strip()
+    if root:
+        return Path(os.path.expanduser(root)) / "config.toml"
+    return Path.home() / ".deployfix" / "config.toml"
+
+
+def _primary_config_model(path: Path | None = None,
+                          getenv=os.environ.get) -> dict[str, str]:
+    """读取 DeployFix 配置中优先级最高的非 Ollama provider。"""
+    source = path or _config_path(getenv)
+    try:
+        with source.open("rb") as handle:
+            config = tomllib.load(handle)
+        providers = config.get("llm", {}).get("providers", [])
+        rows = []
+        for order, row in enumerate(providers if isinstance(providers, list) else []):
+            if not isinstance(row, dict) or not row.get("model"):
+                continue
+            base_url = str(row.get("base_url") or "")
+            if ("ollama" in base_url.lower() or "11434" in base_url or
+                    "localhost" in base_url.lower() or "127.0.0.1" in base_url):
+                continue
+            rows.append((row.get("priority", 1), order, row))
+        rows.sort(key=lambda item: (item[0], item[1]))
+    except (OSError, tomllib.TOMLDecodeError, AttributeError, TypeError):
+        return {}
+    if not rows:
+        return {}
+    row = rows[0][2]
+    key = str(row.get("api_key") or "").strip()
+    if key in {"", "sk-..."}:
+        key = ""
+    return {
+        "api_base": str(row.get("base_url") or ""),
+        "model": str(row.get("model") or ""),
+        "api_key": key,
+    }
+
+
+def resolve_model_settings(path: Path | None = None,
+                           getenv=os.environ.get) -> dict[str, str]:
+    """解析模型设置；环境变量逐项覆盖 DeployFix config.toml。"""
+    configured = _primary_config_model(path, getenv)
+    api_key = (getenv("DEPLOYFIX_API_KEY") or configured.get("api_key") or "").strip()
+    model = {
+        "provider": (getenv("DEPLOYFIX_JIUWEN_MODEL_PROVIDER") or
+                     DEFAULT_PROVIDER).strip(),
+        "api_key": api_key,
+        "api_base": (getenv("DEPLOYFIX_JIUWEN_API_BASE") or
+                     configured.get("api_base") or "").strip(),
+        "model": (getenv("DEPLOYFIX_JIUWEN_MODEL") or
+                  configured.get("model") or "").strip(),
+    }
+    if not model["api_base"] or not model["model"]:
+        raise RuntimeError(
+            "未找到可用的 openJiuwen 模型配置："
+            "请在 ~/.deployfix/config.toml 的第一个 [[llm.providers]] 中设置 "
+            "base_url/model，或设置 DEPLOYFIX_JIUWEN_API_BASE/DEPLOYFIX_JIUWEN_MODEL"
+        )
+    return model
 
 
 def attach_allowlist(agent: Any, server: Any, agent_name: str) -> None:
@@ -424,15 +477,21 @@ def build(binary_path: str = "", project_root: str = "",
           getenv=os.environ.get) -> Assembled | None:
     """按开关建四个 ReActAgent。
 
-    返回 `None` 表示**开关关着**（调用方回落单体，行为与今天一致）；
-    开关开但 openJiuwen 不可用 ⇒ 抛 `AssemblyUnavailable`。
+    返回 `None` 表示显式关闭、openJiuwen 不可用或模型配置缺失
+    （调用方回落单体）。不可用原因经 `unavailable_reason()` 取得。
     """
+    global _last_unavailable
     if not enabled(getenv):
+        _last_unavailable = ""
         return None
     if not jiuwen_available():
-        raise AssemblyUnavailable(
-            "DEPLOYFIX_JIUWEN_AGENTS 已启用，但 openJiuwen 不可用：拒绝静默回落单体"
-        )
+        _last_unavailable = "openJiuwen 未安装：已回退到单 Agent"
+        return None
+    try:
+        resolve_model_settings(getenv=getenv)
+    except RuntimeError as exc:
+        _last_unavailable = str(exc)
+        return None
 
     with _assembly_event_loop():
         from openjiuwen.core.single_agent import AgentCard, ReActAgent
@@ -456,6 +515,7 @@ def build(binary_path: str = "", project_root: str = "",
         )
         for agent in agents.values():
             _register_tool_ledger(agent, agent._deployfix_tool_calls)
+    _last_unavailable = ""
     return Assembled(
         agents=agents,
         server=server,

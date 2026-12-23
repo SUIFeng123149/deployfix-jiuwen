@@ -1,0 +1,132 @@
+{
+  "note": "容器环境探测（container_env.py）。机器读全部注入：环境变量 / sys.platform / os.name / shutil.which / 执行器 / 文件存在性 / 卸载注册表 / platform.release()。核心是 7 个状态与各自的『能照着做』的步骤。",
+  "decide_state_cases": [
+    {"id": "linux_ready", "env": {"platform": "linux", "docker_cli": true, "daemon_ok": true, "ostype": "linux"}},
+    {"id": "linux_daemon_down", "env": {"platform": "linux", "docker_cli": true, "daemon_ok": false}},
+    {"id": "linux_no_docker", "env": {"platform": "linux", "docker_cli": false}},
+    {"id": "darwin_no_docker", "env": {"platform": "darwin", "docker_cli": false, "desktop_installed": true}},
+    {"id": "win_windows_containers", "env": {"platform": "win32", "docker_cli": true, "daemon_ok": true, "ostype": "windows"}},
+    {"id": "win_daemon_down_no_desktop", "env": {"platform": "win32", "docker_cli": true, "daemon_ok": false, "desktop_installed": false}},
+    {"id": "win_daemon_down_desktop_found", "env": {"platform": "win32", "docker_cli": true, "daemon_ok": false, "desktop_installed": true}},
+    {"id": "win_daemon_ok_unknown_ostype", "env": {"platform": "win32", "docker_cli": true, "daemon_ok": true, "ostype": ""}},
+    {"id": "win_cli_missing", "env": {"platform": "win32", "docker_cli": false, "desktop_installed": true}},
+    {"id": "win_desktop_missing", "env": {"platform": "win32", "docker_cli": false, "desktop_installed": false, "wsl_available": true}},
+    {"id": "win_wsl_missing", "env": {"platform": "win32", "docker_cli": false, "desktop_installed": false, "wsl_available": false}}
+  ],
+  "steps_cases": [
+    {"id": "ready", "state": "ready"},
+    {"id": "daemon_down", "state": "daemon_down"},
+    {"id": "windows_containers", "state": "windows_containers"},
+    {"id": "cli_missing_with_path", "state": "cli_missing",
+     "env": {"desktop_path": "<TMP>/pf/Docker/Docker/Docker Desktop.exe"}},
+    {"id": "cli_missing_no_path", "state": "cli_missing"},
+    {"id": "desktop_missing", "state": "desktop_missing"},
+    {"id": "wsl_missing", "state": "wsl_missing"},
+    {"id": "unknown", "state": "unknown"},
+    {"id": "unexpected_state", "state": "some_future_state"}
+  ],
+  "desktop_paths_cases": [
+    {"id": "all_vars", "environ": {"ProgramFiles": "<TMP>/pf", "ProgramW6432": "<TMP>/pf64", "ProgramFiles(x86)": "<TMP>/pf86", "LOCALAPPDATA": "<TMP>/local"}},
+    {"id": "only_local", "environ": {"LOCALAPPDATA": "<TMP>/local"}},
+    {"id": "none", "environ": {}}
+  ],
+  "desktop_from_docker_path_cases": [
+    {"id": "found", "docker_path": "<TMP>/pf/Docker/Docker/resources/bin/docker.exe",
+     "files": ["<TMP>/pf/Docker/Docker/Docker Desktop.exe"]},
+    {"id": "not_found", "docker_path": "<TMP>/pf/Docker/Docker/resources/bin/docker.exe", "files": []},
+    {"id": "empty_path", "docker_path": "", "files": ["<TMP>/pf/Docker/Docker/Docker Desktop.exe"]},
+    {"id": "wrong_shape", "docker_path": "<TMP>/other/bin/docker",
+     "files": ["<TMP>/other/Docker Desktop.exe"]},
+    {"id": "single_docker_dir", "docker_path": "<TMP>/pf/Docker/resources/bin/docker.exe",
+     "files": ["<TMP>/pf/Docker/Docker Desktop.exe"]}
+  ],
+  "registry_names_cases": [
+    {"id": "both_roots", "os_name": "nt",
+     "registry_winreg": {"roots": {"HKLM": {"{g1}": "Docker Desktop", "{g2}": "Git"}, "HKCU": {"{g3}": "Docker Desktop"}}}},
+    {"id": "error_root", "os_name": "nt",
+     "registry_winreg": {"roots": {"HKLM": {"{g1}": "Docker Desktop"}, "HKCU": {"{g3}": "Docker Desktop"}}, "error_roots": ["HKLM"]}},
+    {"id": "error_value", "os_name": "nt",
+     "registry_winreg": {"roots": {"HKLM": {"{g1}": "Docker Desktop", "{g2}": "Git"}}, "error_values": ["{g2}"]}},
+    {"id": "not_windows", "os_name": "posix",
+     "registry_winreg": {"roots": {"HKLM": {"{g1}": "Docker Desktop"}}}}
+  ],
+  "probe_desktop_cases": [
+    {"id": "path_hit", "sys_platform": "win32", "environ": {"ProgramFiles": "<TMP>/pf"},
+     "files": ["<TMP>/pf/Docker/Docker/Docker Desktop.exe"]},
+    {"id": "inferred_from_docker_path", "sys_platform": "win32",
+     "docker_path": "<TMP>/pf/Docker/Docker/resources/bin/docker.exe",
+     "files": ["<TMP>/pf/Docker/Docker/Docker Desktop.exe"]},
+    {"id": "registry_only", "sys_platform": "win32", "registry": ["Docker Desktop"], "files": []},
+    {"id": "registry_case_insensitive", "sys_platform": "win32", "registry": ["docker desktop 4.30"], "files": []},
+    {"id": "not_windows", "sys_platform": "linux",
+     "files": ["<TMP>/pf/Docker/Docker/Docker Desktop.exe"]},
+    {"id": "nothing", "sys_platform": "win32", "registry": ["Git"], "files": []}
+  ],
+  "probe_wsl_cases": [
+    {"id": "available", "sys_platform": "win32", "which": {"wsl": "<TMP>/System32/wsl.exe"},
+     "replies": [{"contains": "-l -q", "rc": 0, "out": "Ubuntu-22.04\n"}]},
+    {"id": "available_with_nulls", "sys_platform": "win32", "which": {"wsl": "<TMP>/System32/wsl.exe"},
+     "replies": [{"contains": "-l -q", "rc": 0, "out": "Ubuntu-22.04\u0000\r\ndocker-desktop\u0000\r\n"}]},
+    {"id": "exe_missing", "sys_platform": "win32", "which": {}},
+    {"id": "not_enabled", "sys_platform": "win32", "which": {"wsl": "<TMP>/System32/wsl.exe"},
+     "replies": [{"contains": "-l -q", "rc": 1, "out": "适用于 Linux 的 Windows 子系统未安装。0x8007019e"}]},
+    {"id": "not_installed_en", "sys_platform": "win32", "which": {"wsl": "<TMP>/System32/wsl.exe"},
+     "replies": [{"contains": "-l -q", "rc": 1, "out": "Windows Subsystem for Linux has no installed distributions."}]},
+    {"id": "other_failure", "sys_platform": "win32", "which": {"wsl": "<TMP>/System32/wsl.exe"},
+     "replies": [{"contains": "-l -q", "rc": 1, "out": "拒绝访问"}]},
+    {"id": "rc0_empty", "sys_platform": "win32", "which": {"wsl": "<TMP>/System32/wsl.exe"},
+     "replies": [{"contains": "-l -q", "rc": 0, "out": "   \n"}]},
+    {"id": "not_windows", "sys_platform": "linux", "which": {"wsl": "<TMP>/System32/wsl.exe"}}
+  ],
+  "probe_cases": [
+    {"id": "linux_ready", "sys_platform": "linux", "environ": {},
+     "which": {"docker": "/usr/bin/docker"},
+     "replies": [{"contains": "docker", "rc": 0, "out": "linux|27.0.3"}]},
+    {"id": "linux_in_wsl_by_env", "sys_platform": "linux",
+     "environ": {"WSL_DISTRO_NAME": "Ubuntu-22.04"}, "which": {"docker": "/usr/bin/docker"},
+     "replies": [{"contains": "docker", "rc": 0, "out": "linux|27.0.3"}]},
+    {"id": "linux_in_wsl_by_release", "sys_platform": "linux",
+     "platform_release": "5.15.90.1-microsoft-standard-WSL2", "environ": {},
+     "which": {"docker": "/usr/bin/docker"},
+     "replies": [{"contains": "docker", "rc": 0, "out": "linux|27.0.3"}]},
+    {"id": "linux_daemon_down", "sys_platform": "linux", "environ": {},
+     "which": {"docker": "/usr/bin/docker"},
+     "replies": [{"contains": "docker", "rc": 1, "out": "Cannot connect to the Docker daemon at unix:///var/run/docker.sock."}]},
+    {"id": "linux_no_docker", "sys_platform": "linux", "environ": {}, "which": {}},
+    {"id": "win_windows_containers", "sys_platform": "win32", "environ": {},
+     "which": {"docker": "<TMP>/pf/Docker/Docker/resources/bin/docker.exe"},
+     "replies": [{"contains": "docker", "rc": 0, "out": "windows|27.0.3"}]},
+    {"id": "win_desktop_installed_cli_missing", "sys_platform": "win32",
+     "environ": {"ProgramFiles": "<TMP>/pf"},
+     "files": ["<TMP>/pf/Docker/Docker/Docker Desktop.exe"], "which": {}},
+    {"id": "win_desktop_missing_wsl_ok", "sys_platform": "win32", "environ": {},
+     "which": {"wsl": "<TMP>/System32/wsl.exe"},
+     "replies": [{"contains": "-l -q", "rc": 0, "out": "Ubuntu-22.04\n"}]},
+    {"id": "win_wsl_missing", "sys_platform": "win32", "environ": {}, "which": {}},
+    {"id": "probe_never_raises", "sys_platform": "linux", "environ": {},
+     "which": {"docker": "/usr/bin/docker"}, "replies": []}
+  ],
+  "summary_cases": [
+    {"id": "linux_ready", "sys_platform": "linux", "environ": {},
+     "which": {"docker": "/usr/bin/docker"},
+     "replies": [{"contains": "docker", "rc": 0, "out": "linux|27.0.3"}]},
+    {"id": "win_wsl_missing", "sys_platform": "win32", "environ": {}, "which": {}}
+  ],
+  "launch_desktop_cases": [
+    {"id": "ok", "desktop_path": "<TMP>/pf/Docker/Docker/Docker Desktop.exe",
+     "files": ["<TMP>/pf/Docker/Docker/Docker Desktop.exe"],
+     "replies": [{"contains": "Start-Process", "rc": 0, "out": ""}]},
+    {"id": "not_an_exe", "desktop_path": "<TMP>/pf/Docker/Docker/Docker Desktop.lnk",
+     "files": ["<TMP>/pf/Docker/Docker/Docker Desktop.lnk"], "replies": []},
+    {"id": "empty_path", "desktop_path": "", "files": [], "replies": []},
+    {"id": "exe_not_on_disk", "desktop_path": "<TMP>/pf/Docker/Docker/Docker Desktop.exe",
+     "files": [], "replies": []},
+    {"id": "start_failed", "desktop_path": "<TMP>/pf/Docker/Docker/Docker Desktop.exe",
+     "files": ["<TMP>/pf/Docker/Docker/Docker Desktop.exe"],
+     "replies": [{"contains": "Start-Process", "rc": 1, "out": "拒绝访问"}]}
+  ],
+  "cache_cases": [
+    {"id": "ttl_and_force", "sys_platform": "linux", "environ": {},
+     "which": {"docker": "/usr/bin/docker"}}
+  ]
+}

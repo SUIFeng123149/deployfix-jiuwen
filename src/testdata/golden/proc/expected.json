@@ -1,0 +1,145 @@
+{
+  "create_no_window": 134217728,
+  "decode": {
+    "ascii_only": {
+      "byte_len": 12,
+      "hex": "68656c6c6f20776f726c640a",
+      "is_str": true,
+      "text": "hello world\n"
+    },
+    "big5_chinese": {
+      "byte_len": 8,
+      "hex": "a4a4a4e5bfe9a558",
+      "is_str": true,
+      "text": "中文輸出"
+    },
+    "empty": {
+      "byte_len": 0,
+      "hex": "",
+      "is_str": true,
+      "text": ""
+    },
+    "gbk_chinese": {
+      "byte_len": 22,
+      "hex": "cfb5cdb3d5d2b2bbb5bdd6b8b6a8b5c4cec4bcfea1a3",
+      "is_str": true,
+      "text": "系统找不到指定的文件。"
+    },
+    "gbk_then_utf8_tail": {
+      "byte_len": 11,
+      "hex": "d6d0cec4206f6b20e29c93",
+      "is_str": true,
+      "text": "���� ok ✓"
+    },
+    "gbk_unc_warning": {
+      "byte_len": 39,
+      "hex": "434d442e45584520b5c4b5b1c7b0c4bfc2bccac720554e4320c2b7beb6a3acb2bbd6a7b3d6a1a3",
+      "is_str": true,
+      "text": "CMD.EXE 的当前目录是 UNC 路径，不支持。"
+    },
+    "invalid_all_encodings": {
+      "byte_len": 11,
+      "hex": "d3fffe0067617262616765",
+      "is_str": true,
+      "text": "���\u0000garbage"
+    },
+    "latin1_bytes": {
+      "byte_len": 2,
+      "hex": "e9e8",
+      "is_str": true,
+      "text": "殍"
+    },
+    "nul_and_controls": {
+      "byte_len": 5,
+      "hex": "6100620963",
+      "is_str": true,
+      "text": "a\u0000b\tc"
+    },
+    "utf8_bom": {
+      "byte_len": 9,
+      "hex": "efbbbfe4b8ade69687",
+      "is_str": true,
+      "text": "﻿中文"
+    },
+    "utf8_chinese": {
+      "byte_len": 16,
+      "hex": "e4b8ade69687e8be93e587ba20e29c93",
+      "is_str": true,
+      "text": "中文输出 ✓"
+    },
+    "utf8_then_gbk_tail": {
+      "byte_len": 21,
+      "hex": "e7acace4b880e983a8e588863ab5dab6feb2bfb7d6",
+      "is_str": true,
+      "text": "第一部分:�ڶ�����"
+    }
+  },
+  "fallback_encodings": [
+    "utf-8",
+    "gbk",
+    "cp936",
+    "big5"
+  ],
+  "hidden_kwargs": {},
+  "note": "由 regen.py 从 src/deployfix/proc.py 生成，**不要手改**",
+  "platform": "posix",
+  "run": {
+    "run_binary_stdout": {
+      "result": "ok",
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "��\u0000abc"
+    },
+    "run_check_true_failure": {
+      "result": "check_error",
+      "returncode": 3,
+      "stderr": "",
+      "stdout": ""
+    },
+    "run_cwd_basename": {
+      "result": "ok",
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "df-proc-cwd\n"
+    },
+    "run_env_probe": {
+      "result": "ok",
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "hello\n"
+    },
+    "run_exit_code": {
+      "result": "ok",
+      "returncode": 7,
+      "stderr": "",
+      "stdout": "before exit\n"
+    },
+    "run_gbk_stderr": {
+      "result": "ok",
+      "returncode": 0,
+      "stderr": "错误: 拒绝访问",
+      "stdout": ""
+    },
+    "run_gbk_stdout": {
+      "result": "ok",
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "系统找不到指定的文件。"
+    },
+    "run_stdin_roundtrip": {
+      "result": "ok",
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "中文输入 OK"
+    },
+    "run_timeout": {
+      "result": "timeout"
+    },
+    "run_utf8_stdout": {
+      "result": "ok",
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "中文 ok ✓"
+    }
+  }
+}

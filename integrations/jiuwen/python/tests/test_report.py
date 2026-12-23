@@ -13,7 +13,7 @@ SPEC.loader.exec_module(report)
 def test_missing_data_is_reported_as_not_run():
     text = report.build(None, None)
     assert "未跑" in text
-    assert "0.00" not in text.split("## 1. 指标与判定")[0], "没跑过不许出现看起来像结果的数字"
+    assert "0.00" not in text.split("## 判据")[0], "没跑过不许出现看起来像结果的数字"
 
 
 def test_numbers_come_from_eval_payload():

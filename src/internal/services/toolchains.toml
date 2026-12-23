@@ -1,0 +1,392 @@
+# 宿主工具链的「环境对齐」单一事实来源（v0.12.0）
+#
+# 为什么要有它：`local` 形态的构建依赖宿主工具链（mvn/gradle/go…）。此前只有两条路——
+# 本机已装，或者让用户自己 sudo 装。前者常常版本不符（例：apt 的 maven 3.6.3 低于项目
+# 要求的 3.8+），后者被策略禁止（sudo）。于是"部署托底"在第一步就断。
+#
+# 对齐策略（四级，见 deployfix/toolchain.py::resolve）：
+#   T0 项目自带 wrapper（./mvnw）→ 版本最准、零安装；
+#   T1 本机 PATH（版本 ≥ min_version 才算满足）；
+#   T2 用户级自动安装（免 root：下载归档 → 校验 → 解包到 ~/.deployfix/tools/<name>-<ver>）；
+#   T3 容器兜底（用官方构建镜像，挂载项目目录，产物回写宿主机）。
+# 都不行 → T4 明确中止并给精确手动步骤。
+#
+# 新增一个工具：照抄一段，填 urls/sha512（留空则尝试同目录 .sha512 sidecar）与 container_image。
+
+[maven]
+title = "Apache Maven"
+version = "3.9.9"
+min_version = "3.8"                 # 低于它视为不满足（apt 的 3.6.3 会触发 T2/T3）
+requires = ["java"]                 # 需要宿主已有 JDK（版本是否匹配由项目 pom 决定）
+archive = "tar.gz"
+strip_components = 1                # 归档顶层是 apache-maven-3.9.9/ → 去掉一层
+bin = "bin"                         # 解包后（strip 之后）可执行文件所在相对目录
+executable = "mvn"
+version_re = "Apache Maven\\s+(\\S+)"
+probe = ["mvn", "-v"]
+sha512 = ""                         # 留空 → 下载 <url>.sha512 侧车校验
+# v0.56.169：换掉三个全挂的源。2026-10-28 实测（**用产品自己的 UA 取完整 body**）：
+#   tuna 404/403 / aliyun-apache 404 / dlcdn 404 —— dlcdn 只放"当前版本"；
+#   华为云 418（拦非浏览器 UA）、archive.apache.org 能连但 body 拉不完（70s 只给 1MB）。
+#   结论：镜像站绕开 Maven Central 直发链接这条路不通，改从 Maven Central 自己的坐标取：
+#   aliyun 的 central 代理 0.9s 拉完 9.1MB，repo1.maven.org 5.1s 拉完 —— 都是完整文件、都不挑 UA。
+# 钉死版本的 spec 不要写 dlcdn：版本一过就被清，只会多一次没用的尝试。
+urls = [
+    "https://maven.aliyun.com/repository/public/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz",
+    "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/3.9.9/apache-maven-3.9.9-bin.tar.gz",
+]
+# T3 容器兜底：镜像自带 JDK；挂载当前目录构建，target/ 回写到宿主机
+container_image = "maven:3.9-eclipse-temurin-21"
+container_tool = "mvn"
+container_home = "/tmp"             # 容器内 HOME（配合 -u uid:gid 保持产物属主）
+
+[gradle]
+title = "Gradle"
+version = "8.10.2"
+min_version = "7.0"
+requires = ["java"]
+archive = "zip"
+strip_components = 1
+bin = "bin"
+executable = "gradle"
+version_re = "Gradle\\s+(\\S+)"
+probe = ["gradle", "--version"]
+sha512 = ""
+urls = [
+    "https://mirrors.cloud.tencent.com/gradle/gradle-8.10.2-bin.zip",
+    "https://services.gradle.org/distributions/gradle-8.10.2-bin.zip",
+]
+container_image = "gradle:8.10-jdk21"
+container_tool = "gradle"
+container_home = "/tmp"
+
+# ── JDK（v0.56.35）─────────────────────────────────────────────────────────
+# 为什么必须有它：local 形态的 Java 项目要的是**特定版本**的 JDK（pom 里的 source/release），
+# 而 maven/gradle 只是 `requires = ["java"]` —— 没有这段，"JDK 版本不对"就只能让用户手动装。
+#
+# 版本来源：Adoptium（Eclipse Temurin）官方 API，`latest/<major>/ga/<os>/<arch>/...` 会 302 到
+# 当前最新 GA 包（不用把每次的补丁号写死在配置里，否则几个月后 URL 就 404）。
+# `{os}`/`{arch}` 在安装时按当前平台替换（windows/linux/darwin + x64/aarch64）。
+#
+# v0.56.172：每个版本再加两条 **GitHub 发布直链**（linux tar.gz / windows zip）作后备，
+#   顺序是先 API、后直链。起因是 2026-10-28 两次体检同机一次 8/8 全通、一次 0/8 全挂
+#   （每个都 31s 超时），当天再测 API 1.3s、直链 206 / 1.1s —— 卡住的是那一段主机 / CDN 链路，
+#   不是地址写错了。直链少掉「api.adoptium.net 这一跳」，少一个可能挂的环节。
+#   补丁号写死在**后备**上是可以接受的：GitHub release 是永久的（不像 dlcdn 只留当前版 ——
+#   maven 那次就是这么整批 404 的）。直链里同样带 linux / windows 词根，平台过滤照旧只留本平台那份。
+#
+# 说明：API 直链的 `mirror.binary_prefix` 前缀加速**不适用**（它针对固定路径的归档）；
+# 国内网络慢的话建议用 [toolchain].offline_dir 放离线包（照 maven 的做法）。
+[java]
+title = "Eclipse Temurin JDK"
+version = "17"                      # 默认版本（项目没指定时用它）
+min_version = "8"
+requires = []
+archive = "zip"                     # 兜底用：v0.56.168 起实际按 URL 后缀 / 文件头判断（linux 的 API 直链是 tar.gz）
+strip_components = 1
+bin = "bin"
+executable = "java"
+version_re = 'openjdk version "(\S+)'
+probe = ["java", "-version"]
+sha512 = ""                         # 留空 → 尝试 <url>.sha512（API 直链没有，会跳过并提示）
+urls = []
+container_image = "eclipse-temurin:17-jdk"
+container_tool = "java"
+container_home = "/tmp"
+
+# 支持的版本（项目 pom 要哪个就装哪个；URL 里的 {os}/{arch} 安装时替换）
+[java.versions.8]
+archive = "zip"
+urls = [
+    "https://api.adoptium.net/v3/binary/latest/8/ga/{os}/{arch}/jdk/hotspot/normal/eclipse",
+    "https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u504-b01/OpenJDK8U-jdk_x64_linux_hotspot_8u504b01.tar.gz",
+    "https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u504-b01/OpenJDK8U-jdk_x64_windows_hotspot_8u504b01.zip",
+]
+
+[java.versions.11]
+archive = "zip"
+urls = [
+    "https://api.adoptium.net/v3/binary/latest/11/ga/{os}/{arch}/jdk/hotspot/normal/eclipse",
+    "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.32.1%2B1/OpenJDK11U-jdk_x64_linux_hotspot_11.0.32.1_1.tar.gz",
+    "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.32.1%2B1/OpenJDK11U-jdk_x64_windows_hotspot_11.0.32.1_1.zip",
+]
+
+[java.versions.17]
+archive = "zip"
+urls = [
+    "https://api.adoptium.net/v3/binary/latest/17/ga/{os}/{arch}/jdk/hotspot/normal/eclipse",
+    "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21%2B9/OpenJDK17U-jdk_x64_linux_hotspot_17.0.21_9.tar.gz",
+    "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.20.1%2B1/OpenJDK17U-jdk_x64_windows_hotspot_17.0.20.1_1.zip",
+]
+
+[java.versions.21]
+archive = "zip"
+urls = [
+    "https://api.adoptium.net/v3/binary/latest/21/ga/{os}/{arch}/jdk/hotspot/normal/eclipse",
+    "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13_9.tar.gz",
+    "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.12.1%2B1/OpenJDK21U-jdk_x64_windows_hotspot_21.0.12.1_1.zip",
+]
+
+# ── Node.js（v0.56.38）─────────────────────────────────────────────────────
+# 与 JDK 同类：local 形态的前端/Node 项目要的是**特定大版本**（engines.node / .nvmrc）。
+# 归档名带平台：node-v20.18.0-win-x64.zip（windows）/ node-v20.18.0-linux-x64.tar.xz（linux）。
+# URL 都是**探测过 200** 才写进来的（宁缺勿编）。
+[node]
+title = "Node.js"
+version = "20"
+min_version = "18"
+requires = []
+archive = "zip"
+strip_components = 1
+bin = "bin"
+executable = "node"
+version_re = "v(\\S+)"
+probe = ["node", "-v"]
+sha512 = ""
+urls = []
+container_image = "node:20-alpine"
+container_tool = "node"
+container_home = "/tmp"
+
+# 注意：以下只登记**探测过 HTTP 200 的 Windows x64 直链**。
+# Linux/macOS 的包是 .tar.xz（且路径同名规则不同），我还没验证，**故意不写** ——
+# 需要用的时候先探测再补，别凭记忆填（404 的地址比缺一条更糟）。
+
+[node.versions.18]
+archive = "zip"
+urls = [
+    "https://nodejs.org/dist/v18.20.4/node-v18.20.4-win-x64.zip",
+    "https://mirrors.aliyun.com/nodejs-release/v18.20.4/node-v18.20.4-win-x64.zip",
+]
+
+[node.versions.20]
+archive = "zip"
+urls = [
+    "https://nodejs.org/dist/v20.18.0/node-v20.18.0-win-x64.zip",
+    "https://mirrors.aliyun.com/nodejs-release/v20.18.0/node-v20.18.0-win-x64.zip",
+]
+
+[node.versions.22]
+archive = "zip"
+urls = [
+    "https://nodejs.org/dist/v22.11.0/node-v22.11.0-win-x64.zip",
+    "https://mirrors.aliyun.com/nodejs-release/v22.11.0/node-v22.11.0-win-x64.zip",
+]
+
+# ── Go（v0.56.39）────────────────────────────────────────────────────────
+# 归档顶层是 go/ → strip_components=1 后 go/bin/go ✓ 与现有 bin 模型契合。
+# 只登记**探测过 200** 的地址（官方 + 阿里镜像，windows/linux）。
+[go]
+title = "Go"
+version = "1.23"
+min_version = "1.21"
+requires = []
+archive = "zip"
+strip_components = 1
+bin = "bin"
+executable = "go"
+version_re = "go(\\S+)"
+probe = ["go", "version"]
+sha512 = ""
+urls = []
+container_image = "golang:1.23-alpine"
+container_tool = "go"
+container_home = "/tmp"
+
+[go.versions."1.22"]
+urls = [
+    "https://go.dev/dl/go1.22.10.windows-amd64.zip",
+    "https://go.dev/dl/go1.22.10.linux-amd64.tar.gz",
+    "https://mirrors.aliyun.com/golang/go1.22.10.windows-amd64.zip",
+    "https://mirrors.aliyun.com/golang/go1.22.10.linux-amd64.tar.gz",
+]
+
+[go.versions."1.23"]
+urls = [
+    "https://go.dev/dl/go1.23.4.linux-amd64.tar.gz",
+    "https://mirrors.aliyun.com/golang/go1.23.4.windows-amd64.zip",
+    "https://mirrors.aliyun.com/golang/go1.23.4.linux-amd64.tar.gz",
+]
+
+# ── Python（v0.56.39）────────────────────────────────────────────────────
+# 用 python.org 的 **embeddable zip**（免安装、免提权）。注意：`python.exe` 在**归档根**，
+# 不在 bin/ → 这里 `bin = ""`（表示「可执行文件就在安装根」）；env 注入是 `base / bin`，
+# 空串就等于 base ✓。
+# 只登记 Windows x64（python.org 的 embeddable 只有 Windows）。Linux/macOS 建议用 uv
+# 或 python-build-standalone —— 那些地址我还没验证，**故意不写**。
+[python]
+title = "Python（embeddable）"
+version = "3.12"
+min_version = "3.10"
+requires = []
+archive = "zip"
+strip_components = 1
+bin = ""
+executable = "python"
+version_re = "Python (\\S+)"
+probe = ["python", "--version"]
+sha512 = ""
+urls = []
+container_image = "python:3.12-slim"
+container_tool = "python3"
+container_home = "/tmp"
+
+[python.versions."3.11"]
+urls = [
+    "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip",
+]
+
+[python.versions."3.12"]
+urls = [
+    "https://www.python.org/ftp/python/3.12.7/python-3.12.7-embed-amd64.zip",
+]
+
+# ── Rust / .NET / PHP（v0.56.145）──────────────────────────────────────────
+# 为什么补：`resolve.go` 的 NEED_MAP 早就点名了 `cargo` / `dotnet` / `php`，但表里没有
+# 对应的 spec ⇒ `Resolve` 返回 nil、`ResolveForProject` 直接跳过 ⇒ rust / dotnet / php
+# 的 local 项目**一条工具链行都没有**（既不告诉用户"没装"，也不给容器兜底）。
+# 这一版把三条补上：认得出本机版本（T1）、说得清容器兜底（T3）、给得出中止原因（T4）。
+#
+# ⚠ 这一版留下的 `urls = []` 只剩 cargo（v0.56.186 / E3 复核）：
+#   dotnet / php 在 v0.56.168 起就有归档了 —— `archiveKindFor` 按 **URL 后缀**选解包方式，
+#   所以 Windows 的 .zip 与 Linux 的 .tar.gz 可以登记在同一个版本段里、不会串台；
+#   `PlatformArchiveAvailable` 会滤掉别的平台的包，装不上的平台如实落容器（D120）。
+#
+# 剩下的 cargo 是**一条产品决策**（D97），不是漏填：rustup 的 `rustup-init` 是单文件、可校验，
+# 但 `rustup-init` 只装 **rustup 本体**；`cargo` / `rustc` 还要 rustup 在运行时从
+# static.rust-lang.org 再拉 channel manifest + 各组件 tar.xz。本表的 T2 是
+# 「一份归档 → 一个可执行文件 → 原子改名，装完即结束」，表达不了「装完还要再联网拉组件」。
+# 所以 cargo **只走容器兜底**（T3），`resolve` 也**不许**对它说「将自动安装」。
+#
+# 版本号取的是写这份表时各家的当前稳定线；`min_version` 是"低于它就别用了"的下限。
+
+[cargo]
+title = "Rust（cargo）"
+version = "1.83"
+min_version = "1.70"
+requires = []
+archive = "tar.gz"
+strip_components = 1
+bin = "bin"                         # 仅用于路径拼接；本 spec 没有下载地址，T2 不可达
+executable = "cargo"
+version_re = "cargo (\\S+)"
+probe = ["cargo", "--version"]
+sha512 = ""
+urls = []
+container_image = "rust:1.83-slim"
+container_tool = "cargo"
+container_home = "/tmp"
+
+[dotnet]
+title = ".NET SDK"
+version = "8.0"
+min_version = "6.0"
+requires = []
+archive = "zip"
+strip_components = 0
+bin = ""                            # dotnet / dotnet.exe 就在解包根
+# E3 实测：Windows 的 .zip 与 Linux 的 .tar.gz 解包后**可执行文件都叫 dotnet**
+# （Windows 上 dotnet.exe；`which` 走 PATHEXT 能认出来，与 mvnw.cmd 那一族同理）。
+# 所以 `bin = ""` 对两个平台都成立，不需要第二个 spec。
+executable = "dotnet"
+version_re = "(\\d+\\.\\d+\\.\\d+)"
+probe = ["dotnet", "--version"]
+sha512 = ""
+urls = []                           # 下载地址按版本登记（v0.56.168，见 [dotnet.versions."8.0"]）
+container_image = "mcr.microsoft.com/dotnet/sdk:8.0"
+container_tool = "dotnet"
+container_home = "/tmp"
+
+# php 的 Windows zip 解包后 `php.exe` 就在**根**（已实测：php-8.3.37-Win32-vs16-x64.zip
+# → php.exe，`php.exe -v` = `PHP 8.3.37 (cli)`）；Linux 没有官方包 ⇒ 只用 `php` 这个 spec 的
+# Windows 那一份，Linux 上 `PlatformArchiveAvailable` 会把它滤掉并落到容器（D120）。
+[php]
+title = "PHP（CLI）"
+version = "8.3"
+min_version = "7.4"
+requires = []
+archive = "zip"
+strip_components = 0
+bin = ""                            # php / php.exe 就在解包根
+executable = "php"
+version_re = "PHP (\\S+)"
+probe = ["php", "-v"]
+sha512 = ""
+urls = []                           # 下载地址按版本登记（v0.56.168，见 [php.versions."8.3"]）
+container_image = "php:8.3-cli"
+container_tool = "php"
+container_home = "/tmp"
+
+# ── .NET SDK / PHP 的下载地址（v0.56.168）────────────────────────────────
+# 这一版才可能登记它们，靠两件改动：① 归档类型不再由 spec 单一决定 —— 先看 URL 后缀、
+# 再看版本表的 archive、最后才落到 spec.archive（dotnet 的 linux 包是 .tar.gz、windows 是 .zip）；
+# ② 「全被平台过滤掉」不再退回原列表，所以两个平台的包可以写进同一版而不会串台。
+# 只登记**实际探测过 206** 的 x64 包；arm64 / macOS 的地址没验，故意不写（宁缺勿编）。
+[dotnet.versions."8.0"]
+urls = [
+    "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.404/dotnet-sdk-8.0.404-win-x64.zip",
+    "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.404/dotnet-sdk-8.0.404-linux-x64.tar.gz",
+]
+
+# php 官方只发 Windows 包（Linux 要自己编译）→ 装不上的平台如实走容器兜底（D120）。
+# v0.56.186（E3 实测）：8.3.36-1 已 404（302 到 CDN 之后回 404）。当前 releases.json 里
+# 8.3 线是 8.3.37，`php-8.3.37-Win32-vs16-x64.zip` 真下载 34,336,253 B、
+# sha256 07984bdcfd439188… 与 releases.json 一致，解包后 `php.exe -v` = `PHP 8.3.37 (cli)`。
+[php.versions."8.3"]
+urls = [
+    "https://windows.php.net/downloads/releases/php-8.3.37-Win32-vs16-x64.zip",
+]
+
+# ── Ruby（A7 / M2）──────────────────────────────────────────────────────
+# 为什么补：[deploy-coverage-audit.md](../dev/deploy-coverage-audit.md) §6-A7 —— 技术栈识别早就有
+# Gemfile，但表里没有 ruby 规格、`DeriveLocalSteps` 也没有分支 ⇒ Ruby 项目的构建启动只能靠模型。
+#
+# ⚠ **不给 ruby 登记 T2 归档**（卡上写明的边界，理由与 cargo 同源）：ruby 官方不发**单文件整包**
+# （只有源码 tar.xz，要现场编译），而 `install.go` 的模型是「一份归档 → 一个可执行文件」；
+# 装一个 ruby 不是解开一个文件就完事。所以这条**只走 T1（本机已有）+ T3（容器兜底）**，
+# `urls` 故意留空 —— `resolve` 会如实说「没有登记可下载的归档」，绝不写「将自动安装」。
+#
+# 容器镜像选 `ruby:3.3-bookworm` 而不是 `-slim`：官方 bookworm 变体带 build-essential
+# （gcc/g++/make），`bundle install` 装原生扩展（nokogiri / pg 等）才不会现场炸。
+[ruby]
+title = "Ruby"
+version = "3.3"
+min_version = "3.0"
+requires = []                       # 与 php / python 同形：spec.Requires 是「装它之前要有的运行时」，
+                                    # 填 ruby 就成了「装 ruby 之前要有 ruby」的自指。要看「项目需要 ruby」
+                                    # 请读 resolve.go 的 NEED_MAP（那里是 requires=[ruby]）。
+archive = "tar.gz"
+strip_components = 1
+bin = "bin"
+executable = "ruby"
+version_re = "ruby (\\S+)"
+probe = ["ruby", "--version"]
+sha512 = ""
+urls = []                           # 故意留空：官方不发单文件整包（见上方说明）
+container_image = "ruby:3.3-bookworm"
+container_tool = "ruby"
+container_home = "/tmp"
+
+# ── make（E3 / M2）──────────────────────────────────────────────────────
+# 卡上的处置：**不装** —— make 归发行版包管理器（apt/brew），打一份归档进工具链表既不合
+# 上游的发布形态，也没法保证 glibc / shell 这些宿主依赖。所以这里同样 `urls = []`：
+# 只有 T1（本机已有）与 T3（容器兜底，镜像里带 make + gcc）。
+#
+# 容器镜像选 `buildpack-deps:bookworm`：官方 Dockerfile 里 apt 装了 make / gcc / g++ /
+# autoconf / automake（`make` 在，`gcc` 在）—— 一个 Makefile 项目在容器里能直接 `make`。
+[make]
+title = "GNU Make"
+version = "4.3"
+min_version = "3.81"
+requires = []
+archive = "tar.gz"
+strip_components = 1
+bin = "bin"
+executable = "make"
+version_re = "GNU Make (\\S+)"
+probe = ["make", "--version"]
+sha512 = ""
+urls = []                           # 故意留空：不代装系统包（见上方说明）
+container_image = "buildpack-deps:bookworm"
+container_tool = "make"
+container_home = "/tmp"

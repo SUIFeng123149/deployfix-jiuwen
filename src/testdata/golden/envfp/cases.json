@@ -1,0 +1,770 @@
+{
+  "note": "env/fingerprint.py 的逐条用例。假件回答什么由这些字段声明：which / run(RUN) / run_raise / run_default / platform / environ / cpu_count / meminfo / osrelease / markers / compose_base / win_native / win_ports / win_total+win_free。**一次真子进程、一次真读这台机器的盘都没有。**",
+  "home": "/home/tester",
+  "cases": [
+    {
+      "id": "ss_basic",
+      "fn": "parse_ss_output",
+      "text": "State Recv-Q Send-Q Local Address:Port Peer Address:Port Process\nLISTEN 0 4096 127.0.0.1:5432 0.0.0.0:*\nLISTEN 0 128 0.0.0.0:8080 0.0.0.0:*\n"
+    },
+    {
+      "id": "ss_ipv6_and_wildcard",
+      "fn": "parse_ss_output",
+      "text": "LISTEN 0 4096 [::]:22 [::]:*\nLISTEN 0 128 *:9090 *:*\nLISTEN 0 128 127.0.0.1:6379 127.0.0.1:51234\n"
+    },
+    {
+      "id": "ss_rstrip_order_is_sequential",
+      "fn": "parse_ss_output",
+      "text": "LISTEN 0 128 0.0.0.0:8080. 0.0.0.0:*\nLISTEN 0 128 0.0.0.0:9090]* 0.0.0.0:*\nLISTEN 0 128 0.0.0.0:7070** 0.0.0.0:*\n"
+    },
+    {
+      "id": "ss_first_colon_field_wins_per_line",
+      "fn": "parse_ss_output",
+      "text": "LISTEN 0 128 app:9999 0.0.0.0:8080\n"
+    },
+    {
+      "id": "ss_no_ports",
+      "fn": "parse_ss_output",
+      "text": "State Recv-Q Send-Q Local Address:Port Peer Address:Port\nLISTEN 0 4096 127.0.0.1:http 0.0.0.0:*\n"
+    },
+    {
+      "id": "ss_dedup_and_sorted",
+      "fn": "parse_ss_output",
+      "text": "LISTEN 0 128 0.0.0.0:9100 0.0.0.0:*\nLISTEN 0 128 0.0.0.0:80 0.0.0.0:*\nLISTEN 0 128 0.0.0.0:9100 0.0.0.0:*\n"
+    },
+    {
+      "id": "netstat_basic",
+      "fn": "parse_windows_netstat",
+      "text": "活动连接\n\n  协议  本地地址          外部地址          状态           PID\n  TCP    0.0.0.0:135            0.0.0.0:0              LISTENING       2064\n  TCP    0.0.0.0:8080           0.0.0.0:0              LISTENING       9912\n  TCP    [::]:445               [::]:0                 LISTENING       4\n"
+    },
+    {
+      "id": "netstat_ignores_non_listening",
+      "fn": "parse_windows_netstat",
+      "text": "  TCP    127.0.0.1:52344        127.0.0.1:52345        ESTABLISHED     9912\n  UDP    0.0.0.0:5353           *:*                                    3104\n"
+    },
+    {
+      "id": "netstat_short_lines_are_skipped",
+      "fn": "parse_windows_netstat",
+      "text": "LISTENING\n  TCP LISTENING\n  TCP    0.0.0.0:7070   0.0.0.0:0   LISTENING   11\n"
+    },
+    {
+      "id": "capture_missing_command",
+      "fn": "capture",
+      "argv": [
+        "docker",
+        "--version"
+      ],
+      "which": {}
+    },
+    {
+      "id": "capture_ok",
+      "fn": "capture",
+      "argv": [
+        "node",
+        "--version"
+      ],
+      "which": {
+        "node": "/usr/bin/node"
+      },
+      "run": {
+        "/usr/bin/node --version": {
+          "rc": 0,
+          "stdout": "v20.11.0\n"
+        }
+      }
+    },
+    {
+      "id": "capture_merges_stderr",
+      "fn": "capture",
+      "argv": [
+        "java",
+        "-version"
+      ],
+      "which": {
+        "java": "/usr/bin/java"
+      },
+      "run": {
+        "/usr/bin/java -version": {
+          "rc": 0,
+          "stdout": "",
+          "stderr": "openjdk version \"17.0.9\"\n"
+        }
+      }
+    },
+    {
+      "id": "capture_whitespace_only_is_none",
+      "fn": "capture",
+      "argv": [
+        "go",
+        "version"
+      ],
+      "which": {
+        "go": "/usr/local/go/bin/go"
+      },
+      "run": {
+        "/usr/local/go/bin/go version": {
+          "rc": 0,
+          "stdout": "  \n\n"
+        }
+      }
+    },
+    {
+      "id": "capture_gbk_fallback",
+      "fn": "capture",
+      "argv": [
+        "php",
+        "--version"
+      ],
+      "which": {
+        "php": "/usr/bin/php"
+      },
+      "run": {
+        "/usr/bin/php --version": {
+          "rc": 0,
+          "stdout_hex": "b0e6b1be"
+        }
+      }
+    },
+    {
+      "id": "capture_utf8_takes_priority",
+      "fn": "capture",
+      "argv": [
+        "ruby",
+        "--version"
+      ],
+      "which": {
+        "ruby": "/usr/bin/ruby"
+      },
+      "run": {
+        "/usr/bin/ruby --version": {
+          "rc": 0,
+          "stdout_hex": "e78988e69cac"
+        }
+      }
+    },
+    {
+      "id": "capture_timeout_is_none",
+      "fn": "capture",
+      "argv": [
+        "cmake",
+        "--version"
+      ],
+      "which": {
+        "cmake": "/usr/bin/cmake"
+      },
+      "run_raise": {
+        "/usr/bin/cmake --version": "timeout"
+      }
+    },
+    {
+      "id": "capture_oserror_is_none",
+      "fn": "capture",
+      "argv": [
+        "gradle",
+        "--version"
+      ],
+      "which": {
+        "gradle": "/usr/bin/gradle"
+      },
+      "run_raise": {
+        "/usr/bin/gradle --version": "oserror"
+      }
+    },
+    {
+      "id": "capture_timeout_is_recorded_as_integer_seconds",
+      "fn": "capture",
+      "argv": [
+        "kubectl",
+        "version",
+        "--client"
+      ],
+      "timeout": 8,
+      "which": {
+        "kubectl": "/usr/local/bin/kubectl"
+      },
+      "run": {
+        "/usr/local/bin/kubectl version --client": {
+          "rc": 0,
+          "stdout": "Client Version: v1.30.2\n"
+        }
+      }
+    },
+    {
+      "id": "capture_first_line_takes_first",
+      "fn": "capture_first_line",
+      "argv": [
+        "node",
+        "--version"
+      ],
+      "which": {
+        "node": "/usr/bin/node"
+      },
+      "run": {
+        "/usr/bin/node --version": {
+          "rc": 0,
+          "stdout": "v20.11.0\nsecond\n"
+        }
+      }
+    },
+    {
+      "id": "capture_first_line_splits_on_more_than_newline",
+      "fn": "capture_first_line",
+      "argv": [
+        "python3",
+        "--version"
+      ],
+      "which": {
+        "python3": "/usr/bin/python3"
+      },
+      "run": {
+        "/usr/bin/python3 --version": {
+          "rc": 0,
+          "stdout": "3.11.6 more"
+        }
+      }
+    },
+    {
+      "id": "capture_first_line_none_when_missing",
+      "fn": "capture_first_line",
+      "argv": [
+        "pnpm",
+        "--version"
+      ],
+      "which": {}
+    },
+    {
+      "id": "ports_from_ss_posix",
+      "fn": "ports_from_ss",
+      "which": {
+        "ss": "/usr/bin/ss"
+      },
+      "run": {
+        "/usr/bin/ss -tlnH": {
+          "rc": 0,
+          "stdout": "LISTEN 0 4096 127.0.0.1:5432 0.0.0.0:*\nLISTEN 0 128 0.0.0.0:8080 0.0.0.0:*\n"
+        }
+      }
+    },
+    {
+      "id": "ports_from_ss_native_windows_skips_ss",
+      "fn": "ports_from_ss",
+      "win_native": true,
+      "win_ports": [
+        135,
+        445,
+        8080
+      ],
+      "which": {
+        "ss": "/usr/bin/ss"
+      }
+    },
+    {
+      "id": "ports_from_ss_missing_ss",
+      "fn": "ports_from_ss",
+      "which": {}
+    },
+    {
+      "id": "windows_listener_ports_ok",
+      "fn": "windows_listener_ports",
+      "which": {
+        "netstat.exe": "/mnt/c/Windows/System32/netstat.exe"
+      },
+      "run": {
+        "/mnt/c/Windows/System32/netstat.exe -ano": {
+          "rc": 0,
+          "stdout": "  TCP    0.0.0.0:135    0.0.0.0:0    LISTENING    2064\n  TCP    0.0.0.0:8080   0.0.0.0:0    LISTENING    9912\n"
+        }
+      }
+    },
+    {
+      "id": "windows_listener_ports_missing_netstat",
+      "fn": "windows_listener_ports",
+      "which": {}
+    },
+    {
+      "id": "free_mem_posix",
+      "fn": "free_mem_mb",
+      "meminfo": "MemTotal:       16326912 kB\nMemFree:         1234567 kB\nMemAvailable:    8388608 kB\nBuffers:          123456 kB\n"
+    },
+    {
+      "id": "free_mem_posix_floor_division",
+      "fn": "free_mem_mb",
+      "meminfo": "MemTotal:       1000 kB\nMemAvailable:    1023 kB\n"
+    },
+    {
+      "id": "free_mem_posix_missing_proc",
+      "fn": "free_mem_mb"
+    },
+    {
+      "id": "free_mem_posix_no_memavailable",
+      "fn": "free_mem_mb",
+      "meminfo": "MemTotal:       16326912 kB\nMemFree:         1234567 kB\n"
+    },
+    {
+      "id": "free_mem_windows_uses_winhost",
+      "fn": "free_mem_mb",
+      "win_native": true,
+      "win_total": 32768,
+      "win_free": 20480
+    },
+    {
+      "id": "disk_free_gb_ok",
+      "fn": "disk_free_gb",
+      "which": {
+        "df": "/usr/bin/df"
+      },
+      "run": {
+        "/usr/bin/df -Pk /": {
+          "rc": 0,
+          "stdout": "Filesystem     1024-blocks      Used Available Capacity Mounted on\n/dev/sdd       1055762868 600000000 402334848      60% /\n"
+        }
+      }
+    },
+    {
+      "id": "disk_free_gb_rounds_one_decimal",
+      "fn": "disk_free_gb",
+      "which": {
+        "df": "/bin/df"
+      },
+      "run": {
+        "/bin/df -Pk /": {
+          "rc": 0,
+          "stdout": "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sdd 100 1 3000000 60% /\n"
+        }
+      }
+    },
+    {
+      "id": "disk_free_gb_rounds_down_to_zero",
+      "fn": "disk_free_gb",
+      "which": {
+        "df": "/bin/df"
+      },
+      "run": {
+        "/bin/df -Pk /": {
+          "rc": 0,
+          "stdout": "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sdd 100 1 50000 60% /\n"
+        }
+      }
+    },
+    {
+      "id": "disk_free_gb_extra_columns",
+      "fn": "disk_free_gb",
+      "which": {
+        "df": "/bin/df"
+      },
+      "run": {
+        "/bin/df -Pk /": {
+          "rc": 0,
+          "stdout": "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sdd 15728640 1 1048576 60% /\n"
+        }
+      }
+    },
+    {
+      "id": "disk_free_gb_not_a_number",
+      "fn": "disk_free_gb",
+      "which": {
+        "df": "/bin/df"
+      },
+      "run": {
+        "/bin/df -Pk /": {
+          "rc": 0,
+          "stdout": "Filesystem 1024-blocks Used Available Capacity Mounted on\ntmpfs n/a n/a n/a - /run\n"
+        }
+      }
+    },
+    {
+      "id": "disk_free_gb_missing_df",
+      "fn": "disk_free_gb",
+      "which": {}
+    },
+    {
+      "id": "env_kind_wsl",
+      "fn": "env_kind",
+      "osrelease": "5.15.90.1-microsoft-standard-WSL2"
+    },
+    {
+      "id": "env_kind_wsl_uppercase",
+      "fn": "env_kind",
+      "osrelease": "6.6.87.2-Microsoft-standard-WSL2"
+    },
+    {
+      "id": "env_kind_container",
+      "fn": "env_kind",
+      "osrelease": "6.1.0-13-amd64",
+      "markers": {
+        "/.dockerenv": true
+      }
+    },
+    {
+      "id": "env_kind_container_via_run_marker",
+      "fn": "env_kind",
+      "osrelease": "6.1.0-13-amd64",
+      "markers": {
+        "/.dockerenv": false,
+        "/run/.containerenv": true
+      }
+    },
+    {
+      "id": "env_kind_bare",
+      "fn": "env_kind",
+      "osrelease": "6.1.0-13-amd64",
+      "markers": {
+        "/.dockerenv": false,
+        "/run/.containerenv": false
+      }
+    },
+    {
+      "id": "env_kind_missing_proc",
+      "fn": "env_kind",
+      "markers": {
+        "/.dockerenv": false,
+        "/run/.containerenv": false
+      }
+    },
+    {
+      "id": "proxy_env_http_wins",
+      "fn": "proxy_env",
+      "environ": {
+        "http_proxy": "http://127.0.0.1:7890",
+        "https_proxy": "http://127.0.0.1:7891"
+      }
+    },
+    {
+      "id": "proxy_env_falls_back_to_https",
+      "fn": "proxy_env",
+      "environ": {
+        "https_proxy": "http://127.0.0.1:7891"
+      }
+    },
+    {
+      "id": "proxy_env_empty",
+      "fn": "proxy_env",
+      "environ": {
+        "http_proxy": "",
+        "https_proxy": ""
+      }
+    },
+    {
+      "id": "docker_version_ok",
+      "fn": "docker_version",
+      "which": {
+        "docker": "/usr/bin/docker"
+      },
+      "run": {
+        "/usr/bin/docker --version": {
+          "rc": 0,
+          "stdout": "Docker version 27.1.1, build 6312585\n"
+        }
+      }
+    },
+    {
+      "id": "docker_version_wsl_integration_hint_is_filtered",
+      "fn": "docker_version",
+      "which": {
+        "docker": "/usr/bin/docker"
+      },
+      "run": {
+        "/usr/bin/docker --version": {
+          "rc": 0,
+          "stdout": "The command 'docker' could not be found in this WSL 2 distro.\n"
+        }
+      }
+    },
+    {
+      "id": "docker_version_missing",
+      "fn": "docker_version",
+      "which": {}
+    },
+    {
+      "id": "compose_version_short",
+      "fn": "compose_version",
+      "compose_base": [
+        "docker",
+        "compose"
+      ],
+      "which": {
+        "docker": "/usr/bin/docker"
+      },
+      "run": {
+        "/usr/bin/docker compose version --short": {
+          "rc": 0,
+          "stdout": "v2.27.1\n"
+        }
+      }
+    },
+    {
+      "id": "compose_version_first_probe_fails_second_wins",
+      "fn": "compose_version",
+      "compose_base": [
+        "docker",
+        "compose"
+      ],
+      "which": {
+        "docker": "/usr/bin/docker"
+      },
+      "run": {
+        "/usr/bin/docker compose version": {
+          "rc": 0,
+          "stdout": "Docker Compose version v2.27.1\n"
+        }
+      }
+    },
+    {
+      "id": "compose_version_first_line_fallback",
+      "fn": "compose_version",
+      "compose_base": [
+        "docker",
+        "compose"
+      ],
+      "which": {
+        "docker": "/usr/bin/docker"
+      },
+      "run": {
+        "/usr/bin/docker compose version --short": {
+          "rc": 0,
+          "stdout": "docker-compose version 1.29.2, build 5becea4c\nsecond line\n"
+        }
+      }
+    },
+    {
+      "id": "compose_version_standalone",
+      "fn": "compose_version",
+      "compose_base": [
+        "docker-compose"
+      ],
+      "which": {
+        "docker-compose": "/usr/local/bin/docker-compose"
+      },
+      "run": {
+        "/usr/local/bin/docker-compose version --short": {
+          "rc": 0,
+          "stdout": "1.29.2\n"
+        }
+      }
+    },
+    {
+      "id": "compose_version_missing",
+      "fn": "compose_version",
+      "compose_base": [
+        "docker",
+        "compose"
+      ],
+      "which": {}
+    },
+    {
+      "id": "kubectl_version_ok",
+      "fn": "kubectl_version",
+      "which": {
+        "kubectl": "/usr/local/bin/kubectl"
+      },
+      "run": {
+        "/usr/local/bin/kubectl version --client": {
+          "rc": 0,
+          "stdout": "Client Version: v1.30.2\nKustomize Version: v5.0.4\n"
+        }
+      }
+    },
+    {
+      "id": "kubectl_version_truncates_to_80_characters",
+      "fn": "kubectl_version",
+      "which": {
+        "kubectl": "/usr/local/bin/kubectl"
+      },
+      "run": {
+        "/usr/local/bin/kubectl version --client": {
+          "rc": 0,
+          "stdout": "Client Version: v1.30.2 测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试测试\n"
+        }
+      }
+    },
+    {
+      "id": "helm_version_ok",
+      "fn": "helm_version",
+      "which": {
+        "helm": "/usr/local/bin/helm"
+      },
+      "run": {
+        "/usr/local/bin/helm version --short": {
+          "rc": 0,
+          "stdout": "v3.14.0+ge7fa9a5\n"
+        }
+      }
+    },
+    {
+      "id": "runtime_exec_both",
+      "fn": "runtime_exec",
+      "which": {
+        "node": "/usr/bin/node",
+        "python3": "/usr/bin/python3"
+      },
+      "run": {
+        "/usr/bin/node -p process.execPath": {
+          "rc": 0,
+          "stdout": "/usr/bin/node\n"
+        },
+        "/usr/bin/python3 -c import sys;print(sys.executable)": {
+          "rc": 0,
+          "stdout": "/usr/bin/python3\n"
+        }
+      }
+    },
+    {
+      "id": "runtime_exec_interop_windows_paths",
+      "fn": "runtime_exec",
+      "which": {
+        "node": "/mnt/c/Program Files/nodejs/node.exe"
+      },
+      "run": {
+        "/mnt/c/Program Files/nodejs/node.exe -p process.execPath": {
+          "rc": 0,
+          "stdout": "C:\\Program Files\\nodejs\\node.exe\n"
+        }
+      }
+    },
+    {
+      "id": "runtime_exec_live_home_is_masked",
+      "fn": "runtime_exec",
+      "which": {
+        "node": "<LIVE_HOME>/.nvm/versions/node/v20.11.0/bin/node"
+      },
+      "run": {
+        "<LIVE_HOME>/.nvm/versions/node/v20.11.0/bin/node -p process.execPath": {
+          "rc": 0,
+          "stdout": "<LIVE_HOME>/.nvm/versions/node/v20.11.0/bin/node\n"
+        }
+      }
+    },
+    {
+      "id": "runtime_exec_partial",
+      "fn": "runtime_exec",
+      "which": {
+        "python3": "/usr/bin/python3"
+      },
+      "run": {
+        "/usr/bin/python3 -c import sys;print(sys.executable)": {
+          "rc": 1,
+          "stdout": ""
+        }
+      }
+    },
+    {
+      "id": "collect_env_full",
+      "fn": "collect_env",
+      "platform": {
+        "system": "Linux",
+        "machine": "x86_64",
+        "platform": "Linux-5.15.90.1-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+        "release": "5.15.90.1-microsoft-standard-WSL2"
+      },
+      "which": {
+        "node": "/usr/bin/node",
+        "python3": "/usr/bin/python3",
+        "docker": "/usr/bin/docker",
+        "ss": "/usr/bin/ss",
+        "df": "/usr/bin/df"
+      },
+      "environ": {
+        "https_proxy": "http://127.0.0.1:7891"
+      },
+      "cpu_count": 8,
+      "meminfo": "MemTotal:       16326912 kB\nMemAvailable:    8388608 kB\n",
+      "osrelease": "5.15.90.1-microsoft-standard-WSL2",
+      "compose_base": [
+        "docker",
+        "compose"
+      ],
+      "run": {
+        "/usr/bin/docker --version": {
+          "rc": 0,
+          "stdout": "Docker version 27.1.1, build 6312585\n"
+        },
+        "/usr/bin/docker compose version --short": {
+          "rc": 0,
+          "stdout": "v2.27.1\n"
+        },
+        "/usr/bin/node --version": {
+          "rc": 0,
+          "stdout": "v20.11.0\n"
+        },
+        "/usr/bin/python3 --version": {
+          "rc": 0,
+          "stdout": "Python 3.11.6\n"
+        },
+        "/usr/bin/node -p process.execPath": {
+          "rc": 0,
+          "stdout": "/usr/bin/node\n"
+        },
+        "/usr/bin/python3 -c import sys;print(sys.executable)": {
+          "rc": 0,
+          "stdout": "/usr/bin/python3\n"
+        },
+        "/usr/bin/ss -tlnH": {
+          "rc": 0,
+          "stdout": "LISTEN 0 4096 127.0.0.1:5432 0.0.0.0:*\n"
+        },
+        "/usr/bin/df -Pk /": {
+          "rc": 0,
+          "stdout": "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sdd 15728640 1 10485760 60% /\n"
+        }
+      }
+    },
+    {
+      "id": "collect_env_gate_closed_shape",
+      "fn": "collect_env",
+      "platform": {
+        "system": "Linux",
+        "machine": "x86_64",
+        "platform": "Linux-6.1.0-13-amd64-x86_64-with-glibc2.36",
+        "release": "6.1.0-13-amd64"
+      },
+      "which": {},
+      "environ": {},
+      "cpu_count": 4,
+      "osrelease": "6.1.0-13-amd64",
+      "markers": {
+        "/.dockerenv": false,
+        "/run/.containerenv": false
+      },
+      "compose_base": [
+        "docker",
+        "compose"
+      ]
+    },
+    {
+      "id": "collect_env_windows_native",
+      "fn": "collect_env",
+      "platform": {
+        "system": "Windows",
+        "machine": "AMD64",
+        "platform": "Windows-10-10.0.22631-SP0",
+        "release": "10"
+      },
+      "which": {
+        "netstat.exe": "C:\\Windows\\System32\\netstat.exe"
+      },
+      "environ": {},
+      "cpu_count": 16,
+      "win_native": true,
+      "win_ports": [
+        135,
+        445
+      ],
+      "win_total": 32768,
+      "win_free": 20480,
+      "compose_base": [
+        "docker",
+        "compose"
+      ],
+      "run": {
+        "C:\\Windows\\System32\\netstat.exe -ano": {
+          "rc": 0,
+          "stdout": "  TCP    0.0.0.0:135    0.0.0.0:0    LISTENING    2064\n"
+        }
+      }
+    },
+    {
+      "id": "constants",
+      "fn": "constants"
+    }
+  ]
+}

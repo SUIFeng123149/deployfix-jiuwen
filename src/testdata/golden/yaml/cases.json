@@ -1,0 +1,169 @@
+{
+  "note": "P2 第十八块：YAML 解析面（PyYAML `yaml.safe_load` 的语义）。每条用例是一个 YAML 文本，期望值是参考实现跑出来的**形状树**（类型 + 值 + 键序，见 regen.py 的 shape()）。本域**一次机器都不读**（纯文本 → 值），所以 calls 恒为空。差异登记在 allowed_differences.json。",
+  "cases": [
+    {
+      "id": "yaml_bool_words",
+      "text": "restart: no\nenabled: yes\non_flag: on\noff_flag: off\nstrict: true\nloose: False\n"
+    },
+    {
+      "id": "yaml_bool_words_case_sensitive",
+      "text": "a: yEs\nb: y\nc: Y\nd: TRUE\ne: NO\n"
+    },
+    {
+      "id": "yaml_null_words",
+      "text": "a: ~\nb: null\nc: Null\nd: NULL\ne:\nf: 'null'\ng: \"~\"\n"
+    },
+    {
+      "id": "yaml_int_forms",
+      "text": "a: 0\nb: 017\nc: 0o17\nd: 0x1f\ne: 0b101\nf: 1_000\ng: 1:30\nh: +1\ni: -7\nj: 12345678901234567890123\n"
+    },
+    {
+      "id": "yaml_float_forms",
+      "text": "a: 1.0\nb: .5\nc: 1.\nd: 1:30.5\ne: .inf\nf: -.INF\ng: .nan\nh: 1e3\ni: 1E+3\nj: 1.0E+3\n"
+    },
+    {
+      "id": "yaml_float_str_boundary",
+      "text": "a: 1.0e+15\nb: 1.0e+16\nc: 1.0e-05\nd: 0.0001\ne: 1234567890123456.0\n"
+    },
+    {
+      "id": "yaml_plain_strings",
+      "text": "a: hello\nb: 1.2.3\nc: v1.0.0\nd: ':memory:'\ne: nullish\nf: onn\n"
+    },
+    {
+      "id": "yaml_quoting",
+      "text": "a: \"yes\"\nb: '1'\nc: \"null\"\nd: \"\"\ne: 'it''s'\nf: \"line\\nbreak\"\ng: \"tab\\there\"\n"
+    },
+    {
+      "id": "yaml_block_scalars",
+      "text": "a: |\n  line1\n  line2\n\nb: >\n  fold1\n  fold2\n\nc: |-\n  keep\n\nd: |+\n  plus\n\n"
+    },
+    {
+      "id": "yaml_flow_style",
+      "text": "a: [1, two, 3.5, yes]\nb: {c: d, e: 1}\nc: []\nd: {}\n"
+    },
+    {
+      "id": "yaml_nested_order",
+      "text": "zeta:\n  inner_b: 2\n  inner_a: 1\nalpha:\n  - x\n  - y: 1\n    z: 2\n"
+    },
+    {
+      "id": "yaml_dup_keys",
+      "text": "a: 1\nb: 2\na: 3\n"
+    },
+    {
+      "id": "yaml_anchors_aliases",
+      "text": "base: &base\n  image: nginx\n  tag: '1.0'\ncopy:\n  <<: *base\n  tag: '2.0'\nscalar: &s hello\nuses: *s\n"
+    },
+    {
+      "id": "yaml_merge_list",
+      "text": "a: &a\n  v: 1\n  only_a: true\nb: &b\n  v: 2\n  only_b: true\nc:\n  <<: [*a, *b]\n"
+    },
+    {
+      "id": "yaml_merge_list_reversed",
+      "text": "a: &a\n  v: 1\nb: &b\n  v: 2\nc:\n  <<: [*b, *a]\n"
+    },
+    {
+      "id": "yaml_nonstring_keys",
+      "text": "1: a\n2.5: b\nnull: c\n~: d\n"
+    },
+    {
+      "id": "yaml_explicit_tags",
+      "text": "a: !!str yes\nb: !!str 123\nc: !!int \"7\"\nd: !!float \"2\"\ne: !!bool \"no\"\nf: !!null \"x\"\ng: !!int 0x10\nh: !!str 1.50\n"
+    },
+    {
+      "id": "yaml_compose_sample",
+      "text": "services:\n  web:\n    image: nginx:1.25\n    ports:\n      - \"8080:80\"\n    expose:\n      - 9000\n    healthcheck:\n      test: [\"CMD\", \"curl\", \"-f\", \"http://localhost\"]\n      interval: 10s\n    restart: no\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_PASSWORD: secret\n      DEBUG: \"false\"\n    ports:\n      - target: 5432\n        published: 15432\n"
+    },
+    {
+      "id": "yaml_k8s_sample",
+      "text": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: prod\n  labels:\n    app: web\nspec:\n  replicas: 2\n  template:\n    spec:\n      containers:\n        - name: web\n          image: nginx:1.25\n          ports:\n            - containerPort: 80\n"
+    },
+    {
+      "id": "yaml_kustomization_sample",
+      "text": "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nnamespace: staging\nresources:\n  - deployment.yaml\n"
+    },
+    {
+      "id": "yaml_unicode",
+      "text": "a: 中文键值\nb: \"带 emoji 🎉 的值\"\nc:\n  中文键: 1\n"
+    },
+    {
+      "id": "yaml_env_list_sample",
+      "text": "services:\n  app:\n    environment:\n      - A=1\n      - B\n    command: [\"/bin/sh\", \"-c\", \"echo hi\"]\n"
+    },
+    {
+      "id": "yaml_empty",
+      "text": ""
+    },
+    {
+      "id": "yaml_comment_only",
+      "text": "# 只有注释\n"
+    },
+    {
+      "id": "yaml_doc_marker_only",
+      "text": "---\n"
+    },
+    {
+      "id": "yaml_top_scalar",
+      "text": "just a string\n"
+    },
+    {
+      "id": "yaml_top_sequence",
+      "text": "- x\n- y\n"
+    },
+    {
+      "id": "yaml_multidoc_error",
+      "text": "a: b\n---\nc: d\n"
+    },
+    {
+      "id": "yaml_unknown_tag_error",
+      "text": "a: !custom 1\n"
+    },
+    {
+      "id": "yaml_merge_value_error",
+      "text": "a: <<\n"
+    },
+    {
+      "id": "yaml_value_tag_error",
+      "text": "a: =\n"
+    },
+    {
+      "id": "yaml_syntax_error",
+      "text": "a: b: c\n"
+    },
+    {
+      "id": "yaml_tab_error",
+      "text": "\ta: 1\n"
+    },
+    {
+      "id": "yaml_unhashable_key_error",
+      "text": "[1, 2]: x\n"
+    },
+    {
+      "id": "yaml_set_tag",
+      "text": "a: !!set {x: 1}\n"
+    },
+    {
+      "id": "yaml_omap_tag",
+      "text": "a: !!omap\n- x: 1\n"
+    },
+    {
+      "id": "yaml_binary_tag",
+      "text": "a: !!binary aGk=\n"
+    },
+    {
+      "id": "yaml_ts_date",
+      "text": "a: 2020-01-01\n"
+    },
+    {
+      "id": "yaml_ts_datetime",
+      "text": "a: 2020-01-01T00:00:00Z\nb: 2020-01-01 12:30:00\ntime: 12:30:00\n"
+    },
+    {
+      "id": "yaml_ts_invalid",
+      "text": "a: 2020-13-45\n"
+    },
+    {
+      "id": "yaml_key_int_bool_collide",
+      "text": "1: a\ntrue: b\n"
+    }
+  ]
+}

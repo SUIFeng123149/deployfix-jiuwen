@@ -1,0 +1,30 @@
+{
+  "yaml_ts_date": {
+    "go_result": "ok",
+    "reason": "PyYAML 把裸 timestamp 标量构造为 datetime.date（P2 第十八块实测：2020-01-01 → datetime.date(2020, 1, 1)）；Go 侧 internal/pyyaml 保留**原文本字符串**。为什么这是可接受的：三个消费点（deploy_detect.derive_health_targets / k8s_parse / scaffold.generate_with_llm）都只对 timestamp 做『有值/没值』判定（truthyOf），真 datetime 也进不了 JSON 契约（json.dumps 会报 TypeError）。用户可见行为一致：k8s 的 creationTimestamp 在三个链里都不被读取。"
+  },
+  "yaml_ts_datetime": {
+    "go_result": "ok",
+    "reason": "同上（带时间的 timestamp 在 PyYAML 是 datetime，Go 侧给原文本）。用例里那条 `time: 12:30:00` 两侧都是 int 45000（六十进制），说明差异**只**在 timestamp 这一档，没有扩散到别的隐式类型。"
+  },
+  "yaml_ts_invalid": {
+    "go_result": "ok",
+    "reason": "上一条的**推论**：PyYAML 的 construct_yaml_timestamp 会对非法日期调 datetime.date(2020,13,45) → ValueError（冒泡，safe_load 报错）；Go 侧把 timestamp 一律当文本，于是给字符串。真实 compose/k8s 清单里不会出现非法日期；一并登记是为了让『Go 侧没有日期校验』这件事有据可查，而不是藏在别处。"
+  },
+  "yaml_binary_tag": {
+    "go_result": "ok",
+    "reason": "PyYAML 的 !!binary 构造 bytes（b'hi'，base64 解码后的原始字节）；Go 侧给**原始 base64 文本**。bytes 进不了 JSON 契约，而三个消费点都不读二进制字段（compose/k8s 清单里没有 !!binary）。"
+  },
+  "yaml_set_tag": {
+    "go_result": "error",
+    "reason": "PyYAML 的 !!set 构造 Python set（用例里是 {'x'}）；Go 侧**明确报错**（could not determine a constructor for the tag 'tag:yaml.org,2002:set'）而不是给一个进不了契约的假值。真清单不出现（这是 YAML 的集合类型，compose/k8s 都不用）。`go_result: error` 是断言：Go 必须失败。"
+  },
+  "yaml_omap_tag": {
+    "go_result": "error",
+    "reason": "同上：!!omap 在 PyYAML 是『元组列表』（[('x', 1)]，无对位的 JSON 类型），Go 侧明确报错。"
+  },
+  "yaml_key_int_bool_collide": {
+    "go_result": "ok",
+    "reason": "Python dict 的键是**哈希**语义：`1` 与 `true` 是同一个键（hash(1) == hash(True)）→ 参考实现给 {1: 'b'}（后写的覆盖）；Go 侧按金标 regen 的 `str(key)` 折法给 {\"1\":…, \"True\":…} 两个键，于是这里比参考实现**多**一个键。影响面：只有『整数键与布尔键同时出现在同一层映射』才会撞上（真实 compose/k8s 清单的键都是字符串）。登记而不是『猜一个折法』：两种折法都会在别的用例上对不上（见 cases 里 yaml_nonstring_keys：`null: c` 与 `~: d` 两侧都折成同一个键，结果一致 —— 说明差异只在 1/True 这一档）。"
+  }
+}

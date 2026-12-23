@@ -1,0 +1,267 @@
+{
+  "groups": [
+    {
+      "key": "llm",
+      "title": "模型（LLM）",
+      "hint": "Agent 干活用的模型；密钥只写本机配置文件，页面只显示掩码",
+      "items": [
+        {
+          "path": "llm.providers",
+          "label": "模型供应商",
+          "kind": "providers",
+          "hint": "主 API 失败时自动降级到下一个",
+          "scope": "session"
+        },
+        {
+          "path": "llm.timeout_s",
+          "label": "单次请求超时（秒）",
+          "kind": "int",
+          "hint": "慢代理或长上下文时可调大",
+          "scope": "session",
+          "minimum": 10,
+          "maximum": 3600
+        }
+      ]
+    },
+    {
+      "key": "deploy",
+      "title": "部署方式与工程",
+      "hint": "「用什么形态部署」以及生成的工程落在哪",
+      "items": [
+        {
+          "path": "deploy.mode",
+          "label": "部署方式",
+          "kind": "choice",
+          "hint": "auto 按项目探测｜container 走容器｜local 源码直跑",
+          "scope": "session",
+          "choices": [
+            "auto",
+            "container",
+            "local"
+          ]
+        },
+        {
+          "path": "scaffold.workspace",
+          "label": "工程工作区目录",
+          "kind": "str",
+          "hint": "留空 = ~/deployfix-workspace",
+          "scope": "session"
+        },
+        {
+          "path": "mirror.enabled",
+          "label": "启用镜像/二进制加速",
+          "kind": "bool",
+          "hint": "容器镜像走镜像源，kind/kubectl 走加速前缀",
+          "scope": "session"
+        },
+        {
+          "path": "mirror.container_registries",
+          "label": "容器镜像加速源",
+          "kind": "list",
+          "hint": "拉取失败时按顺序换源",
+          "scope": "session"
+        },
+        {
+          "path": "mirror.binary_prefix",
+          "label": "二进制下载加速前缀",
+          "kind": "str",
+          "hint": "留空 = 直连",
+          "scope": "session"
+        },
+        {
+          "path": "verify.wait_window_s",
+          "label": "compose 稳定观察窗口（秒）",
+          "kind": "int",
+          "hint": "太短会漏掉崩溃重启",
+          "scope": "session",
+          "minimum": 5,
+          "maximum": 300
+        }
+      ]
+    },
+    {
+      "key": "selfcheck",
+      "title": "部署前自检",
+      "hint": "进 Agent 循环前的环境闸门（部署托底会先跑一遍）",
+      "items": [
+        {
+          "path": "selfcheck.enabled",
+          "label": "启用自检",
+          "kind": "bool",
+          "hint": "关掉就直接进部署",
+          "scope": "session"
+        },
+        {
+          "path": "selfcheck.block_on_error",
+          "label": "有阻断项就不部署",
+          "kind": "bool",
+          "hint": "关掉则只报告不拦",
+          "scope": "session"
+        },
+        {
+          "path": "selfcheck.auto_fix",
+          "label": "自动修复总开关",
+          "kind": "bool",
+          "hint": "能修的当场修，修不了的交给你",
+          "scope": "session"
+        },
+        {
+          "path": "selfcheck.auto_pull",
+          "label": "自动拉缺失镜像",
+          "kind": "bool",
+          "hint": "镜像缺失时按加速源逐个尝试",
+          "scope": "session"
+        },
+        {
+          "path": "selfcheck.auto_remap_ports",
+          "label": "端口冲突自动改写 compose",
+          "kind": "bool",
+          "hint": "改的是项目里的 compose",
+          "scope": "session"
+        },
+        {
+          "path": "selfcheck.auto_start_docker",
+          "label": "自动拉起 Docker Desktop",
+          "kind": "bool",
+          "hint": "守护进程不可达时自动拉起",
+          "scope": "session"
+        },
+        {
+          "path": "selfcheck.daemon_wait_s",
+          "label": "等待 Docker 就绪上限（秒）",
+          "kind": "int",
+          "hint": "",
+          "scope": "session",
+          "minimum": 10,
+          "maximum": 900
+        },
+        {
+          "path": "selfcheck.pull_timeout_s",
+          "label": "单张镜像拉取预算（秒）",
+          "kind": "int",
+          "hint": "慢网可调大",
+          "scope": "session",
+          "minimum": 60,
+          "maximum": 7200
+        }
+      ]
+    },
+    {
+      "key": "runtime",
+      "title": "运行与审批",
+      "hint": "会话行为、审批档位与沙箱边界",
+      "items": [
+        {
+          "path": "approval.tier1",
+          "label": "一级操作（写文件/改配置）",
+          "kind": "choice",
+          "hint": "confirm-once 同类操作问一次",
+          "scope": "session",
+          "choices": [
+            "auto",
+            "confirm-once",
+            "confirm-always"
+          ]
+        },
+        {
+          "path": "approval.tier2",
+          "label": "二级操作（装依赖/跑构建）",
+          "kind": "choice",
+          "hint": "",
+          "scope": "session",
+          "choices": [
+            "auto",
+            "confirm-once",
+            "confirm-always"
+          ]
+        },
+        {
+          "path": "approval.tier3",
+          "label": "三级操作（危险/破坏性）",
+          "kind": "choice",
+          "hint": "danger 必须手动确认并先做快照",
+          "scope": "session",
+          "choices": [
+            "danger",
+            "confirm-always",
+            "auto"
+          ]
+        },
+        {
+          "path": "agent.command_timeout_s",
+          "label": "单条命令超时（秒）",
+          "kind": "int",
+          "hint": "慢网可调大",
+          "scope": "session",
+          "minimum": 60,
+          "maximum": 7200
+        },
+        {
+          "path": "agent.log_tail_lines",
+          "label": "日志回看行数",
+          "kind": "int",
+          "hint": "",
+          "scope": "session",
+          "minimum": 5,
+          "maximum": 500
+        },
+        {
+          "path": "sandbox.allow_elevation",
+          "label": "允许提权（sudo/su）",
+          "kind": "bool",
+          "hint": "关闭时沙箱拦下 sudo/su",
+          "scope": "session"
+        },
+        {
+          "path": "toolchain.auto_install",
+          "label": "自动安装缺失工具链",
+          "kind": "bool",
+          "hint": "缺 mvn/gradle 时装到 ~/.deployfix/tools",
+          "scope": "session"
+        }
+      ]
+    },
+    {
+      "key": "update",
+      "title": "客户端更新",
+      "hint": "检查新版本；留空清单地址 = 不做任何联网检查",
+      "items": [
+        {
+          "path": "update.enabled",
+          "label": "启用更新检查",
+          "kind": "bool",
+          "hint": "",
+          "scope": "session"
+        },
+        {
+          "path": "update.manifest_url",
+          "label": "更新清单地址",
+          "kind": "str",
+          "hint": "留空 = 不检查",
+          "scope": "session"
+        },
+        {
+          "path": "update.ttl_s",
+          "label": "检查间隔（秒）",
+          "kind": "int",
+          "hint": "0 = 每次启动都查",
+          "scope": "session",
+          "minimum": 0,
+          "maximum": 604800
+        },
+        {
+          "path": "update.channel",
+          "label": "更新渠道标记",
+          "kind": "str",
+          "hint": "清单过滤用（stable/beta）",
+          "scope": "session"
+        }
+      ]
+    }
+  ],
+  "scopes": {
+    "session": "新会话生效",
+    "engine": "需重启引擎/客户端"
+  },
+  "providers_path": "llm.providers"
+}

@@ -1,0 +1,1282 @@
+{
+  "home": "/home/tester",
+  "note": "selfcheck 域的用例表：一条用例 = 一个 fn + 假件声明；`fn` 与 regen.py 的 DISPATCH 一一对应。",
+  "cases": [
+    {
+      "id": "run_ok_first_line",
+      "fn": "run",
+      "argv": ["docker", "info"],
+      "runs": {"docker info": {"rc": 0, "stdout": "26.1.0\nsecond line"}}
+    },
+    {
+      "id": "run_stderr_fallback",
+      "fn": "run",
+      "argv": ["x"],
+      "runs": {"x": {"rc": 0, "stdout": "", "stderr": "err here\nmore"}}
+    },
+    {
+      "id": "run_empty_output",
+      "fn": "run",
+      "argv": ["x"],
+      "runs": {"x": {"rc": 0, "stdout": "", "stderr": ""}}
+    },
+    {
+      "id": "run_whitespace_only_output",
+      "fn": "run",
+      "argv": ["x"],
+      "runs": {"x": {"rc": 0, "stdout": "   \n\n"}}
+    },
+    {
+      "id": "run_nonzero_with_output",
+      "fn": "run",
+      "argv": ["x"],
+      "timeout": 20,
+      "runs": {"x": {"rc": 3, "stdout": "boom\n"}}
+    },
+    {
+      "id": "run_notfound",
+      "fn": "run",
+      "argv": ["nope"],
+      "run_raise": {"nope": "notfound"}
+    },
+    {
+      "id": "run_timeout_explicit",
+      "fn": "run",
+      "argv": ["slow"],
+      "timeout": 7,
+      "run_raise": {"slow": "timeout"}
+    },
+    {
+      "id": "run_timeout_default",
+      "fn": "run",
+      "argv": ["slow"],
+      "run_raise": {"slow": "timeout"}
+    },
+    {
+      "id": "run_oserror",
+      "fn": "run",
+      "argv": ["boom"],
+      "run_raise": {"boom": "oserror"}
+    },
+    {
+      "id": "run_stream_returns_placeholder",
+      "fn": "run",
+      "argv": ["docker", "pull", "x"],
+      "stream": true,
+      "runs": {"docker pull x": {"rc": 0, "stdout": "pulling"}}
+    },
+    {
+      "id": "run_env_passed_through",
+      "fn": "run",
+      "argv": ["docker", "pull", "x"],
+      "timeout": 30,
+      "stream": true,
+      "env": {"NO_PROXY": "*", "no_proxy": "*", "HOME": "<LIVE_HOME>"},
+      "runs": {"docker pull x": {"rc": 0}}
+    },
+
+    {
+      "id": "ollama_ok",
+      "fn": "probe_ollama",
+      "base_url": "http://127.0.0.1:11434",
+      "httpx": {"status": 200, "text": "{\"data\": []}"}
+    },
+    {
+      "id": "ollama_trailing_slash",
+      "fn": "probe_ollama",
+      "base_url": "http://127.0.0.1:11434/",
+      "timeout": 3.5,
+      "httpx": {"status": 200, "text": "ok"}
+    },
+    {
+      "id": "ollama_probe_raises",
+      "fn": "probe_ollama",
+      "base_url": "http://127.0.0.1:11434",
+      "httpx_raise": "connect failed"
+    },
+
+    {
+      "id": "cf_missing_file",
+      "fn": "compose_facts",
+      "compose_path": "/proj/docker-compose.yml"
+    },
+    {
+      "id": "cf_no_path",
+      "fn": "compose_facts"
+    },
+    {
+      "id": "cf_ports_and_images",
+      "fn": "compose_facts",
+      "compose_path": "/proj/docker-compose.yml",
+      "fs": {"files": {"/proj/docker-compose.yml": "services:\n  web:\n    image: nginx:1.25\n    ports:\n      - published: 8080\n      - \"9090:80\"\n      - 7000\n      - abc\n  db:\n    image: redis:7\n    ports:\n      - target: 5432\n        published: 5000\n"}}
+    },
+    {
+      "id": "cf_dedupe_ports",
+      "fn": "compose_facts",
+      "compose_path": "/proj/docker-compose.yml",
+      "fs": {"files": {"/proj/docker-compose.yml": "services:\n  a:\n    image: x\n    ports: [\"8080:80\"]\n  b:\n    image: y\n    ports: [\"8080:81\"]\n"}}
+    },
+    {
+      "id": "cf_quoted_and_bool_published",
+      "fn": "compose_facts",
+      "compose_path": "/proj/docker-compose.yml",
+      "fs": {"files": {"/proj/docker-compose.yml": "services:\n  a:\n    image: x\n    ports:\n      - published: \"8081\"\n      - published: true\n      - published: null\n"}}
+    },
+    {
+      "id": "cf_falsy_image_skipped",
+      "fn": "compose_facts",
+      "compose_path": "/proj/docker-compose.yml",
+      "fs": {"files": {"/proj/docker-compose.yml": "services:\n  a:\n    image: \"\"\n  b:\n    image: redis:7\n  c: not-a-mapping\n"}}
+    },
+    {
+      "id": "cf_bad_yaml",
+      "fn": "compose_facts",
+      "compose_path": "/proj/docker-compose.yml",
+      "fs": {"files": {"/proj/docker-compose.yml": "services: [1, 2\n"}}
+    },
+    {
+      "id": "cf_non_mapping",
+      "fn": "compose_facts",
+      "compose_path": "/proj/docker-compose.yml",
+      "fs": {"files": {"/proj/docker-compose.yml": "- 1\n- 2\n"}}
+    },
+    {
+      "id": "cf_empty_services",
+      "fn": "compose_facts",
+      "compose_path": "/proj/docker-compose.yml",
+      "fs": {"files": {"/proj/docker-compose.yml": "services: {}\n"}}
+    },
+    {
+      "id": "cf_unreadable",
+      "fn": "compose_facts",
+      "compose_path": "/proj/docker-compose.yml",
+      "fs": {"files": {"/proj/docker-compose.yml": "services: {}\n"},
+             "unreadable": ["/proj/docker-compose.yml"]}
+    },
+
+    {
+      "id": "mr_plain",
+      "fn": "mirror_ref",
+      "image": "flink:1.20",
+      "mirror": "https://docker.m.daocloud.io"
+    },
+    {
+      "id": "mr_slashed_image",
+      "fn": "mirror_ref",
+      "image": "myreg.io/a/b:1.0",
+      "mirror": "https://docker.m.daocloud.io"
+    },
+    {
+      "id": "mr_empty_mirror",
+      "fn": "mirror_ref",
+      "image": "flink:1.20",
+      "mirror": ""
+    },
+    {
+      "id": "mr_digest_image",
+      "fn": "mirror_ref",
+      "image": "flink@sha256:abc",
+      "mirror": "mirror.example.com"
+    },
+    {
+      "id": "mr_strip_and_scheme",
+      "fn": "mirror_ref",
+      "image": "flink:1.20",
+      "mirror": "  http://mirror.example.com/  "
+    },
+    {
+      "id": "mr_registry_with_port",
+      "fn": "mirror_ref",
+      "image": "localhost:5000/flink:1.20",
+      "mirror": "mirror.example.com"
+    },
+
+    {
+      "id": "rc_no_mirrors",
+      "fn": "registry_candidates",
+      "image": "flink:1.20"
+    },
+    {
+      "id": "rc_two_mirrors",
+      "fn": "registry_candidates",
+      "image": "flink:1.20",
+      "mirrors": ["https://m1.example.com", "https://m2.example.com"]
+    },
+    {
+      "id": "rc_duplicate_mirror",
+      "fn": "registry_candidates",
+      "image": "flink:1.20",
+      "mirrors": ["https://m1.example.com", "https://m1.example.com/"]
+    },
+    {
+      "id": "rc_mirror_yields_original",
+      "fn": "registry_candidates",
+      "image": "flink:1.20",
+      "mirrors": ["/"]
+    },
+
+    {
+      "id": "nfp_free",
+      "fn": "next_free_port",
+      "start": 8080
+    },
+    {
+      "id": "nfp_start_itself_used",
+      "fn": "next_free_port",
+      "start": 8080,
+      "used": [8080]
+    },
+    {
+      "id": "nfp_chain_used",
+      "fn": "next_free_port",
+      "start": 8080,
+      "used": [8081, 8082]
+    },
+    {
+      "id": "nfp_boundary_65535",
+      "fn": "next_free_port",
+      "start": 65534,
+      "used": [65535]
+    },
+
+    {
+      "id": "rp_published_line",
+      "fn": "remap_port",
+      "compose_path": "/proj/docker-compose.yml",
+      "old": 8080,
+      "new": 9090,
+      "fs": {"files": {"/proj/docker-compose.yml": "services:\n  web:\n    ports:\n      - published: 8080\n    image: x\n"}}
+    },
+    {
+      "id": "rp_short_form_line",
+      "fn": "remap_port",
+      "compose_path": "/proj/docker-compose.yml",
+      "old": 8080,
+      "new": 9090,
+      "fs": {"files": {"/proj/docker-compose.yml": "services:\n  web:\n    ports:\n      - \"8080:80\"\n"}}
+    },
+    {
+      "id": "rp_comment_skipped",
+      "fn": "remap_port",
+      "compose_path": "/proj/docker-compose.yml",
+      "old": 8080,
+      "new": 9090,
+      "fs": {"files": {"/proj/docker-compose.yml": "# published: 8080\nservices: {}\n"}}
+    },
+    {
+      "id": "rp_no_matching_port",
+      "fn": "remap_port",
+      "compose_path": "/proj/docker-compose.yml",
+      "old": 8080,
+      "new": 9090,
+      "fs": {"files": {"/proj/docker-compose.yml": "services:\n  web:\n    ports:\n      - \"18080:80\"\n"}}
+    },
+    {
+      "id": "rp_both_forms_changed",
+      "fn": "remap_port",
+      "compose_path": "/proj/docker-compose.yml",
+      "old": 8080,
+      "new": 9090,
+      "fs": {"files": {"/proj/docker-compose.yml": "services:\n  web:\n    ports:\n      - published: 8080\n      - \"8080:80\"\n"}}
+    },
+    {
+      "id": "rp_unreadable",
+      "fn": "remap_port",
+      "compose_path": "/proj/docker-compose.yml",
+      "old": 8080,
+      "new": 9090,
+      "fs": {"files": {"/proj/docker-compose.yml": "x"}, "unreadable": ["/proj/docker-compose.yml"]}
+    },
+    {
+      "id": "rp_backup_write_fails",
+      "fn": "remap_port",
+      "compose_path": "/proj/docker-compose.yml",
+      "old": 8080,
+      "new": 9090,
+      "fs": {"files": {"/proj/docker-compose.yml": "services:\n  web:\n    ports:\n      - \"8080:80\"\n"},
+             "unwritable": ["/proj/docker-compose.yml.bak"]}
+    },
+
+    {
+      "id": "sm_no_meta_file",
+      "fn": "sync_meta",
+      "root": "/proj",
+      "mapping": [[8080, 18080]]
+    },
+    {
+      "id": "sm_ports_and_health_url",
+      "fn": "sync_meta",
+      "root": "/proj",
+      "mapping": [[8080, 18080]],
+      "fs": {"files": {"/proj/.deployfix-scaffold.json": "{\"name\": \"demo\", \"ports\": [8080, 9090], \"health_url\": \"http://127.0.0.1:8080/health\"}"}}
+    },
+    {
+      "id": "sm_no_health_url",
+      "fn": "sync_meta",
+      "root": "/proj",
+      "mapping": [[8080, 18080]],
+      "fs": {"files": {"/proj/.deployfix-scaffold.json": "{\"ports\": [8080]}"}}
+    },
+    {
+      "id": "sm_bad_json",
+      "fn": "sync_meta",
+      "root": "/proj",
+      "mapping": [[8080, 18080]],
+      "fs": {"files": {"/proj/.deployfix-scaffold.json": "not json"}}
+    },
+    {
+      "id": "sm_ports_null_becomes_empty",
+      "fn": "sync_meta",
+      "root": "/proj",
+      "mapping": [[8080, 18080]],
+      "fs": {"files": {"/proj/.deployfix-scaffold.json": "{\"ports\": null, \"name\": \"x\"}"}}
+    },
+    {
+      "id": "sm_ports_string_iterated",
+      "fn": "sync_meta",
+      "root": "/proj",
+      "mapping": [[8080, 18080]],
+      "fs": {"files": {"/proj/.deployfix-scaffold.json": "{\"ports\": \"80\"}"}}
+    },
+
+    {
+      "id": "sd_not_started",
+      "fn": "start_docker",
+      "wait_s": 30,
+      "launch_desktop": {"started": false, "why": "没找到 Docker Desktop.exe（已查常见安装路径与卸载注册表）——不使用「别名启动」"}
+    },
+    {
+      "id": "sd_ready_on_first_probe",
+      "fn": "start_docker",
+      "wait_s": 120,
+      "launch_desktop": {"started": true, "why": "已请求启动 C:\\Docker\\Docker Desktop.exe"},
+      "runs": {"docker info --format {{.ServerVersion}}": {"rc": 0, "stdout": "26.1.0"}}
+    },
+    {
+      "id": "sd_ready_after_two_polls",
+      "fn": "start_docker",
+      "wait_s": 30,
+      "launch_desktop": {"started": true, "why": "已请求启动 /usr/bin/docker-desktop"},
+      "run_seq": {"docker info --format {{.ServerVersion}}": [
+        {"rc": 1, "stdout": "starting"},
+        {"rc": 0, "stdout": "26.1.0"}
+      ]}
+    },
+    {
+      "id": "sd_timeout_after_polls",
+      "fn": "start_docker",
+      "wait_s": 12,
+      "launch_desktop": {"started": true, "why": "已请求启动 /usr/bin/docker-desktop"},
+      "runs": {"docker info --format {{.ServerVersion}}": {"rc": 1, "stdout": "not ready"}}
+    },
+    {
+      "id": "sd_zero_wait_window",
+      "fn": "start_docker",
+      "wait_s": 0,
+      "launch_desktop": {"started": true, "why": "已请求启动 /usr/bin/docker-desktop"},
+      "runs": {"docker info --format {{.ServerVersion}}": {"rc": 1, "stdout": "nope"}}
+    },
+
+    {
+      "id": "pi_direct_ok",
+      "fn": "pull_image",
+      "image": "nginx:1.25",
+      "timeout": 600,
+      "runs": {"docker pull nginx:1.25": {"rc": 0, "stdout": "done"}}
+    },
+    {
+      "id": "pi_mirror_ok_tags_back",
+      "fn": "pull_image",
+      "image": "nginx:1.25",
+      "timeout": 600,
+      "mirrors": ["https://docker.m.daocloud.io"],
+      "runs": {"docker pull docker.m.daocloud.io/library/nginx:1.25": {"rc": 0, "stdout": "ok"},
+               "docker tag docker.m.daocloud.io/library/nginx:1.25 nginx:1.25": {"rc": 0}}
+    },
+    {
+      "id": "pi_mirror_fails_original_ok",
+      "fn": "pull_image",
+      "image": "nginx:1.25",
+      "timeout": 600,
+      "mirrors": ["https://m1.example.com"],
+      "runs": {"docker pull m1.example.com/library/nginx:1.25": {"rc": 1, "stdout": "boom"},
+               "docker pull nginx:1.25": {"rc": 0, "stdout": "ok"}}
+    },
+    {
+      "id": "pi_all_fail",
+      "fn": "pull_image",
+      "image": "nginx:1.25",
+      "timeout": 600,
+      "mirrors": ["https://m1.example.com"],
+      "runs": {"docker pull m1.example.com/library/nginx:1.25": {"rc": 1, "stdout": "o1"},
+               "docker pull nginx:1.25": {"rc": 1, "stdout": "o2"}}
+    },
+    {
+      "id": "pi_proxy_retry_ok",
+      "fn": "pull_image",
+      "image": "nginx:1.25",
+      "timeout": 600,
+      "proxy": "http://127.0.0.1:7890",
+      "environ": {"HOME": "<LIVE_HOME>", "PATH": "/usr/bin"},
+      "runs": {"docker pull nginx:1.25": {"rc": 0, "stdout": "ok"}}
+    },
+    {
+      "id": "pi_proxy_retry_fails",
+      "fn": "pull_image",
+      "image": "nginx:1.25",
+      "timeout": 600,
+      "proxy": "http://127.0.0.1:7890",
+      "environ": {"HOME": "<LIVE_HOME>"},
+      "runs": {"docker pull nginx:1.25": {"rc": 1, "stdout": "o1"}}
+    },
+    {
+      "id": "pi_errors_truncated_to_three",
+      "fn": "pull_image",
+      "image": "nginx:1.25",
+      "timeout": 600,
+      "mirrors": ["https://m1.example.com", "https://m2.example.com", "https://m3.example.com"],
+      "runs": {"docker pull m1.example.com/library/nginx:1.25": {"rc": 1, "stdout": "o1"},
+               "docker pull m2.example.com/library/nginx:1.25": {"rc": 1, "stdout": "o2"},
+               "docker pull m3.example.com/library/nginx:1.25": {"rc": 1, "stdout": "o3"},
+               "docker pull nginx:1.25": {"rc": 1, "stdout": "o4"}}
+    },
+    {
+      "id": "pi_timeout_floor_60",
+      "fn": "pull_image",
+      "image": "nginx:1.25",
+      "timeout": 30,
+      "runs": {"docker pull nginx:1.25": {"rc": 0}}
+    },
+
+    {
+      "id": "cfl_all_lf",
+      "fn": "check_files",
+      "root": "/proj",
+      "auto_fix": true,
+      "fs": {"glob": {"/proj": ["/proj/a.sh"]}, "files": {"/proj/a.sh": "echo hi\n"}}
+    },
+    {
+      "id": "cfl_fix_crlf",
+      "fn": "check_files",
+      "root": "/proj",
+      "auto_fix": true,
+      "fs": {"glob": {"/proj": ["/proj/b.sh", "/proj/a.sh"]},
+             "files": {"/proj/a.sh": "echo a\r\necho b\r\n", "/proj/b.sh": "x\n"}}
+    },
+    {
+      "id": "cfl_dirty_when_no_fix",
+      "fn": "check_files",
+      "root": "/proj",
+      "auto_fix": false,
+      "fs": {"glob": {"/proj": ["/proj/b.sh", "/proj/a.sh"]},
+             "files": {"/proj/a.sh": "echo a\r\n", "/proj/b.sh": "echo b\r\n"}}
+    },
+    {
+      "id": "cfl_write_fails_marks_dirty",
+      "fn": "check_files",
+      "root": "/proj",
+      "auto_fix": true,
+      "fs": {"glob": {"/proj": ["/proj/a.sh"]}, "files": {"/proj/a.sh": "a\r\n"},
+             "unwritable": ["/proj/a.sh"]}
+    },
+    {
+      "id": "cfl_unreadable_skipped",
+      "fn": "check_files",
+      "root": "/proj",
+      "auto_fix": true,
+      "fs": {"glob": {"/proj": ["/proj/a.sh"]}, "files": {"/proj/a.sh": "a\r\n"},
+             "unreadable": ["/proj/a.sh"]}
+    },
+    {
+      "id": "cfl_sorted_order",
+      "fn": "check_files",
+      "root": "/proj",
+      "auto_fix": true,
+      "fs": {"glob": {"/proj": ["/proj/f50.sh", "/proj/f00.sh", "/proj/f49.sh"]},
+             "files": {"/proj/f00.sh": "a\r\n", "/proj/f49.sh": "b\r\n", "/proj/f50.sh": "c\r\n"}}
+    },
+
+    {
+      "id": "ma_empty_wanted_with_ids",
+      "fn": "model_available",
+      "wanted": "",
+      "ids": ["a", "b"]
+    },
+    {
+      "id": "ma_empty_wanted_no_ids",
+      "fn": "model_available",
+      "wanted": "",
+      "ids": []
+    },
+    {
+      "id": "ma_prefix_match",
+      "fn": "model_available",
+      "wanted": "qwen2.5",
+      "ids": ["llama3", "qwen2.5:14b"]
+    },
+    {
+      "id": "ma_exact_match",
+      "fn": "model_available",
+      "wanted": "qwen2.5:14b",
+      "ids": ["qwen2.5:14b"]
+    },
+    {
+      "id": "ma_no_match",
+      "fn": "model_available",
+      "wanted": "qwen2.5",
+      "ids": ["llama3"]
+    },
+
+    {
+      "id": "ek_empty_key_falls_back",
+      "fn": "effective_key",
+      "provider": {"api_key": ""},
+      "env_key": "abcdefghij1234567890"
+    },
+    {
+      "id": "ek_placeholder_falls_back",
+      "fn": "effective_key",
+      "provider": {"api_key": "sk-..."},
+      "env_key": "abcdefghij1234567890"
+    },
+    {
+      "id": "ek_real_key_wins",
+      "fn": "effective_key",
+      "provider": {"api_key": "realkey123"},
+      "env_key": "abcdefghij1234567890"
+    },
+    {
+      "id": "ek_missing_key_falls_back",
+      "fn": "effective_key",
+      "provider": {},
+      "env_key": "abcdefghij1234567890"
+    },
+
+    {
+      "id": "cl_config_key_ok",
+      "fn": "check_llm",
+      "config": {"llm": {"providers": [
+        {"name": "openai", "api_key": "0123456789012345678901234"}]}}
+    },
+    {
+      "id": "cl_env_key_ok",
+      "fn": "check_llm",
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "config": {"llm": {"providers": [{"name": "openai", "api_key": "sk-..."}]}}
+    },
+    {
+      "id": "cl_env_key_param_ok",
+      "fn": "check_llm",
+      "env_key": "0123456789012345678901234",
+      "config": {"llm": {"providers": [{"name": "openai", "api_key": "short"}]}}
+    },
+    {
+      "id": "cl_no_provider",
+      "fn": "check_llm",
+      "config": {"llm": {"providers": []}}
+    },
+    {
+      "id": "cl_local_probe_fails",
+      "fn": "check_llm",
+      "httpx_raise": "nope",
+      "config": {"llm": {"providers": [
+        {"name": "ollama", "base_url": "http://127.0.0.1:11434", "model": "qwen2.5"}]}}
+    },
+    {
+      "id": "cl_local_no_models",
+      "fn": "check_llm",
+      "httpx": {"status": 200, "text": "{\"data\": []}"},
+      "config": {"llm": {"providers": [
+        {"name": "ollama", "base_url": "http://127.0.0.1:11434", "model": "qwen2.5"}]}}
+    },
+    {
+      "id": "cl_local_model_missing",
+      "fn": "check_llm",
+      "httpx": {"status": 200, "text": "{\"data\": [{\"id\": \"llama3:8b\"}, {\"id\": \"mistral:7b\"}, {\"id\": \"gemma:2b\"}, {\"id\": \"phi:3b\"}]}"},
+      "config": {"llm": {"providers": [
+        {"name": "ollama", "base_url": "http://localhost:11434/v1", "model": "qwen2.5"}]}}
+    },
+    {
+      "id": "cl_local_model_ok",
+      "fn": "check_llm",
+      "httpx": {"status": 200, "text": "{\"data\": [{\"id\": \"qwen2.5:14b\"}]}"},
+      "config": {"llm": {"providers": [
+        {"name": "ollama", "base_url": "http://127.0.0.1:11434", "model": "qwen2.5"}]}}
+    },
+    {
+      "id": "cl_local_no_wanted_model",
+      "fn": "check_llm",
+      "httpx": {"status": 200, "text": "{\"data\": [{\"id\": \"x\"}]}"},
+      "config": {"llm": {"providers": [
+        {"name": null, "base_url": "http://127.0.0.1:11434", "model": ""}]}}
+    },
+    {
+      "id": "cl_local_bad_body",
+      "fn": "check_llm",
+      "httpx": {"status": 200, "text": "not json"},
+      "config": {"llm": {"providers": [
+        {"name": "ollama", "base_url": "http://127.0.0.1:11434", "model": "qwen2.5"}]}}
+    },
+    {
+      "id": "cl_body_whitespace_only",
+      "fn": "check_llm",
+      "httpx": {"status": 200, "text": "  \n "},
+      "config": {"llm": {"providers": [
+        {"name": "ollama", "base_url": "http://127.0.0.1:11434", "model": "qwen2.5"}]}}
+    },
+
+    {
+      "id": "ct_kind_without_tools",
+      "fn": "check_toolchain",
+      "root": "/proj",
+      "detect_kind": "python",
+      "config": {"toolchain": {"auto_install": true}},
+      "java_plan": {"action": "host_ok", "message": "本机 JDK 17 满足项目要求 17"}
+    },
+    {
+      "id": "ct_plan_missing",
+      "fn": "check_toolchain",
+      "root": "/proj",
+      "detect_kind": "maven",
+      "resolves": {"maven": "missing"},
+      "config": {"toolchain": {"auto_install": true}},
+      "java_plan": {"action": "host_ok", "message": "本机 JDK 17 满足项目要求 17"}
+    },
+    {
+      "id": "ct_wrapper_ok",
+      "fn": "check_toolchain",
+      "root": "/proj",
+      "detect_kind": "maven",
+      "specs": {"java": {"key": "java", "title": "JDK", "version": "17"}},
+      "resolves": {"maven": {"title": "Maven", "kind": "wrapper", "detail": "用 ./mvnw（项目自带 wrapper）"}},
+      "config": {"toolchain": {"auto_install": true}},
+      "java_plan": {"action": "host_ok", "message": "本机 JDK 17 满足项目要求 17"}
+    },
+    {
+      "id": "ct_install_auto_disabled",
+      "fn": "check_toolchain",
+      "root": "/proj",
+      "detect_kind": "maven",
+      "specs": {"maven": {"key": "maven", "title": "Maven", "version": "3.9.6", "executable": "mvn"},
+                "java": {"key": "java", "title": "JDK", "version": "17"}},
+      "resolves": {"maven": {"title": "Maven", "kind": "install", "detail": "需要 Maven 3.9.6（本机 无），可自动安装"}},
+      "config": {"toolchain": {"auto_install": false}},
+      "java_plan": {"action": "host_ok", "message": "本机 JDK 17 满足项目要求 17"}
+    },
+    {
+      "id": "ct_install_ok",
+      "fn": "check_toolchain",
+      "root": "/proj",
+      "detect_kind": "maven",
+      "specs": {"maven": {"key": "maven", "title": "Maven", "version": "3.9.6", "executable": "mvn",
+                          "container_image": "maven:3.9-eclipse-temurin-17"},
+                "java": {"key": "java", "title": "JDK", "version": "17"}},
+      "resolves": {"maven": {"title": "Maven", "kind": "install", "detail": "需要 Maven 3.9.6（本机 无），可自动安装"}},
+      "config": {"toolchain": {"auto_install": true}},
+      "install": {"ok": true, "dest": "/home/u/.deployfix/tools/maven-3.9.6"},
+      "java_plan": {"action": "host_ok", "message": "本机 JDK 17 满足项目要求 17"}
+    },
+    {
+      "id": "ct_install_fail_container_fallback",
+      "fn": "check_toolchain",
+      "root": "/proj",
+      "detect_kind": "maven",
+      "which": {"docker": "/usr/bin/docker"},
+      "specs": {"maven": {"key": "maven", "title": "Maven", "version": "3.9.6", "executable": "mvn",
+                          "container_image": "maven:3.9-eclipse-temurin-17"},
+                "java": {"key": "java", "title": "JDK", "version": "17"}},
+      "resolves": {"maven": {"title": "Maven", "kind": "install", "detail": "需要 Maven 3.9.6（本机 无），可自动安装"}},
+      "config": {"toolchain": {"auto_install": true}},
+      "install": {"ok": false, "error": "下载失败：连接超时"},
+      "shim": {"path": "/home/u/.deployfix/tools/shim/mvn"},
+      "java_plan": {"action": "host_ok", "message": "本机 JDK 17 满足项目要求 17"}
+    },
+    {
+      "id": "ct_install_fail_blocks",
+      "fn": "check_toolchain",
+      "root": "/proj",
+      "detect_kind": "maven",
+      "specs": {"maven": {"key": "maven", "title": "Maven", "version": "3.9.6", "executable": "mvn"},
+                "java": {"key": "java", "title": "JDK", "version": "17"}},
+      "resolves": {"maven": {"title": "Maven", "kind": "install", "detail": "需要 Maven 3.9.6（本机 无），可自动安装"}},
+      "config": {"toolchain": {"auto_install": true}},
+      "install": {"ok": false, "error": "下载失败：连接超时"},
+      "java_plan": {"action": "host_ok", "message": "本机 JDK 17 满足项目要求 17"}
+    },
+    {
+      "id": "ct_container_shim_ready",
+      "fn": "check_toolchain",
+      "root": "/proj",
+      "detect_kind": "maven",
+      "which": {"docker": "/usr/bin/docker"},
+      "specs": {"maven": {"key": "maven", "title": "Maven", "version": "3.9.6", "executable": "mvn",
+                          "container_image": "maven:3.9-eclipse-temurin-17"},
+                "java": {"key": "java", "title": "JDK", "version": "17"}},
+      "resolves": {"maven": {"title": "Maven", "kind": "container", "detail": "本机没有 Maven：用容器构建"}},
+      "config": {"toolchain": {"auto_install": true}},
+      "shim": {"path": "/home/u/.deployfix/tools/shim/mvn"},
+      "java_plan": {"action": "host_ok", "message": "本机 JDK 17 满足项目要求 17"}
+    },
+    {
+      "id": "ct_container_no_docker",
+      "fn": "check_toolchain",
+      "root": "/proj",
+      "detect_kind": "maven",
+      "specs": {"maven": {"key": "maven", "title": "Maven", "version": "3.9.6", "executable": "mvn",
+                          "container_image": "maven:3.9-eclipse-temurin-17"},
+                "java": {"key": "java", "title": "JDK", "version": "17"}},
+      "resolves": {"maven": {"title": "Maven", "kind": "container", "detail": "本机没有 Maven：用容器构建"}},
+      "config": {"toolchain": {"auto_install": true}},
+      "java_plan": {"action": "host_ok", "message": "本机 JDK 17 满足项目要求 17"}
+    },
+    {
+      "id": "ct_none_kind_blocks",
+      "fn": "check_toolchain",
+      "root": "/proj",
+      "detect_kind": "maven",
+      "specs": {"maven": {"key": "maven", "title": "Maven", "version": "3.9.6", "executable": "mvn"},
+                "java": {"key": "java", "title": "JDK", "version": "17"}},
+      "resolves": {"maven": {"title": "Maven", "kind": "none", "detail": "本机与用户级都没有 Maven"}},
+      "config": {"toolchain": {"auto_install": true}},
+      "java_plan": {"action": "host_ok", "message": "本机 JDK 17 满足项目要求 17"}
+    },
+
+    {
+      "id": "cj_host_ok",
+      "fn": "check_java",
+      "root": "/proj",
+      "java_plan": {"action": "host_ok", "message": "本机 JDK 17 满足项目要求 17"}
+    },
+    {
+      "id": "cj_use_installed",
+      "fn": "check_java",
+      "root": "/proj",
+      "java_plan": {"action": "use_installed", "message": "用已装的 JDK 17（/home/u/.deployfix/tools/java-17）"}
+    },
+    {
+      "id": "cj_install_auto_disabled",
+      "fn": "check_java",
+      "root": "/proj",
+      "specs": {"java": {"key": "java", "title": "JDK", "version": "17", "executable": "java"}},
+      "config": {"toolchain": {"auto_install": false}},
+      "java_plan": {"action": "install", "version": "17", "host": "11", "message": "需要 JDK 17（本机 11），可自动安装"}
+    },
+    {
+      "id": "cj_install_ok",
+      "fn": "check_java",
+      "root": "/proj",
+      "specs": {"java": {"key": "java", "title": "JDK", "version": "17", "executable": "java"}},
+      "config": {"toolchain": {"auto_install": true}},
+      "install": {"ok": true, "dest": "/home/u/.deployfix/tools/java-17"},
+      "java_plan": {"action": "install", "version": "17", "host": null, "message": "需要 JDK 17（本机 无），可自动安装"}
+    },
+    {
+      "id": "cj_install_fail",
+      "fn": "check_java",
+      "root": "/proj",
+      "specs": {"java": {"key": "java", "title": "JDK", "version": "17", "executable": "java"}},
+      "config": {"toolchain": {"auto_install": true}},
+      "install": {"ok": false, "error": "Adoptium 直链不可达"},
+      "java_plan": {"action": "install", "version": "17", "host": "11", "message": "需要 JDK 17（本机 11），可自动安装"}
+    },
+    {
+      "id": "cj_unsupported",
+      "fn": "check_java",
+      "root": "/proj",
+      "specs": {"java": {"key": "java", "title": "JDK", "version": "17",
+                         "version_urls": [["17", []], ["21", []]]}},
+      "supported_versions": {"versions": ["17", "21"]},
+      "config": {"toolchain": {"auto_install": true}},
+      "java_plan": {"action": "unsupported", "version": "9", "message": "项目要 JDK 9，但内置可安装版本只有 17、21"}
+    },
+    {
+      "id": "cj_unsupported_without_spec",
+      "fn": "check_java",
+      "root": "/proj",
+      "config": {"toolchain": {"auto_install": true}},
+      "java_plan": {"action": "unsupported", "version": "9", "message": "项目要 JDK 9，但内置可安装版本只有（无）"}
+    },
+    {
+      "id": "cj_missing_fallback",
+      "fn": "check_java",
+      "root": "/proj",
+      "java_plan": {"action": "missing", "message": "没有可用的 JDK"}
+    },
+    {
+      "id": "cj_plan_raises",
+      "fn": "check_java",
+      "root": "/proj",
+      "java_plan_raise": "boom"
+    },
+
+    {
+      "id": "nc_compose_method",
+      "fn": "needs_containers",
+      "deploy_method": "compose"
+    },
+    {
+      "id": "nc_local_method",
+      "fn": "needs_containers",
+      "deploy_method": "local"
+    },
+    {
+      "id": "nc_method_normalized",
+      "fn": "needs_containers",
+      "deploy_method": "  Helm "
+    },
+    {
+      "id": "nc_compose_required",
+      "fn": "needs_containers",
+      "compose_required": true
+    },
+    {
+      "id": "nc_compose_path_is_dir",
+      "fn": "needs_containers",
+      "compose_path": "/proj",
+      "fs": {"dirs": ["/proj"]}
+    },
+    {
+      "id": "nc_images_non_empty",
+      "fn": "needs_containers",
+      "images": ["a:1"]
+    },
+    {
+      "id": "nc_nothing",
+      "fn": "needs_containers"
+    },
+
+    {
+      "id": "sc_local_mode",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "deploy_mode": "local",
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_win_windows_containers",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "win32",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": true, "ostype": "windows", "server_version": "26.1.0",
+               "docker_cli": true, "state": "windows_containers",
+               "headline": "Docker 处于 Windows 容器模式：跑不了 Linux 镜像",
+               "steps": ["托盘右键 → Switch to Linux containers…"]},
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"],
+                        "version": "2.29.7", "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_win_linux_containers",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "win32",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": true, "ostype": "linux", "server_version": "26.1.0",
+               "docker_cli": true, "state": "ready",
+               "headline": "容器环境就绪：本机 Docker 跑的是 Linux 容器"},
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"],
+                        "version": "2.29.7", "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_win_container_type_unknown",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "win32",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": false, "docker_cli": true, "state": "daemon_down",
+               "detail": "docker info 退出码 1：error during connect",
+               "headline": "Docker 已安装但守护进程没在跑",
+               "steps": ["启动 Docker Desktop"]},
+      "runs": {"docker info --format {{.OSType}}|{{.ServerVersion}}": {"rc": 1, "stdout": ""},
+               "docker info --format {{.ServerVersion}}": {"rc": 0, "stdout": "26.1.0"}},
+      "launch_desktop": {"started": true, "why": "已请求启动 C:\\Docker\\Docker Desktop.exe"},
+      "probe_compose": {"detected": false, "label": "", "version": ""},
+      "compose_reason": "候选都不在 PATH 上",
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_win_desktop_missing",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "win32",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "cenv": {"daemon_ok": false, "docker_cli": false, "state": "desktop_missing",
+               "headline": "本机没有 Docker Desktop（docker 命令也不存在）",
+               "steps": ["装 Docker Desktop", "Settings → Resources → WSL Integration"]},
+      "runs": {"docker info --format {{.OSType}}|{{.ServerVersion}}": {"rc": 1, "stdout": ""}},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_cli_missing_on_linux",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "cenv": {"daemon_ok": false, "docker_cli": false, "state": "cli_missing",
+               "headline": "装了 Docker Desktop，但 docker 命令不在 PATH 里",
+               "steps": ["把 docker 加进 PATH"]},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_daemon_autostart_ok",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": false, "docker_cli": true, "state": "daemon_down",
+               "detail": "docker info 退出码 1：error during connect",
+               "headline": "Docker 已安装但守护进程没在跑"},
+      "launch_desktop": {"started": true, "why": "已请求启动 /usr/bin/docker-desktop"},
+      "runs": {"docker info --format {{.ServerVersion}}": {"rc": 0, "stdout": "26.1.0"}},
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"], "version": "2.29.7",
+                        "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_daemon_autostart_fails",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": false, "docker_cli": true, "state": "daemon_down",
+               "detail": "docker info 退出码 1：error during connect",
+               "headline": "Docker 已安装但守护进程没在跑"},
+      "launch_desktop": {"started": false,
+                         "why": "没找到 Docker Desktop.exe（已查常见安装路径与卸载注册表）"},
+      "probe_compose": {"detected": false, "label": "", "version": ""},
+      "compose_reason": "",
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_daemon_autostart_disabled",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "auto_start_docker": false,
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": false, "docker_cli": true, "state": "daemon_down",
+               "detail": "docker info 退出码 1：boom",
+               "headline": "Docker 已安装但守护进程没在跑"},
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"], "version": "2.29.7",
+                        "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_auto_skip_docker_for_local_method",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_method": "local",
+      "cenv": {"docker_cli": false, "daemon_ok": false, "state": "unknown"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_auto_downgrade_local_viable",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "win32",
+      "deploy_method": "compose",
+      "local_viable": true,
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": false, "docker_cli": true, "state": "daemon_down",
+               "headline": "Docker 已安装但守护进程没在跑",
+               "steps": ["启动 Docker Desktop"]},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_auto_no_local_path",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "win32",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": true, "ostype": "linux", "server_version": "26.1.0",
+               "docker_cli": true, "state": "daemon_down",
+               "headline": "Docker 已安装但守护进程没在跑"},
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"], "version": "2.29.7",
+                        "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_ports_remap_ok",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": true, "ostype": "linux", "server_version": "26.1.0",
+               "docker_cli": true, "state": "ready"},
+      "env": {"ports_in_use": [8080], "env_kind": "wsl"},
+      "ports": [8080],
+      "compose_path": "/proj/docker-compose.yml",
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"], "version": "2.29.7",
+                        "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []},
+             "files": {"/proj/docker-compose.yml": "services:\n  web:\n    ports:\n      - published: 8080\n",
+                       "/proj/.deployfix-scaffold.json": "{\"ports\": [8080]}"}}
+    },
+    {
+      "id": "sc_ports_conflict_no_compose",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": true, "ostype": "linux", "server_version": "26.1.0",
+               "docker_cli": true, "state": "ready"},
+      "env": {"ports_in_use": [8080]},
+      "ports": [8080],
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"], "version": "2.29.7",
+                        "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_ports_remap_failed",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": true, "ostype": "linux", "server_version": "26.1.0",
+               "docker_cli": true, "state": "ready"},
+      "env": {"ports_in_use": [8080]},
+      "ports": [8080],
+      "compose_path": "/proj/docker-compose.yml",
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"], "version": "2.29.7",
+                        "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []},
+             "files": {"/proj/docker-compose.yml": "services:\n  web:\n    image: x\n"}}
+    },
+    {
+      "id": "sc_ports_remap_disabled",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "auto_remap_ports": false,
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": true, "ostype": "linux", "server_version": "26.1.0",
+               "docker_cli": true, "state": "ready"},
+      "env": {"ports_in_use": [8080]},
+      "ports": [8080],
+      "compose_path": "/proj/docker-compose.yml",
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"], "version": "2.29.7",
+                        "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []},
+             "files": {"/proj/docker-compose.yml": "services:\n  web:\n    ports:\n      - published: 8080\n"}}
+    },
+    {
+      "id": "sc_memory_and_disk_block",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": true, "ostype": "linux", "server_version": "26.1.0",
+               "docker_cli": true, "state": "ready"},
+      "env": {"free_mem_mb": 1024, "disk_free_gb": 3.5},
+      "mem_mb": 4096,
+      "disk_gb": 10.0,
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"], "version": "2.29.7",
+                        "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_memory_and_disk_ok",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": true, "ostype": "linux", "server_version": "26.1.0",
+               "docker_cli": true, "state": "ready"},
+      "env": {"free_mem_mb": 8192, "disk_free_gb": 50.0},
+      "mem_mb": 4096,
+      "disk_gb": 10.0,
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"], "version": "2.29.7",
+                        "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_images_ready",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": true, "ostype": "linux", "server_version": "26.1.0",
+               "docker_cli": true, "state": "ready"},
+      "images": ["a:1"],
+      "runs": {"docker image inspect a:1": {"rc": 0, "stdout": "[]"}},
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"], "version": "2.29.7",
+                        "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_images_autopull_ok",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": true, "ostype": "linux", "server_version": "26.1.0",
+               "docker_cli": true, "state": "ready"},
+      "images": ["nginx:1.25", "redis:7"],
+      "runs": {"docker image inspect nginx:1.25": {"rc": 1, "stdout": ""},
+               "docker image inspect redis:7": {"rc": 0, "stdout": "[]"},
+               "docker pull nginx:1.25": {"rc": 0, "stdout": "done"}},
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"], "version": "2.29.7",
+                        "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_images_partial_fail",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": true, "ostype": "linux", "server_version": "26.1.0",
+               "docker_cli": true, "state": "ready"},
+      "images": ["a:1", "b:2"],
+      "runs": {"docker image inspect a:1": {"rc": 1}, "docker image inspect b:2": {"rc": 1},
+               "docker pull a:1": {"rc": 0, "stdout": "ok"},
+               "docker pull b:2": {"rc": 1, "stdout": "boom"}},
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"], "version": "2.29.7",
+                        "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_images_all_fail",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": true, "ostype": "linux", "server_version": "26.1.0",
+               "docker_cli": true, "state": "ready"},
+      "images": ["a:1", "b:2"],
+      "runs": {"docker image inspect a:1": {"rc": 1}, "docker image inspect b:2": {"rc": 1},
+               "docker pull a:1": {"rc": 1, "stdout": "nope"},
+               "docker pull b:2": {"rc": 1, "stdout": "nope"}},
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"], "version": "2.29.7",
+                        "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_images_no_autopull",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "container",
+      "deploy_method": "compose",
+      "auto_pull": false,
+      "which": {"docker": "/usr/bin/docker"},
+      "cenv": {"daemon_ok": true, "ostype": "linux", "server_version": "26.1.0",
+               "docker_cli": true, "state": "ready"},
+      "images": ["a:1"],
+      "runs": {"docker image inspect a:1": {"rc": 1}},
+      "probe_compose": {"detected": true, "cmd": ["docker", "compose"], "version": "2.29.7",
+                        "label": "docker compose（v2 插件，--short）"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_toolchain_install",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "local",
+      "detect_kind": "maven",
+      "specs": {"maven": {"key": "maven", "title": "Maven", "version": "3.9.6", "executable": "mvn"},
+                "java": {"key": "java", "title": "JDK", "version": "17"}},
+      "resolves": {"maven": {"title": "Maven", "kind": "install",
+                             "detail": "需要 Maven 3.9.6（本机 无），可自动安装"}},
+      "config": {"toolchain": {"auto_install": true}},
+      "install": {"ok": true, "dest": "/home/u/.deployfix/tools/maven-3.9.6"},
+      "java_plan": {"action": "host_ok", "message": "本机 JDK 17 满足项目要求 17"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_proxy_and_mnt_path",
+      "fn": "selfcheck",
+      "project_root": "/mnt/d/proj",
+      "platform": "linux",
+      "deploy_mode": "local",
+      "env": {"proxy_env": "http://127.0.0.1:7890"},
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"},
+      "fs": {"glob": {"/mnt/d/proj": []}}
+    },
+    {
+      "id": "sc_llm_without_key",
+      "fn": "selfcheck",
+      "project_root": "/proj",
+      "platform": "linux",
+      "deploy_mode": "local",
+      "config": {"llm": {"providers": []}},
+      "fs": {"glob": {"/proj": []}}
+    },
+    {
+      "id": "sc_without_project_root",
+      "fn": "selfcheck",
+      "platform": "linux",
+      "deploy_mode": "local",
+      "environ": {"DEPLOYFIX_API_KEY": "0123456789012345678901234"}
+    },
+
+    {
+      "id": "constants",
+      "fn": "constants"
+    }
+  ]
+}
+

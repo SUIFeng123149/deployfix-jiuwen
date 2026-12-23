@@ -1,0 +1,3804 @@
+{
+  "cases": {
+    "appdir_tree_missing_icon": {
+      "calls": [
+        {
+          "resolve": "/opt/payload"
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "is_file": "/assets/nope.png"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "appdir_tree_no_icon": {
+      "calls": [
+        {
+          "resolve": "/opt/payload"
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        }
+      ],
+      "result": {
+        "entries": [
+          {
+            "source": "",
+            "target": "AppRun",
+            "text": "#!/bin/sh\n# DeployFix AppRun（由 deployfix.linux_package 生成）\nset -e\nHERE=\"${APPDIR:-$(dirname \"$(readlink -f \"$0\")\")}\"\nSRC=\"$HERE/opt/deployfix\"\nCACHE=\"${XDG_CACHE_HOME:-$HOME/.cache}/deployfix/appimage-run\"\nKEY=\"$(md5sum \"$SRC/DeployFix\" 2>/dev/null | cut -c1-16)\"\n[ -n \"$KEY\" ] || KEY=\"unknown\"\nDEST=\"$CACHE/$KEY\"\nif [ ! -x \"$DEST/DeployFix\" ]; then\n  echo \"DeployFix: 首次运行，把程序解到 $DEST（此后不再解包）\" >&2\n  mkdir -p \"$CACHE\"\n  TMP=\"$CACHE/.tmp-$$\"\n  rm -rf \"$TMP\"\n  mkdir -p \"$TMP\"\n  cp -a \"$SRC/.\" \"$TMP/\"\n  chmod 755 \"$TMP/DeployFix\"\n  rm -rf \"$DEST\"\n  mv \"$TMP\" \"$DEST\"\n  for old in \"$CACHE\"/*; do [ \"$old\" = \"$DEST\" ] || rm -rf \"$old\"; done\nfi\nexec \"$DEST/DeployFix\" \"$@\"\n"
+          },
+          {
+            "source": "",
+            "target": "deployfix.desktop",
+            "text": "[Desktop Entry]\nType=Application\nName=妙手（DeployFix）\nName[en]=DeployFix\nComment=开源项目部署排障与部署托底\nExec=AppRun\nIcon=deployfix\nTerminal=false\nCategories=Development;Utility;\nKeywords=deploy;docker;devops;部署;排障;\nX-AppImage-Version=0.56.55\n"
+          },
+          {
+            "source": "/opt/payload",
+            "target": "opt/deployfix",
+            "text": ""
+          }
+        ]
+      }
+    },
+    "appdir_tree_with_icon": {
+      "calls": [
+        {
+          "resolve": "/opt/payload"
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "is_file": "/assets/deployfix.png"
+        }
+      ],
+      "result": {
+        "entries": [
+          {
+            "source": "",
+            "target": "AppRun",
+            "text": "#!/bin/sh\n# DeployFix AppRun（由 deployfix.linux_package 生成）\nset -e\nHERE=\"${APPDIR:-$(dirname \"$(readlink -f \"$0\")\")}\"\nSRC=\"$HERE/opt/deployfix\"\nCACHE=\"${XDG_CACHE_HOME:-$HOME/.cache}/deployfix/appimage-run\"\nKEY=\"$(md5sum \"$SRC/DeployFix\" 2>/dev/null | cut -c1-16)\"\n[ -n \"$KEY\" ] || KEY=\"unknown\"\nDEST=\"$CACHE/$KEY\"\nif [ ! -x \"$DEST/DeployFix\" ]; then\n  echo \"DeployFix: 首次运行，把程序解到 $DEST（此后不再解包）\" >&2\n  mkdir -p \"$CACHE\"\n  TMP=\"$CACHE/.tmp-$$\"\n  rm -rf \"$TMP\"\n  mkdir -p \"$TMP\"\n  cp -a \"$SRC/.\" \"$TMP/\"\n  chmod 755 \"$TMP/DeployFix\"\n  rm -rf \"$DEST\"\n  mv \"$TMP\" \"$DEST\"\n  for old in \"$CACHE\"/*; do [ \"$old\" = \"$DEST\" ] || rm -rf \"$old\"; done\nfi\nexec \"$DEST/DeployFix\" \"$@\"\n"
+          },
+          {
+            "source": "",
+            "target": "deployfix.desktop",
+            "text": "[Desktop Entry]\nType=Application\nName=妙手（DeployFix）\nName[en]=DeployFix\nComment=开源项目部署排障与部署托底\nExec=AppRun\nIcon=deployfix\nTerminal=false\nCategories=Development;Utility;\nKeywords=deploy;docker;devops;部署;排障;\nX-AppImage-Version=1.0.0\n"
+          },
+          {
+            "source": "/assets/deployfix.png",
+            "target": "deployfix.png",
+            "text": ""
+          },
+          {
+            "source": "/assets/deployfix.png",
+            "target": ".DirIcon",
+            "text": ""
+          },
+          {
+            "source": "/opt/payload",
+            "target": "opt/deployfix",
+            "text": ""
+          }
+        ]
+      }
+    },
+    "appimage_arch_aarch64": {
+      "calls": [],
+      "result": {
+        "arch": "aarch64"
+      }
+    },
+    "appimage_arch_amd64_alias": {
+      "calls": [],
+      "result": {
+        "arch": "x86_64"
+      }
+    },
+    "appimage_arch_arm64_alias": {
+      "calls": [],
+      "result": {
+        "arch": "aarch64"
+      }
+    },
+    "appimage_arch_unsupported": {
+      "calls": [
+        {
+          "machine": "riscv64"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "appimage_arch_x86_64": {
+      "calls": [],
+      "result": {
+        "arch": "x86_64"
+      }
+    },
+    "appimage_desktop_with_version": {
+      "calls": [],
+      "result": {
+        "text": "[Desktop Entry]\nType=Application\nName=妙手（DeployFix）\nName[en]=DeployFix\nComment=开源项目部署排障与部署托底\nExec=AppRun\nIcon=deployfix\nTerminal=false\nCategories=Development;Utility;\nKeywords=deploy;docker;devops;部署;排障;\nX-AppImage-Version=0.56.55\n"
+      }
+    },
+    "appimage_desktop_without_version": {
+      "calls": [],
+      "result": {
+        "text": "[Desktop Entry]\nType=Application\nName=妙手（DeployFix）\nName[en]=DeployFix\nComment=开源项目部署排障与部署托底\nExec=AppRun\nIcon=deployfix\nTerminal=false\nCategories=Development;Utility;\nKeywords=deploy;docker;devops;部署;排障;\nX-AppImage-Version=0.0.0\n"
+      }
+    },
+    "appimage_offset_elf32_refused": {
+      "calls": [
+        {
+          "open": [
+            "/out/elf32.AppImage",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/out/elf32.AppImage",
+            7
+          ]
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "appimage_offset_elf64": {
+      "calls": [
+        {
+          "open": [
+            "/out/deployfix-client-linux-x86_64-0.56.55.AppImage",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/out/deployfix-client-linux-x86_64-0.56.55.AppImage",
+            64
+          ]
+        }
+      ],
+      "result": {
+        "offset": 4288
+      }
+    },
+    "appimage_offset_not_elf": {
+      "calls": [
+        {
+          "open": [
+            "/out/fake.AppImage",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/out/fake.AppImage",
+            4
+          ]
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "apprun_text_default": {
+      "calls": [],
+      "result": {
+        "text": "#!/bin/sh\n# DeployFix AppRun（由 deployfix.linux_package 生成）\nset -e\nHERE=\"${APPDIR:-$(dirname \"$(readlink -f \"$0\")\")}\"\nSRC=\"$HERE/opt/deployfix\"\nCACHE=\"${XDG_CACHE_HOME:-$HOME/.cache}/deployfix/appimage-run\"\nKEY=\"$(md5sum \"$SRC/DeployFix\" 2>/dev/null | cut -c1-16)\"\n[ -n \"$KEY\" ] || KEY=\"unknown\"\nDEST=\"$CACHE/$KEY\"\nif [ ! -x \"$DEST/DeployFix\" ]; then\n  echo \"DeployFix: 首次运行，把程序解到 $DEST（此后不再解包）\" >&2\n  mkdir -p \"$CACHE\"\n  TMP=\"$CACHE/.tmp-$$\"\n  rm -rf \"$TMP\"\n  mkdir -p \"$TMP\"\n  cp -a \"$SRC/.\" \"$TMP/\"\n  chmod 755 \"$TMP/DeployFix\"\n  rm -rf \"$DEST\"\n  mv \"$TMP\" \"$DEST\"\n  for old in \"$CACHE\"/*; do [ \"$old\" = \"$DEST\" ] || rm -rf \"$old\"; done\nfi\nexec \"$DEST/DeployFix\" \"$@\"\n"
+      }
+    },
+    "artifact_version_asks_the_exe": {
+      "calls": [
+        {
+          "is_file": "/opt/payload/client-bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/_internal/client-bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/_internal/bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "run": [
+            [
+              "/opt/payload/DeployFix",
+              "version"
+            ],
+            120,
+            null,
+            null
+          ]
+        }
+      ],
+      "result": {
+        "version": "0.31.1"
+      }
+    },
+    "artifact_version_bad_json_falls_back": {
+      "calls": [
+        {
+          "is_file": "/opt/payload/client-bundle.json"
+        },
+        {
+          "read_text": "/opt/payload/client-bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/_internal/client-bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/_internal/bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "run": [
+            [
+              "/opt/payload/DeployFix",
+              "version"
+            ],
+            120,
+            null,
+            null
+          ]
+        }
+      ],
+      "result": {
+        "version": "2.0.0"
+      }
+    },
+    "artifact_version_from_client_bundle": {
+      "calls": [
+        {
+          "is_file": "/opt/payload/client-bundle.json"
+        },
+        {
+          "read_text": "/opt/payload/client-bundle.json"
+        }
+      ],
+      "result": {
+        "version": "0.99.1"
+      }
+    },
+    "artifact_version_from_internal_bundle": {
+      "calls": [
+        {
+          "is_file": "/opt/payload/client-bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/_internal/client-bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/_internal/bundle.json"
+        },
+        {
+          "read_text": "/opt/payload/_internal/bundle.json"
+        }
+      ],
+      "result": {
+        "version": "1.2.3-rc1"
+      }
+    },
+    "artifact_version_nothing_known": {
+      "calls": [
+        {
+          "is_file": "/opt/payload/client-bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/_internal/client-bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/_internal/bundle.json"
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        }
+      ],
+      "result": {
+        "version": ""
+      }
+    },
+    "build_appimage_missing_runtime": {
+      "calls": [
+        {
+          "which": "mksquashfs"
+        },
+        {
+          "resolve": "/opt/payload"
+        },
+        {
+          "machine": "x86_64"
+        },
+        {
+          "mkdir": [
+            "/out",
+            true,
+            true
+          ]
+        },
+        {
+          "is_file": "/rt/nope"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "build_appimage_mksquashfs_failed": {
+      "calls": [
+        {
+          "which": "mksquashfs"
+        },
+        {
+          "resolve": "/opt/payload"
+        },
+        {
+          "machine": "x86_64"
+        },
+        {
+          "mkdir": [
+            "/out",
+            true,
+            true
+          ]
+        },
+        {
+          "is_file": "/rt/runtime-x86_64"
+        },
+        {
+          "exists": "/work"
+        },
+        {
+          "mkdir": [
+            "/work",
+            true,
+            true
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir",
+            true,
+            true
+          ]
+        },
+        {
+          "resolve": "/opt/payload"
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/work/deployfix.AppDir/AppRun",
+            "#!/bin/sh\n# DeployFix AppRun（由 deployfix.linux_package 生成）\nset -e\nHERE=\"${APPDIR:-$(dirname \"$(readlink -f \"$0\")\")}\"\nSRC=\"$HERE/opt/deployfix\"\nCACHE=\"${XDG_CACHE_HOME:-$HOME/.cache}/deployfix/appimage-run\"\nKEY=\"$(md5sum \"$SRC/DeployFix\" 2>/dev/null | cut -c1-16)\"\n[ -n \"$KEY\" ] || KEY=\"unknown\"\nDEST=\"$CACHE/$KEY\"\nif [ ! -x \"$DEST/DeployFix\" ]; then\n  echo \"DeployFix: 首次运行，把程序解到 $DEST（此后不再解包）\" >&2\n  mkdir -p \"$CACHE\"\n  TMP=\"$CACHE/.tmp-$$\"\n  rm -rf \"$TMP\"\n  mkdir -p \"$TMP\"\n  cp -a \"$SRC/.\" \"$TMP/\"\n  chmod 755 \"$TMP/DeployFix\"\n  rm -rf \"$DEST\"\n  mv \"$TMP\" \"$DEST\"\n  for old in \"$CACHE\"/*; do [ \"$old\" = \"$DEST\" ] || rm -rf \"$old\"; done\nfi\nexec \"$DEST/DeployFix\" \"$@\"\n"
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/work/deployfix.AppDir/deployfix.desktop",
+            "[Desktop Entry]\nType=Application\nName=妙手（DeployFix）\nName[en]=DeployFix\nComment=开源项目部署排障与部署托底\nExec=AppRun\nIcon=deployfix\nTerminal=false\nCategories=Development;Utility;\nKeywords=deploy;docker;devops;部署;排障;\nX-AppImage-Version=0.56.55\n"
+          ]
+        },
+        {
+          "is_file": "/opt/payload"
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "rglob": [
+            "/opt/payload",
+            "*"
+          ]
+        },
+        {
+          "is_dir": "/opt/payload/DeployFix"
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/opt/payload/DeployFix",
+            "/work/deployfix.AppDir/opt/deployfix/DeployFix"
+          ]
+        },
+        {
+          "rglob": [
+            "/work/deployfix.AppDir",
+            "*"
+          ]
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/AppRun"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/AppRun"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/AppRun"
+        },
+        {
+          "chmod": [
+            "/work/deployfix.AppDir/AppRun",
+            493
+          ]
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/deployfix.desktop"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/deployfix.desktop"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/deployfix.desktop"
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/opt"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/opt"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/opt"
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/opt/deployfix"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/opt/deployfix"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/opt/deployfix"
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/opt/deployfix/DeployFix"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/opt/deployfix/DeployFix"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/opt/deployfix/DeployFix"
+        },
+        {
+          "chmod": [
+            "/work/deployfix.AppDir",
+            493
+          ]
+        },
+        {
+          "run": [
+            [
+              "/usr/bin/mksquashfs",
+              "/work/deployfix.AppDir",
+              "/work/payload.squashfs",
+              "-root-owned",
+              "-all-root",
+              "-noappend",
+              "-comp",
+              "zstd",
+              "-quiet"
+            ],
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "rmtree": "/work"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "build_appimage_pinned_hash_mismatch": {
+      "calls": [
+        {
+          "which": "mksquashfs"
+        },
+        {
+          "resolve": "/opt/payload"
+        },
+        {
+          "machine": "x86_64"
+        },
+        {
+          "mkdir": [
+            "/out",
+            true,
+            true
+          ]
+        },
+        {
+          "is_file": "/rt/runtime-x86_64"
+        },
+        {
+          "open": [
+            "/rt/runtime-x86_64",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/rt/runtime-x86_64",
+            4
+          ]
+        },
+        {
+          "read": [
+            "/rt/runtime-x86_64",
+            0
+          ]
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "build_appimage_result_not_elf": {
+      "calls": [
+        {
+          "which": "mksquashfs"
+        },
+        {
+          "resolve": "/opt/payload"
+        },
+        {
+          "machine": "x86_64"
+        },
+        {
+          "mkdir": [
+            "/out",
+            true,
+            true
+          ]
+        },
+        {
+          "is_file": "/rt/runtime-x86_64"
+        },
+        {
+          "exists": "/work"
+        },
+        {
+          "mkdir": [
+            "/work",
+            true,
+            true
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir",
+            true,
+            true
+          ]
+        },
+        {
+          "resolve": "/opt/payload"
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/work/deployfix.AppDir/AppRun",
+            "#!/bin/sh\n# DeployFix AppRun（由 deployfix.linux_package 生成）\nset -e\nHERE=\"${APPDIR:-$(dirname \"$(readlink -f \"$0\")\")}\"\nSRC=\"$HERE/opt/deployfix\"\nCACHE=\"${XDG_CACHE_HOME:-$HOME/.cache}/deployfix/appimage-run\"\nKEY=\"$(md5sum \"$SRC/DeployFix\" 2>/dev/null | cut -c1-16)\"\n[ -n \"$KEY\" ] || KEY=\"unknown\"\nDEST=\"$CACHE/$KEY\"\nif [ ! -x \"$DEST/DeployFix\" ]; then\n  echo \"DeployFix: 首次运行，把程序解到 $DEST（此后不再解包）\" >&2\n  mkdir -p \"$CACHE\"\n  TMP=\"$CACHE/.tmp-$$\"\n  rm -rf \"$TMP\"\n  mkdir -p \"$TMP\"\n  cp -a \"$SRC/.\" \"$TMP/\"\n  chmod 755 \"$TMP/DeployFix\"\n  rm -rf \"$DEST\"\n  mv \"$TMP\" \"$DEST\"\n  for old in \"$CACHE\"/*; do [ \"$old\" = \"$DEST\" ] || rm -rf \"$old\"; done\nfi\nexec \"$DEST/DeployFix\" \"$@\"\n"
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/work/deployfix.AppDir/deployfix.desktop",
+            "[Desktop Entry]\nType=Application\nName=妙手（DeployFix）\nName[en]=DeployFix\nComment=开源项目部署排障与部署托底\nExec=AppRun\nIcon=deployfix\nTerminal=false\nCategories=Development;Utility;\nKeywords=deploy;docker;devops;部署;排障;\nX-AppImage-Version=0.56.55\n"
+          ]
+        },
+        {
+          "is_file": "/opt/payload"
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "rglob": [
+            "/opt/payload",
+            "*"
+          ]
+        },
+        {
+          "is_dir": "/opt/payload/DeployFix"
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/opt/payload/DeployFix",
+            "/work/deployfix.AppDir/opt/deployfix/DeployFix"
+          ]
+        },
+        {
+          "rglob": [
+            "/work/deployfix.AppDir",
+            "*"
+          ]
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/AppRun"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/AppRun"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/AppRun"
+        },
+        {
+          "chmod": [
+            "/work/deployfix.AppDir/AppRun",
+            493
+          ]
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/deployfix.desktop"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/deployfix.desktop"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/deployfix.desktop"
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/opt"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/opt"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/opt"
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/opt/deployfix"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/opt/deployfix"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/opt/deployfix"
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/opt/deployfix/DeployFix"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/opt/deployfix/DeployFix"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/opt/deployfix/DeployFix"
+        },
+        {
+          "chmod": [
+            "/work/deployfix.AppDir",
+            493
+          ]
+        },
+        {
+          "run": [
+            [
+              "/usr/bin/mksquashfs",
+              "/work/deployfix.AppDir",
+              "/work/payload.squashfs",
+              "-root-owned",
+              "-all-root",
+              "-noappend",
+              "-comp",
+              "zstd",
+              "-quiet"
+            ],
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "is_file": "/work/payload.squashfs"
+        },
+        {
+          "open": [
+            "/work/deployfix-0.56.55-x86_64.AppImage",
+            "wb"
+          ]
+        },
+        {
+          "read_bytes": "/rt/runtime-x86_64"
+        },
+        {
+          "write": [
+            "/work/deployfix-0.56.55-x86_64.AppImage",
+            4
+          ]
+        },
+        {
+          "open": [
+            "/work/payload.squashfs",
+            "rb"
+          ]
+        },
+        {
+          "copyfileobj": [
+            "/work/payload.squashfs",
+            "/work/deployfix-0.56.55-x86_64.AppImage",
+            0
+          ]
+        },
+        {
+          "open": [
+            "/work/deployfix-0.56.55-x86_64.AppImage",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/work/deployfix-0.56.55-x86_64.AppImage",
+            4
+          ]
+        },
+        {
+          "rmtree": "/work"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "build_appimage_unpinned_runtime": {
+      "calls": [
+        {
+          "which": "mksquashfs"
+        },
+        {
+          "resolve": "/opt/payload"
+        },
+        {
+          "machine": "x86_64"
+        },
+        {
+          "system": "Linux"
+        },
+        {
+          "machine": "x86_64"
+        },
+        {
+          "cwd": true
+        },
+        {
+          "mkdir": [
+            "/repo/dist/artifacts",
+            true,
+            true
+          ]
+        },
+        {
+          "is_file": "/rt/runtime-x86_64"
+        },
+        {
+          "exists": "/work"
+        },
+        {
+          "mkdir": [
+            "/work",
+            true,
+            true
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir",
+            true,
+            true
+          ]
+        },
+        {
+          "resolve": "/opt/payload"
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/work/deployfix.AppDir/AppRun",
+            "#!/bin/sh\n# DeployFix AppRun（由 deployfix.linux_package 生成）\nset -e\nHERE=\"${APPDIR:-$(dirname \"$(readlink -f \"$0\")\")}\"\nSRC=\"$HERE/opt/deployfix\"\nCACHE=\"${XDG_CACHE_HOME:-$HOME/.cache}/deployfix/appimage-run\"\nKEY=\"$(md5sum \"$SRC/DeployFix\" 2>/dev/null | cut -c1-16)\"\n[ -n \"$KEY\" ] || KEY=\"unknown\"\nDEST=\"$CACHE/$KEY\"\nif [ ! -x \"$DEST/DeployFix\" ]; then\n  echo \"DeployFix: 首次运行，把程序解到 $DEST（此后不再解包）\" >&2\n  mkdir -p \"$CACHE\"\n  TMP=\"$CACHE/.tmp-$$\"\n  rm -rf \"$TMP\"\n  mkdir -p \"$TMP\"\n  cp -a \"$SRC/.\" \"$TMP/\"\n  chmod 755 \"$TMP/DeployFix\"\n  rm -rf \"$DEST\"\n  mv \"$TMP\" \"$DEST\"\n  for old in \"$CACHE\"/*; do [ \"$old\" = \"$DEST\" ] || rm -rf \"$old\"; done\nfi\nexec \"$DEST/DeployFix\" \"$@\"\n"
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/work/deployfix.AppDir/deployfix.desktop",
+            "[Desktop Entry]\nType=Application\nName=妙手（DeployFix）\nName[en]=DeployFix\nComment=开源项目部署排障与部署托底\nExec=AppRun\nIcon=deployfix\nTerminal=false\nCategories=Development;Utility;\nKeywords=deploy;docker;devops;部署;排障;\nX-AppImage-Version=0.56.55\n"
+          ]
+        },
+        {
+          "is_file": "/opt/payload"
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "rglob": [
+            "/opt/payload",
+            "*"
+          ]
+        },
+        {
+          "is_dir": "/opt/payload/DeployFix"
+        },
+        {
+          "mkdir": [
+            "/work/deployfix.AppDir/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/opt/payload/DeployFix",
+            "/work/deployfix.AppDir/opt/deployfix/DeployFix"
+          ]
+        },
+        {
+          "rglob": [
+            "/work/deployfix.AppDir",
+            "*"
+          ]
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/AppRun"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/AppRun"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/AppRun"
+        },
+        {
+          "chmod": [
+            "/work/deployfix.AppDir/AppRun",
+            493
+          ]
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/deployfix.desktop"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/deployfix.desktop"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/deployfix.desktop"
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/opt"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/opt"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/opt"
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/opt/deployfix"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/opt/deployfix"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/opt/deployfix"
+        },
+        {
+          "is_symlink": "/work/deployfix.AppDir/opt/deployfix/DeployFix"
+        },
+        {
+          "is_dir": "/work/deployfix.AppDir/opt/deployfix/DeployFix"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/opt/deployfix/DeployFix"
+        },
+        {
+          "chmod": [
+            "/work/deployfix.AppDir",
+            493
+          ]
+        },
+        {
+          "run": [
+            [
+              "/usr/bin/mksquashfs",
+              "/work/deployfix.AppDir",
+              "/work/payload.squashfs",
+              "-root-owned",
+              "-all-root",
+              "-noappend",
+              "-comp",
+              "zstd",
+              "-quiet"
+            ],
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "is_file": "/work/payload.squashfs"
+        },
+        {
+          "open": [
+            "/work/deployfix-0.56.55-x86_64.AppImage",
+            "wb"
+          ]
+        },
+        {
+          "read_bytes": "/rt/runtime-x86_64"
+        },
+        {
+          "write": [
+            "/work/deployfix-0.56.55-x86_64.AppImage",
+            4
+          ]
+        },
+        {
+          "open": [
+            "/work/payload.squashfs",
+            "rb"
+          ]
+        },
+        {
+          "copyfileobj": [
+            "/work/payload.squashfs",
+            "/work/deployfix-0.56.55-x86_64.AppImage",
+            0
+          ]
+        },
+        {
+          "open": [
+            "/work/deployfix-0.56.55-x86_64.AppImage",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/work/deployfix-0.56.55-x86_64.AppImage",
+            4
+          ]
+        },
+        {
+          "chmod": [
+            "/work/deployfix-0.56.55-x86_64.AppImage",
+            493
+          ]
+        },
+        {
+          "mkdir": [
+            "/repo/dist/artifacts",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/work/deployfix-0.56.55-x86_64.AppImage",
+            "/repo/dist/artifacts/deployfix-client-linux-x86_64-0.56.55.AppImage"
+          ]
+        },
+        {
+          "rglob": [
+            "/work/deployfix.AppDir",
+            "*"
+          ]
+        },
+        {
+          "is_file": "/work/deployfix.AppDir/AppRun"
+        },
+        {
+          "is_file": "/work/deployfix.AppDir/deployfix.desktop"
+        },
+        {
+          "is_file": "/work/deployfix.AppDir/opt"
+        },
+        {
+          "is_file": "/work/deployfix.AppDir/opt/deployfix"
+        },
+        {
+          "is_file": "/work/deployfix.AppDir/opt/deployfix/DeployFix"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/AppRun"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/deployfix.desktop"
+        },
+        {
+          "stat": "/work/deployfix.AppDir/opt/deployfix/DeployFix"
+        },
+        {
+          "rmtree": "/work"
+        },
+        {
+          "stat": "/repo/dist/artifacts/deployfix-client-linux-x86_64-0.56.55.AppImage"
+        },
+        {
+          "stat": "/rt/runtime-x86_64"
+        },
+        {
+          "is_file": "/repo/dist/artifacts/deployfix-client-linux-x86_64-0.56.55.AppImage"
+        }
+      ],
+      "result": {
+        "arch": "x86_64",
+        "files": 3,
+        "format": "appimage",
+        "image_mb": 0.0,
+        "ok": true,
+        "package": "deployfix",
+        "path": "/repo/dist/artifacts/deployfix-client-linux-x86_64-0.56.55.AppImage",
+        "payload_mb": 0.0,
+        "runtime_mb": 1.0,
+        "steps": [
+          "runtime：/rt/runtime-x86_64（sha256 校验通过）",
+          "AppDir：/work/deployfix.AppDir（权限归一化 1 项）",
+          "mksquashfs: /usr/bin/mksquashfs /work/deployfix.AppDir /work/payload.squashfs -root-owned -all-root -noappend -comp zstd -quiet",
+          "payload 文件数：3",
+          "成品：/repo/dist/artifacts/deployfix-client-linux-x86_64-0.56.55.AppImage"
+        ],
+        "version": "0.56.55"
+      }
+    },
+    "build_deb_default_artifacts_path": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "resolve": "/opt/payload"
+        },
+        {
+          "machine": "x86_64"
+        },
+        {
+          "system": "Linux"
+        },
+        {
+          "machine": "x86_64"
+        },
+        {
+          "cwd": true
+        },
+        {
+          "mkdir": [
+            "/repo/dist/artifacts",
+            true,
+            true
+          ]
+        },
+        {
+          "mkdtemp": "deployfix-deb-"
+        },
+        {
+          "mkdir": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64",
+            true,
+            true
+          ]
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "rglob": [
+            "/opt/payload",
+            "*"
+          ]
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "is_file": "/opt/payload/_internal"
+        },
+        {
+          "is_file": "/opt/payload/_internal/lib.so"
+        },
+        {
+          "is_file": "/opt/payload/client-bundle.json"
+        },
+        {
+          "stat": "/opt/payload/DeployFix"
+        },
+        {
+          "stat": "/opt/payload/_internal/lib.so"
+        },
+        {
+          "stat": "/opt/payload/client-bundle.json"
+        },
+        {
+          "is_file": "/opt/payload"
+        },
+        {
+          "mkdir": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "rglob": [
+            "/opt/payload",
+            "*"
+          ]
+        },
+        {
+          "is_dir": "/opt/payload/DeployFix"
+        },
+        {
+          "mkdir": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/opt/payload/DeployFix",
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix/DeployFix"
+          ]
+        },
+        {
+          "is_dir": "/opt/payload/_internal"
+        },
+        {
+          "mkdir": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix/_internal",
+            true,
+            true
+          ]
+        },
+        {
+          "is_dir": "/opt/payload/_internal/lib.so"
+        },
+        {
+          "mkdir": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix/_internal",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/opt/payload/_internal/lib.so",
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix/_internal/lib.so"
+          ]
+        },
+        {
+          "is_dir": "/opt/payload/client-bundle.json"
+        },
+        {
+          "mkdir": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/opt/payload/client-bundle.json",
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix/client-bundle.json"
+          ]
+        },
+        {
+          "mkdir": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/bin",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/bin/deployfix",
+            "#!/bin/sh\n# DeployFix 启动器（由 deployfix.linux_package 生成）\nexec \"/opt/deployfix/DeployFix\" \"$@\"\n"
+          ]
+        },
+        {
+          "chmod": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/bin/deployfix",
+            493
+          ]
+        },
+        {
+          "mkdir": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/share/applications",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/share/applications/deployfix.desktop",
+            "[Desktop Entry]\nType=Application\nName=妙手（DeployFix）\nName[en]=DeployFix\nComment=开源项目部署排障与部署托底\nExec=deployfix\nTerminal=false\nCategories=Development;Utility;\nKeywords=deploy;docker;devops;部署;排障;\nX-DeployFix-Version=0.56.55\n"
+          ]
+        },
+        {
+          "mkdir": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/share/doc/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/share/doc/deployfix/README.txt",
+            "DeployFix（妙手）v0.56.55 —— 系统级安装（.deb）\n================================================\n\n程序位置：/opt/deployfix/\n命令行：  deployfix（即 /usr/bin/deployfix）\n桌面入口：/usr/share/applications/deployfix.desktop（应用菜单里搜「妙手」）\n数据目录：~/.deployfix（配置/会话/知识库，**每用户各自一份**；卸载不动它）\n\n用法\n----\ndeployfix                 # 起引擎 + 打开界面\ndeployfix up <项目目录>    # 部署托底：预检 → 部署 → 验证运行\ndeployfix doctor          # LLM 连通性体检\ndeployfix --help          # 全部命令\n\n可选件（本包刻意**不自动安装**）\n--------------------------------\n- 原生窗口需要 GTK 的 Python 绑定：apt install gir1.2-webkit2-4.0, python3-gi\n  （没装也能用：界面退到系统浏览器 / 打印地址）\n- 容器化部署需要容器后端：自行按发行版安装 docker 或 podman（本项目不代装，理由见 ADR-3）\n\n卸载\n----\nsudo apt remove deployfix     # 只删程序与桌面入口\n（数据目录 ~/.deployfix 需要你自己删）\n"
+          ]
+        },
+        {
+          "mkdir": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/DEBIAN",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/DEBIAN/control",
+            "Package: deployfix\nVersion: 0.56.55\nSection: utils\nPriority: optional\nArchitecture: amd64\nMaintainer: DeployFix <noreply@example.com>\nInstalled-Size: 7\nDepends:\nSuggests: gir1.2-webkit2-4.0, python3-gi\nDescription: 妙手（DeployFix）：开源项目部署排障与部署托底。自带运行时，装完即用；数据在 ~/.deployfix，卸载不会动它。\n"
+          ]
+        },
+        {
+          "chmod": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64/DEBIAN",
+            493
+          ]
+        },
+        {
+          "exists": "/tmp/deployfix-work/deployfix_0.56.55_amd64/DEBIAN"
+        },
+        {
+          "stat": "/tmp/deployfix-work/deployfix_0.56.55_amd64/DEBIAN"
+        },
+        {
+          "rglob": [
+            "/tmp/deployfix-work/deployfix_0.56.55_amd64",
+            "*"
+          ]
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/DEBIAN"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/DEBIAN/control"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix/DeployFix"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix/_internal"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix/_internal/lib.so"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix/client-bundle.json"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/bin"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/bin/deployfix"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/share"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/share/applications"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/share/applications/deployfix.desktop"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/share/doc"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/share/doc/deployfix"
+        },
+        {
+          "is_file": "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/share/doc/deployfix/README.txt"
+        },
+        {
+          "stat": "/tmp/deployfix-work/deployfix_0.56.55_amd64/DEBIAN/control"
+        },
+        {
+          "stat": "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix/DeployFix"
+        },
+        {
+          "stat": "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix/_internal/lib.so"
+        },
+        {
+          "stat": "/tmp/deployfix-work/deployfix_0.56.55_amd64/opt/deployfix/client-bundle.json"
+        },
+        {
+          "stat": "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/bin/deployfix"
+        },
+        {
+          "stat": "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/share/applications/deployfix.desktop"
+        },
+        {
+          "stat": "/tmp/deployfix-work/deployfix_0.56.55_amd64/usr/share/doc/deployfix/README.txt"
+        },
+        {
+          "run": [
+            [
+              "/usr/bin/dpkg-deb",
+              "--build",
+              "--root-owner-group",
+              "-Zxz",
+              "/tmp/deployfix-work/deployfix_0.56.55_amd64",
+              "/tmp/deployfix-work/deployfix-client-linux-x86_64-0.56.55.deb"
+            ],
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "copy2": [
+            "/tmp/deployfix-work/deployfix-client-linux-x86_64-0.56.55.deb",
+            "/repo/dist/artifacts/deployfix-client-linux-x86_64-0.56.55.deb"
+          ]
+        },
+        {
+          "rmtree": "/tmp/deployfix-work"
+        },
+        {
+          "is_file": "/repo/dist/artifacts/deployfix-client-linux-x86_64-0.56.55.deb"
+        },
+        {
+          "stat": "/repo/dist/artifacts/deployfix-client-linux-x86_64-0.56.55.deb"
+        },
+        {
+          "is_file": "/repo/dist/artifacts/deployfix-client-linux-x86_64-0.56.55.deb"
+        }
+      ],
+      "result": {
+        "arch": "amd64",
+        "deb_mb": 1.0,
+        "files": 7,
+        "ok": true,
+        "package": "deployfix",
+        "path": "/repo/dist/artifacts/deployfix-client-linux-x86_64-0.56.55.deb",
+        "payload_mb": 0.0,
+        "steps": [
+          "staging: /tmp/deployfix-work/deployfix_0.56.55_amd64（POSIX 权限目录）",
+          "dpkg-deb: /usr/bin/dpkg-deb --build --root-owner-group -Zxz /tmp/deployfix-work/deployfix_0.56.55_amd64 /tmp/deployfix-work/deployfix-client-linux-x86_64-0.56.55.deb",
+          "payload 文件数：7",
+          "成品复制到：/repo/dist/artifacts/deployfix-client-linux-x86_64-0.56.55.deb"
+        ],
+        "version": "0.56.55"
+      }
+    },
+    "build_deb_dpkg_failed": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "resolve": "/opt/payload"
+        },
+        {
+          "machine": "x86_64"
+        },
+        {
+          "mkdir": [
+            "/out",
+            true,
+            true
+          ]
+        },
+        {
+          "exists": "/work"
+        },
+        {
+          "mkdir": [
+            "/work",
+            true,
+            true
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix_1.2.3_amd64",
+            true,
+            true
+          ]
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "rglob": [
+            "/opt/payload",
+            "*"
+          ]
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "stat": "/opt/payload/DeployFix"
+        },
+        {
+          "is_file": "/opt/payload"
+        },
+        {
+          "mkdir": [
+            "/work/deployfix_1.2.3_amd64/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "rglob": [
+            "/opt/payload",
+            "*"
+          ]
+        },
+        {
+          "is_dir": "/opt/payload/DeployFix"
+        },
+        {
+          "mkdir": [
+            "/work/deployfix_1.2.3_amd64/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/opt/payload/DeployFix",
+            "/work/deployfix_1.2.3_amd64/opt/deployfix/DeployFix"
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix_1.2.3_amd64/usr/bin",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/work/deployfix_1.2.3_amd64/usr/bin/deployfix",
+            "#!/bin/sh\n# DeployFix 启动器（由 deployfix.linux_package 生成）\nexec \"/opt/deployfix/DeployFix\" \"$@\"\n"
+          ]
+        },
+        {
+          "chmod": [
+            "/work/deployfix_1.2.3_amd64/usr/bin/deployfix",
+            493
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix_1.2.3_amd64/usr/share/applications",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/work/deployfix_1.2.3_amd64/usr/share/applications/deployfix.desktop",
+            "[Desktop Entry]\nType=Application\nName=妙手（DeployFix）\nName[en]=DeployFix\nComment=开源项目部署排障与部署托底\nExec=deployfix\nTerminal=false\nCategories=Development;Utility;\nKeywords=deploy;docker;devops;部署;排障;\nX-DeployFix-Version=1.2.3\n"
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix_1.2.3_amd64/usr/share/doc/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/work/deployfix_1.2.3_amd64/usr/share/doc/deployfix/README.txt",
+            "DeployFix（妙手）v1.2.3 —— 系统级安装（.deb）\n================================================\n\n程序位置：/opt/deployfix/\n命令行：  deployfix（即 /usr/bin/deployfix）\n桌面入口：/usr/share/applications/deployfix.desktop（应用菜单里搜「妙手」）\n数据目录：~/.deployfix（配置/会话/知识库，**每用户各自一份**；卸载不动它）\n\n用法\n----\ndeployfix                 # 起引擎 + 打开界面\ndeployfix up <项目目录>    # 部署托底：预检 → 部署 → 验证运行\ndeployfix doctor          # LLM 连通性体检\ndeployfix --help          # 全部命令\n\n可选件（本包刻意**不自动安装**）\n--------------------------------\n- 原生窗口需要 GTK 的 Python 绑定：apt install gir1.2-webkit2-4.0, python3-gi\n  （没装也能用：界面退到系统浏览器 / 打印地址）\n- 容器化部署需要容器后端：自行按发行版安装 docker 或 podman（本项目不代装，理由见 ADR-3）\n\n卸载\n----\nsudo apt remove deployfix     # 只删程序与桌面入口\n（数据目录 ~/.deployfix 需要你自己删）\n"
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix_1.2.3_amd64/DEBIAN",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/work/deployfix_1.2.3_amd64/DEBIAN/control",
+            "Package: deployfix\nVersion: 1.2.3\nSection: utils\nPriority: optional\nArchitecture: amd64\nMaintainer: DeployFix <noreply@example.com>\nInstalled-Size: 1\nDepends:\nSuggests: gir1.2-webkit2-4.0, python3-gi\nDescription: 妙手（DeployFix）：开源项目部署排障与部署托底。自带运行时，装完即用；数据在 ~/.deployfix，卸载不会动它。\n"
+          ]
+        },
+        {
+          "chmod": [
+            "/work/deployfix_1.2.3_amd64/DEBIAN",
+            493
+          ]
+        },
+        {
+          "exists": "/work/deployfix_1.2.3_amd64/DEBIAN"
+        },
+        {
+          "stat": "/work/deployfix_1.2.3_amd64/DEBIAN"
+        },
+        {
+          "rglob": [
+            "/work/deployfix_1.2.3_amd64",
+            "*"
+          ]
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_amd64/DEBIAN"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_amd64/DEBIAN/control"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_amd64/opt"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_amd64/opt/deployfix"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_amd64/opt/deployfix/DeployFix"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_amd64/usr"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_amd64/usr/bin"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_amd64/usr/bin/deployfix"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_amd64/usr/share"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_amd64/usr/share/applications"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_amd64/usr/share/applications/deployfix.desktop"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_amd64/usr/share/doc"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_amd64/usr/share/doc/deployfix"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_amd64/usr/share/doc/deployfix/README.txt"
+        },
+        {
+          "stat": "/work/deployfix_1.2.3_amd64/DEBIAN/control"
+        },
+        {
+          "stat": "/work/deployfix_1.2.3_amd64/opt/deployfix/DeployFix"
+        },
+        {
+          "stat": "/work/deployfix_1.2.3_amd64/usr/bin/deployfix"
+        },
+        {
+          "stat": "/work/deployfix_1.2.3_amd64/usr/share/applications/deployfix.desktop"
+        },
+        {
+          "stat": "/work/deployfix_1.2.3_amd64/usr/share/doc/deployfix/README.txt"
+        },
+        {
+          "run": [
+            [
+              "/usr/bin/dpkg-deb",
+              "--build",
+              "--root-owner-group",
+              "-Zxz",
+              "/work/deployfix_1.2.3_amd64",
+              "/work/deployfix_1.2.3_amd64.deb"
+            ],
+            null,
+            null,
+            null
+          ]
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "build_deb_explicit_out_dir": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "resolve": "/opt/payload"
+        },
+        {
+          "machine": "aarch64"
+        },
+        {
+          "mkdir": [
+            "/out",
+            true,
+            true
+          ]
+        },
+        {
+          "exists": "/work"
+        },
+        {
+          "mkdir": [
+            "/work",
+            true,
+            true
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix_1.2.3_arm64",
+            true,
+            true
+          ]
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "rglob": [
+            "/opt/payload",
+            "*"
+          ]
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "stat": "/opt/payload/DeployFix"
+        },
+        {
+          "is_file": "/opt/payload"
+        },
+        {
+          "mkdir": [
+            "/work/deployfix_1.2.3_arm64/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "rglob": [
+            "/opt/payload",
+            "*"
+          ]
+        },
+        {
+          "is_dir": "/opt/payload/DeployFix"
+        },
+        {
+          "mkdir": [
+            "/work/deployfix_1.2.3_arm64/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/opt/payload/DeployFix",
+            "/work/deployfix_1.2.3_arm64/opt/deployfix/DeployFix"
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix_1.2.3_arm64/usr/bin",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/work/deployfix_1.2.3_arm64/usr/bin/deployfix",
+            "#!/bin/sh\n# DeployFix 启动器（由 deployfix.linux_package 生成）\nexec \"/opt/deployfix/DeployFix\" \"$@\"\n"
+          ]
+        },
+        {
+          "chmod": [
+            "/work/deployfix_1.2.3_arm64/usr/bin/deployfix",
+            493
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix_1.2.3_arm64/usr/share/applications",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/work/deployfix_1.2.3_arm64/usr/share/applications/deployfix.desktop",
+            "[Desktop Entry]\nType=Application\nName=妙手（DeployFix）\nName[en]=DeployFix\nComment=开源项目部署排障与部署托底\nExec=deployfix\nTerminal=false\nCategories=Development;Utility;\nKeywords=deploy;docker;devops;部署;排障;\nX-DeployFix-Version=1.2.3\n"
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix_1.2.3_arm64/usr/share/doc/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/work/deployfix_1.2.3_arm64/usr/share/doc/deployfix/README.txt",
+            "DeployFix（妙手）v1.2.3 —— 系统级安装（.deb）\n================================================\n\n程序位置：/opt/deployfix/\n命令行：  deployfix（即 /usr/bin/deployfix）\n桌面入口：/usr/share/applications/deployfix.desktop（应用菜单里搜「妙手」）\n数据目录：~/.deployfix（配置/会话/知识库，**每用户各自一份**；卸载不动它）\n\n用法\n----\ndeployfix                 # 起引擎 + 打开界面\ndeployfix up <项目目录>    # 部署托底：预检 → 部署 → 验证运行\ndeployfix doctor          # LLM 连通性体检\ndeployfix --help          # 全部命令\n\n可选件（本包刻意**不自动安装**）\n--------------------------------\n- 原生窗口需要 GTK 的 Python 绑定：apt install gir1.2-webkit2-4.0, python3-gi\n  （没装也能用：界面退到系统浏览器 / 打印地址）\n- 容器化部署需要容器后端：自行按发行版安装 docker 或 podman（本项目不代装，理由见 ADR-3）\n\n卸载\n----\nsudo apt remove deployfix     # 只删程序与桌面入口\n（数据目录 ~/.deployfix 需要你自己删）\n"
+          ]
+        },
+        {
+          "mkdir": [
+            "/work/deployfix_1.2.3_arm64/DEBIAN",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/work/deployfix_1.2.3_arm64/DEBIAN/control",
+            "Package: deployfix\nVersion: 1.2.3\nSection: utils\nPriority: optional\nArchitecture: arm64\nMaintainer: DeployFix <noreply@example.com>\nInstalled-Size: 1\nDepends:\nSuggests: gir1.2-webkit2-4.0, python3-gi\nDescription: 妙手（DeployFix）：开源项目部署排障与部署托底。自带运行时，装完即用；数据在 ~/.deployfix，卸载不会动它。\n"
+          ]
+        },
+        {
+          "chmod": [
+            "/work/deployfix_1.2.3_arm64/DEBIAN",
+            493
+          ]
+        },
+        {
+          "exists": "/work/deployfix_1.2.3_arm64/DEBIAN"
+        },
+        {
+          "stat": "/work/deployfix_1.2.3_arm64/DEBIAN"
+        },
+        {
+          "rglob": [
+            "/work/deployfix_1.2.3_arm64",
+            "*"
+          ]
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_arm64/DEBIAN"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_arm64/DEBIAN/control"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_arm64/opt"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_arm64/opt/deployfix"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_arm64/opt/deployfix/DeployFix"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_arm64/usr"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_arm64/usr/bin"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_arm64/usr/bin/deployfix"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_arm64/usr/share"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_arm64/usr/share/applications"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_arm64/usr/share/applications/deployfix.desktop"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_arm64/usr/share/doc"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_arm64/usr/share/doc/deployfix"
+        },
+        {
+          "is_file": "/work/deployfix_1.2.3_arm64/usr/share/doc/deployfix/README.txt"
+        },
+        {
+          "stat": "/work/deployfix_1.2.3_arm64/DEBIAN/control"
+        },
+        {
+          "stat": "/work/deployfix_1.2.3_arm64/opt/deployfix/DeployFix"
+        },
+        {
+          "stat": "/work/deployfix_1.2.3_arm64/usr/bin/deployfix"
+        },
+        {
+          "stat": "/work/deployfix_1.2.3_arm64/usr/share/applications/deployfix.desktop"
+        },
+        {
+          "stat": "/work/deployfix_1.2.3_arm64/usr/share/doc/deployfix/README.txt"
+        },
+        {
+          "run": [
+            [
+              "/usr/bin/dpkg-deb",
+              "--build",
+              "--root-owner-group",
+              "-Zxz",
+              "/work/deployfix_1.2.3_arm64",
+              "/work/deployfix_1.2.3_arm64.deb"
+            ],
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "copy2": [
+            "/work/deployfix_1.2.3_arm64.deb",
+            "/out/deployfix_1.2.3_arm64.deb"
+          ]
+        },
+        {
+          "rmtree": "/work"
+        },
+        {
+          "is_file": "/out/deployfix_1.2.3_arm64.deb"
+        },
+        {
+          "stat": "/out/deployfix_1.2.3_arm64.deb"
+        },
+        {
+          "is_file": "/out/deployfix_1.2.3_arm64.deb"
+        }
+      ],
+      "result": {
+        "arch": "arm64",
+        "deb_mb": 0.0,
+        "files": 5,
+        "ok": true,
+        "package": "deployfix",
+        "path": "/out/deployfix_1.2.3_arm64.deb",
+        "payload_mb": 0.0,
+        "steps": [
+          "staging: /work/deployfix_1.2.3_arm64（POSIX 权限目录）",
+          "dpkg-deb: /usr/bin/dpkg-deb --build --root-owner-group -Zxz /work/deployfix_1.2.3_arm64 /work/deployfix_1.2.3_arm64.deb",
+          "payload 文件数：5",
+          "成品复制到：/out/deployfix_1.2.3_arm64.deb"
+        ],
+        "version": "1.2.3"
+      }
+    },
+    "build_deb_missing_dpkg": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "constants": {
+      "calls": [],
+      "result": {
+        "APPDIR_PAYLOAD": "opt/deployfix",
+        "APPIMAGE_ARCH_ALIASES": {
+          "amd64": "x86_64",
+          "arm64": "aarch64",
+          "x64": "x86_64"
+        },
+        "APPIMAGE_MAGIC": "ELF",
+        "APPIMAGE_RUNTIME_BASE": "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-{arch}",
+        "APPIMAGE_RUNTIME_SHA256": {
+          "aarch64": "00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444",
+          "x86_64": "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+        },
+        "BIN_DIR": "/usr/bin",
+        "BUNDLE_SCHEMA": 1,
+        "DEB_ARCH_ALIASES": {
+          "aarch64": "arm64",
+          "amd64": "amd64",
+          "arm64": "arm64",
+          "x86_64": "amd64"
+        },
+        "DESKTOP_DIR": "/usr/share/applications",
+        "DOC_DIR": "/usr/share/doc/deployfix",
+        "ENGINE_ENTRYPOINTS": {
+          "posix": "engine",
+          "windows": "engine.cmd"
+        },
+        "EXE_NAME": "DeployFix",
+        "LAUNCHER_CMD": "@echo off\nrem DeployFix 引擎启动器（由 deployfix.packaging 生成）\nsetlocal\nset \"DIR=%~dp0\"\nset \"PY=%DEPLOYFIX_PYTHON%\"\nif \"%PY%\"==\"\" set \"PY=python\"\nset \"PYTHONPATH=%DIR%app;%DIR%site-packages;%PYTHONPATH%\"\nset \"PYTHONNOUSERSITE=1\"\n\"%PY%\" -m deployfix %*\nexit /b %ERRORLEVEL%\n",
+        "LAUNCHER_NAME": "deployfix",
+        "LAUNCHER_SH": "#!/bin/sh\n# DeployFix 引擎启动器（由 deployfix.packaging 生成）\n# 运行时 Python 由安装器提供：优先 $DEPLOYFIX_PYTHON，否则找 python3/python。\nset -eu\nDIR=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd)\nPY=\"${DEPLOYFIX_PYTHON:-}\"\nif [ -z \"$PY\" ]; then\n  for cand in python3 python; do\n    if command -v \"$cand\" >/dev/null 2>&1; then PY=$(command -v \"$cand\"); break; fi\n  done\nfi\nif [ -z \"$PY\" ]; then\n  echo \"未找到 Python 运行时：请设置 DEPLOYFIX_PYTHON 指向 Python 3.10+\" >&2\n  exit 127\nfi\nPYTHONPATH=\"$DIR/app:$DIR/site-packages${PYTHONPATH:+:$PYTHONPATH}\" \\\nPYTHONNOUSERSITE=1 \\\nexec \"$PY\" -m deployfix \"$@\"\n",
+        "MANIFEST_NAME": "bundle.json",
+        "PACKAGE_NAME": "deployfix",
+        "PAYLOAD_DIR": "/opt/deployfix",
+        "ROOT_PACKAGE": "deployfix",
+        "SUGGESTS": "gir1.2-webkit2-4.0, python3-gi"
+      }
+    },
+    "control_custom_maintainer": {
+      "calls": [],
+      "result": {
+        "text": "Package: deployfix\nVersion: 0.1.0\nSection: utils\nPriority: optional\nArchitecture: arm64\nMaintainer: Tester <t@example.com>\nInstalled-Size: 1234\nDepends:\nSuggests: gir1.2-webkit2-4.0, python3-gi\nDescription: 妙手（DeployFix）：开源项目部署排障与部署托底。自带运行时，装完即用；数据在 ~/.deployfix，卸载不会动它。\n"
+      }
+    },
+    "control_default": {
+      "calls": [],
+      "result": {
+        "text": "Package: deployfix\nVersion: 0.56.55\nSection: utils\nPriority: optional\nArchitecture: amd64\nMaintainer: \nInstalled-Size: 7\nDepends:\nSuggests: gir1.2-webkit2-4.0, python3-gi\nDescription: 妙手（DeployFix）：开源项目部署排障与部署托底。自带运行时，装完即用；数据在 ~/.deployfix，卸载不会动它。\n"
+      }
+    },
+    "control_multiline_description": {
+      "calls": [],
+      "result": {
+        "text": "Package: deployfix\nVersion: 0.56.55\nSection: utils\nPriority: optional\nArchitecture: amd64\nMaintainer: \nInstalled-Size: 7\nDepends:\nSuggests: gir1.2-webkit2-4.0, python3-gi\nDescription: 第一行摘要\n 第二行细节\n 第三行\n"
+      }
+    },
+    "control_negative_installed_kb": {
+      "calls": [],
+      "result": {
+        "text": "Package: deployfix\nVersion: 0.56.55\nSection: utils\nPriority: optional\nArchitecture: amd64\nMaintainer: \nInstalled-Size: 0\nDepends:\nSuggests: gir1.2-webkit2-4.0, python3-gi\nDescription: 妙手（DeployFix）：开源项目部署排障与部署托底。自带运行时，装完即用；数据在 ~/.deployfix，卸载不会动它。\n"
+      }
+    },
+    "deb_arch_aarch64": {
+      "calls": [],
+      "result": {
+        "arch": "arm64"
+      }
+    },
+    "deb_arch_amd64": {
+      "calls": [],
+      "result": {
+        "arch": "amd64"
+      }
+    },
+    "deb_arch_live_machine": {
+      "calls": [
+        {
+          "machine": "aarch64"
+        }
+      ],
+      "result": {
+        "arch": "arm64"
+      }
+    },
+    "deb_arch_unknown_passthrough": {
+      "calls": [],
+      "result": {
+        "arch": "riscv64"
+      }
+    },
+    "deb_arch_upper": {
+      "calls": [],
+      "result": {
+        "arch": "amd64"
+      }
+    },
+    "deb_arch_x86_64": {
+      "calls": [],
+      "result": {
+        "arch": "amd64"
+      }
+    },
+    "deb_version_empty": {
+      "calls": [],
+      "result": {
+        "version": "0.0.0"
+      }
+    },
+    "deb_version_keeps_leading_v": {
+      "calls": [],
+      "result": {
+        "version": "v1.2.3-rc1"
+      }
+    },
+    "deb_version_plain": {
+      "calls": [],
+      "result": {
+        "version": "0.56.55"
+      }
+    },
+    "deb_version_underscore_and_space": {
+      "calls": [],
+      "result": {
+        "version": "1.0beta-1"
+      }
+    },
+    "desktop_with_version": {
+      "calls": [],
+      "result": {
+        "text": "[Desktop Entry]\nType=Application\nName=妙手（DeployFix）\nName[en]=DeployFix\nComment=开源项目部署排障与部署托底\nExec=deployfix\nTerminal=false\nCategories=Development;Utility;\nKeywords=deploy;docker;devops;部署;排障;\nX-DeployFix-Version=0.56.55\n"
+      }
+    },
+    "desktop_without_version": {
+      "calls": [],
+      "result": {
+        "text": "[Desktop Entry]\nType=Application\nName=妙手（DeployFix）\nName[en]=DeployFix\nComment=开源项目部署排障与部署托底\nExec=deployfix\nTerminal=false\nCategories=Development;Utility;\nKeywords=deploy;docker;devops;部署;排障;\nX-DeployFix-Package=deb\n"
+      }
+    },
+    "fetch_runtime_all_attempts_failed": {
+      "calls": [
+        {
+          "is_file": "/cache/runtime-x86_64"
+        },
+        {
+          "fetch": [
+            "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64",
+            180.0
+          ]
+        },
+        {
+          "fetch": [
+            "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64",
+            180.0
+          ]
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "fetch_runtime_cache_hit": {
+      "calls": [
+        {
+          "is_file": "/cache/runtime-x86_64"
+        },
+        {
+          "open": [
+            "/cache/runtime-x86_64",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/cache/runtime-x86_64",
+            0
+          ]
+        }
+      ],
+      "result": {
+        "path": "/cache/runtime-x86_64"
+      }
+    },
+    "fetch_runtime_default_http_get": {
+      "calls": [
+        {
+          "is_file": "/cache/runtime-aarch64"
+        },
+        {
+          "http_get": [
+            "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-aarch64",
+            30.0
+          ]
+        },
+        {
+          "mkdir": [
+            "/cache",
+            true,
+            true
+          ]
+        },
+        {
+          "write_bytes": [
+            "/cache/runtime-aarch64",
+            3
+          ]
+        },
+        {
+          "chmod": [
+            "/cache/runtime-aarch64",
+            493
+          ]
+        }
+      ],
+      "result": {
+        "path": "/cache/runtime-aarch64"
+      }
+    },
+    "fetch_runtime_download_and_verify": {
+      "calls": [
+        {
+          "is_file": "/cache/runtime-x86_64"
+        },
+        {
+          "fetch": [
+            "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64",
+            180.0
+          ]
+        },
+        {
+          "mkdir": [
+            "/cache",
+            true,
+            true
+          ]
+        },
+        {
+          "write_bytes": [
+            "/cache/runtime-x86_64",
+            3
+          ]
+        },
+        {
+          "chmod": [
+            "/cache/runtime-x86_64",
+            493
+          ]
+        }
+      ],
+      "result": {
+        "path": "/cache/runtime-x86_64"
+      }
+    },
+    "fetch_runtime_hash_mismatch_rejected": {
+      "calls": [
+        {
+          "is_file": "/cache/runtime-x86_64"
+        },
+        {
+          "fetch": [
+            "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64",
+            180.0
+          ]
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "fetch_runtime_no_pinned_hash": {
+      "calls": [],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "inspect_appimage_not_elf": {
+      "calls": [
+        {
+          "is_file": "/out/img.AppImage"
+        },
+        {
+          "is_file": "/out/img.AppImage"
+        },
+        {
+          "stat": "/out/img.AppImage"
+        },
+        {
+          "open": [
+            "/out/img.AppImage",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/out/img.AppImage",
+            2
+          ]
+        },
+        {
+          "open": [
+            "/out/img.AppImage",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/out/img.AppImage",
+            2
+          ]
+        },
+        {
+          "read": [
+            "/out/img.AppImage",
+            0
+          ]
+        }
+      ],
+      "result": {
+        "elf": false,
+        "exists": true,
+        "path": "/out/img.AppImage",
+        "sha256": "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7",
+        "size_mb": 0.0
+      }
+    },
+    "inspect_appimage_with_unsquashfs": {
+      "calls": [
+        {
+          "is_file": "/out/deployfix-client-linux-x86_64-0.56.55.AppImage"
+        },
+        {
+          "is_file": "/out/deployfix-client-linux-x86_64-0.56.55.AppImage"
+        },
+        {
+          "stat": "/out/deployfix-client-linux-x86_64-0.56.55.AppImage"
+        },
+        {
+          "open": [
+            "/out/deployfix-client-linux-x86_64-0.56.55.AppImage",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/out/deployfix-client-linux-x86_64-0.56.55.AppImage",
+            4
+          ]
+        },
+        {
+          "open": [
+            "/out/deployfix-client-linux-x86_64-0.56.55.AppImage",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/out/deployfix-client-linux-x86_64-0.56.55.AppImage",
+            64
+          ]
+        },
+        {
+          "read": [
+            "/out/deployfix-client-linux-x86_64-0.56.55.AppImage",
+            0
+          ]
+        },
+        {
+          "open": [
+            "/out/deployfix-client-linux-x86_64-0.56.55.AppImage",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/out/deployfix-client-linux-x86_64-0.56.55.AppImage",
+            64
+          ]
+        },
+        {
+          "stat": "/out/deployfix-client-linux-x86_64-0.56.55.AppImage"
+        },
+        {
+          "which": "unsquashfs"
+        },
+        {
+          "run": [
+            [
+              "/usr/bin/unsquashfs",
+              "-o",
+              "4288",
+              "-ll",
+              "/out/deployfix-client-linux-x86_64-0.56.55.AppImage"
+            ],
+            null,
+            null,
+            null
+          ]
+        }
+      ],
+      "result": {
+        "elf": true,
+        "exists": true,
+        "files": [
+          "",
+          "AppRun",
+          "deployfix.desktop",
+          "link"
+        ],
+        "modes": {
+          "": "drwxr-xr-x",
+          "AppRun": "-rwxr-xr-x",
+          "deployfix.desktop": "-rw-r--r--",
+          "link": "lrwxrwxrwx"
+        },
+        "offset": 4288,
+        "path": "/out/deployfix-client-linux-x86_64-0.56.55.AppImage",
+        "payload_mb": 0.9,
+        "sha256": "c84e8cdd5809c9c4596f5cdf0bb96f10fb9450c6dcbdc1f1295ff60a7bfedea7",
+        "size_mb": 1.0
+      }
+    },
+    "inspect_appimage_without_unsquashfs": {
+      "calls": [
+        {
+          "is_file": "/out/img.AppImage"
+        },
+        {
+          "is_file": "/out/img.AppImage"
+        },
+        {
+          "stat": "/out/img.AppImage"
+        },
+        {
+          "open": [
+            "/out/img.AppImage",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/out/img.AppImage",
+            4
+          ]
+        },
+        {
+          "open": [
+            "/out/img.AppImage",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/out/img.AppImage",
+            64
+          ]
+        },
+        {
+          "read": [
+            "/out/img.AppImage",
+            0
+          ]
+        },
+        {
+          "open": [
+            "/out/img.AppImage",
+            "rb"
+          ]
+        },
+        {
+          "read": [
+            "/out/img.AppImage",
+            64
+          ]
+        },
+        {
+          "stat": "/out/img.AppImage"
+        },
+        {
+          "which": "unsquashfs"
+        }
+      ],
+      "result": {
+        "elf": true,
+        "exists": true,
+        "files": [],
+        "modes": {},
+        "note": "没有 unsquashfs，跳过清单（装 squashfs-tools 即可）",
+        "offset": 4288,
+        "path": "/out/img.AppImage",
+        "payload_mb": 0.9,
+        "sha256": "c84e8cdd5809c9c4596f5cdf0bb96f10fb9450c6dcbdc1f1295ff60a7bfedea7",
+        "size_mb": 1.0
+      }
+    },
+    "inspect_deb_listing": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "is_file": "/out/deployfix_0.56.55_amd64.deb"
+        },
+        {
+          "is_file": "/out/deployfix_0.56.55_amd64.deb"
+        },
+        {
+          "run": [
+            [
+              "/usr/bin/dpkg-deb",
+              "--info",
+              "/out/deployfix_0.56.55_amd64.deb"
+            ],
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "run": [
+            [
+              "/usr/bin/dpkg-deb",
+              "--contents",
+              "/out/deployfix_0.56.55_amd64.deb"
+            ],
+            null,
+            null,
+            null
+          ]
+        }
+      ],
+      "result": {
+        "control": " new Debian package, version 2.0.\n size 1048576 bytes: control archive=512 bytes.\n Package: deployfix\n Version: 0.56.55\n Architecture: amd64\n",
+        "exists": true,
+        "files": [
+          "./opt/deployfix/DeployFix",
+          "./usr/",
+          "./usr/bin/deployfix"
+        ],
+        "path": "/out/deployfix_0.56.55_amd64.deb"
+      }
+    },
+    "inspect_deb_missing_file": {
+      "calls": [
+        {
+          "which": "dpkg-deb"
+        },
+        {
+          "is_file": "/out/nope.deb"
+        },
+        {
+          "is_file": "/out/nope.deb"
+        }
+      ],
+      "result": {
+        "exists": false,
+        "path": "/out/nope.deb"
+      }
+    },
+    "launcher_text_default": {
+      "calls": [],
+      "result": {
+        "text": "#!/bin/sh\n# DeployFix 启动器（由 deployfix.linux_package 生成）\nexec \"/opt/deployfix/DeployFix\" \"$@\"\n"
+      }
+    },
+    "normalize_modes_already_clean": {
+      "calls": [
+        {
+          "rglob": [
+            "/a",
+            "*"
+          ]
+        },
+        {
+          "is_symlink": "/a/AppRun"
+        },
+        {
+          "is_dir": "/a/AppRun"
+        },
+        {
+          "stat": "/a/AppRun"
+        },
+        {
+          "is_symlink": "/a/opt/deployfix"
+        },
+        {
+          "is_dir": "/a/opt/deployfix"
+        },
+        {
+          "stat": "/a/opt/deployfix"
+        },
+        {
+          "is_symlink": "/a/opt/deployfix/DeployFix"
+        },
+        {
+          "is_dir": "/a/opt/deployfix/DeployFix"
+        },
+        {
+          "stat": "/a/opt/deployfix/DeployFix"
+        },
+        {
+          "chmod": [
+            "/a",
+            493
+          ]
+        }
+      ],
+      "result": {
+        "changed": 0
+      }
+    },
+    "normalize_modes_by_role": {
+      "calls": [
+        {
+          "rglob": [
+            "/a",
+            "*"
+          ]
+        },
+        {
+          "is_symlink": "/a/.DirIcon"
+        },
+        {
+          "is_dir": "/a/.DirIcon"
+        },
+        {
+          "stat": "/a/.DirIcon"
+        },
+        {
+          "chmod": [
+            "/a/.DirIcon",
+            420
+          ]
+        },
+        {
+          "is_symlink": "/a/AppRun"
+        },
+        {
+          "is_dir": "/a/AppRun"
+        },
+        {
+          "stat": "/a/AppRun"
+        },
+        {
+          "chmod": [
+            "/a/AppRun",
+            493
+          ]
+        },
+        {
+          "is_symlink": "/a/deployfix.desktop"
+        },
+        {
+          "is_dir": "/a/deployfix.desktop"
+        },
+        {
+          "stat": "/a/deployfix.desktop"
+        },
+        {
+          "chmod": [
+            "/a/deployfix.desktop",
+            420
+          ]
+        },
+        {
+          "is_symlink": "/a/deployfix.png"
+        },
+        {
+          "is_dir": "/a/deployfix.png"
+        },
+        {
+          "stat": "/a/deployfix.png"
+        },
+        {
+          "chmod": [
+            "/a/deployfix.png",
+            420
+          ]
+        },
+        {
+          "is_symlink": "/a/link"
+        },
+        {
+          "is_symlink": "/a/opt"
+        },
+        {
+          "is_dir": "/a/opt"
+        },
+        {
+          "stat": "/a/opt"
+        },
+        {
+          "is_symlink": "/a/opt/deployfix"
+        },
+        {
+          "is_dir": "/a/opt/deployfix"
+        },
+        {
+          "stat": "/a/opt/deployfix"
+        },
+        {
+          "is_symlink": "/a/opt/deployfix/DeployFix"
+        },
+        {
+          "is_dir": "/a/opt/deployfix/DeployFix"
+        },
+        {
+          "stat": "/a/opt/deployfix/DeployFix"
+        },
+        {
+          "chmod": [
+            "/a/opt/deployfix/DeployFix",
+            493
+          ]
+        },
+        {
+          "is_symlink": "/a/opt/deployfix/_internal"
+        },
+        {
+          "is_dir": "/a/opt/deployfix/_internal"
+        },
+        {
+          "stat": "/a/opt/deployfix/_internal"
+        },
+        {
+          "is_symlink": "/a/opt/deployfix/_internal/lib.so"
+        },
+        {
+          "is_dir": "/a/opt/deployfix/_internal/lib.so"
+        },
+        {
+          "stat": "/a/opt/deployfix/_internal/lib.so"
+        },
+        {
+          "chmod": [
+            "/a/opt/deployfix/_internal/lib.so",
+            420
+          ]
+        },
+        {
+          "chmod": [
+            "/a",
+            493
+          ]
+        }
+      ],
+      "result": {
+        "changed": 6
+      }
+    },
+    "pack_collect_files_by_record": {
+      "calls": [
+        {
+          "glob": [
+            "/sp",
+            "*.dist-info"
+          ]
+        },
+        {
+          "is_file": "/sp/fastapi-0.115.0.dist-info/RECORD"
+        },
+        {
+          "read_text": "/sp/fastapi-0.115.0.dist-info/RECORD"
+        },
+        {
+          "is_file": "/sp/fastapi/__init__.py"
+        },
+        {
+          "is_file": "/sp/fastapi/routing.py"
+        },
+        {
+          "is_file": "/sp/fastapi-0.115.0.dist-info/METADATA"
+        },
+        {
+          "is_file": "/sp/fastapi-0.115.0.dist-info/RECORD"
+        }
+      ],
+      "result": {
+        "files": {
+          "fastapi-0.115.0.dist-info/METADATA": "/sp/fastapi-0.115.0.dist-info/METADATA",
+          "fastapi/__init__.py": "/sp/fastapi/__init__.py",
+          "fastapi/routing.py": "/sp/fastapi/routing.py"
+        },
+        "missing": []
+      }
+    },
+    "pack_collect_files_fallback_by_name": {
+      "calls": [
+        {
+          "glob": [
+            "/sp",
+            "*.dist-info"
+          ]
+        },
+        {
+          "is_dir": "/sp/solo"
+        },
+        {
+          "rglob": [
+            "/sp/solo",
+            "*"
+          ]
+        },
+        {
+          "is_file": "/sp/solo/__pycache__"
+        },
+        {
+          "is_file": "/sp/solo/__init__.py"
+        },
+        {
+          "is_file": "/sp/solo/core.py"
+        },
+        {
+          "is_file": "/sp/solo/__pycache__/solo.pyc"
+        }
+      ],
+      "result": {
+        "files": {
+          "solo/__init__.py": "/sp/solo/__init__.py",
+          "solo/core.py": "/sp/solo/core.py"
+        },
+        "missing": []
+      }
+    },
+    "pack_collect_files_missing_package": {
+      "calls": [
+        {
+          "glob": [
+            "/sp",
+            "*.dist-info"
+          ]
+        },
+        {
+          "is_dir": "/sp/nope"
+        },
+        {
+          "is_file": "/sp/nope.py"
+        }
+      ],
+      "result": {
+        "files": {},
+        "missing": [
+          "nope"
+        ]
+      }
+    },
+    "pack_collect_files_mixed": {
+      "calls": [
+        {
+          "glob": [
+            "/sp",
+            "*.dist-info"
+          ]
+        },
+        {
+          "is_file": "/sp/fastapi-0.115.0.dist-info/RECORD"
+        },
+        {
+          "read_text": "/sp/fastapi-0.115.0.dist-info/RECORD"
+        },
+        {
+          "is_file": "/sp/fastapi/__init__.py"
+        },
+        {
+          "glob": [
+            "/sp",
+            "*.dist-info"
+          ]
+        },
+        {
+          "is_dir": "/sp/solo"
+        },
+        {
+          "rglob": [
+            "/sp/solo",
+            "*"
+          ]
+        },
+        {
+          "is_file": "/sp/solo/__init__.py"
+        }
+      ],
+      "result": {
+        "files": {
+          "fastapi/__init__.py": "/sp/fastapi/__init__.py",
+          "solo/__init__.py": "/sp/solo/__init__.py"
+        },
+        "missing": []
+      }
+    },
+    "pack_manifest_dict_missing_packages_entrypoint": {
+      "calls": [],
+      "result": {
+        "dict": {
+          "created_at": "",
+          "entrypoints": {
+            "missing_packages": "a,b",
+            "posix": "engine",
+            "windows": "engine.cmd"
+          },
+          "file_count": 0,
+          "packages": {},
+          "python_requires": "",
+          "schema": 1,
+          "size_bytes": 0,
+          "tree_sha256": "",
+          "verified": false,
+          "version": "1.0.0"
+        },
+        "order": [
+          "schema",
+          "version",
+          "created_at",
+          "python_requires",
+          "packages",
+          "file_count",
+          "size_bytes",
+          "tree_sha256",
+          "entrypoints",
+          "verified"
+        ],
+        "packages_order": []
+      }
+    },
+    "pack_manifest_dict_sorted_packages": {
+      "calls": [],
+      "result": {
+        "dict": {
+          "created_at": "2020-09-13T12:26:40Z",
+          "entrypoints": {
+            "posix": "engine",
+            "windows": "engine.cmd"
+          },
+          "file_count": 42,
+          "packages": {
+            "fastapi": "0.115.0",
+            "starlette": "0.38.0",
+            "uvicorn": "0.30.0"
+          },
+          "python_requires": ">=3.10",
+          "schema": 1,
+          "size_bytes": 1048576,
+          "tree_sha256": "deadbeef",
+          "verified": true,
+          "version": "0.56.55"
+        },
+        "order": [
+          "schema",
+          "version",
+          "created_at",
+          "python_requires",
+          "packages",
+          "file_count",
+          "size_bytes",
+          "tree_sha256",
+          "entrypoints",
+          "verified"
+        ],
+        "packages_order": [
+          "fastapi",
+          "starlette",
+          "uvicorn"
+        ]
+      }
+    },
+    "pack_package_versions_all_found": {
+      "calls": [
+        {
+          "read_text": "/repo/uv.lock"
+        }
+      ],
+      "result": {
+        "versions": {
+          "fastapi": "0.115.0",
+          "starlette": "0.38.0"
+        }
+      }
+    },
+    "pack_package_versions_some_missing": {
+      "calls": [
+        {
+          "read_text": "/repo/uv.lock"
+        }
+      ],
+      "result": {
+        "versions": {
+          "fastapi": "0.115.0"
+        }
+      }
+    },
+    "pack_runtime_closure_no_dependencies": {
+      "calls": [
+        {
+          "read_text": "/repo/uv.lock"
+        }
+      ],
+      "result": {
+        "names": []
+      }
+    },
+    "pack_runtime_closure_root_missing": {
+      "calls": [
+        {
+          "read_text": "/repo/uv.lock"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    },
+    "pack_runtime_closure_transitive": {
+      "calls": [
+        {
+          "read_text": "/repo/uv.lock"
+        }
+      ],
+      "result": {
+        "names": [
+          "fastapi",
+          "httpcore",
+          "httpx",
+          "starlette"
+        ]
+      }
+    },
+    "pack_tree_stats_empty": {
+      "calls": [
+        {
+          "rglob": [
+            "/e",
+            "*"
+          ]
+        }
+      ],
+      "result": {
+        "count": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "size": 0
+      }
+    },
+    "pack_tree_stats_small_tree": {
+      "calls": [
+        {
+          "rglob": [
+            "/e",
+            "*"
+          ]
+        },
+        {
+          "is_file": "/e/app"
+        },
+        {
+          "is_file": "/e/app/x.py"
+        },
+        {
+          "read_bytes": "/e/app/x.py"
+        },
+        {
+          "is_file": "/e/bundle.json"
+        },
+        {
+          "read_bytes": "/e/bundle.json"
+        },
+        {
+          "is_file": "/e/site-packages"
+        },
+        {
+          "is_file": "/e/site-packages/y.py"
+        },
+        {
+          "read_bytes": "/e/site-packages/y.py"
+        }
+      ],
+      "result": {
+        "count": 3,
+        "sha256": "78e8af26afedc75e67ecd0141702b9920106dc82d51e03600fed794d65199dec",
+        "size": 14
+      }
+    },
+    "pack_verify_bundle_falls_back_to_executable": {
+      "calls": [
+        {
+          "which": "python3"
+        },
+        {
+          "which": "python"
+        },
+        {
+          "environ": "PATH"
+        },
+        {
+          "environ": "HOME"
+        },
+        {
+          "run": [
+            [
+              "/usr/bin/python3.10",
+              "-m",
+              "deployfix",
+              "version"
+            ],
+            120,
+            null,
+            {
+              "HOME": "/tmp",
+              "PATH": "/usr/bin:/bin",
+              "PYTHONDONTWRITEBYTECODE": "1",
+              "PYTHONNOUSERSITE": "1",
+              "PYTHONPATH": "/e/app:/e/site-packages"
+            }
+          ]
+        }
+      ],
+      "result": {
+        "ok": true,
+        "output": "妙手（DeployFix）v0.56.55"
+      }
+    },
+    "pack_verify_bundle_falls_back_to_python": {
+      "calls": [
+        {
+          "which": "python3"
+        },
+        {
+          "which": "python"
+        },
+        {
+          "environ": "PATH"
+        },
+        {
+          "environ": "HOME"
+        },
+        {
+          "run": [
+            [
+              "/usr/local/bin/python",
+              "-m",
+              "deployfix",
+              "version"
+            ],
+            120,
+            null,
+            {
+              "HOME": "<HOME>",
+              "PATH": "/usr/bin:/bin",
+              "PYTHONDONTWRITEBYTECODE": "1",
+              "PYTHONNOUSERSITE": "1",
+              "PYTHONPATH": "/e/app:/e/site-packages"
+            }
+          ]
+        }
+      ],
+      "result": {
+        "ok": true,
+        "output": "DeployFix v1.0.0"
+      }
+    },
+    "pack_verify_bundle_nonzero_rc": {
+      "calls": [
+        {
+          "which": "python3"
+        },
+        {
+          "environ": "PATH"
+        },
+        {
+          "environ": "HOME"
+        },
+        {
+          "run": [
+            [
+              "/usr/bin/python3",
+              "-m",
+              "deployfix",
+              "version"
+            ],
+            120,
+            null,
+            {
+              "HOME": "<HOME>",
+              "PATH": "/usr/bin:/bin",
+              "PYTHONDONTWRITEBYTECODE": "1",
+              "PYTHONNOUSERSITE": "1",
+              "PYTHONPATH": "/e/app:/e/site-packages"
+            }
+          ]
+        }
+      ],
+      "result": {
+        "ok": false,
+        "output": "ModuleNotFoundError: fastapi"
+      }
+    },
+    "pack_verify_bundle_ok_with_python3": {
+      "calls": [
+        {
+          "which": "python3"
+        },
+        {
+          "environ": "PATH"
+        },
+        {
+          "environ": "HOME"
+        },
+        {
+          "run": [
+            [
+              "/usr/bin/python3",
+              "-m",
+              "deployfix",
+              "version"
+            ],
+            120,
+            null,
+            {
+              "HOME": "<HOME>",
+              "PATH": "/usr/bin:/bin",
+              "PYTHONDONTWRITEBYTECODE": "1",
+              "PYTHONNOUSERSITE": "1",
+              "PYTHONPATH": "/e/app:/e/site-packages"
+            }
+          ]
+        }
+      ],
+      "result": {
+        "ok": true,
+        "output": "妙手（DeployFix）v0.56.55"
+      }
+    },
+    "pack_verify_bundle_output_without_marker": {
+      "calls": [
+        {
+          "which": "python3"
+        },
+        {
+          "environ": "PATH"
+        },
+        {
+          "environ": "HOME"
+        },
+        {
+          "run": [
+            [
+              "/usr/bin/python3",
+              "-m",
+              "deployfix",
+              "version"
+            ],
+            120,
+            null,
+            {
+              "HOME": "<HOME>",
+              "PATH": "/usr/bin:/bin",
+              "PYTHONDONTWRITEBYTECODE": "1",
+              "PYTHONNOUSERSITE": "1",
+              "PYTHONPATH": "/e/app:/e/site-packages"
+            }
+          ]
+        }
+      ],
+      "result": {
+        "ok": false,
+        "output": "0.56.55"
+      }
+    },
+    "pack_zip_bundle_default_target": {
+      "calls": [
+        {
+          "zip": [
+            "/e.zip",
+            "w",
+            8
+          ]
+        },
+        {
+          "rglob": [
+            "/e",
+            "*"
+          ]
+        },
+        {
+          "is_file": "/e/app"
+        },
+        {
+          "is_file": "/e/app/deployfix"
+        },
+        {
+          "is_file": "/e/app/deployfix/__init__.py"
+        },
+        {
+          "stat": "/e/app/deployfix/__init__.py"
+        },
+        {
+          "localtime": 0.0
+        },
+        {
+          "read_bytes": "/e/app/deployfix/__init__.py"
+        },
+        {
+          "zip_writestr": [
+            "app/deployfix/__init__.py",
+            [
+              1970,
+              1,
+              1,
+              0,
+              0,
+              0
+            ],
+            2175008768,
+            8,
+            6
+          ]
+        },
+        {
+          "is_file": "/e/bundle.json"
+        },
+        {
+          "stat": "/e/bundle.json"
+        },
+        {
+          "localtime": 0.0
+        },
+        {
+          "read_bytes": "/e/bundle.json"
+        },
+        {
+          "zip_writestr": [
+            "bundle.json",
+            [
+              1970,
+              1,
+              1,
+              0,
+              0,
+              0
+            ],
+            2175008768,
+            8,
+            3
+          ]
+        },
+        {
+          "is_file": "/e/engine"
+        },
+        {
+          "stat": "/e/engine"
+        },
+        {
+          "localtime": 0.0
+        },
+        {
+          "read_bytes": "/e/engine"
+        },
+        {
+          "zip_writestr": [
+            "engine",
+            [
+              1970,
+              1,
+              1,
+              0,
+              0,
+              0
+            ],
+            2179792896,
+            8,
+            10
+          ]
+        },
+        {
+          "is_file": "/e/engine.cmd"
+        },
+        {
+          "stat": "/e/engine.cmd"
+        },
+        {
+          "localtime": 0.0
+        },
+        {
+          "read_bytes": "/e/engine.cmd"
+        },
+        {
+          "zip_writestr": [
+            "engine.cmd",
+            [
+              1970,
+              1,
+              1,
+              0,
+              0,
+              0
+            ],
+            2175008768,
+            8,
+            10
+          ]
+        },
+        {
+          "is_file": "/e/sub"
+        },
+        {
+          "is_file": "/e/sub/x.txt"
+        },
+        {
+          "stat": "/e/sub/x.txt"
+        },
+        {
+          "localtime": 0.0
+        },
+        {
+          "read_bytes": "/e/sub/x.txt"
+        },
+        {
+          "zip_writestr": [
+            "sub/x.txt",
+            [
+              1970,
+              1,
+              1,
+              0,
+              0,
+              0
+            ],
+            2175008768,
+            8,
+            1
+          ]
+        }
+      ],
+      "result": {
+        "entries": [
+          {
+            "compress_type": 8,
+            "external_attr": 2175008768,
+            "name": "app/deployfix/__init__.py",
+            "size": 6
+          },
+          {
+            "compress_type": 8,
+            "external_attr": 2175008768,
+            "name": "bundle.json",
+            "size": 3
+          },
+          {
+            "compress_type": 8,
+            "external_attr": 2179792896,
+            "name": "engine",
+            "size": 10
+          },
+          {
+            "compress_type": 8,
+            "external_attr": 2175008768,
+            "name": "engine.cmd",
+            "size": 10
+          },
+          {
+            "compress_type": 8,
+            "external_attr": 2175008768,
+            "name": "sub/x.txt",
+            "size": 1
+          }
+        ],
+        "target": "/e.zip"
+      }
+    },
+    "pack_zip_bundle_explicit_target": {
+      "calls": [
+        {
+          "zip": [
+            "/out/eng.zip",
+            "w",
+            8
+          ]
+        },
+        {
+          "rglob": [
+            "/e",
+            "*"
+          ]
+        },
+        {
+          "is_file": "/e/engine"
+        },
+        {
+          "stat": "/e/engine"
+        },
+        {
+          "localtime": 0.0
+        },
+        {
+          "read_bytes": "/e/engine"
+        },
+        {
+          "zip_writestr": [
+            "engine",
+            [
+              1970,
+              1,
+              1,
+              0,
+              0,
+              0
+            ],
+            2179792896,
+            8,
+            10
+          ]
+        }
+      ],
+      "result": {
+        "entries": [
+          {
+            "compress_type": 8,
+            "external_attr": 2179792896,
+            "name": "engine",
+            "size": 10
+          }
+        ],
+        "target": "/out/eng.zip"
+      }
+    },
+    "populate_dir_file_and_text": {
+      "calls": [
+        {
+          "is_file": "/opt/payload"
+        },
+        {
+          "mkdir": [
+            "/s/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "rglob": [
+            "/opt/payload",
+            "*"
+          ]
+        },
+        {
+          "is_dir": "/opt/payload/DeployFix"
+        },
+        {
+          "mkdir": [
+            "/s/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/opt/payload/DeployFix",
+            "/s/opt/deployfix/DeployFix"
+          ]
+        },
+        {
+          "is_dir": "/opt/payload/_internal"
+        },
+        {
+          "mkdir": [
+            "/s/opt/deployfix/_internal",
+            true,
+            true
+          ]
+        },
+        {
+          "is_dir": "/opt/payload/_internal/lib.so"
+        },
+        {
+          "mkdir": [
+            "/s/opt/deployfix/_internal",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/opt/payload/_internal/lib.so",
+            "/s/opt/deployfix/_internal/lib.so"
+          ]
+        },
+        {
+          "is_dir": "/opt/payload/client-bundle.json"
+        },
+        {
+          "mkdir": [
+            "/s/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/opt/payload/client-bundle.json",
+            "/s/opt/deployfix/client-bundle.json"
+          ]
+        },
+        {
+          "mkdir": [
+            "/s/usr/bin",
+            true,
+            true
+          ]
+        },
+        {
+          "write_text": [
+            "/s/usr/bin/deployfix",
+            "#!/bin/sh\nexec x\n"
+          ]
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "mkdir": [
+            "/s/opt/deployfix",
+            true,
+            true
+          ]
+        },
+        {
+          "copy2": [
+            "/opt/payload/DeployFix",
+            "/s/opt/deployfix/DeployFix"
+          ]
+        }
+      ],
+      "result": {
+        "files": 5
+      }
+    },
+    "populate_empty_tree": {
+      "calls": [],
+      "result": {
+        "files": 0
+      }
+    },
+    "readme_default": {
+      "calls": [],
+      "result": {
+        "text": "DeployFix（妙手）v0.56.55 —— 系统级安装（.deb）\n================================================\n\n程序位置：/opt/deployfix/\n命令行：  deployfix（即 /usr/bin/deployfix）\n桌面入口：/usr/share/applications/deployfix.desktop（应用菜单里搜「妙手」）\n数据目录：~/.deployfix（配置/会话/知识库，**每用户各自一份**；卸载不动它）\n\n用法\n----\ndeployfix                 # 起引擎 + 打开界面\ndeployfix up <项目目录>    # 部署托底：预检 → 部署 → 验证运行\ndeployfix doctor          # LLM 连通性体检\ndeployfix --help          # 全部命令\n\n可选件（本包刻意**不自动安装**）\n--------------------------------\n- 原生窗口需要 GTK 的 Python 绑定：apt install gir1.2-webkit2-4.0, python3-gi\n  （没装也能用：界面退到系统浏览器 / 打印地址）\n- 容器化部署需要容器后端：自行按发行版安装 docker 或 podman（本项目不代装，理由见 ADR-3）\n\n卸载\n----\nsudo apt remove deployfix     # 只删程序与桌面入口\n（数据目录 ~/.deployfix 需要你自己删）\n"
+      }
+    },
+    "runtime_cache_dir_home_fallback": {
+      "calls": [
+        {
+          "environ": "XDG_CACHE_HOME"
+        },
+        {
+          "home": true
+        }
+      ],
+      "result": {
+        "dir": "<HOME>/.cache/deployfix/appimage"
+      }
+    },
+    "runtime_cache_dir_xdg": {
+      "calls": [
+        {
+          "environ": "XDG_CACHE_HOME"
+        }
+      ],
+      "result": {
+        "dir": "/xdg/deployfix/appimage"
+      }
+    },
+    "runtime_url_aarch64": {
+      "calls": [],
+      "result": {
+        "url": "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-aarch64"
+      }
+    },
+    "runtime_url_x86_64": {
+      "calls": [],
+      "result": {
+        "url": "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64"
+      }
+    },
+    "sane_permissions_ok": {
+      "calls": [
+        {
+          "exists": "/w/DEBIAN"
+        },
+        {
+          "stat": "/w/DEBIAN"
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    "sane_permissions_windows_mount": {
+      "calls": [
+        {
+          "exists": "/mnt/d/work/DEBIAN"
+        },
+        {
+          "stat": "/mnt/d/work/DEBIAN"
+        }
+      ],
+      "result": {
+        "ok": true
+      }
+    },
+    "staging_tree_default_installed_kb": {
+      "calls": [
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "rglob": [
+            "/opt/payload",
+            "*"
+          ]
+        },
+        {
+          "is_file": "/opt/payload/DeployFix"
+        },
+        {
+          "is_file": "/opt/payload/_internal"
+        },
+        {
+          "is_file": "/opt/payload/_internal/lib.so"
+        },
+        {
+          "is_file": "/opt/payload/client-bundle.json"
+        },
+        {
+          "stat": "/opt/payload/DeployFix"
+        },
+        {
+          "stat": "/opt/payload/_internal/lib.so"
+        },
+        {
+          "stat": "/opt/payload/client-bundle.json"
+        }
+      ],
+      "result": {
+        "entries": [
+          {
+            "source": "/opt/payload",
+            "target": "/opt/deployfix",
+            "text": ""
+          },
+          {
+            "source": "",
+            "target": "/usr/bin/deployfix",
+            "text": "#!/bin/sh\n# DeployFix 启动器（由 deployfix.linux_package 生成）\nexec \"/opt/deployfix/DeployFix\" \"$@\"\n"
+          },
+          {
+            "source": "",
+            "target": "/usr/share/applications/deployfix.desktop",
+            "text": "[Desktop Entry]\nType=Application\nName=妙手（DeployFix）\nName[en]=DeployFix\nComment=开源项目部署排障与部署托底\nExec=deployfix\nTerminal=false\nCategories=Development;Utility;\nKeywords=deploy;docker;devops;部署;排障;\nX-DeployFix-Version=0.56.55\n"
+          },
+          {
+            "source": "",
+            "target": "/usr/share/doc/deployfix/README.txt",
+            "text": "DeployFix（妙手）v0.56.55 —— 系统级安装（.deb）\n================================================\n\n程序位置：/opt/deployfix/\n命令行：  deployfix（即 /usr/bin/deployfix）\n桌面入口：/usr/share/applications/deployfix.desktop（应用菜单里搜「妙手」）\n数据目录：~/.deployfix（配置/会话/知识库，**每用户各自一份**；卸载不动它）\n\n用法\n----\ndeployfix                 # 起引擎 + 打开界面\ndeployfix up <项目目录>    # 部署托底：预检 → 部署 → 验证运行\ndeployfix doctor          # LLM 连通性体检\ndeployfix --help          # 全部命令\n\n可选件（本包刻意**不自动安装**）\n--------------------------------\n- 原生窗口需要 GTK 的 Python 绑定：apt install gir1.2-webkit2-4.0, python3-gi\n  （没装也能用：界面退到系统浏览器 / 打印地址）\n- 容器化部署需要容器后端：自行按发行版安装 docker 或 podman（本项目不代装，理由见 ADR-3）\n\n卸载\n----\nsudo apt remove deployfix     # 只删程序与桌面入口\n（数据目录 ~/.deployfix 需要你自己删）\n"
+          },
+          {
+            "source": "",
+            "target": "DEBIAN/control",
+            "text": "Package: deployfix\nVersion: 0.56.55\nSection: utils\nPriority: optional\nArchitecture: amd64\nMaintainer: DeployFix <noreply@example.com>\nInstalled-Size: 7\nDepends:\nSuggests: gir1.2-webkit2-4.0, python3-gi\nDescription: 妙手（DeployFix）：开源项目部署排障与部署托底。自带运行时，装完即用；数据在 ~/.deployfix，卸载不会动它。\n"
+          }
+        ]
+      }
+    },
+    "staging_tree_explicit_installed_kb": {
+      "calls": [
+        {
+          "is_file": "/opt/payload/DeployFix"
+        }
+      ],
+      "result": {
+        "entries": [
+          {
+            "source": "/opt/payload",
+            "target": "/opt/deployfix",
+            "text": ""
+          },
+          {
+            "source": "",
+            "target": "/usr/bin/deployfix",
+            "text": "#!/bin/sh\n# DeployFix 启动器（由 deployfix.linux_package 生成）\nexec \"/opt/deployfix/DeployFix\" \"$@\"\n"
+          },
+          {
+            "source": "",
+            "target": "/usr/share/applications/deployfix.desktop",
+            "text": "[Desktop Entry]\nType=Application\nName=妙手（DeployFix）\nName[en]=DeployFix\nComment=开源项目部署排障与部署托底\nExec=deployfix\nTerminal=false\nCategories=Development;Utility;\nKeywords=deploy;docker;devops;部署;排障;\nX-DeployFix-Version=1.2.3\n"
+          },
+          {
+            "source": "",
+            "target": "/usr/share/doc/deployfix/README.txt",
+            "text": "DeployFix（妙手）v1.2.3 —— 系统级安装（.deb）\n================================================\n\n程序位置：/opt/deployfix/\n命令行：  deployfix（即 /usr/bin/deployfix）\n桌面入口：/usr/share/applications/deployfix.desktop（应用菜单里搜「妙手」）\n数据目录：~/.deployfix（配置/会话/知识库，**每用户各自一份**；卸载不动它）\n\n用法\n----\ndeployfix                 # 起引擎 + 打开界面\ndeployfix up <项目目录>    # 部署托底：预检 → 部署 → 验证运行\ndeployfix doctor          # LLM 连通性体检\ndeployfix --help          # 全部命令\n\n可选件（本包刻意**不自动安装**）\n--------------------------------\n- 原生窗口需要 GTK 的 Python 绑定：apt install gir1.2-webkit2-4.0, python3-gi\n  （没装也能用：界面退到系统浏览器 / 打印地址）\n- 容器化部署需要容器后端：自行按发行版安装 docker 或 podman（本项目不代装，理由见 ADR-3）\n\n卸载\n----\nsudo apt remove deployfix     # 只删程序与桌面入口\n（数据目录 ~/.deployfix 需要你自己删）\n"
+          },
+          {
+            "source": "",
+            "target": "DEBIAN/control",
+            "text": "Package: deployfix\nVersion: 1.2.3\nSection: utils\nPriority: optional\nArchitecture: arm64\nMaintainer: Tester <t@example.com>\nInstalled-Size: 999\nDepends:\nSuggests: gir1.2-webkit2-4.0, python3-gi\nDescription: 妙手（DeployFix）：开源项目部署排障与部署托底。自带运行时，装完即用；数据在 ~/.deployfix，卸载不会动它。\n"
+          }
+        ]
+      }
+    },
+    "staging_tree_missing_exe": {
+      "calls": [
+        {
+          "is_file": "/opt/empty/DeployFix"
+        }
+      ],
+      "result": {
+        "error": "<EXC>"
+      }
+    }
+  },
+  "note": "由 regen.py 跑参考实现（`linux_package.py` 877 行 + `packaging.py` 的构建面：`runtime_closure` / `package_versions` / `collect_files` / `_tree_stats` / `BundleManifest` / `verify_bundle` / `zip_bundle`）生成；注入面：假 `Path`（读**写**两面 + 枚举顺序显式排序）/ 假 `shutil` / 假 `subprocess.run`（argv + timeout + cwd + env 逐字进 calls）/ 假 `tempfile.mkdtemp` / 假 `platform` / 假 `os`（environ.get + pathsep + sep）/ 假 `_http_get_bytes` / 假 `zipfile`（只记条目名与元数据，**不真打包**）/ 假时钟。**一次真子进程、一次真连接、一次真写盘、一次真打包都没有**。异常分支只冻类名（掩码成 `<EXC>`）。敏感值已掩码，**不要手改**"
+}

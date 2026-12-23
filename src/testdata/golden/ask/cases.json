@@ -1,0 +1,379 @@
+{
+  "home": "/home/tester",
+  "note": "【ask 域用例表（P3 第十一块后半：`/api/ask` 本体）】一条用例 = 一个真请求体（`body`，就是 HTTP 客户端会发的那份）+ 这一条的假件声明。做法：`regen.py` 起真 FastAPI app、取 `POST /api/ask` 的**真端点函数**直接调用（不起端口），所以 `status` / `body_text` / `calls` 都是参考实现给的。**一次真连接 / 真子进程 / 真写盘都没有**（`socket.socket` 与 `subprocess.Popen` 被换成调用即抛的桩）。假件字段：`config`（`_load_cfg` 的返回）、`cwd`（`os.getcwd`）、`fs`（假目录树：`dirs` / `files`）、`llm_content` + `llm_raise` + `build_raise`（假 LLM 网关：构造器与 `chat` 逐字进 calls）、`prepare_raise` / `profile`（`prepare_project`）、`env`（`collect_env`）、`selfcheck`（`_selfcheck_payload`）、`session_id`（`_spawn_session`）、`ports_in_use` / `detected_port`（端口探测）、`port_owner`（`port_conflict_report`）、`container_env`（`container_env.probe`）、`deploy` 之外的 `detect`（`method` / `compose`）、`meta`（`read_meta`）、`generate` / `generate_raise`（假落盘）、`deployed_rows`（`deployed.load`）、`reuse`（`reuse.inspect`）、`same_origin` / `remote_of`、`register_raise`。**expected.json 由 regen.py 生成，绝对不许手改**；不一致就改 Go 或走 allowed_differences.json（必须写理由）。",
+  "cases": [
+    {
+      "id": "text_blank",
+      "body": {"text": "   "}
+    },
+    {
+      "id": "mode_invalid",
+      "body": {"text": "部署 redis", "deploy_mode": "nope"}
+    },
+    {
+      "id": "port_out_of_range",
+      "body": {"text": "部署 redis", "deploy_mode": "auto", "port": "70000"},
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署 redis\"}"
+    },
+    {
+      "id": "dir_is_file",
+      "body": {
+        "text": "部署 redis",
+        "deploy_mode": "auto",
+        "deploy_dir": "<LIVE_HOME>/proj/docker-compose.yml"
+      },
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署 redis\"}",
+      "fs": {"files": {"<LIVE_HOME>/proj/docker-compose.yml": {"text": "services: {}\n"}}}
+    },
+    {
+      "id": "location_missing",
+      "body": {"text": "部署 <LIVE_HOME>/nope", "deploy_mode": "auto"},
+      "llm_content": "{\"intent\": \"deploy\", \"location\": \"<LIVE_HOME>/nope\", \"note\": \"部署这个目录\"}"
+    },
+    {
+      "id": "location_is_file",
+      "body": {
+        "text": "部署这个项目",
+        "project": "<LIVE_HOME>/proj/docker-compose.yml",
+        "deploy_mode": "auto"
+      },
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署这个项目\"}",
+      "fs": {"files": {"<LIVE_HOME>/proj/docker-compose.yml": {"text": "services: {}\n"}}}
+    },
+    {
+      "id": "location_no_markers",
+      "body": {"text": "部署这个项目", "project": "<LIVE_HOME>/empty", "deploy_mode": "auto"},
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署这个项目\"}",
+      "fs": {"dirs": ["<LIVE_HOME>/empty"]},
+      "detect": {"method": "local"}
+    },
+    {
+      "id": "location_no_project_markers",
+      "body": {
+        "text": "部署这个项目",
+        "project": "<LIVE_HOME>/notaproject",
+        "deploy_mode": "auto"
+      },
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署这个项目\"}",
+      "fs": {
+        "dirs": ["<LIVE_HOME>/notaproject"],
+        "files": {"<LIVE_HOME>/notaproject/notes.txt": {"text": "随手记\n"}}
+      },
+      "detect": {"method": "local"}
+    },
+    {
+      "id": "location_url",
+      "body": {
+        "text": "把 https://github.com/a/b 部署起来",
+        "project": "https://github.com/a/b",
+        "deploy_mode": "auto"
+      },
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署这个仓库\"}"
+    },
+    {
+      "id": "intent_other_clarify",
+      "body": {"text": "今天天气怎么样", "deploy_mode": "auto"},
+      "llm_content": "{\"intent\": \"other\", \"location\": null, \"note\": \"问天气\"}"
+    },
+    {
+      "id": "intent_other_template",
+      "body": {"text": "redis", "deploy_mode": "auto"},
+      "llm_content": "{\"intent\": \"other\", \"location\": null, \"note\": \"装 redis\"}",
+      "config": {"scaffold": {"workspace": "<LIVE_HOME>/workspace"}},
+      "fs": {"dirs": ["<LIVE_HOME>/workspace", "<LIVE_HOME>/workspace/redis"]},
+      "ports_in_use": [6379],
+      "port_owner": {
+        "port": 6379,
+        "owners": [{"pid": 4242, "cmdline": "redis-server", "local": true, "registered": false, "project": "", "root": ""}],
+        "registered": false,
+        "project": "",
+        "root": "",
+        "pid": 4242,
+        "message": "端口 6379 被其它进程占用（pid=4242：redis-server） —— 先确认它是什么进程，再决定停掉还是换端口（**不要直接杀**）。"
+      },
+      "container_env": {
+        "ready": false,
+        "state": "cli_missing",
+        "headline": "装了 Docker Desktop，但 docker 命令不在 PATH 里",
+        "steps": ["退出并重新登录让 PATH 生效；", "再跑一次自检。"],
+        "actions": ["diagnose"],
+        "wsl_available": true,
+        "desktop_installed": true
+      },
+      "reuse": {
+        "root": "<LIVE_HOME>/workspace/redis",
+        "exists": true,
+        "empty": false,
+        "source": "",
+        "git": {"present": false, "remote": "", "branch": "", "head": "", "dirty": [], "clean": true, "problem": "不是 git 仓库"},
+        "build": {"kind": "", "artifact": "", "fresh": null},
+        "deps": {"installed": false, "where": "", "kind": "", "packages": 0, "fresh": null},
+        "web": {"artifact": "", "fresh": null},
+        "known": {"registered": false, "name": "", "session_id": "", "ports": [], "start_cmds": 0, "env_patches": []},
+        "env_patches": [],
+        "skip": ["git clone"],
+        "advice": ["不要再 clone，要更新就 git pull"],
+        "reuse": true,
+        "summary": "这次是增量部署：可跳过 git clone"
+      }
+    },
+    {
+      "id": "template_local_conflict",
+      "body": {"text": "部署 redis", "deploy_mode": "local"},
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署 redis\"}",
+      "config": {"scaffold": {"workspace": "<LIVE_HOME>/workspace"}},
+      "fs": {"dirs": ["<LIVE_HOME>/workspace"]}
+    },
+    {
+      "id": "params_dropped_rescaffold",
+      "body": {
+        "text": "帮我装个 nginx",
+        "template": "redis",
+        "params": {"port": "6380"},
+        "auto_deploy": false,
+        "deploy_mode": "auto"
+      },
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"装 nginx\"}",
+      "config": {"scaffold": {"workspace": "<LIVE_HOME>/workspace"}},
+      "fs": {"dirs": ["<LIVE_HOME>/workspace"]},
+      "generate": {
+        "files": ["docker-compose.yml", ".deployfix-scaffold.json"],
+        "images": ["redis:7"],
+        "health_url": "http://127.0.0.1:6379",
+        "port": 6379,
+        "secret_vars": []
+      }
+    },
+    {
+      "id": "no_target_deploy",
+      "body": {"text": "部署一下", "deploy_mode": "auto"},
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署\"}"
+    },
+    {
+      "id": "no_target_debug",
+      "body": {"text": "怎么老是报错", "deploy_mode": "auto"},
+      "llm_content": "{\"intent\": \"debug\", \"location\": null, \"note\": \"部署失败\"}"
+    },
+    {
+      "id": "preflight_needs_location",
+      "body": {"text": "这个项目需要什么环境", "deploy_mode": "auto"},
+      "llm_content": "{\"intent\": \"preflight\", \"location\": null, \"note\": \"问环境要求\"}"
+    },
+    {
+      "id": "preflight_ok",
+      "body": {
+        "text": "这个项目需要什么环境",
+        "project": "<LIVE_HOME>/proj",
+        "deploy_mode": "auto"
+      },
+      "llm_content": "{\"intent\": \"preflight\", \"location\": null, \"note\": \"问环境要求\"}",
+      "fs": {
+        "dirs": ["<LIVE_HOME>/proj"],
+        "files": {"<LIVE_HOME>/proj/docker-compose.yml": {"text": "services: {}\n"}}
+      },
+      "profile": {"root": "<LIVE_HOME>/proj", "stack": "java", "deploy_method": "compose"},
+      "env": {"env_kind": "wsl", "ports_in_use": [], "free_mem_mb": 8192},
+      "selfcheck": {"blocked": false, "summary": "环境自检通过", "fixed": [], "manual": [], "checks": []}
+    },
+    {
+      "id": "preflight_prepare_fails",
+      "body": {
+        "text": "这个项目需要什么环境",
+        "project": "<LIVE_HOME>/proj",
+        "deploy_mode": "auto"
+      },
+      "llm_content": "{\"intent\": \"preflight\", \"location\": null, \"note\": \"问环境要求\"}",
+      "fs": {"dirs": ["<LIVE_HOME>/proj"]},
+      "prepare_raise": "不是有效目录：<LIVE_HOME>/proj"
+    },
+    {
+      "id": "auto_deploy_false_reused",
+      "body": {"text": "部署 redis", "auto_deploy": false, "deploy_mode": "auto"},
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署 redis\"}",
+      "config": {"scaffold": {"workspace": "<LIVE_HOME>/workspace"}},
+      "fs": {
+        "dirs": ["<LIVE_HOME>/workspace", "<LIVE_HOME>/workspace/redis"],
+        "files": {"<LIVE_HOME>/workspace/redis/docker-compose.yml": {"text": "services: {}\n"}}
+      },
+      "meta": {
+        "component": "redis",
+        "images": ["redis:7"],
+        "ports": [6379],
+        "health_url": "http://127.0.0.1:6379",
+        "mem_mb": 512,
+        "disk_gb": 1.0
+      },
+      "detected_port": 6379
+    },
+    {
+      "id": "scaffold_409_not_deployfix",
+      "body": {"text": "部署 redis", "auto_deploy": false, "deploy_mode": "auto"},
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署 redis\"}",
+      "config": {"scaffold": {"workspace": "<LIVE_HOME>/workspace"}},
+      "fs": {
+        "dirs": ["<LIVE_HOME>/workspace", "<LIVE_HOME>/workspace/redis"],
+        "files": {"<LIVE_HOME>/workspace/redis/notes.txt": {"text": "别人的目录\n"}}
+      },
+      "meta": {}
+    },
+    {
+      "id": "scaffold_409_file_exists",
+      "body": {"text": "部署 redis", "auto_deploy": false, "force": true, "deploy_mode": "auto"},
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署 redis\"}",
+      "config": {"scaffold": {"workspace": "<LIVE_HOME>/workspace"}},
+      "fs": {"dirs": ["<LIVE_HOME>/workspace"]},
+      "generate_raise": "<LIVE_HOME>/workspace/redis 已存在且非空（--force 覆盖，或换个目录）"
+    },
+    {
+      "id": "scaffold_400_params",
+      "body": {"text": "部署 minio", "auto_deploy": false, "deploy_mode": "auto"},
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署 minio\"}",
+      "config": {"scaffold": {"workspace": "<LIVE_HOME>/workspace"}},
+      "fs": {"dirs": ["<LIVE_HOME>/workspace"]}
+    },
+    {
+      "id": "scaffold_400_params_dropped",
+      "body": {
+        "text": "部署 redis",
+        "template": "minio",
+        "params": {"password": "hunter2"},
+        "auto_deploy": false,
+        "deploy_mode": "auto"
+      },
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署 redis\"}",
+      "config": {"scaffold": {"workspace": "<LIVE_HOME>/workspace"}},
+      "fs": {"dirs": ["<LIVE_HOME>/workspace"]}
+    },
+    {
+      "id": "confirm_ok_dir",
+      "body": {
+        "text": "把 <LIVE_HOME>/proj 部署起来",
+        "project": "<LIVE_HOME>/proj",
+        "confirm": true,
+        "deploy_mode": "auto"
+      },
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署这个项目\"}",
+      "fs": {
+        "dirs": ["<LIVE_HOME>/proj"],
+        "files": {"<LIVE_HOME>/proj/docker-compose.yml": {"text": "services: {}\n"}}
+      },
+      "detect": {"method": "compose", "compose": "<LIVE_HOME>/proj/docker-compose.yml"},
+      "detected_port": 8080,
+      "session_id": "s0123456789"
+    },
+    {
+      "id": "confirm_register_fails",
+      "body": {
+        "text": "把 <LIVE_HOME>/proj 部署起来",
+        "project": "<LIVE_HOME>/proj",
+        "confirm": true,
+        "deploy_mode": "auto"
+      },
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署这个项目\"}",
+      "fs": {
+        "dirs": ["<LIVE_HOME>/proj"],
+        "files": {"<LIVE_HOME>/proj/docker-compose.yml": {"text": "services: {}\n"}}
+      },
+      "detect": {"method": "compose", "compose": "<LIVE_HOME>/proj/docker-compose.yml"},
+      "detected_port": 8080,
+      "session_id": "s0123456789",
+      "register_raise": "boom"
+    },
+    {
+      "id": "confirm_dir_differs",
+      "body": {
+        "text": "把 <LIVE_HOME>/proj 部署起来",
+        "project": "<LIVE_HOME>/proj",
+        "confirm": true,
+        "deploy_dir": "<LIVE_HOME>/proj2",
+        "deploy_mode": "auto"
+      },
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署这个项目\"}",
+      "fs": {
+        "dirs": ["<LIVE_HOME>/proj", "<LIVE_HOME>/proj2"],
+        "files": {"<LIVE_HOME>/proj/docker-compose.yml": {"text": "services: {}\n"}}
+      },
+      "detect": {"method": "compose", "compose": "<LIVE_HOME>/proj/docker-compose.yml"},
+      "detected_port": 8080,
+      "session_id": "s0123456789"
+    },
+    {
+      "id": "confirm_card_container_warn",
+      "body": {
+        "text": "把 <LIVE_HOME>/proj 部署起来",
+        "project": "<LIVE_HOME>/proj",
+        "deploy_mode": "container"
+      },
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署这个项目\"}",
+      "fs": {
+        "dirs": ["<LIVE_HOME>/proj"],
+        "files": {"<LIVE_HOME>/proj/docker-compose.yml": {"text": "services: {}\n"}}
+      },
+      "detect": {"method": "compose", "compose": "<LIVE_HOME>/proj/docker-compose.yml"},
+      "detected_port": 8080,
+      "container_env": {
+        "ready": false,
+        "state": "daemon_down",
+        "headline": "Docker 已安装但守护进程没在跑",
+        "steps": ["启动 Docker Desktop，等托盘图标变绿；", "等它变成运行中后重试。"],
+        "actions": ["auto_start_docker"],
+        "wsl_available": true,
+        "desktop_installed": true
+      }
+    },
+    {
+      "id": "confirm_url_reuse_clone",
+      "body": {
+        "text": "把 <LIVE_HOME>/clone 部署起来",
+        "project": "https://github.com/a/b",
+        "confirm": true,
+        "deploy_dir": "<LIVE_HOME>/clone",
+        "deploy_mode": "auto"
+      },
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署这个仓库\"}",
+      "fs": {
+        "dirs": ["<LIVE_HOME>/clone"],
+        "files": {"<LIVE_HOME>/clone/docker-compose.yml": {"text": "services: {}\n"}}
+      },
+      "detect": {"method": "compose", "compose": "<LIVE_HOME>/clone/docker-compose.yml"},
+      "detected_port": 8080,
+      "same_origin": true,
+      "remote_of": "https://github.com/a/b",
+      "session_id": "s0123456789"
+    },
+    {
+      "id": "confirm_url_other_repo",
+      "body": {
+        "text": "把 <LIVE_HOME>/clone 部署起来",
+        "project": "https://github.com/a/b",
+        "confirm": true,
+        "deploy_dir": "<LIVE_HOME>/clone",
+        "deploy_mode": "auto"
+      },
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署这个仓库\"}",
+      "fs": {
+        "dirs": ["<LIVE_HOME>/clone"],
+        "files": {"<LIVE_HOME>/clone/docker-compose.yml": {"text": "services: {}\n"}}
+      },
+      "detect": {"method": "compose", "compose": "<LIVE_HOME>/clone/docker-compose.yml"},
+      "detected_port": 8080,
+      "same_origin": false,
+      "remote_of": "https://gitee.com/other/repo"
+    },
+    {
+      "id": "confirm_mode_conflict_after_scaffold",
+      "body": {"text": "部署 redis", "confirm": true, "deploy_mode": "container"},
+      "llm_content": "{\"intent\": \"deploy\", \"location\": null, \"note\": \"部署 redis\"}",
+      "config": {"scaffold": {"workspace": "<LIVE_HOME>/workspace"}},
+      "fs": {"dirs": ["<LIVE_HOME>/workspace", "<LIVE_HOME>/workspace/redis"]},
+      "detect": {"method": "local"},
+      "generate": {
+        "files": ["docker-compose.yml", ".deployfix-scaffold.json"],
+        "images": ["redis:7"],
+        "health_url": "http://127.0.0.1:6379",
+        "port": 6379,
+        "secret_vars": []
+      }
+    }
+  ]
+}

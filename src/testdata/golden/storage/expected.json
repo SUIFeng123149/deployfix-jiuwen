@@ -1,0 +1,483 @@
+{
+  "busy_names": {
+    "bad_json_is_conservative": {
+      "*": "占用检查失败"
+    },
+    "empty_output": {},
+    "posix_returns_empty": {},
+    "windows_matches_path": {
+      "_MEI123": "deployfix.exe pid=42"
+    },
+    "windows_no_match": {},
+    "windows_single_object_not_array": {
+      "deployfix-update-9": "upd.exe pid=9"
+    }
+  },
+  "cleanup": {
+    "busy_skipped": {
+      "dry_run": false,
+      "freed": 20,
+      "freed_human": "20 B",
+      "leftovers": [
+        "_MEI1"
+      ],
+      "message": "清理 1 个残留，释放 20 B；1 个没删（有进程在用/权限不足）",
+      "ok": true,
+      "removed": [
+        {
+          "name": "deployfix-x",
+          "size": 20
+        }
+      ],
+      "skipped": [
+        {
+          "name": "_MEI1",
+          "size": 10,
+          "why": "有进程在用（deployfix.exe pid=42）"
+        }
+      ]
+    },
+    "dry_run": {
+      "dry_run": true,
+      "freed": 30,
+      "freed_human": "30 B",
+      "leftovers": [
+        "_MEI1",
+        "deployfix-x"
+      ],
+      "message": "（预演）清理 2 个残留，释放 30 B",
+      "ok": true,
+      "removed": [
+        {
+          "name": "_MEI1",
+          "size": 10
+        },
+        {
+          "name": "deployfix-x",
+          "size": 20
+        }
+      ],
+      "skipped": []
+    },
+    "nothing_to_clean": {
+      "dry_run": false,
+      "freed": 0,
+      "freed_human": "0 B",
+      "leftovers": [
+        "other"
+      ],
+      "message": "清理 0 个残留，释放 0 B",
+      "ok": true,
+      "removed": [],
+      "skipped": []
+    },
+    "removes_junk": {
+      "dry_run": false,
+      "freed": 30,
+      "freed_human": "30 B",
+      "leftovers": [
+        "keep-dir"
+      ],
+      "message": "清理 2 个残留，释放 30 B",
+      "ok": true,
+      "removed": [
+        {
+          "name": "_MEI1",
+          "size": 10
+        },
+        {
+          "name": "deployfix-update-2",
+          "size": 20
+        }
+      ],
+      "skipped": []
+    }
+  },
+  "constants": {
+    "MIGRATE_ITEMS": [
+      "sessions",
+      "sessions.db",
+      "config.toml",
+      "remotes.json",
+      "deployed.json",
+      "procs.json",
+      "projects",
+      "kb",
+      "keys",
+      "secrets",
+      "tools",
+      "engine",
+      "deploy-logs",
+      "backup"
+    ]
+  },
+  "dir_size": {
+    "empty": {
+      "size": 0
+    },
+    "empty_subdir": {
+      "size": 0
+    },
+    "files_and_dirs": {
+      "size": 16
+    },
+    "flat_files": {
+      "size": 42
+    },
+    "nested": {
+      "size": 10
+    }
+  },
+  "footprint": {
+    "data_and_junk": {
+      "default_home": "<TMP>/fp-data_and_junk/default-home",
+      "home": "<TMP>/fp-data_and_junk/home",
+      "home_source": "default",
+      "junk_count": 2,
+      "junk_size": 50,
+      "pointer": "<TMP>/fp-data_and_junk/home.txt",
+      "rows": [
+        {
+          "children": [
+            {
+              "dir": true,
+              "human": "100 B",
+              "name": "sessions",
+              "size": 100
+            },
+            {
+              "dir": true,
+              "human": "5 B",
+              "name": "projects",
+              "size": 5
+            },
+            {
+              "dir": false,
+              "human": "20 B",
+              "name": "config.toml",
+              "size": 20
+            }
+          ],
+          "key": "data",
+          "kind": "ours",
+          "note": "会话日志、克隆的项目、知识库都在这里，长期增长就是它；当前约 125 B",
+          "path": "<TMP>/fp-data_and_junk/home",
+          "size": 125,
+          "title": "引擎数据目录（可改）",
+          "writable": true
+        },
+        {
+          "children": [
+            {
+              "dir": true,
+              "human": "40 B",
+              "name": "_MEI999",
+              "size": 40
+            },
+            {
+              "dir": true,
+              "human": "10 B",
+              "name": "deployfix-update-1",
+              "size": 10
+            }
+          ],
+          "key": "temp",
+          "kind": "junk",
+          "note": "2 个妙手相关残留：安装器被强杀时留下的解包目录、更新 staging。",
+          "path": "<TMP>/fp-data_and_junk/temp",
+          "size": 50,
+          "title": "临时残留（可清）",
+          "writable": false
+        }
+      ]
+    },
+    "default_source": {
+      "default_home": "<TMP>/fp-default_source/default-home",
+      "home": "<TMP>/fp-default_source/home",
+      "home_source": "default",
+      "junk_count": 0,
+      "junk_size": 0,
+      "pointer": "<TMP>/fp-default_source/home.txt",
+      "rows": [
+        {
+          "children": [],
+          "key": "data",
+          "kind": "ours",
+          "note": "会话日志、克隆的项目、知识库都在这里，长期增长就是它；当前约 0 B",
+          "path": "<TMP>/fp-default_source/home",
+          "size": 0,
+          "title": "引擎数据目录（可改）",
+          "writable": true
+        },
+        {
+          "children": [],
+          "key": "temp",
+          "kind": "junk",
+          "note": "0 个妙手相关残留：安装器被强杀时留下的解包目录、更新 staging。",
+          "path": "<TMP>/fp-default_source/temp",
+          "size": 0,
+          "title": "临时残留（可清）",
+          "writable": false
+        }
+      ]
+    },
+    "env_source": {
+      "default_home": "<TMP>/fp-env_source/default-home",
+      "home": "<TMP>/fp-env_source/home",
+      "home_source": "env",
+      "junk_count": 0,
+      "junk_size": 0,
+      "pointer": "<TMP>/fp-env_source/home.txt",
+      "rows": [
+        {
+          "children": [
+            {
+              "dir": false,
+              "human": "12 B",
+              "name": "sessions.db",
+              "size": 12
+            }
+          ],
+          "key": "data",
+          "kind": "ours",
+          "note": "会话日志、克隆的项目、知识库都在这里，长期增长就是它；当前约 12 B",
+          "path": "<TMP>/fp-env_source/home",
+          "size": 12,
+          "title": "引擎数据目录（可改）",
+          "writable": true
+        },
+        {
+          "children": [],
+          "key": "temp",
+          "kind": "junk",
+          "note": "0 个妙手相关残留：安装器被强杀时留下的解包目录、更新 staging。",
+          "path": "<TMP>/fp-env_source/temp",
+          "size": 0,
+          "title": "临时残留（可清）",
+          "writable": false
+        }
+      ]
+    },
+    "install_present": {
+      "default_home": "<TMP>/fp-install_present/default-home",
+      "home": "<TMP>/fp-install_present/home",
+      "home_source": "default",
+      "junk_count": 0,
+      "junk_size": 0,
+      "pointer": "<TMP>/fp-install_present/home.txt",
+      "rows": [
+        {
+          "children": [
+            {
+              "dir": false,
+              "human": "1 B",
+              "name": "a",
+              "size": 1
+            }
+          ],
+          "key": "data",
+          "kind": "ours",
+          "note": "会话日志、克隆的项目、知识库都在这里，长期增长就是它；当前约 1 B",
+          "path": "<TMP>/fp-install_present/home",
+          "size": 1,
+          "title": "引擎数据目录（可改）",
+          "writable": true
+        },
+        {
+          "children": [],
+          "key": "temp",
+          "kind": "junk",
+          "note": "0 个妙手相关残留：安装器被强杀时留下的解包目录、更新 staging。",
+          "path": "<TMP>/fp-install_present/temp",
+          "size": 0,
+          "title": "临时残留（可清）",
+          "writable": false
+        }
+      ]
+    },
+    "pointer_source": {
+      "default_home": "<TMP>/fp-pointer_source/default-home",
+      "home": "<TMP>/fp-pointer_source/home",
+      "home_source": "pointer",
+      "junk_count": 0,
+      "junk_size": 0,
+      "pointer": "<TMP>/fp-pointer_source/home.txt",
+      "rows": [
+        {
+          "children": [
+            {
+              "dir": true,
+              "human": "3 B",
+              "name": "kb",
+              "size": 3
+            }
+          ],
+          "key": "data",
+          "kind": "ours",
+          "note": "会话日志、克隆的项目、知识库都在这里，长期增长就是它；当前约 3 B",
+          "path": "<TMP>/fp-pointer_source/home",
+          "size": 3,
+          "title": "引擎数据目录（可改）",
+          "writable": true
+        },
+        {
+          "children": [],
+          "key": "temp",
+          "kind": "junk",
+          "note": "0 个妙手相关残留：安装器被强杀时留下的解包目录、更新 staging。",
+          "path": "<TMP>/fp-pointer_source/temp",
+          "size": 0,
+          "title": "临时残留（可清）",
+          "writable": false
+        }
+      ]
+    }
+  },
+  "human": {
+    "0": "0 B",
+    "1": "1 B",
+    "1023": "1023 B",
+    "1024": "1 KB",
+    "1048576": "1 MB",
+    "1073741824": "1 GB",
+    "1536": "2 KB",
+    "1572864": "2 MB",
+    "5368709120": "5 GB"
+  },
+  "junk_dirs": {
+    "mixed": [
+      "_MEI123456",
+      "deployfix-update-x"
+    ],
+    "none": [],
+    "only_mei": [
+      "_MEI1",
+      "_MEI2"
+    ]
+  },
+  "migrate": {
+    "dry_run": {
+      "dry_run": true,
+      "items": [
+        "sessions"
+      ],
+      "message": "预演：会把 1 项从 <TMP>/mg-dry_run/src 搬到 <TMP>/mg-dry_run/dst",
+      "move": true,
+      "ok": true,
+      "pointer_calls": [],
+      "source": "<TMP>/mg-dry_run/src",
+      "source_tree": [
+        "sessions",
+        "sessions/s.db"
+      ],
+      "target": "<TMP>/mg-dry_run/dst"
+    },
+    "keep_old": {
+      "copied": [
+        "sessions"
+      ],
+      "dry_run": false,
+      "items": [
+        "sessions"
+      ],
+      "message": "已把 1 项迁到 <TMP>/mg-keep_old/dst，旧数据保留（move=false）；**需要重启引擎/客户端**才会用新位置（当前进程仍指向旧目录）。",
+      "move": false,
+      "ok": true,
+      "old_removed": false,
+      "pointer_calls": [
+        "<TMP>/mg-keep_old/dst"
+      ],
+      "source": "<TMP>/mg-keep_old/src",
+      "source_tree": [
+        "sessions",
+        "sessions/s.db"
+      ],
+      "target": "<TMP>/mg-keep_old/dst",
+      "target_tree": [
+        "sessions",
+        "sessions/s.db"
+      ]
+    },
+    "move_two_items": {
+      "copied": [
+        "sessions",
+        "config.toml"
+      ],
+      "dry_run": false,
+      "items": [
+        "sessions",
+        "config.toml"
+      ],
+      "message": "已把 2 项迁到 <TMP>/mg-move_two_items/dst，旧数据已删除；**需要重启引擎/客户端**才会用新位置（当前进程仍指向旧目录）。",
+      "move": true,
+      "ok": true,
+      "old_removed": true,
+      "pointer_calls": [
+        "<TMP>/mg-move_two_items/dst"
+      ],
+      "source": "<TMP>/mg-move_two_items/src",
+      "source_tree": [
+        "other.txt"
+      ],
+      "target": "<TMP>/mg-move_two_items/dst",
+      "target_tree": [
+        "config.toml",
+        "sessions",
+        "sessions/s.db"
+      ]
+    },
+    "target_is_file": {
+      "copied": [
+        "sessions"
+      ],
+      "dry_run": false,
+      "items": [
+        "sessions"
+      ],
+      "message": "已把 1 项迁到 <TMP>/mg-target_is_file/dst，旧数据已删除；**需要重启引擎/客户端**才会用新位置（当前进程仍指向旧目录）。",
+      "move": true,
+      "ok": true,
+      "old_removed": true,
+      "pointer_calls": [
+        "<TMP>/mg-target_is_file/dst"
+      ],
+      "source": "<TMP>/mg-target_is_file/src",
+      "source_tree": [],
+      "target": "<TMP>/mg-target_is_file/dst",
+      "target_tree": [
+        "sessions",
+        "sessions/s.db",
+        "sessions/x"
+      ]
+    },
+    "wal_and_shm_copied": {
+      "copied": [
+        "sessions.db"
+      ],
+      "dry_run": false,
+      "items": [
+        "sessions.db"
+      ],
+      "message": "已把 1 项迁到 <TMP>/mg-wal_and_shm_copied/dst，旧数据保留（move=false）；**需要重启引擎/客户端**才会用新位置（当前进程仍指向旧目录）。",
+      "move": false,
+      "ok": true,
+      "old_removed": false,
+      "pointer_calls": [
+        "<TMP>/mg-wal_and_shm_copied/dst"
+      ],
+      "source": "<TMP>/mg-wal_and_shm_copied/src",
+      "source_tree": [
+        "sessions.db",
+        "sessions.db-shm",
+        "sessions.db-wal"
+      ],
+      "target": "<TMP>/mg-wal_and_shm_copied/dst",
+      "target_tree": [
+        "sessions.db",
+        "sessions.db-shm",
+        "sessions.db-wal"
+      ]
+    }
+  },
+  "note": "由 regen.py 跑参考实现（数据目录/安装根/临时目录/指针写入注入）生成，**不要手改**"
+}

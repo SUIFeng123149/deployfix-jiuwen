@@ -1,0 +1,252 @@
+{
+  "note": "P4 第八块 —— `docker_setup.py`（242 行）的金标用例。参考实现 = **真** `detect_docker` / `is_admin` / `install_docker` / `plan_docker` / `relaunch_as_admin`，机器面全是假件（假 runner / 假下载器 / 假启动器 / 假 `shutil` / 假 `os` / 假 `time` / 假 `DOCKER_DESKTOP_EXE`）⇒ **一次真子进程、一次真连接、一次真写盘、一次真弹窗都没有**。`calls` 冻的是机器面的**实参 + 次序 + 超时**，以及 `say` 的**逐字进度文本**。时钟那一格不进 `calls`（口径见 regen.py 文件头 ①）。`relaunch_as_admin` 只冻**非 Windows** 那一支（Windows 那一支未迁 —— D4：提权步骤永不代跑）。",
+  "home": "/home/tester",
+  "detect_cases": [
+    {
+      "id": "detect_nothing",
+      "fn": "detect",
+      "state": {"os_name": "nt", "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "detect_engine_ok",
+      "fn": "detect",
+      "state": {
+        "os_name": "nt",
+        "docker": "/usr/bin/docker",
+        "docker-compose": "/usr/bin/docker-compose",
+        "winget": "/usr/bin/winget",
+        "engine_ok": true,
+        "engine_version": "27.0.3",
+        "compose_ok": true,
+        "desktop": true,
+        "service_line": "SERVICE_NAME: com.docker.service\n        TYPE               : 10  WIN32_OWN_PROCESS\n        STATE              : 4  RUNNING\n",
+        "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}
+      }
+    },
+    {
+      "id": "detect_engine_down_no_compose",
+      "fn": "detect",
+      "state": {
+        "os_name": "nt",
+        "docker": "/usr/bin/docker",
+        "engine_ok": false,
+        "engine_note": "Cannot connect to the Docker daemon at npipe:////./pipe/docker_engine",
+        "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}
+      }
+    },
+    {
+      "id": "detect_engine_note_empty_falls_back_to_code",
+      "fn": "detect",
+      "state": {
+        "os_name": "nt",
+        "docker": "/usr/bin/docker",
+        "engine_ok": false,
+        "engine_note": "   ",
+        "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}
+      }
+    },
+    {
+      "id": "detect_service_registered_without_state_line",
+      "fn": "detect",
+      "state": {
+        "os_name": "nt",
+        "docker": "/usr/bin/docker",
+        "engine_ok": false,
+        "engine_note": "error during connect",
+        "service_line": "SERVICE_NAME: com.docker.service\n",
+        "environ": {"LOCALAPPDATA": ""}
+      }
+    },
+    {
+      "id": "detect_engine_note_cjk_truncated_by_codepoint",
+      "fn": "detect",
+      "state": {
+        "os_name": "nt",
+        "docker": "/usr/bin/docker",
+        "engine_ok": false,
+        "engine_note": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+        "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}
+      }
+    },
+    {
+      "id": "detect_compose_plugin_without_docker_compose_exe",
+      "fn": "detect",
+      "state": {
+        "os_name": "nt",
+        "docker": "/usr/bin/docker",
+        "engine_ok": true,
+        "engine_version": "26.1.0\n（客户端 26.1.0）",
+        "compose_ok": true,
+        "desktop": true,
+        "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}
+      }
+    },
+    {
+      "id": "detect_desktop_trace_only",
+      "fn": "detect",
+      "state": {
+        "os_name": "nt",
+        "desktop": true,
+        "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}
+      }
+    }
+  ],
+  "admin_cases": [
+    {
+      "id": "is_admin_posix",
+      "fn": "is_admin",
+      "state": {"os_name": "posix", "admin": true}
+    },
+    {
+      "id": "is_admin_nt_true",
+      "fn": "is_admin",
+      "state": {"os_name": "nt", "admin": true}
+    },
+    {
+      "id": "is_admin_nt_false",
+      "fn": "is_admin",
+      "state": {"os_name": "nt", "admin": false}
+    }
+  ],
+  "plan_cases": [
+    {
+      "id": "plan_ready",
+      "fn": "plan",
+      "state": {"os_name": "nt", "docker": "/usr/bin/docker", "engine_ok": true,
+                "engine_version": "27.0.3", "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "plan_ready_unknown_version",
+      "fn": "plan",
+      "state": {"os_name": "nt", "docker": "/usr/bin/docker", "engine_ok": true,
+                "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "plan_install",
+      "fn": "plan",
+      "state": {"os_name": "nt", "winget": "/usr/bin/winget",
+                "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "plan_start",
+      "fn": "plan",
+      "state": {"os_name": "nt", "docker": "/usr/bin/docker", "engine_ok": false,
+                "engine_note": "error during connect",
+                "service_line": "        STATE              : 4  RUNNING\n",
+                "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "plan_start_unknown_service",
+      "fn": "plan",
+      "state": {"os_name": "nt", "docker": "/usr/bin/docker", "engine_ok": false,
+                "engine_note": "error during connect",
+                "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    }
+  ],
+  "install_cases": [
+    {
+      "id": "install_reuse_engine_running",
+      "fn": "install",
+      "wait_s": 0,
+      "state": {"os_name": "nt", "docker": "/usr/bin/docker", "engine_ok": true,
+                "engine_version": "27.0.3", "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "install_blocked_not_admin",
+      "fn": "install",
+      "wait_s": 0,
+      "state": {"os_name": "nt", "admin": false, "winget": "/usr/bin/winget",
+                "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "install_blocked_on_posix_even_when_net_session_would_succeed",
+      "fn": "install",
+      "wait_s": 0,
+      "state": {"os_name": "posix", "admin": true, "winget": "/usr/bin/winget",
+                "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "install_installed_then_ready",
+      "fn": "install",
+      "wait_s": 10,
+      "state": {"os_name": "nt", "admin": true, "docker": "/usr/bin/docker", "desktop": true,
+                "engine_ok": false, "engine_note": "engine starting", "ready_after": 2,
+                "engine_version": "27.0.3",
+                "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "install_installed_no_desktop_exe_not_ready",
+      "fn": "install",
+      "wait_s": 0,
+      "state": {"os_name": "nt", "admin": true, "docker": "/usr/bin/docker", "desktop": false,
+                "engine_ok": false, "engine_note": "engine starting",
+                "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "install_winget_failed_cjk_truncated",
+      "fn": "install",
+      "wait_s": 0,
+      "state": {"os_name": "nt", "admin": true, "winget": "/usr/bin/winget", "winget_rc": 1,
+                "winget_out": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+                "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "install_winget_ok_desktop_appears_ready",
+      "fn": "install",
+      "wait_s": 10,
+      "state": {"os_name": "nt", "admin": true, "winget": "/usr/bin/winget", "winget_rc": 0,
+                "winget_out": "Successfully installed",
+                "docker_after": "/usr/bin/docker", "desktop_after": true,
+                "engine_ok_after": true, "engine_version": "27.0.3",
+                "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "install_download_installer_reboot_required_ready",
+      "fn": "install",
+      "wait_s": 10,
+      "state": {"os_name": "nt", "admin": true, "installer_rc": 3010,
+                "installer_out": "reboot required",
+                "docker_after": "/usr/bin/docker", "desktop_after": true,
+                "engine_ok_after": true, "engine_version": "27.0.3",
+                "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "install_download_failed",
+      "fn": "install",
+      "wait_s": 0,
+      "state": {"os_name": "nt", "admin": true, "download_fails": true,
+                "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "install_installer_failed",
+      "fn": "install",
+      "wait_s": 0,
+      "state": {"os_name": "nt", "admin": true, "installer_rc": 1,
+                "installer_out": "安装失败：磁盘空间不足",
+                "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "install_launch_failed_but_recorded",
+      "fn": "install",
+      "wait_s": 0,
+      "state": {"os_name": "nt", "admin": true, "docker": "/usr/bin/docker", "desktop": true,
+                "engine_ok": false, "engine_note": "engine starting", "launch_fails": true,
+                "environ": {"LOCALAPPDATA": "C:/Users/tester/AppData/Local"}}
+    },
+    {
+      "id": "install_no_localappdata_falls_back_to_temp",
+      "fn": "install",
+      "wait_s": 0,
+      "state": {"os_name": "nt", "admin": true, "installer_rc": 1,
+                "installer_out": "失败",
+                "environ": {"TEMP": "C:/Users/tester/AppData/Local/Temp"}}
+    }
+  ],
+  "misc_cases": [
+    {
+      "id": "relaunch_posix_returns_false",
+      "fn": "relaunch",
+      "state": {"os_name": "posix"}
+    }
+  ]
+}

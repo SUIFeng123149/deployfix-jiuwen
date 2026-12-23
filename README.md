@@ -1,69 +1,155 @@
-# DeployFix openJiuwen 集成
+# DeployFix
 
-DeployFix（妙手）的 openJiuwen 多 Agent 集成。接入、规划、诊断和验证由专职
-Agent 分工完成，Agent 通过 MCP 调用部署排障工具，并共享审批、执行和审计链路。
+DeployFix（妙手）是一个面向开源项目的部署诊断与修复工具。它能够识别项目采用的
+部署方式，执行环境检查和部署流程，在失败后收集日志、配置和运行状态，提出修复方案，
+并在获得授权后执行修复与验证。
 
-## 集成内容
+本仓库是一个可运行的 DEMO，包含 DeployFix 本体、openJiuwen 多 Agent 接入、
+故障示例和技术文档。
 
-- 四阶段多 Agent 编排，默认启用。
-- MCP stdio 工具服务与最小权限工具清单。
-- 沙箱执行、长期记忆及本地降级。
-- 部署检查 Skill 和只读运行事件流。
-- 单元测试、集成验证和评估工具。
+## 功能
+
+- 项目接入：识别 Compose、Dockerfile、Shell、本地进程和 Kubernetes 等部署形态。
+- 部署排障：复现失败，读取配置与日志，定位根因并生成修复动作。
+- 修复验证：在修改文件或执行命令前请求审批，完成后通过服务探针验证结果。
+- 风险控制：命令按风险分级，支持会话快照和回滚；高风险操作不会自动执行。
+- openJiuwen 多 Agent：接入、依赖规划、诊断和验证分别由专职 Agent 执行，默认启用。
+- MCP 工具服务：Agent 通过 stdio MCP 调用 DeployFix 工具，共享原有审批和审计链路。
 
 ## 目录
 
 | 路径 | 内容 |
 |---|---|
-| [`integrations/jiuwen/`](integrations/jiuwen/README.md) | openJiuwen 集成、MCP 服务、Agent、Skill 与验证工具 |
-| [`docs/jiuwen-demo/`](docs/jiuwen-demo/README.md) | 设计、配置、操作、验证与评估文档 |
-| [`设计边界`](docs/jiuwen-demo/设计边界.md) | 公开快照的组成与维护边界 |
+| [`src/`](src/) | DeployFix 本体、CLI、客户端、工具注册表与内置 Demo 样例 |
+| [`integrations/jiuwen/`](integrations/jiuwen/README.md) | openJiuwen Agent、MCP 服务、沙箱、记忆和事件服务 |
+| [`examples/`](examples/) | Compose、Dockerfile 和 Shell 故障示例 |
+| [`docs/jiuwen-demo/`](docs/jiuwen-demo/README.md) | openJiuwen 集成设计、配置和验证文档 |
 
-## 环境要求
+## 快速开始
 
-- Python 3.11 至 3.13；
-- Go 1.22 或更高版本；
-- `openjiuwen==0.1.21`；
-- Docker 和外部 AIO 沙箱服务仅在对应功能中需要。
+需要 Go 1.22 或更高版本。从仓库根目录构建命令行程序：
 
-## 安装
+```bash
+go build -C src -o ../bin/deployfix ./cmd/deployfix
+./bin/deployfix --help
+```
+
+Windows PowerShell：
+
+```powershell
+go build -C src -o ../bin/deployfix.exe ./cmd/deployfix
+.\bin\deployfix.exe --help
+```
+
+首次使用可生成默认配置：
+
+```bash
+./bin/deployfix init
+```
+
+实际排障需要可用的 LLM 服务。模型、接口地址和凭据可在
+`~/.deployfix/config.toml` 或 `deployfix setup` 中配置。
+
+## 运行内置 Demo
+
+`up demo` 会创建内置的故障服务 `mini-api`，然后执行部署、失败诊断、审批修复和
+服务验证：
+
+```bash
+./bin/deployfix up demo
+```
+
+样例保存在 DeployFix 数据目录的 `demo/mini-api` 下，不修改当前工作目录。修改后
+的文件在再次运行时不会被覆盖。
+
+`examples/` 提供三个更具体的故障场景：
+
+| 示例 | 初始故障 | 外部依赖 |
+|---|---|---|
+| [`failing-script`](examples/failing-script/README.md) | 缺少 `config/app.env` | 无 Docker 依赖 |
+| [`failing-compose`](examples/failing-compose/README.md) | Dockerfile COPY 的构建输入缺失 | Docker、Compose |
+| [`failing-dockerfile`](examples/failing-dockerfile/README.md) | Dockerfile 构建所需的文件缺失 | Docker |
+
+以脚本示例为例：
+
+```bash
+./bin/deployfix diagnose examples/failing-script
+```
+
+其他示例的运行方式见各自目录中的 README。
+
+## openJiuwen 集成
+
+openJiuwen 集成使用 Python 3.11 至 3.13 和 `openjiuwen==0.1.21`。Go 工具服务
+与本仓库中的 DeployFix 本体一起构建：
+
+```bash
+go build -C integrations/jiuwen -o bin/deployfix-mcp ./cmd/deployfix-mcp
+```
+
+安装并测试 Agent 组件：
 
 ```bash
 cd integrations/jiuwen/python
 python -m venv .venv
 python -m pip install -e ".[test]"
+python -m pytest -q
 ```
 
-Windows PowerShell 使用 `.\.venv\Scripts\Activate.ps1` 激活环境；Linux 和
-macOS 使用 `source .venv/bin/activate`。
+Windows 上虚拟环境激活命令为 `.\.venv\Scripts\Activate.ps1`，Linux 和 macOS
+使用 `source .venv/bin/activate`。
 
-## 运行测试
+多 Agent 默认启用。设置 `DEPLOYFIX_JIUWEN_AGENTS=0` 可显式关闭。模型配置从
+DeployFix 配置中的高优先级非 Ollama provider 读取；也可通过环境变量覆盖：
 
 ```bash
-cd integrations/jiuwen/python
-python -m pytest -q tests
+export DEPLOYFIX_JIUWEN_API_BASE="https://example.invalid/v1"
+export DEPLOYFIX_JIUWEN_MODEL="<model-name>"
+export DEPLOYFIX_API_KEY="<api-key>"
 ```
 
-Agent 默认启用。模型配置、功能开关、MCP 服务和验证命令见
-[openJiuwen 集成说明](integrations/jiuwen/README.md)。
+MCP 写操作、AIO 沙箱和长期记忆使用独立开关，默认关闭。完整配置、运行方式和安全
+边界见 [openJiuwen 集成说明](integrations/jiuwen/README.md)。
 
-## 公开快照
+## 构建与验证
 
-本仓库包含 openJiuwen 集成源码、文档和验证材料，面向部署排障场景。早期
-Go 产品实现、已停用的 Python 参考实现及其测试不在公开树中。
+构建 DeployFix 命令行和桌面前端入口：
 
-因此本仓库不能独立构建 `deployfix-mcp`；MCP 服务的完整构建需要 DeployFix
-产品工作区提供的工具注册表。公开仓库中的 Python 单元测试可以直接运行。
+```bash
+go build -C src -o ../bin/deployfix ./cmd/deployfix
+go build -C src -o ../bin/deployfix-client ./cmd/deployfix-client
+```
 
-## 运行边界
+构建 MCP 服务并列出 14 个业务工具：
 
-- AIO 沙箱需单独部署，本仓库只负责连接已有服务。
-- LLM 凭据、模型权重和演示视频不包含在仓库中。
-- 源码不保证一次部署必定成功，也不代替用户审批生产环境变更。
-- `T3` 危险操作在本 DEMO 中一律拒绝。
+```bash
+go build -C integrations/jiuwen -o bin/deployfix-mcp ./cmd/deployfix-mcp
+cd integrations/jiuwen
+./bin/deployfix-mcp --list-names
+```
+
+运行集成测试：
+
+```bash
+cd integrations/jiuwen
+go test ./... -count=1
+cd python
+python -m pytest -q
+```
+
+验证所需的模型、沙箱或网络不可用时，相关检查会明确报告 `SKIP`，不会记为通过。
+详细判据见 [openJiuwen 验证规范](docs/jiuwen-demo/criteria.md)。
+
+## 安全边界
+
+- LLM 凭据和运行数据不得提交到仓库。
+- 文件和命令修改须经过审批，写工具、沙箱及长期记忆分别受独立开关控制。
+- T3 危险操作不会自动执行。
+- AIO 沙箱是外部服务，本仓库只连接已有服务。
+- 修复结果以实际服务验证为准，不将部署命令成功作为服务健康的唯一依据。
 
 ## 许可
 
-本项目以 Apache-2.0 许可公开。
+本项目使用 Apache-2.0 许可。
 
 仓库地址：[SUIFeng123149/deployfix-jiuwen](https://github.com/SUIFeng123149/deployfix-jiuwen)

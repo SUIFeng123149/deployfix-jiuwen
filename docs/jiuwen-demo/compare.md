@@ -50,7 +50,7 @@ python integrations/jiuwen/verify/report.py \
 
 ## 3. 测试条件
 
-两档使用同一批 18 个场景和固定测试模型 `mistral-large-latest`。该模型只用于
-形成可重复的对照实验，不是 DeployFix 的默认模型。每档仅运行一轮；多 Agent
+两档使用同一批 18 个场景，并固定采用实验选定的模型配置。该模型只用于提高实验
+可复现性，不是 DeployFix 或 openJiuwen 集成的产品默认模型。每档仅运行一轮；多 Agent
 另有两次运行的通过数为 14/18 和 15/18，因此本表不足以证明长期稳定性。
 

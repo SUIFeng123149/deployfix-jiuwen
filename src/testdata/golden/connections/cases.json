@@ -1,0 +1,2390 @@
+{
+  "note": "connections 契约域的人写输入。expected.json 由 regen.py 跑参考实现生成，**不要手改**。",
+  "normalize_name_cases": [
+    {
+      "id": "plain",
+      "text": "prod-web"
+    },
+    {
+      "id": "letters_digits",
+      "text": "web01"
+    },
+    {
+      "id": "space_becomes_dash",
+      "text": "prod web"
+    },
+    {
+      "id": "slash_becomes_dash",
+      "text": "a/b/c"
+    },
+    {
+      "id": "at_becomes_dash",
+      "text": "root@example.com"
+    },
+    {
+      "id": "dots_and_underscores_kept",
+      "text": "prod_web.example-1"
+    },
+    {
+      "id": "leading_trailing_dash_dot_stripped",
+      "text": "-.--prod.--"
+    },
+    {
+      "id": "surrounding_space_stripped",
+      "text": "  prod  "
+    },
+    {
+      "id": "chinese_is_alnum",
+      "text": "生产-web"
+    },
+    {
+      "id": "colon_and_port",
+      "text": "example.com:22"
+    },
+    {
+      "id": "empty",
+      "text": ""
+    },
+    {
+      "id": "only_punctuation",
+      "text": "///"
+    },
+    {
+      "id": "null_becomes_empty",
+      "text": null
+    }
+  ],
+  "suggest_name_cases": [
+    {
+      "id": "host_only",
+      "spec": "example.com"
+    },
+    {
+      "id": "user_host_port",
+      "spec": "root@example.com:2222"
+    },
+    {
+      "id": "host_port_stripped",
+      "spec": "prod-web.example.com:22"
+    },
+    {
+      "id": "bad_spec_falls_back",
+      "spec": "not a host!!"
+    },
+    {
+      "id": "empty_spec_errors",
+      "spec": ""
+    },
+    {
+      "id": "ipv6_errors",
+      "spec": "::1"
+    }
+  ],
+  "password_ref_cases": [
+    {
+      "id": "prod",
+      "name": "prod-web"
+    },
+    {
+      "id": "chinese",
+      "name": "生产"
+    }
+  ],
+  "credential_cases": [
+    {
+      "id": "default",
+      "data": {}
+    },
+    {
+      "id": "identity_wins",
+      "data": {
+        "identity": "/k/id_ed25519",
+        "password_ref": "keychain:deployfix/prod",
+        "use_agent": true
+      }
+    },
+    {
+      "id": "password_ref_kind",
+      "data": {
+        "password_ref": "keychain:deployfix/prod"
+      }
+    },
+    {
+      "id": "agent_off",
+      "data": {
+        "use_agent": false
+      }
+    },
+    {
+      "id": "agent_default_true",
+      "data": {
+        "identity": ""
+      }
+    },
+    {
+      "id": "string_false_is_truthy",
+      "data": {
+        "use_agent": "false"
+      }
+    },
+    {
+      "id": "null_fields",
+      "data": {
+        "identity": null,
+        "use_agent": null,
+        "password_ref": null
+      }
+    }
+  ],
+  "entry_cases": [
+    {
+      "id": "minimal",
+      "data": {
+        "name": "prod",
+        "host": "example.com"
+      }
+    },
+    {
+      "id": "full",
+      "data": {
+        "name": "prod",
+        "host": "example.com",
+        "user": "root",
+        "port": 2222,
+        "root": "/opt/df",
+        "python": "/usr/bin/python3.11",
+        "proxy_jump": "j@bastion",
+        "credential": {
+          "identity": "/k/id_rsa"
+        },
+        "tags": [
+          "web",
+          "prod"
+        ],
+        "enabled": true,
+        "created_at": "2026-01-01T00:00:00Z",
+        "last_seen_at": "2026-01-02T00:00:00Z",
+        "last_probe": {
+          "reachable": true,
+          "os": "linux"
+        }
+      }
+    },
+    {
+      "id": "port_is_string",
+      "data": {
+        "name": "p",
+        "host": "h",
+        "port": "8080"
+      }
+    },
+    {
+      "id": "port_null",
+      "data": {
+        "name": "p",
+        "host": "h",
+        "port": null
+      }
+    },
+    {
+      "id": "port_bad_raises",
+      "data": {
+        "name": "p",
+        "host": "h",
+        "port": "abc"
+      }
+    },
+    {
+      "id": "python_null_falls_back",
+      "data": {
+        "name": "p",
+        "host": "h",
+        "python": null
+      }
+    },
+    {
+      "id": "tags_coerced",
+      "data": {
+        "name": "p",
+        "host": "h",
+        "tags": [
+          1,
+          "two",
+          true
+        ]
+      }
+    },
+    {
+      "id": "enabled_null_is_false",
+      "data": {
+        "name": "p",
+        "host": "h",
+        "enabled": null
+      }
+    },
+    {
+      "id": "credential_not_dict",
+      "data": {
+        "name": "p",
+        "host": "h",
+        "credential": null
+      }
+    },
+    {
+      "id": "missing_name",
+      "data": {
+        "host": "h"
+      }
+    },
+    {
+      "id": "empty_name",
+      "data": {
+        "name": "",
+        "host": "h"
+      }
+    }
+  ],
+  "registry_path_cases": [
+    {
+      "id": "config_home",
+      "config": {
+        "home": "<TMP>/cfg"
+      },
+      "environ": {
+        "DEPLOYFIX_HOME": "<TMP>/env"
+      }
+    },
+    {
+      "id": "config_home_empty_string_falls_through",
+      "config": {
+        "home": ""
+      },
+      "environ": {
+        "DEPLOYFIX_HOME": "<TMP>/env"
+      }
+    },
+    {
+      "id": "environ_override",
+      "config": null,
+      "environ": {
+        "DEPLOYFIX_HOME": "<TMP>/env"
+      }
+    },
+    {
+      "id": "environ_empty_falls_back",
+      "config": null,
+      "environ": {
+        "DEPLOYFIX_HOME": ""
+      }
+    },
+    {
+      "id": "nothing_given",
+      "config": null,
+      "environ": {}
+    }
+  ],
+  "registry_load_cases": [
+    {
+      "id": "missing_file",
+      "file": null
+    },
+    {
+      "id": "empty_object",
+      "file": "{}"
+    },
+    {
+      "id": "remotes_null",
+      "file": "{\"remotes\": null}"
+    },
+    {
+      "id": "two_entries",
+      "file": "{\"schema\": 1, \"remotes\": [{\"name\": \"b\", \"host\": \"hb\"}, {\"name\": \"a\", \"host\": \"ha\"}]}"
+    },
+    {
+      "id": "entry_without_name_skipped",
+      "file": "{\"remotes\": [{\"host\": \"h\"}, {\"name\": \"a\", \"host\": \"ha\"}]}"
+    },
+    {
+      "id": "duplicate_names_last_wins",
+      "file": "{\"remotes\": [{\"name\": \"a\", \"host\": \"h1\"}, {\"name\": \"a\", \"host\": \"h2\"}]}"
+    },
+    {
+      "id": "broken_json",
+      "file": "{not json"
+    },
+    {
+      "id": "empty_file",
+      "file": ""
+    }
+  ],
+  "registry_save_cases": [
+    {
+      "id": "two_entries_sorted",
+      "entries": [
+        {
+          "name": "zeta",
+          "host": "hz"
+        },
+        {
+          "name": "alpha",
+          "host": "ha",
+          "user": "root",
+          "port": 2222,
+          "tags": [
+            "x"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "empty_registry",
+      "entries": []
+    },
+    {
+      "id": "chinese_kept_unescaped",
+      "entries": [
+        {
+          "name": "生产",
+          "host": "例子.com"
+        }
+      ]
+    }
+  ],
+  "registry_op_cases": [
+    {
+      "id": "add_minimal",
+      "op": "add",
+      "spec": "example.com",
+      "pre": null
+    },
+    {
+      "id": "add_user_port_name",
+      "op": "add",
+      "spec": "root@example.com:2222",
+      "pre": null,
+      "kwargs": {
+        "name": "prod-2"
+      }
+    },
+    {
+      "id": "add_with_password",
+      "op": "add",
+      "spec": "root@example.com",
+      "pre": null,
+      "kwargs": {
+        "name": "pw",
+        "password": "(secret)"
+      }
+    },
+    {
+      "id": "add_with_identity",
+      "op": "add",
+      "spec": "root@example.com",
+      "pre": null,
+      "kwargs": {
+        "name": "key",
+        "identity": "/k/id_rsa"
+      }
+    },
+    {
+      "id": "add_with_options",
+      "op": "add",
+      "spec": "example.com",
+      "pre": null,
+      "kwargs": {
+        "name": "opts",
+        "root": "/opt/df",
+        "python": "/usr/bin/python3.11",
+        "proxy_jump": "j@b",
+        "tags": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "id": "add_duplicate_rejected",
+      "op": "add",
+      "spec": "example.com",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "dup",
+            "host": "old"
+          }
+        ]
+      },
+      "kwargs": {
+        "name": "dup"
+      }
+    },
+    {
+      "id": "add_keeps_existing",
+      "op": "add",
+      "spec": "new.example.com",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "a",
+            "host": "ha"
+          }
+        ]
+      },
+      "kwargs": {
+        "name": "b"
+      }
+    },
+    {
+      "id": "enable_password",
+      "op": "enable_password",
+      "name": "prod",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h",
+            "credential": {
+              "use_agent": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "enable_password_idempotent",
+      "op": "enable_password",
+      "name": "prod",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h",
+            "credential": {
+              "password_ref": "keychain:deployfix/prod"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "enable_password_unknown",
+      "op": "enable_password",
+      "name": "nope",
+      "pre": {
+        "schema": 1,
+        "remotes": []
+      }
+    },
+    {
+      "id": "update_host_only",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "host": "new.example.com"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "old.example.com",
+            "port": 22,
+            "last_probe": {
+              "reachable": true
+            },
+            "last_seen_at": "2026-01-01T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_same_host_keeps_probe",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "host": "old.example.com",
+        "python": "python3.12"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "old.example.com",
+            "last_probe": {
+              "reachable": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_port_only",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "port": 2222
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h",
+            "last_probe": {
+              "reachable": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_clear_identity",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "identity": ""
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h",
+            "credential": {
+              "identity": "/k/id_rsa",
+              "use_agent": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_identity_untouched_when_absent",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "host": "h2"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h",
+            "credential": {
+              "identity": "/k/id_rsa"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_clear_password_ref",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "password_ref": ""
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h",
+            "credential": {
+              "password_ref": "keychain:deployfix/prod"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_tags_replace",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "tags": [
+          "new"
+        ]
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h",
+            "tags": [
+              "old",
+              "tags"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_disable",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "enabled": false
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h"
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_rename_moves_secret",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "new_name": "prod-2"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h",
+            "credential": {
+              "password_ref": "keychain:deployfix/prod"
+            }
+          }
+        ]
+      },
+      "keychain": {
+        "refs": {
+          "keychain:deployfix/prod": "s3cret"
+        }
+      }
+    },
+    {
+      "id": "update_rename_empty_old_secret",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "new_name": "prod-2"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h",
+            "credential": {
+              "password_ref": "keychain:deployfix/prod"
+            }
+          }
+        ]
+      },
+      "keychain": {
+        "refs": {}
+      }
+    },
+    {
+      "id": "update_rename_moves_secret_with_address_change",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "new_name": "prod-2",
+        "host": "new.example.com"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h",
+            "last_probe": {
+              "reachable": true
+            },
+            "credential": {
+              "password_ref": "keychain:deployfix/prod"
+            }
+          }
+        ]
+      },
+      "keychain": {
+        "refs": {
+          "keychain:deployfix/prod": "s3cret"
+        }
+      }
+    },
+    {
+      "id": "update_rename_keeps_explicit_ref",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "new_name": "prod-2",
+        "password_ref": "keychain:deployfix/other"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h",
+            "credential": {
+              "password_ref": "keychain:deployfix/prod"
+            }
+          }
+        ]
+      },
+      "keychain": {
+        "refs": {
+          "keychain:deployfix/prod": "s3cret"
+        }
+      }
+    },
+    {
+      "id": "update_rename_collision",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "new_name": "other"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h"
+          },
+          {
+            "name": "other",
+            "host": "h2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_rename_same_name",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "new_name": "prod",
+        "host": "h2"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h"
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_unknown_target",
+      "op": "update",
+      "name": "nope",
+      "kwargs": {
+        "host": "h"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h"
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_unknown_no_entries",
+      "op": "update",
+      "name": "nope",
+      "kwargs": {
+        "host": "h"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": []
+      }
+    },
+    {
+      "id": "update_name_normalized",
+      "op": "update",
+      "name": "prod web",
+      "kwargs": {
+        "host": "h2"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod-web",
+            "host": "h"
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_password_move_fails",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "new_name": "prod-2"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h",
+            "credential": {
+              "password_ref": "keychain:deployfix/prod"
+            }
+          }
+        ]
+      },
+      "keychain": {
+        "refs": {
+          "keychain:deployfix/prod": "s3cret"
+        },
+        "fail_set": "denied"
+      }
+    },
+    {
+      "id": "update_password_purge_fails",
+      "op": "update",
+      "name": "prod",
+      "kwargs": {
+        "new_name": "prod-2"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h",
+            "credential": {
+              "password_ref": "keychain:deployfix/prod"
+            }
+          }
+        ]
+      },
+      "keychain": {
+        "refs": {
+          "keychain:deployfix/prod": "s3cret"
+        },
+        "fail_purge": "denied"
+      }
+    },
+    {
+      "id": "remove_existing",
+      "op": "remove",
+      "name": "prod",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h"
+          },
+          {
+            "name": "keep",
+            "host": "h2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "remove_missing",
+      "op": "remove",
+      "name": "nope",
+      "pre": {
+        "schema": 1,
+        "remotes": []
+      }
+    },
+    {
+      "id": "remove_name_normalized",
+      "op": "remove",
+      "name": "prod web",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod-web",
+            "host": "h"
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_probe_reachable",
+      "op": "update_probe",
+      "name": "prod",
+      "probe": {
+        "reachable": true,
+        "os": "linux",
+        "arch": "x86_64",
+        "python": "/usr/bin/python3",
+        "installed": true,
+        "installed_version": "0.1.0"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h"
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_probe_unreachable_keeps_last_seen",
+      "op": "update_probe",
+      "name": "prod",
+      "probe": {
+        "reachable": false,
+        "error": "连接被拒"
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h",
+            "last_seen_at": "2026-01-01T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "update_probe_unknown_target",
+      "op": "update_probe",
+      "name": "nope",
+      "probe": {
+        "reachable": true
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": []
+      }
+    }
+  ],
+  "get_remote_cases": [
+    {
+      "id": "found",
+      "name": "prod",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "h"
+          }
+        ]
+      }
+    },
+    {
+      "id": "found_normalized",
+      "name": "prod web",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod-web",
+            "host": "h"
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing_lists_known",
+      "name": "nope",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "b",
+            "host": "h"
+          },
+          {
+            "name": "a",
+            "host": "h"
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing_empty_registry",
+      "name": "nope",
+      "pre": {
+        "schema": 1,
+        "remotes": []
+      }
+    }
+  ],
+  "probe_from_dict_cases": [
+    {
+      "id": "full",
+      "data": {
+        "reachable": true,
+        "os": "linux",
+        "arch": "x86_64",
+        "python": "/usr/bin/python3",
+        "python_version": "3.11.9",
+        "installed": true,
+        "installed_version": "0.1.0",
+        "error": ""
+      }
+    },
+    {
+      "id": "empty",
+      "data": {}
+    },
+    {
+      "id": "nulls_coerced",
+      "data": {
+        "reachable": null,
+        "os": null,
+        "installed": "yes",
+        "installed_version": 12
+      }
+    }
+  ],
+  "list_remotes_cases": [
+    {
+      "id": "two_sorted",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "b",
+            "host": "hb",
+            "credential": {
+              "identity": "/k/secret-path"
+            }
+          },
+          {
+            "name": "a",
+            "host": "ha",
+            "user": "root",
+            "port": 2222,
+            "tags": [
+              "x"
+            ],
+            "enabled": false,
+            "credential": {
+              "password_ref": "keychain:deployfix/a"
+            },
+            "last_seen_at": "2026-01-01T00:00:00Z",
+            "last_probe": {
+              "reachable": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "empty",
+      "pre": {
+        "schema": 1,
+        "remotes": []
+      }
+    },
+    {
+      "id": "port_defaults_to_22",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "a",
+            "host": "ha"
+          }
+        ]
+      }
+    }
+  ],
+  "health_cases": [
+    {
+      "id": "ok_with_engine",
+      "entry": {
+        "name": "prod",
+        "host": "h"
+      },
+      "probe": {
+        "reachable": true,
+        "os": "linux",
+        "arch": "x86_64",
+        "python_version": "3.11.9",
+        "installed": true,
+        "installed_version": "0.1.0"
+      }
+    },
+    {
+      "id": "ok_without_engine",
+      "entry": {
+        "name": "prod",
+        "host": "h"
+      },
+      "probe": {
+        "reachable": true,
+        "os": "linux",
+        "arch": "x86_64"
+      }
+    },
+    {
+      "id": "ok_missing_facts",
+      "entry": {
+        "name": "prod",
+        "host": "h"
+      },
+      "probe": {
+        "reachable": true
+      }
+    },
+    {
+      "id": "unreachable_actionable_keeps_error",
+      "entry": {
+        "name": "prod",
+        "host": "h"
+      },
+      "probe": {
+        "reachable": false,
+        "error": "SSH 认证失败（root@h）：请确认已配置免密登录（如 ssh-copy-id root@h），或用 --identity 指定私钥"
+      }
+    },
+    {
+      "id": "unreachable_not_actionable_gets_advice",
+      "entry": {
+        "name": "prod",
+        "host": "h"
+      },
+      "probe": {
+        "reachable": false,
+        "error": "something odd happened"
+      }
+    },
+    {
+      "id": "unreachable_empty_error",
+      "entry": {
+        "name": "prod",
+        "host": "h"
+      },
+      "probe": {
+        "reachable": false,
+        "error": ""
+      }
+    },
+    {
+      "id": "key_note_changed",
+      "entry": {
+        "name": "prod",
+        "host": "h",
+        "credential": {
+          "identity": "/k/id_rsa"
+        }
+      },
+      "ensure_key": {
+        "ok": true,
+        "changed": true,
+        "message": "已收紧私钥权限（0600）"
+      },
+      "probe": {
+        "reachable": true,
+        "os": "linux"
+      }
+    },
+    {
+      "id": "key_note_failed",
+      "entry": {
+        "name": "prod",
+        "host": "h",
+        "credential": {
+          "identity": "/k/id_rsa"
+        }
+      },
+      "ensure_key": {
+        "ok": false,
+        "changed": false,
+        "message": "拿不到可靠主体，什么也没做"
+      },
+      "probe": {
+        "reachable": true,
+        "os": "linux"
+      }
+    },
+    {
+      "id": "key_note_on_failure",
+      "entry": {
+        "name": "prod",
+        "host": "h",
+        "credential": {
+          "identity": "/k/id_rsa"
+        }
+      },
+      "ensure_key": {
+        "ok": true,
+        "changed": true,
+        "message": "已收紧私钥权限"
+      },
+      "probe": {
+        "reachable": false,
+        "error": "私钥被 ssh 拒绝使用（/k/id_rsa）：权限太松"
+      }
+    },
+    {
+      "id": "probe_raises",
+      "entry": {
+        "name": "prod",
+        "host": "h"
+      },
+      "probe_error": "boom",
+      "ensure_key": {
+        "ok": true,
+        "changed": true,
+        "message": "已收紧私钥权限"
+      }
+    },
+    {
+      "id": "password_ref_backend_down",
+      "entry": {
+        "name": "prod",
+        "host": "h",
+        "credential": {
+          "password_ref": "keychain:deployfix/prod"
+        }
+      },
+      "keychain": {
+        "refs": {},
+        "backend": {
+          "name": "libsecret",
+          "available": false,
+          "detail": "没有 `secret-tool`"
+        }
+      },
+      "probe": {
+        "reachable": false,
+        "error": "SSH 认证失败：Permission denied (publickey)"
+      }
+    },
+    {
+      "id": "password_ref_stored",
+      "entry": {
+        "name": "prod",
+        "host": "h",
+        "credential": {
+          "password_ref": "keychain:deployfix/prod"
+        }
+      },
+      "keychain": {
+        "refs": {
+          "keychain:deployfix/prod": "s3cret"
+        }
+      },
+      "probe": {
+        "reachable": true,
+        "os": "linux",
+        "arch": "arm64"
+      }
+    }
+  ],
+  "explain_cases": [
+    {
+      "id": "host_key_changed",
+      "error": "WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!",
+      "entry": {
+        "name": "p",
+        "host": "h"
+      }
+    },
+    {
+      "id": "private_key_loose",
+      "error": "@@@ UNPROTECTED PRIVATE KEY FILE! @@@",
+      "entry": {
+        "name": "p",
+        "host": "h",
+        "credential": {
+          "identity": "/k/id_rsa"
+        }
+      }
+    },
+    {
+      "id": "private_key_loose_without_identity",
+      "error": "bad permissions",
+      "entry": {
+        "name": "p",
+        "host": "h"
+      }
+    },
+    {
+      "id": "chinese_private_key_hint",
+      "error": "私钥权限太松：修一下",
+      "entry": {
+        "name": "p",
+        "host": "h",
+        "credential": {
+          "identity": "/k/id_rsa"
+        }
+      }
+    },
+    {
+      "id": "permission_denied_with_identity",
+      "error": "Permission denied (publickey).",
+      "entry": {
+        "name": "p",
+        "host": "h",
+        "user": "root",
+        "credential": {
+          "identity": "/k/id_rsa"
+        }
+      }
+    },
+    {
+      "id": "permission_denied_without_identity",
+      "error": "Permission denied (publickey).",
+      "entry": {
+        "name": "p",
+        "host": "h",
+        "user": "root"
+      }
+    },
+    {
+      "id": "publickey_only",
+      "error": "no more authentication methods: publickey",
+      "entry": {
+        "name": "p",
+        "host": "h"
+      }
+    },
+    {
+      "id": "dns_failure",
+      "error": "ssh: Could not resolve hostname h",
+      "entry": {
+        "name": "p",
+        "host": "h"
+      }
+    },
+    {
+      "id": "name_not_known",
+      "error": "Name or service not known",
+      "entry": {
+        "name": "p",
+        "host": "h"
+      }
+    },
+    {
+      "id": "connection_refused_default_port",
+      "error": "connect: Connection refused",
+      "entry": {
+        "name": "p",
+        "host": "h"
+      }
+    },
+    {
+      "id": "connection_refused_custom_port",
+      "error": "connect: Connection refused",
+      "entry": {
+        "name": "p",
+        "host": "h",
+        "port": 2222
+      }
+    },
+    {
+      "id": "timed_out",
+      "error": "Connection timed out",
+      "entry": {
+        "name": "p",
+        "host": "h"
+      }
+    },
+    {
+      "id": "timeout_word",
+      "error": "Timeout, server not responding",
+      "entry": {
+        "name": "p",
+        "host": "h"
+      }
+    },
+    {
+      "id": "no_route",
+      "error": "No route to host",
+      "entry": {
+        "name": "p",
+        "host": "h"
+      }
+    },
+    {
+      "id": "empty_error",
+      "error": "",
+      "entry": {
+        "name": "p",
+        "host": "h"
+      }
+    },
+    {
+      "id": "fallback",
+      "error": "some unknown failure",
+      "entry": {
+        "name": "p",
+        "host": "h"
+      }
+    }
+  ],
+  "looks_actionable_cases": [
+    {
+      "id": "ssh_copy_id",
+      "error": "请执行 ssh-copy-id root@h"
+    },
+    {
+      "id": "identity_flag",
+      "error": "或用 --identity 指定私钥"
+    },
+    {
+      "id": "proxy_jump",
+      "error": "需要跳板机 --proxy-jump"
+    },
+    {
+      "id": "ping",
+      "error": "试试 ping 10.0.0.1"
+    },
+    {
+      "id": "sshd",
+      "error": "确认 sshd 在跑"
+    },
+    {
+      "id": "icacls",
+      "error": "icacls \"C:\\k\" /inheritance:r"
+    },
+    {
+      "id": "diagnostics",
+      "error": "仍不通时可导出诊断包"
+    },
+    {
+      "id": "nothing",
+      "error": "some unknown failure"
+    }
+  ],
+  "check_all_cases": [
+    {
+      "id": "skips_disabled_and_writes_back",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "b",
+            "host": "hb",
+            "enabled": false
+          },
+          {
+            "name": "a",
+            "host": "ha"
+          }
+        ]
+      },
+      "probes": {
+        "ha": {
+          "reachable": true,
+          "os": "linux",
+          "arch": "x86_64"
+        }
+      }
+    },
+    {
+      "id": "includes_disabled_when_asked",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "b",
+            "host": "hb",
+            "enabled": false
+          },
+          {
+            "name": "a",
+            "host": "ha"
+          }
+        ]
+      },
+      "only_enabled": false,
+      "probes": {
+        "ha": {
+          "reachable": true,
+          "os": "linux"
+        },
+        "hb": {
+          "reachable": false,
+          "error": "连接被拒"
+        }
+      }
+    },
+    {
+      "id": "no_write_back_keeps_registry",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "a",
+            "host": "ha"
+          }
+        ]
+      },
+      "write_back": false,
+      "probes": {
+        "ha": {
+          "reachable": true,
+          "os": "linux"
+        }
+      }
+    },
+    {
+      "id": "unreachable_not_written",
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "a",
+            "host": "ha"
+          }
+        ]
+      },
+      "probes": {
+        "ha": {
+          "reachable": false,
+          "error": "连接被拒"
+        }
+      }
+    }
+  ],
+  "dedupe_cases": [
+    {
+      "id": "sorts_and_dedupes",
+      "events": [
+        {
+          "seq": 3
+        },
+        {
+          "seq": 1
+        },
+        {
+          "seq": 3
+        },
+        {
+          "seq": 2
+        }
+      ]
+    },
+    {
+      "id": "since_seq_filters",
+      "events": [
+        {
+          "seq": 1
+        },
+        {
+          "seq": 2
+        },
+        {
+          "seq": 3
+        }
+      ],
+      "since_seq": 2
+    },
+    {
+      "id": "no_seq_kept",
+      "events": [
+        {
+          "seq": 2
+        },
+        {
+          "kind": "note"
+        },
+        {
+          "seq": 1
+        }
+      ]
+    },
+    {
+      "id": "bool_seq_is_kept",
+      "events": [
+        {
+          "seq": true
+        },
+        {
+          "seq": 1
+        }
+      ]
+    },
+    {
+      "id": "float_seq_is_kept",
+      "events": [
+        {
+          "seq": 1.5
+        },
+        {
+          "seq": 1
+        }
+      ]
+    },
+    {
+      "id": "empty",
+      "events": []
+    },
+    {
+      "id": "negative_seq_filtered_by_default",
+      "events": [
+        {
+          "seq": -1
+        },
+        {
+          "seq": 0
+        },
+        {
+          "seq": 1
+        }
+      ]
+    }
+  ],
+  "dimensions_cases": [
+    {
+      "id": "full_table",
+      "caps": {
+        "host": {
+          "os": "linux",
+          "python": "3.11.9",
+          "systemd": true,
+          "kubectl": true
+        },
+        "container": {
+          "daemon": true,
+          "compose": true
+        },
+        "forms": {
+          "compose": true,
+          "systemd": false,
+          "helm": false
+        },
+        "toolchains": {
+          "maven": {
+            "kind": "local"
+          },
+          "gradle": {
+            "kind": "install",
+            "installable": true
+          }
+        },
+        "kb": {
+          "mode": "fts5"
+        }
+      }
+    },
+    {
+      "id": "host_platform_fallback",
+      "caps": {
+        "host": {
+          "platform": "windows"
+        },
+        "container": {},
+        "forms": {},
+        "toolchains": {},
+        "kb": {}
+      }
+    },
+    {
+      "id": "compose_from_forms",
+      "caps": {
+        "host": {},
+        "container": {
+          "compose": null
+        },
+        "forms": {
+          "compose": true
+        },
+        "toolchains": {},
+        "kb": {}
+      }
+    },
+    {
+      "id": "daemon_null_is_unknown",
+      "caps": {
+        "host": {},
+        "container": {
+          "daemon": null
+        },
+        "forms": {},
+        "toolchains": {},
+        "kb": {}
+      }
+    },
+    {
+      "id": "falsy_is_no",
+      "caps": {
+        "host": {
+          "systemd": false,
+          "kubectl": false
+        },
+        "container": {
+          "daemon": false
+        },
+        "forms": {},
+        "toolchains": {},
+        "kb": {}
+      }
+    },
+    {
+      "id": "empty_caps",
+      "caps": {}
+    },
+    {
+      "id": "null_sections",
+      "caps": {
+        "host": null,
+        "container": null,
+        "forms": null,
+        "toolchains": null,
+        "kb": null
+      }
+    }
+  ],
+  "toolchain_cell_cases": [
+    {
+      "id": "both_ready",
+      "toolchains": {
+        "maven": {
+          "kind": "local"
+        },
+        "gradle": {
+          "kind": "bundled"
+        }
+      }
+    },
+    {
+      "id": "shim_and_tools",
+      "toolchains": {
+        "maven": {
+          "kind": "shim"
+        },
+        "gradle": {
+          "kind": "tools"
+        }
+      }
+    },
+    {
+      "id": "installable",
+      "toolchains": {
+        "maven": {
+          "kind": "install",
+          "installable": true
+        }
+      }
+    },
+    {
+      "id": "install_not_installable",
+      "toolchains": {
+        "maven": {
+          "kind": "install",
+          "installable": false
+        }
+      }
+    },
+    {
+      "id": "kind_missing",
+      "toolchains": {
+        "maven": {}
+      }
+    },
+    {
+      "id": "other_kind",
+      "toolchains": {
+        "gradle": {
+          "kind": "weird"
+        }
+      }
+    },
+    {
+      "id": "not_a_dict",
+      "toolchains": {
+        "maven": "local"
+      }
+    },
+    {
+      "id": "unknown_tool_ignored",
+      "toolchains": {
+        "cargo": {
+          "kind": "local"
+        }
+      }
+    },
+    {
+      "id": "empty",
+      "toolchains": {}
+    }
+  ],
+  "merge_cases": [
+    {
+      "id": "two_remotes",
+      "sources": {
+        "prod": {
+          "host": {
+            "os": "linux",
+            "python": "3.11.9"
+          },
+          "container": {
+            "daemon": true
+          },
+          "forms": {},
+          "toolchains": {},
+          "kb": {
+            "mode": "fts5"
+          }
+        },
+        "dev": {
+          "host": {
+            "os": "darwin"
+          },
+          "container": {},
+          "forms": {},
+          "toolchains": {},
+          "kb": {}
+        }
+      },
+      "rows": [
+        "os",
+        "container",
+        "kb",
+        "toolchain"
+      ]
+    },
+    {
+      "id": "failed_remote_gets_unknown_column",
+      "sources": {
+        "prod": null
+      },
+      "rows": [
+        "os",
+        "kb"
+      ]
+    },
+    {
+      "id": "empty_source_dict",
+      "sources": {
+        "prod": {}
+      },
+      "rows": [
+        "os"
+      ]
+    },
+    {
+      "id": "no_sources",
+      "sources": {},
+      "rows": [
+        "os"
+      ]
+    }
+  ],
+  "approval_cases": [
+    {
+      "id": "decide_true",
+      "params": {
+        "tier": 3,
+        "danger": true,
+        "command": "rm -rf /"
+      },
+      "decide": true
+    },
+    {
+      "id": "decide_false",
+      "params": {
+        "tier": 0,
+        "danger": false,
+        "command": "ls"
+      },
+      "decide": false
+    },
+    {
+      "id": "tier0_auto_allowed",
+      "params": {
+        "tier": 0,
+        "danger": false,
+        "command": "ls -la"
+      }
+    },
+    {
+      "id": "tier0_danger_not_allowed",
+      "params": {
+        "tier": 0,
+        "danger": true,
+        "command": "ls"
+      }
+    },
+    {
+      "id": "tier0_sudo_not_allowed",
+      "params": {
+        "tier": 0,
+        "danger": false,
+        "command": "sudo ls"
+      }
+    },
+    {
+      "id": "tier1_not_allowed",
+      "params": {
+        "tier": 1,
+        "danger": false,
+        "command": "ls"
+      }
+    },
+    {
+      "id": "tier_bool_true_is_not_zero",
+      "params": {
+        "tier": true,
+        "danger": false,
+        "command": "ls"
+      }
+    },
+    {
+      "id": "tier_missing",
+      "params": {
+        "danger": false,
+        "command": "ls"
+      }
+    },
+    {
+      "id": "tier0_auto_disabled",
+      "params": {
+        "tier": 0,
+        "danger": false,
+        "command": "ls"
+      },
+      "auto_allow_tier0": false
+    },
+    {
+      "id": "params_empty",
+      "params": {}
+    }
+  ],
+  "resume_cases": [
+    {
+      "id": "ordered_and_deduped",
+      "session_id": "s1",
+      "since_seq": 1,
+      "responses": [
+        {
+          "result": {
+            "events": [
+              {
+                "seq": 3
+              },
+              {
+                "seq": 2
+              },
+              {
+                "seq": 3
+              }
+            ],
+            "note": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "note_means_not_replayable",
+      "session_id": "s1",
+      "responses": [
+        {
+          "result": {
+            "events": [
+              {
+                "seq": 1
+              }
+            ],
+            "note": "本进程没有缓冲（agent 重启过）"
+          }
+        }
+      ]
+    },
+    {
+      "id": "empty_events_keep_since_seq",
+      "session_id": "s1",
+      "since_seq": 7,
+      "responses": [
+        {
+          "result": {
+            "events": [],
+            "note": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "no_seq_events_kept",
+      "session_id": "s1",
+      "since_seq": 0,
+      "responses": [
+        {
+          "result": {
+            "events": [
+              {
+                "kind": "note"
+              },
+              {
+                "seq": 1
+              }
+            ],
+            "note": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "retry_then_success",
+      "session_id": "s1",
+      "attempts": 3,
+      "responses": [
+        {
+          "error": "远端通道已关闭"
+        },
+        {
+          "result": {
+            "events": [
+              {
+                "seq": 1
+              }
+            ],
+            "note": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "all_attempts_fail",
+      "session_id": "s1",
+      "attempts": 3,
+      "backoff": 0.5,
+      "responses": [
+        {
+          "error": "boom-1"
+        },
+        {
+          "error": "boom-2"
+        },
+        {
+          "error": "boom-3"
+        }
+      ]
+    },
+    {
+      "id": "attempts_zero_means_one_try",
+      "session_id": "s1",
+      "attempts": 0,
+      "responses": [
+        {
+          "error": "boom"
+        }
+      ]
+    }
+  ],
+  "reconnect_cases": [
+    {
+      "id": "target_success",
+      "spec": "root@example.com:2222",
+      "session_id": "s1",
+      "responses": [
+        {
+          "result": {
+            "events": [
+              {
+                "seq": 4
+              }
+            ],
+            "note": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "entry_success",
+      "entry": {
+        "name": "prod",
+        "host": "example.com",
+        "user": "root"
+      },
+      "keychain": {
+        "refs": {
+          "keychain:deployfix/prod": "s3cret"
+        }
+      },
+      "session_id": "s1",
+      "responses": [
+        {
+          "result": {
+            "events": [
+              {
+                "seq": 1
+              }
+            ],
+            "note": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "retries_open_then_succeeds",
+      "spec": "example.com",
+      "session_id": "s1",
+      "attempts": 3,
+      "open_fail_times": 2,
+      "responses": [
+        {
+          "result": {
+            "events": [
+              {
+                "seq": 1
+              }
+            ],
+            "note": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "open_always_fails",
+      "spec": "example.com",
+      "session_id": "s1",
+      "attempts": 2,
+      "open_fail_times": 2,
+      "backoff": 0.25
+    },
+    {
+      "id": "approval_bridge_attached",
+      "spec": "example.com",
+      "session_id": "s1",
+      "on_approval": true,
+      "approval_params": {
+        "tier": 3,
+        "danger": true
+      },
+      "responses": [
+        {
+          "result": {
+            "events": [],
+            "note": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "no_approval_keeps_default_deny",
+      "spec": "example.com",
+      "session_id": "s1",
+      "approval_params": {
+        "tier": 0,
+        "command": "ls"
+      },
+      "responses": [
+        {
+          "result": {
+            "events": [],
+            "note": ""
+          }
+        }
+      ]
+    }
+  ],
+  "collect_cases": [
+    {
+      "id": "local_plus_remote",
+      "include_local": true,
+      "local_caps": {
+        "host": {
+          "os": "linux",
+          "python": "3.11.9"
+        },
+        "container": {
+          "daemon": true
+        },
+        "kb": {
+          "mode": "fts5"
+        }
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "example.com"
+          }
+        ]
+      },
+      "channels": {
+        "example.com": {
+          "capabilities": {
+            "host": {
+              "os": "darwin"
+            },
+            "container": {
+              "daemon": false
+            }
+          }
+        }
+      },
+      "rows": [
+        "os",
+        "container",
+        "kb"
+      ]
+    },
+    {
+      "id": "local_unavailable",
+      "include_local": true,
+      "local_caps": null,
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "example.com"
+          }
+        ]
+      },
+      "channels": {
+        "example.com": {
+          "capabilities": {
+            "host": {
+              "os": "linux"
+            }
+          }
+        }
+      },
+      "rows": [
+        "os"
+      ]
+    },
+    {
+      "id": "remote_open_fails_becomes_unknown",
+      "include_local": true,
+      "local_caps": {
+        "host": {
+          "os": "linux"
+        }
+      },
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "example.com"
+          }
+        ]
+      },
+      "channels": {
+        "example.com": {
+          "fail": true
+        }
+      },
+      "rows": [
+        "os"
+      ]
+    },
+    {
+      "id": "skips_disabled",
+      "include_local": false,
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "b",
+            "host": "hb",
+            "enabled": false
+          },
+          {
+            "name": "a",
+            "host": "ha"
+          }
+        ]
+      },
+      "channels": {
+        "ha": {
+          "capabilities": {
+            "host": {
+              "os": "linux"
+            }
+          }
+        }
+      },
+      "rows": [
+        "os"
+      ]
+    },
+    {
+      "id": "remote_names_filter",
+      "include_local": false,
+      "remote_names": [
+        "b"
+      ],
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "a",
+            "host": "ha"
+          },
+          {
+            "name": "b",
+            "host": "hb"
+          }
+        ]
+      },
+      "channels": {
+        "hb": {
+          "capabilities": {
+            "host": {
+              "os": "darwin"
+            }
+          }
+        }
+      },
+      "rows": [
+        "os"
+      ]
+    },
+    {
+      "id": "password_ref_target_gets_secret",
+      "include_local": false,
+      "pre": {
+        "schema": 1,
+        "remotes": [
+          {
+            "name": "prod",
+            "host": "example.com",
+            "credential": {
+              "password_ref": "keychain:deployfix/prod"
+            }
+          }
+        ]
+      },
+      "keychain": {
+        "refs": {
+          "keychain:deployfix/prod": "s3cret"
+        }
+      },
+      "channels": {
+        "example.com": {
+          "capabilities": {
+            "host": {
+              "os": "linux"
+            }
+          }
+        }
+      },
+      "rows": [
+        "os"
+      ]
+    }
+  ]
+}

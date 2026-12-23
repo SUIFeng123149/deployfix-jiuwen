@@ -1,0 +1,18 @@
+key = "flink"
+title = "Apache Flink"
+description = "Session 集群（jobmanager + taskmanager），Web UI 8081"
+aliases = ["apache flink", "flink", "实时计算", "流计算"]
+category = "compute"
+# 镜像 tag 随版本变化（2.x 只出 java17 镜像）→ 用 Python 钩子渲染，见 scaffold.py::_build_flink
+hook = "flink"
+
+[[params]]
+key = "version"
+label = "Flink 版本"
+default = "1.20.5"
+choices = ["1.20.5", "2.3.0"]
+
+[[params]]
+key = "ui_port"
+label = "Web UI 端口"
+default = "8081"

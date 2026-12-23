@@ -1,0 +1,1337 @@
+{
+  "home": "/home/tester",
+  "note": "【clientshell 域用例表（P4 第四块）：client.py（563 行）+ client_packaging.py（525 行）】一条用例 = 一个 fn + 假件声明；`fn` 必须与 regen.py 的 DISPATCH 里的 _register 名字一一对应（对不上 regen 当场抛「未知 fn」，Go 侧 golden_test 落到 default 也当场红）。用例对象形状：{ \"id\": \"唯一标识（Go 侧按它取期望值）\", \"fn\": \"分派名\", ...这一条要喂给分派函数的输入字段 }。用例里的 <LIVE_HOME> 换成固定 /home/tester；<REAL_HOME> 换成跑 regen 这台机器的真 home（掩码必须被真值喂过）。**一次真子进程、一次真连接、一次真写盘、一次真打包、一次真建窗都没有。** 假件字段：`fs`{files,dirs,glob,stat_fail} / `runs` / `run_raise` / `which` / `access` / `env` / `now`+`stamp` / `machine`{osname,native_windows,cwd,home,executable,system,machine_name,hwnd,version,module_file} / `health`{status,body,raise,seq} / `webview`{present,create_raises} / `window_mode`(native|empty|raise) / `browser_ok`/`browser_raise` / `tray_mode` / `update_mode`+`update_payload` / `caps` / `config`+`config_given`+`load_config_mode` / `engine`{base_url,token,log_path,raise} / `run`{window,tray,block,stop_on_exit,url_only,check_update,title}。**expected.json 由 regen.py 生成，绝对不许手改**；不一致就改 Go 或走 allowed_differences.json（必须写理由）。",
+  "cases": [
+    {
+      "id": "cl_ui_url_with_token",
+      "fn": "cl_ui_url",
+      "base": "http://127.0.0.1:8988/",
+      "token": "tok-abc"
+    },
+    {
+      "id": "cl_ui_url_plain",
+      "fn": "cl_ui_url",
+      "base": "http://127.0.0.1:8988",
+      "token": ""
+    },
+    {
+      "id": "cl_session_to_dict",
+      "fn": "cl_session_to_dict",
+      "base": "http://127.0.0.1:8988",
+      "token": "tok",
+      "window": "browser",
+      "tray": true,
+      "hints": [
+        "提示甲",
+        "提示乙"
+      ],
+      "update": {
+        "available": "0.57.0",
+        "current": "0.56.55",
+        "url": "https://example.invalid/x"
+      }
+    },
+    {
+      "id": "cl_preflight_hints_empty",
+      "fn": "cl_preflight_hints",
+      "caps": {}
+    },
+    {
+      "id": "cl_preflight_hints_all_ok",
+      "fn": "cl_preflight_hints",
+      "caps": {
+        "forms": {
+          "local": true,
+          "compose": false
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": "deepseek",
+              "configured": true
+            }
+          ],
+          "local_ollama": false
+        },
+        "container": {
+          "daemon": true
+        }
+      }
+    },
+    {
+      "id": "cl_preflight_hints_no_forms",
+      "fn": "cl_preflight_hints",
+      "caps": {
+        "forms": {
+          "local": false,
+          "compose": false
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": "deepseek",
+              "configured": true
+            }
+          ]
+        },
+        "container": {
+          "daemon": true
+        }
+      }
+    },
+    {
+      "id": "cl_preflight_hints_local_ollama",
+      "fn": "cl_preflight_hints",
+      "caps": {
+        "forms": {
+          "local": true
+        },
+        "llm": {
+          "providers": [],
+          "local_ollama": true
+        },
+        "container": {
+          "daemon": true
+        }
+      }
+    },
+    {
+      "id": "cl_preflight_hints_no_llm",
+      "fn": "cl_preflight_hints",
+      "caps": {
+        "forms": {
+          "local": true
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": "ollama",
+              "configured": true
+            }
+          ],
+          "local_ollama": false
+        },
+        "container": {
+          "daemon": true
+        }
+      }
+    },
+    {
+      "id": "cl_preflight_hints_no_container",
+      "fn": "cl_preflight_hints",
+      "caps": {
+        "forms": {
+          "local": true
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": "deepseek",
+              "configured": true
+            }
+          ]
+        },
+        "container": {}
+      }
+    },
+    {
+      "id": "cl_preflight_hints_numeric_zero",
+      "fn": "cl_preflight_hints",
+      "caps": {
+        "forms": {
+          "local": 1
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": 0,
+              "configured": 0
+            }
+          ],
+          "local_ollama": 0
+        },
+        "container": {
+          "daemon": 0
+        }
+      }
+    },
+    {
+      "id": "cl_preflight_hints_numeric_one",
+      "fn": "cl_preflight_hints",
+      "caps": {
+        "forms": {
+          "local": 1
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": 1,
+              "configured": 1
+            }
+          ],
+          "local_ollama": 0
+        },
+        "container": {
+          "daemon": 1
+        }
+      }
+    },
+    {
+      "id": "cl_engine_health_ok_200",
+      "fn": "cl_engine_health_ok",
+      "base": "http://127.0.0.1:8988",
+      "timeout": 3,
+      "health": {
+        "status": 200,
+        "body": "{\"ok\": true}"
+      }
+    },
+    {
+      "id": "cl_engine_health_ok_500",
+      "fn": "cl_engine_health_ok",
+      "base": "http://127.0.0.1:8988/",
+      "health": {
+        "status": 500,
+        "body": ""
+      }
+    },
+    {
+      "id": "cl_engine_health_ok_bad_json",
+      "fn": "cl_engine_health_ok",
+      "base": "http://127.0.0.1:8988",
+      "health": {
+        "status": 200,
+        "body": "不是 JSON"
+      }
+    },
+    {
+      "id": "cl_engine_health_ok_urlerror",
+      "fn": "cl_engine_health_ok",
+      "base": "http://127.0.0.1:8988",
+      "health": {
+        "raise": true
+      }
+    },
+    {
+      "id": "cl_load_config_default",
+      "fn": "cl_load_config",
+      "config_given": false,
+      "config": {
+        "home": "/proj/data"
+      }
+    },
+    {
+      "id": "cl_load_config_fallback",
+      "fn": "cl_load_config",
+      "config_given": false,
+      "load_config_mode": "error",
+      "config": {
+        "home": "/proj/data"
+      }
+    },
+    {
+      "id": "cl_open_ui_native",
+      "fn": "cl_open_ui",
+      "base": "http://127.0.0.1:8988/",
+      "token": "tok",
+      "window_mode": "native"
+    },
+    {
+      "id": "cl_open_ui_empty_then_browser",
+      "fn": "cl_open_ui",
+      "base": "http://127.0.0.1:8988/",
+      "token": "tok",
+      "window_mode": "empty",
+      "browser_ok": true
+    },
+    {
+      "id": "cl_open_ui_raise_then_browser",
+      "fn": "cl_open_ui",
+      "base": "http://127.0.0.1:8988/",
+      "token": "tok",
+      "window_mode": "raise",
+      "browser_ok": true
+    },
+    {
+      "id": "cl_open_ui_print_url",
+      "fn": "cl_open_ui",
+      "base": "http://127.0.0.1:8988/",
+      "token": "tok",
+      "window_mode": "empty",
+      "browser_ok": false
+    },
+    {
+      "id": "cl_open_ui_browser_raise",
+      "fn": "cl_open_ui",
+      "base": "http://127.0.0.1:8988/",
+      "token": "tok",
+      "window_mode": "empty",
+      "browser_raise": true
+    },
+    {
+      "id": "cl_run_url_only",
+      "fn": "cl_run",
+      "engine": {
+        "base_url": "http://127.0.0.1:8988",
+        "token": "tok",
+        "log_path": "/proj/data/engine.log"
+      },
+      "config": {
+        "home": "/proj/data"
+      },
+      "caps": {
+        "forms": {
+          "local": true
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": "deepseek",
+              "configured": true
+            }
+          ]
+        },
+        "container": {
+          "daemon": true
+        }
+      },
+      "run": {
+        "window": true,
+        "url_only": true
+      }
+    },
+    {
+      "id": "cl_run_no_window",
+      "fn": "cl_run",
+      "engine": {
+        "base_url": "http://127.0.0.1:8988",
+        "token": "tok"
+      },
+      "config": {
+        "home": "/proj/data"
+      },
+      "caps": {
+        "forms": {
+          "local": true
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": "deepseek",
+              "configured": true
+            }
+          ]
+        },
+        "container": {
+          "daemon": true
+        }
+      },
+      "run": {
+        "window": false
+      }
+    },
+    {
+      "id": "cl_run_window_uses_injected_opener",
+      "fn": "cl_run",
+      "engine": {
+        "base_url": "http://127.0.0.1:8988",
+        "token": "tok"
+      },
+      "config": {
+        "home": "/proj/data"
+      },
+      "caps": {
+        "forms": {
+          "local": true
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": "deepseek",
+              "configured": true
+            }
+          ]
+        },
+        "container": {
+          "daemon": true
+        }
+      },
+      "window_mode": "native",
+      "run": {
+        "window": true
+      }
+    },
+    {
+      "id": "cl_run_check_update",
+      "fn": "cl_run",
+      "engine": {
+        "base_url": "http://127.0.0.1:8988",
+        "token": "tok"
+      },
+      "config": {
+        "home": "/proj/data"
+      },
+      "caps": {
+        "forms": {
+          "local": true
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": "deepseek",
+              "configured": true
+            }
+          ]
+        },
+        "container": {
+          "daemon": true
+        }
+      },
+      "update_mode": "info",
+      "update_payload": {
+        "available": "0.57.0",
+        "current": "0.56.55",
+        "url": "https://example.invalid/x"
+      },
+      "run": {
+        "window": true,
+        "url_only": true,
+        "check_update": true
+      }
+    },
+    {
+      "id": "cl_run_stop_on_exit",
+      "fn": "cl_run",
+      "engine": {
+        "base_url": "http://127.0.0.1:8988",
+        "token": "tok"
+      },
+      "config": {
+        "home": "/proj/data"
+      },
+      "caps": {
+        "forms": {
+          "local": true
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": "deepseek",
+              "configured": true
+            }
+          ]
+        },
+        "container": {
+          "daemon": true
+        }
+      },
+      "run": {
+        "window": true,
+        "url_only": true,
+        "stop_on_exit": true
+      }
+    },
+    {
+      "id": "cl_run_tray_ok",
+      "fn": "cl_run",
+      "engine": {
+        "base_url": "http://127.0.0.1:8988",
+        "token": "tok"
+      },
+      "config": {
+        "home": "/proj/data"
+      },
+      "caps": {
+        "forms": {
+          "local": true
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": "deepseek",
+              "configured": true
+            }
+          ]
+        },
+        "container": {
+          "daemon": true
+        }
+      },
+      "tray_mode": "ok",
+      "run": {
+        "window": false,
+        "tray": true
+      }
+    },
+    {
+      "id": "cl_run_tray_raise",
+      "fn": "cl_run",
+      "engine": {
+        "base_url": "http://127.0.0.1:8988",
+        "token": "tok"
+      },
+      "config": {
+        "home": "/proj/data"
+      },
+      "caps": {
+        "forms": {
+          "local": true
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": "deepseek",
+              "configured": true
+            }
+          ]
+        },
+        "container": {
+          "daemon": true
+        }
+      },
+      "tray_mode": "raise",
+      "run": {
+        "window": false,
+        "tray": true
+      }
+    },
+    {
+      "id": "cl_run_hints_are_said",
+      "fn": "cl_run",
+      "engine": {
+        "base_url": "http://127.0.0.1:8988",
+        "token": "tok"
+      },
+      "config": {
+        "home": "/proj/data"
+      },
+      "caps": {},
+      "run": {
+        "window": false
+      }
+    },
+    {
+      "id": "cl_update_notice_sync",
+      "fn": "cl_update_notice",
+      "engine": {
+        "base_url": "http://127.0.0.1:8988",
+        "token": "tok"
+      },
+      "update_mode": "info",
+      "update_payload": {
+        "available": "0.57.0",
+        "current": "0.56.55",
+        "url": "https://example.invalid/x"
+      },
+      "background": false
+    },
+    {
+      "id": "cl_update_notice_background_none",
+      "fn": "cl_update_notice",
+      "engine": {
+        "base_url": "http://127.0.0.1:8988",
+        "token": "tok"
+      },
+      "update_mode": "none",
+      "background": true,
+      "timeout": 5
+    },
+    {
+      "id": "cl_update_notice_raise_is_none",
+      "fn": "cl_update_notice",
+      "engine": {
+        "base_url": "http://127.0.0.1:8988",
+        "token": "tok"
+      },
+      "update_mode": "raise",
+      "background": true,
+      "timeout": 5
+    },
+    {
+      "id": "cl_run_windowed_missing_webview",
+      "fn": "cl_run_windowed",
+      "webview": {
+        "present": false
+      },
+      "engine": {
+        "base_url": "http://127.0.0.1:8988",
+        "token": "tok"
+      },
+      "config": {
+        "home": "/proj/data"
+      },
+      "caps": {
+        "forms": {
+          "local": true
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": "deepseek",
+              "configured": true
+            }
+          ]
+        },
+        "container": {
+          "daemon": true
+        }
+      },
+      "run": {
+        "window": true
+      }
+    },
+    {
+      "id": "cl_run_windowed_create_fail",
+      "fn": "cl_run_windowed",
+      "webview": {
+        "present": true,
+        "create_raises": true
+      },
+      "engine": {
+        "base_url": "http://127.0.0.1:8988",
+        "token": "tok"
+      },
+      "config": {
+        "home": "/proj/data"
+      },
+      "caps": {
+        "forms": {
+          "local": true
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": "deepseek",
+              "configured": true
+            }
+          ]
+        },
+        "container": {
+          "daemon": true
+        }
+      },
+      "run": {
+        "window": true
+      }
+    },
+    {
+      "id": "cl_run_windowed_ok",
+      "fn": "cl_run_windowed",
+      "webview": {
+        "present": true
+      },
+      "engine": {
+        "base_url": "http://127.0.0.1:8988",
+        "token": "tok"
+      },
+      "config": {
+        "home": "/proj/data"
+      },
+      "caps": {
+        "forms": {
+          "local": true
+        },
+        "llm": {
+          "providers": [
+            {
+              "name": "deepseek",
+              "configured": true
+            }
+          ]
+        },
+        "container": {
+          "daemon": true
+        }
+      },
+      "run": {
+        "window": true
+      }
+    },
+    {
+      "id": "cl_run_windowed_engine_fail",
+      "fn": "cl_run_windowed",
+      "webview": {
+        "present": true
+      },
+      "engine": {
+        "raise": "引擎起不来"
+      },
+      "config": {
+        "home": "/proj/data"
+      },
+      "run": {
+        "window": true
+      }
+    },
+    {
+      "id": "cl_open_ui_real",
+      "fn": "cl_open_ui_real",
+      "base": "http://127.0.0.1:8988",
+      "token": "tok",
+      "machine": {
+        "native_windows": true
+      },
+      "health": {
+        "status": 200,
+        "body": "{}"
+      }
+    },
+    {
+      "id": "cl_open_ui_real_ready_after_two",
+      "fn": "cl_open_ui_real",
+      "base": "http://127.0.0.1:8988",
+      "token": "tok",
+      "health": {
+        "seq": [
+          500,
+          500,
+          200
+        ],
+        "body": "{}"
+      }
+    },
+    {
+      "id": "cl_open_window_direct_timeout",
+      "fn": "cl_open_window_direct",
+      "base": "http://127.0.0.1:8988",
+      "token": "tok",
+      "timeout_s": 0.5,
+      "log_hint": "/proj/data/engine.log",
+      "health": {
+        "status": 500,
+        "body": ""
+      }
+    },
+    {
+      "id": "cl_open_window_direct_no_ready",
+      "fn": "cl_open_window_direct",
+      "base": "",
+      "token": "",
+      "timeout_s": 10,
+      "min_show_s": 0.9
+    },
+    {
+      "id": "cl_force_foreground_posix",
+      "fn": "cl_force_foreground"
+    },
+    {
+      "id": "cl_force_foreground_windows",
+      "fn": "cl_force_foreground",
+      "machine": {
+        "osname": "nt",
+        "hwnd": 4242
+      }
+    },
+    {
+      "id": "cp_tree_assets",
+      "fn": "cp_tree_assets",
+      "src": "/proj/src/deployfix",
+      "fs": {
+        "files": {
+          "/proj/src/deployfix/__main__.py": "x",
+          "/proj/src/deployfix/client.py": "y",
+          "/proj/src/deployfix/__pycache__/client.cpython-310.pyc": "z",
+          "/proj/src/deployfix/intake/templates/django.toml": "d",
+          "/proj/src/deployfix/intake/templates/flask.toml": "f",
+          "/proj/src/deployfix/services/versions.toml": "s",
+          "/proj/src/deployfix/web/static/index.html": "<html>"
+        },
+        "glob": [
+          [
+            "/proj/src/deployfix",
+            "*",
+            [
+              "/proj/src/deployfix/__main__.py",
+              "/proj/src/deployfix/__pycache__/client.cpython-310.pyc",
+              "/proj/src/deployfix/client.py",
+              "/proj/src/deployfix/intake/templates/django.toml",
+              "/proj/src/deployfix/intake/templates/flask.toml",
+              "/proj/src/deployfix/services/versions.toml",
+              "/proj/src/deployfix/web/static/index.html"
+            ]
+          ]
+        ],
+        "dirs": [
+          "/proj/src/deployfix"
+        ]
+      }
+    },
+    {
+      "id": "cp_tree_assets_missing",
+      "fn": "cp_tree_assets",
+      "src": "/nope/deployfix"
+    },
+    {
+      "id": "cp_hidden_imports_client",
+      "fn": "cp_hidden_imports",
+      "client": true
+    },
+    {
+      "id": "cp_hidden_imports_engine",
+      "fn": "cp_hidden_imports",
+      "client": false
+    },
+    {
+      "id": "cp_render_spec_client",
+      "fn": "cp_render_spec",
+      "src": "/proj/src/deployfix",
+      "name": "DeployFix",
+      "client": true,
+      "console": false,
+      "icon": "/repo/assets/deployfix.ico",
+      "fs": {
+        "files": {
+          "/proj/src/deployfix/__main__.py": "x",
+          "/proj/src/deployfix/intake/templates/flask.toml": "f",
+          "/proj/src/deployfix/services/versions.toml": "s",
+          "/proj/src/deployfix/web/static/index.html": "<html>"
+        },
+        "glob": [
+          [
+            "/proj/src/deployfix",
+            "*",
+            [
+              "/proj/src/deployfix/__main__.py",
+              "/proj/src/deployfix/intake/templates/flask.toml",
+              "/proj/src/deployfix/services/versions.toml",
+              "/proj/src/deployfix/web/static/index.html"
+            ]
+          ]
+        ],
+        "dirs": [
+          "/proj/src/deployfix"
+        ]
+      }
+    },
+    {
+      "id": "cp_render_spec_engine",
+      "fn": "cp_render_spec",
+      "src": "/proj/src/deployfix",
+      "name": "DeployFix",
+      "client": false,
+      "console": true,
+      "icon": "",
+      "fs": {
+        "files": {
+          "/proj/src/deployfix/__main__.py": "x",
+          "/proj/src/deployfix/intake/templates/flask.toml": "f"
+        },
+        "glob": [
+          [
+            "/proj/src/deployfix",
+            "*",
+            [
+              "/proj/src/deployfix/__main__.py",
+              "/proj/src/deployfix/intake/templates/flask.toml"
+            ]
+          ]
+        ],
+        "dirs": [
+          "/proj/src/deployfix"
+        ]
+      }
+    },
+    {
+      "id": "cp_render_spec_missing_entry",
+      "fn": "cp_render_spec",
+      "src": "/proj/src/deployfix",
+      "name": "DeployFix",
+      "client": true,
+      "fs": {
+        "dirs": [
+          "/proj/src/deployfix"
+        ]
+      }
+    },
+    {
+      "id": "cp_find_pyinstaller_module",
+      "fn": "cp_find_pyinstaller",
+      "python_exe": "/usr/bin/python3",
+      "machine": {
+        "executable": "/usr/bin/python3"
+      },
+      "runs": {
+        "/usr/bin/python3 -c import PyInstaller; print(PyInstaller.__version__)": {
+          "rc": 0,
+          "stdout": "6.6\n"
+        }
+      }
+    },
+    {
+      "id": "cp_find_pyinstaller_which",
+      "fn": "cp_find_pyinstaller",
+      "python_exe": "/usr/bin/python3",
+      "machine": {
+        "executable": "/usr/bin/python3"
+      },
+      "runs": {
+        "/usr/bin/python3 -c import PyInstaller; print(PyInstaller.__version__)": {
+          "rc": 1,
+          "stdout": "",
+          "stderr": "no module"
+        }
+      },
+      "which": {
+        "pyinstaller": "/usr/local/bin/pyinstaller"
+      }
+    },
+    {
+      "id": "cp_find_pyinstaller_absent",
+      "fn": "cp_find_pyinstaller",
+      "machine": {
+        "executable": "/usr/bin/python3"
+      },
+      "run_raise": [
+        "/usr/bin/python3 -c import PyInstaller; print(PyInstaller.__version__)"
+      ]
+    },
+    {
+      "id": "cp_default_icon_windows",
+      "fn": "cp_default_icon",
+      "name": "DeployFix",
+      "machine": {
+        "osname": "nt",
+        "module_file": "/repo/src/deployfix/client_packaging.py"
+      },
+      "fs": {
+        "files": {
+          "/repo/assets/deployfix.ico": "ico",
+          "/repo/assets/deployfix.png": "png"
+        }
+      }
+    },
+    {
+      "id": "cp_default_icon_posix",
+      "fn": "cp_default_icon",
+      "name": "DeployFix",
+      "machine": {
+        "osname": "posix",
+        "module_file": "/repo/src/deployfix/client_packaging.py"
+      },
+      "fs": {
+        "files": {
+          "/repo/assets/deployfix.ico": "ico",
+          "/repo/assets/deployfix.png": "png"
+        }
+      }
+    },
+    {
+      "id": "cp_default_icon_none",
+      "fn": "cp_default_icon",
+      "name": "DeployFix",
+      "machine": {
+        "osname": "posix",
+        "module_file": "/repo/src/deployfix/client_packaging.py"
+      }
+    },
+    {
+      "id": "cp_find_exe_onedir",
+      "fn": "cp_find_exe",
+      "dist": "/proj/out/dist",
+      "name": "DeployFix",
+      "fs": {
+        "files": {
+          "/proj/out/dist/DeployFix/DeployFix": "ELF"
+        }
+      }
+    },
+    {
+      "id": "cp_find_exe_flat",
+      "fn": "cp_find_exe",
+      "dist": "/proj/out/dist",
+      "name": "DeployFix",
+      "fs": {
+        "files": {
+          "/proj/out/dist/DeployFix.exe": "ELF"
+        }
+      }
+    },
+    {
+      "id": "cp_find_exe_rglob",
+      "fn": "cp_find_exe",
+      "dist": "/proj/out/dist",
+      "name": "DeployFix",
+      "fs": {
+        "files": {
+          "/proj/out/dist/nested/DeployFix": "ELF"
+        },
+        "dirs": [
+          "/proj/out/dist"
+        ],
+        "glob": [
+          [
+            "/proj/out/dist",
+            "DeployFix*",
+            [
+              "/proj/out/dist/nested/DeployFix"
+            ]
+          ]
+        ]
+      },
+      "access": [
+        "/proj/out/dist/nested/DeployFix"
+      ]
+    },
+    {
+      "id": "cp_find_exe_none",
+      "fn": "cp_find_exe",
+      "dist": "/proj/out/dist",
+      "name": "DeployFix"
+    },
+    {
+      "id": "cp_tree_stats",
+      "fn": "cp_tree_stats",
+      "root": "/proj/out/dist/DeployFix",
+      "fs": {
+        "files": {
+          "/proj/out/dist/DeployFix/DeployFix": "ELF",
+          "/proj/out/dist/DeployFix/_internal/base_library.zip": "zip!",
+          "/proj/out/dist/DeployFix/broken.bin": "?",
+          "/proj/out/dist/DeployFix/not-a-file": "x"
+        },
+        "glob": [
+          [
+            "/proj/out/dist/DeployFix",
+            "*",
+            [
+              "/proj/out/dist/DeployFix/DeployFix",
+              "/proj/out/dist/DeployFix/_internal/base_library.zip",
+              "/proj/out/dist/DeployFix/broken.bin",
+              "/proj/out/dist/DeployFix/not-a-file"
+            ]
+          ]
+        ],
+        "stat_fail": [
+          "/proj/out/dist/DeployFix/broken.bin"
+        ]
+      }
+    },
+    {
+      "id": "cp_platform_key_windows",
+      "fn": "cp_platform_key",
+      "machine": {
+        "system": "Windows",
+        "machine_name": "AMD64"
+      }
+    },
+    {
+      "id": "cp_platform_key_linux_arm",
+      "fn": "cp_platform_key",
+      "machine": {
+        "system": "Linux",
+        "machine_name": "aarch64"
+      }
+    },
+    {
+      "id": "cp_platform_key_darwin",
+      "fn": "cp_platform_key",
+      "machine": {
+        "system": "Darwin",
+        "machine_name": "x86_64"
+      }
+    },
+    {
+      "id": "cp_platform_key_unknown",
+      "fn": "cp_platform_key",
+      "machine": {
+        "system": "Plan9",
+        "machine_name": "mips"
+      }
+    },
+    {
+      "id": "cp_artifact_matrix",
+      "fn": "cp_artifact_matrix",
+      "version": "0.56.55",
+      "machine": {
+        "system": "Linux",
+        "machine_name": "x86_64"
+      }
+    },
+    {
+      "id": "cp_templates_ok_true",
+      "fn": "cp_templates_ok",
+      "output": "前置噪声\n[{\"name\": \"flask\"}, {\"name\": \"django\"}]\n"
+    },
+    {
+      "id": "cp_templates_ok_false",
+      "fn": "cp_templates_ok",
+      "output": "没有 JSON 的输出"
+    },
+    {
+      "id": "cp_first_url",
+      "fn": "cp_first_url",
+      "text": "引擎已就绪：http://127.0.0.1:8988/（token 已带）\n其他行 http://example.invalid/x，"
+    },
+    {
+      "id": "cp_first_url_none",
+      "fn": "cp_first_url",
+      "text": "没有地址的一行"
+    },
+    {
+      "id": "cp_zip_client_explicit",
+      "fn": "cp_zip_client",
+      "out": "/proj/out",
+      "zip_path": "/proj/dist/artifacts/deployfix-client-linux-x86_64-0.56.55.zip",
+      "machine": {
+        "system": "Linux",
+        "machine_name": "x86_64"
+      }
+    },
+    {
+      "id": "cp_smoke_test_ok",
+      "fn": "cp_smoke_test",
+      "exe": "/proj/out/dist/DeployFix/DeployFix",
+      "timeout": 600,
+      "env": {
+        "HOME": "/proj/home",
+        "PATH": "/usr/bin"
+      },
+      "runs": {
+        "/proj/out/dist/DeployFix/DeployFix version": {
+          "rc": 0,
+          "stdout": "DeployFix 9.9.9\n"
+        },
+        "/proj/out/dist/DeployFix/DeployFix templates --json": {
+          "rc": 0,
+          "stdout": "[{\"name\": \"flask\"}, {\"name\": \"django\"}]"
+        }
+      }
+    },
+    {
+      "id": "cp_smoke_test_fail",
+      "fn": "cp_smoke_test",
+      "exe": "/proj/out/dist/DeployFix/DeployFix",
+      "timeout": 60,
+      "env": {
+        "HOME": "/proj/home"
+      },
+      "runs": {
+        "/proj/out/dist/DeployFix/DeployFix version": {
+          "rc": 1,
+          "stdout": "",
+          "stderr": "boom"
+        },
+        "/proj/out/dist/DeployFix/DeployFix templates --json": {
+          "rc": 0,
+          "stdout": "不是 JSON"
+        }
+      }
+    },
+    {
+      "id": "cp_build_result_to_dict",
+      "fn": "cp_build_result_to_dict",
+      "out": "/proj/out",
+      "exe": "/proj/out/dist/DeployFix/DeployFix",
+      "platform": "linux-x86_64",
+      "version": "0.56.55",
+      "file_count": 12,
+      "size_bytes": 3456789,
+      "data_files": 4,
+      "smoke": [
+        [
+          "version",
+          true,
+          "DeployFix 0.56.55"
+        ],
+        [
+          "templates --json",
+          false,
+          "空"
+        ]
+      ]
+    },
+    {
+      "id": "cp_build_client_ok",
+      "fn": "cp_build_client",
+      "out": "/proj/out",
+      "src": "/proj/src/deployfix",
+      "name": "DeployFix",
+      "client": true,
+      "console": true,
+      "clean": true,
+      "smoke": true,
+      "timeout": 1800,
+      "machine": {
+        "system": "Linux",
+        "machine_name": "x86_64",
+        "executable": "/usr/bin/python3",
+        "module_file": "<REAL_HOME>/repo/src/deployfix/client_packaging.py"
+      },
+      "env": {
+        "HOME": "/proj/home",
+        "PATH": "/usr/bin"
+      },
+      "fs": {
+        "files": {
+          "/proj/src/deployfix/__main__.py": "x",
+          "/proj/src/deployfix/client.py": "y",
+          "/proj/src/deployfix/intake/templates/flask.toml": "f",
+          "/proj/src/deployfix/services/versions.toml": "s",
+          "/proj/src/deployfix/web/static/index.html": "<html>",
+          "/proj/out/dist/DeployFix/DeployFix": "ELF",
+          "/proj/out/dist/DeployFix/_internal/base_library.zip": "zip!"
+        },
+        "glob": [
+          [
+            "/proj/src/deployfix",
+            "*",
+            [
+              "/proj/src/deployfix/__main__.py",
+              "/proj/src/deployfix/client.py",
+              "/proj/src/deployfix/intake/templates/flask.toml",
+              "/proj/src/deployfix/services/versions.toml",
+              "/proj/src/deployfix/web/static/index.html"
+            ]
+          ],
+          [
+            "/proj/out/dist/DeployFix",
+            "*",
+            [
+              "/proj/out/dist/DeployFix/DeployFix",
+              "/proj/out/dist/DeployFix/_internal/base_library.zip"
+            ]
+          ]
+        ],
+        "dirs": [
+          "/proj/src/deployfix"
+        ]
+      },
+      "runs": {
+        "/usr/bin/python3 -c import PyInstaller; print(PyInstaller.__version__)": {
+          "rc": 0,
+          "stdout": "6.6\n"
+        },
+        "/usr/bin/python3 -m PyInstaller /proj/out/client.spec --distpath /proj/out/dist --workpath /proj/out/build --noconfirm --clean": {
+          "rc": 0,
+          "stdout": "ok\n"
+        },
+        "/proj/out/dist/DeployFix/DeployFix version": {
+          "rc": 0,
+          "stdout": "DeployFix 9.9.9\n"
+        },
+        "/proj/out/dist/DeployFix/DeployFix templates --json": {
+          "rc": 0,
+          "stdout": "[{\"name\": \"flask\"}, {\"name\": \"django\"}]"
+        }
+      }
+    },
+    {
+      "id": "cp_build_client_no_pyinstaller",
+      "fn": "cp_build_client",
+      "out": "/proj/out",
+      "src": "/proj/src/deployfix",
+      "machine": {
+        "executable": "/usr/bin/python3",
+        "module_file": "/repo/src/deployfix/client_packaging.py"
+      },
+      "run_raise": [
+        "/usr/bin/python3 -c import PyInstaller; print(PyInstaller.__version__)"
+      ],
+      "fs": {
+        "dirs": [
+          "/proj/src/deployfix"
+        ]
+      }
+    },
+    {
+      "id": "cp_build_client_pyinstaller_fail",
+      "fn": "cp_build_client",
+      "out": "/proj/out",
+      "src": "/proj/src/deployfix",
+      "machine": {
+        "executable": "/usr/bin/python3",
+        "module_file": "/repo/src/deployfix/client_packaging.py"
+      },
+      "env": {
+        "HOME": "/proj/home"
+      },
+      "fs": {
+        "files": {
+          "/proj/src/deployfix/__main__.py": "x",
+          "/proj/src/deployfix/intake/templates/flask.toml": "f"
+        },
+        "glob": [
+          [
+            "/proj/src/deployfix",
+            "*",
+            [
+              "/proj/src/deployfix/__main__.py",
+              "/proj/src/deployfix/intake/templates/flask.toml"
+            ]
+          ]
+        ],
+        "dirs": [
+          "/proj/src/deployfix"
+        ]
+      },
+      "runs": {
+        "/usr/bin/python3 -c import PyInstaller; print(PyInstaller.__version__)": {
+          "rc": 0,
+          "stdout": "6.6\n"
+        },
+        "/usr/bin/python3 -m PyInstaller /proj/out/client.spec --distpath /proj/out/dist --workpath /proj/out/build --noconfirm --clean": {
+          "rc": 1,
+          "stdout": "第一行\n最后一行失败原因"
+        }
+      }
+    },
+    {
+      "id": "cp_build_client_smoke_fail",
+      "fn": "cp_build_client",
+      "out": "/proj/out",
+      "src": "/proj/src/deployfix",
+      "machine": {
+        "executable": "/usr/bin/python3",
+        "module_file": "/repo/src/deployfix/client_packaging.py"
+      },
+      "env": {
+        "HOME": "/proj/home"
+      },
+      "fs": {
+        "files": {
+          "/proj/src/deployfix/__main__.py": "x",
+          "/proj/src/deployfix/intake/templates/flask.toml": "f",
+          "/proj/out/dist/DeployFix/DeployFix": "ELF"
+        },
+        "glob": [
+          [
+            "/proj/src/deployfix",
+            "*",
+            [
+              "/proj/src/deployfix/__main__.py",
+              "/proj/src/deployfix/intake/templates/flask.toml"
+            ]
+          ],
+          [
+            "/proj/out/dist/DeployFix",
+            "*",
+            [
+              "/proj/out/dist/DeployFix/DeployFix"
+            ]
+          ]
+        ],
+        "dirs": [
+          "/proj/src/deployfix"
+        ]
+      },
+      "runs": {
+        "/usr/bin/python3 -c import PyInstaller; print(PyInstaller.__version__)": {
+          "rc": 0,
+          "stdout": "6.6\n"
+        },
+        "/usr/bin/python3 -m PyInstaller /proj/out/client.spec --distpath /proj/out/dist --workpath /proj/out/build --noconfirm --clean": {
+          "rc": 0,
+          "stdout": "ok\n"
+        },
+        "/proj/out/dist/DeployFix/DeployFix version": {
+          "rc": 1,
+          "stdout": "坏了"
+        }
+      }
+    },
+    {
+      "id": "constants",
+      "fn": "constants"
+    }
+  ]
+}

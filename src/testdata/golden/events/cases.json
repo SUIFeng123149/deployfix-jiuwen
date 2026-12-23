@@ -1,0 +1,72 @@
+{
+  "note": "事件总线的金标用例（python: src/deployfix/core/events.py）。用脚本化场景对账：handler 行为 + 订阅顺序 + 派发快照语义 + 错误传播。日志是跨语言可比的那一份数据。expected.json 由 regen.py 生成。",
+  "scenarios": [
+    {
+      "id": "order_and_duplicates",
+      "why": "派发顺序 = 订阅顺序；同一个 handler 订阅两次就收到两次",
+      "ops": [
+        {"op": "subscribe", "handler": "h1"},
+        {"op": "subscribe", "handler": "h2"},
+        {"op": "subscribe", "handler": "h1"},
+        {"op": "emit", "type": "state_changed", "payload": {"state": "EXECUTE", "seq": 3}},
+        {"op": "emit", "type": "log", "payload": {}}
+      ]
+    },
+    {
+      "id": "unsubscribe_mid_dispatch_is_snapshot",
+      "why": "h1 在回调里退订 h2：**本轮** h2 仍要收到（Python 遍历 list(...) 的副本）",
+      "ops": [
+        {"op": "subscribe", "handler": "h2"},
+        {"op": "subscribe", "handler": "h1", "on_event": "unsubscribe:h2"},
+        {"op": "emit", "type": "first", "payload": {}},
+        {"op": "emit", "type": "second", "payload": {}}
+      ]
+    },
+    {
+      "id": "subscribe_mid_dispatch_not_in_this_round",
+      "why": "h1 在回调里新订阅 h3：本轮不派发给 h3，下一轮才轮到",
+      "ops": [
+        {"op": "subscribe", "handler": "h1", "on_event": "subscribe:h3"},
+        {"op": "emit", "type": "first", "payload": {}},
+        {"op": "emit", "type": "second", "payload": {}}
+      ]
+    },
+    {
+      "id": "unsubscribe_self_stops_future_rounds",
+      "why": "h1 退订自己：本轮已收到，下一轮不再收到",
+      "ops": [
+        {"op": "subscribe", "handler": "h1", "on_event": "unsubscribe:h1"},
+        {"op": "subscribe", "handler": "h2"},
+        {"op": "emit", "type": "first", "payload": {}},
+        {"op": "emit", "type": "second", "payload": {}}
+      ]
+    },
+    {
+      "id": "unsubscribe_absent_is_silent",
+      "why": "退订一个没订阅过的 handler：静默（Python 的 list.remove 有 in 判断）",
+      "ops": [
+        {"op": "subscribe", "handler": "h1"},
+        {"op": "unsubscribe", "handler": "h9"},
+        {"op": "emit", "type": "only", "payload": {}}
+      ]
+    },
+    {
+      "id": "handler_error_propagates",
+      "why": "订阅者抛错向上传播：后面的 handler **不会**被调用（Python 无 try/except）",
+      "ops": [
+        {"op": "subscribe", "handler": "h1"},
+        {"op": "subscribe", "handler": "boom"},
+        {"op": "subscribe", "handler": "h2"},
+        {"op": "emit", "type": "only", "payload": {}}
+      ]
+    },
+    {
+      "id": "payload_is_ordered_object",
+      "why": "payload 键序是可见的（进 SSE 帧）→ handler 记录键序",
+      "ops": [
+        {"op": "subscribe", "handler": "h1", "record": "payload_keys"},
+        {"op": "emit", "type": "tool_call", "payload": {"name": "shell", "cmd": "echo 中文", "tier": 1}}
+      ]
+    }
+  ]
+}

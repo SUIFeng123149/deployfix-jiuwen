@@ -1,0 +1,10 @@
+{
+  "cfg_llm_not_a_mapping": {
+    "go_result": "error",
+    "reason": "参考实现在 `cfg[\"llm\"]` 不是映射时抛 Python 的 AttributeError（正文 `'str' object has no attribute 'get'` —— 那是 CPython 解释器的措辞，不是产品行为）。Go 侧如实报一条**点名「[llm] 段不是表」的 error**（同样返回失败，文案更清楚）。真配置永远不会走到这里（TOML 解出来必然是表），这条用例冻的是「别把配置坏了当没配」这个判据。"
+  },
+  "cfg_providers_is_string": {
+    "go_result": "error",
+    "reason": "同上：`[[llm.providers]]` 那一项不是映射时，参考实现抛 `'str' object has no attribute 'get'`（CPython 措辞）。Go 侧点名「provider 行不是表」并返回失败。判据（不许静默返回空 provider 链）两侧一致。"
+  }
+}

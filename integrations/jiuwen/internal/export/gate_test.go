@@ -3,16 +3,16 @@ package export_test
 import (
 	"testing"
 
-	"deployfix.integrations.jiuwen/internal/export"
+	"deployfix/src/integrations/jiuwen/internal/export"
 )
 
-func TestGatesDefaults(t *testing.T) {
+func TestGatesDefaultOff(t *testing.T) {
 	g := export.GatesFrom(func(string) string { return "" })
-	if !g.Agents || g.MCP || g.Sandbox || g.Memory {
-		t.Fatalf("多 Agent 默认启用，其余功能默认关闭: %+v", g)
+	if g.MCP || g.Agents || g.Sandbox || g.Memory {
+		t.Fatalf("默认必须全关: %+v", g)
 	}
-	if g := export.GatesFrom(nil); !g.Agents || g.MCP || g.Sandbox || g.Memory {
-		t.Fatalf("nil getenv 也应使用相同默认值: %+v", g)
+	if g := export.GatesFrom(nil); g.MCP || g.Agents || g.Sandbox || g.Memory {
+		t.Fatalf("nil getenv 也必须全关: %+v", g)
 	}
 }
 
@@ -33,16 +33,7 @@ func TestGatesOnlyAcceptExplicitTruthy(t *testing.T) {
 func TestEachSwitchIsIndependent(t *testing.T) {
 	env := map[string]string{"DEPLOYFIX_JIUWEN_SANDBOX": "1"}
 	g := export.GatesFrom(func(k string) string { return env[k] })
-	if !g.Sandbox || g.MCP || !g.Agents || g.Memory {
+	if !g.Sandbox || g.MCP || g.Agents || g.Memory {
 		t.Fatalf("开关互相串了: %+v", g)
-	}
-}
-
-func TestAgentsCanBeExplicitlyDisabled(t *testing.T) {
-	for _, raw := range []string{"0", "false", "FALSE", "no", "off"} {
-		env := map[string]string{"DEPLOYFIX_JIUWEN_AGENTS": raw}
-		if export.GatesFrom(func(k string) string { return env[k] }).Agents {
-			t.Fatalf("%q should disable agents", raw)
-		}
 	}
 }

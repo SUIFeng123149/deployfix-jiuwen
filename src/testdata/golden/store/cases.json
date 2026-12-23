@@ -1,0 +1,85 @@
+{
+  "note": "会话库（sessions/commands/patches 三表）的金标用例：一串写操作 → Python 参考实现（src/deployfix/core/session.py）的读回结果。时间戳在两侧都会被掩码成 <TS>（写的时候是 now），但**格式**由 ts_regex 钉住。expected.json 由 regen.py 生成。",
+  "sequences": [
+    {
+      "id": "lifecycle",
+      "why": "建会话 → 推状态 → 摘要截断 → token → 项目事实合并 → 命令/补丁审计 → 读回",
+      "ops": [
+        {"op": "create", "session_id": "s1", "project_root": "/tmp/proj", "deploy_method": "local", "payload": {"stack": "java", "port": 8080}},
+        {"op": "set_state", "session_id": "s1", "state": "EXECUTE", "iteration": 3},
+        {"op": "set_summary", "session_id": "s1", "summary": "摘要正文"},
+        {"op": "set_tokens", "session_id": "s1", "usage": {"prompt": 100, "completion": 20}},
+        {"op": "set_project_facts", "session_id": "s1", "facts": {"stack": "node", "port": null, "extra": ""}},
+        {"op": "add_command", "session_id": "s1", "argv": ["docker", "compose", "up", "-d"], "tier": 1, "approval": "auto", "exit_code": 0},
+        {"op": "add_command", "session_id": "s1", "argv": ["mvn", "package"], "tier": 2, "approval": "denied", "exit_code": null},
+        {"op": "add_patch", "session_id": "s1", "path": "docker-compose.yml", "approved": true, "diff": "@@ -1 +1 @@"},
+        {"op": "add_patch", "session_id": "s1", "path": "app.py", "approved": false}
+      ]
+    },
+    {
+      "id": "summary_truncated_at_2000_chars",
+      "why": "set_summary 截断是**字符**不是字节（中文 2500 字 → 2000 字）",
+      "ops": [
+        {"op": "create", "session_id": "s2", "project_root": "/tmp/proj2", "deploy_method": "container", "payload": {"stack": "python"}},
+        {"op": "set_summary", "session_id": "s2", "summary_text": "中", "summary_repeat": 2500}
+      ]
+    },
+    {
+      "id": "payload_merge_and_flatten",
+      "why": "项目事实并进 payload（丢 null/空串、加 facts_updated_at）；get 把 payload 摊平成 facts + stack",
+      "ops": [
+        {"op": "create", "session_id": "s3", "project_root": "/tmp/proj3", "deploy_method": "local", "payload": {"stack": "java", "nested": {"a": [1, 2, {"b": null}]}}},
+        {"op": "set_project_facts", "session_id": "s3", "facts": {"stack": "go", "empty": "", "nil": null, "list": [1, "二"], "nested2": {"x": 1}}}
+      ]
+    },
+    {
+      "id": "tokens_and_delete",
+      "why": "tokens 单独列；delete 要连审计记录一起删",
+      "ops": [
+        {"op": "create", "session_id": "s4", "project_root": "/tmp/proj4", "deploy_method": "local", "payload": {"stack": "node"}},
+        {"op": "add_command", "session_id": "s4", "argv": ["npm", "install"], "tier": 1, "approval": "auto", "exit_code": 0},
+        {"op": "add_patch", "session_id": "s4", "path": "package.json", "approved": true},
+        {"op": "set_tokens", "session_id": "s4", "usage": {"prompt": 1, "completion": 2, "total": 3}},
+        {"op": "delete", "session_id": "s4"}
+      ]
+    },
+    {
+      "id": "get_missing_and_list_order",
+      "why": "不存在的会话 get → null；list 按 created_at DESC 且 payload 摊成 stack",
+      "ops": [
+        {"op": "create", "session_id": "s5a", "project_root": "/tmp/a", "deploy_method": "local", "payload": {"stack": "z-last"}},
+        {"op": "create", "session_id": "s5b", "project_root": "/tmp/b", "deploy_method": "local", "payload": {"stack": "y-mid"}},
+        {"op": "create", "session_id": "s5c", "project_root": "/tmp/c", "deploy_method": "local", "payload": {}},
+        {"op": "raw_sql", "sql": "UPDATE sessions SET created_at='2026-09-18T10:00:03+00:00' WHERE id='s5a'"},
+        {"op": "raw_sql", "sql": "UPDATE sessions SET created_at='2026-09-18T10:00:02+00:00' WHERE id='s5b'"},
+        {"op": "raw_sql", "sql": "UPDATE sessions SET created_at='2026-09-18T10:00:01+00:00' WHERE id='s5c'"},
+        {"op": "get", "session_id": "nope"}
+      ]
+    },
+    {
+      "id": "broken_payload_json_is_tolerated",
+      "why": "payload 里是坏 JSON（用户手改过库）→ get/list 不能崩，facts/stack 退回空",
+      "ops": [
+        {"op": "create", "session_id": "s6", "project_root": "/tmp/p6", "deploy_method": "local", "payload": {"stack": "ok"}},
+        {"op": "raw_sql", "sql": "UPDATE sessions SET payload='{oops' WHERE id='s6'"}
+      ]
+    }
+  ],
+  "duration_cases": [
+    {"id": "dur_seconds", "created": "2026-09-18T10:00:00+00:00", "updated": "2026-09-18T10:00:42+00:00"},
+    {"id": "dur_seconds_zero", "created": "2026-09-18T10:00:00+00:00", "updated": "2026-09-18T10:00:00+00:00"},
+    {"id": "dur_minutes", "created": "2026-09-18T10:00:00+00:00", "updated": "2026-09-18T10:12:34+00:00"},
+    {"id": "dur_hours", "created": "2026-09-18T10:00:00+00:00", "updated": "2026-09-18T13:05:00+00:00"},
+    {"id": "dur_z_suffix", "created": "2026-09-18T10:00:00Z", "updated": "2026-09-18T10:00:30Z"},
+    {"id": "dur_missing", "created": null, "updated": null},
+    {"id": "dur_partial", "created": "2026-09-18T10:00:00+00:00", "updated": null},
+    {"id": "dur_bad_text", "created": "nonsense", "updated": "also-bad"},
+    {"id": "dur_negative_clamped", "created": "2026-09-18T10:00:10+00:00", "updated": "2026-09-18T10:00:00+00:00"},
+    {"id": "dur_exactly_60", "created": "2026-09-18T10:00:00+00:00", "updated": "2026-09-18T10:01:00+00:00"},
+    {"id": "dur_exactly_3600", "created": "2026-09-18T10:00:00+00:00", "updated": "2026-09-18T11:00:00+00:00"},
+    {"id": "dur_naive_no_tz", "created": "2026-09-18T10:00:00", "updated": "2026-09-18T10:00:05", "why": "Python fromisoformat 接受无时区；Go 的 RFC3339 不接受 → 必须有兜底布局"},
+    {"id": "dur_fractional", "created": "2026-09-18T10:00:00.500000+00:00", "updated": "2026-09-18T10:00:02.500000+00:00", "why": "小数秒：总时长 2s（截断后）"},
+    {"id": "dur_date_only", "created": "2026-09-18", "updated": "2026-09-18", "why": "只有日期：0s"},
+    {"id": "dur_z_and_offset_mixed", "created": "2026-09-18T10:00:00Z", "updated": "2026-09-18T12:00:00+02:00", "why": "Z 与 +02:00 混用（同一时刻 → 0s）"}
+  ]
+}

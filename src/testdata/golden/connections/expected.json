@@ -1,0 +1,3024 @@
+{
+  "approval": {
+    "decide_false": {
+      "callback": false,
+      "direct": false
+    },
+    "decide_true": {
+      "callback": true,
+      "direct": true
+    },
+    "params_empty": {
+      "callback": false,
+      "direct": false
+    },
+    "tier0_auto_allowed": {
+      "callback": true,
+      "direct": true
+    },
+    "tier0_auto_disabled": {
+      "callback": false,
+      "direct": false
+    },
+    "tier0_danger_not_allowed": {
+      "callback": false,
+      "direct": false
+    },
+    "tier0_sudo_not_allowed": {
+      "callback": false,
+      "direct": false
+    },
+    "tier1_not_allowed": {
+      "callback": false,
+      "direct": false
+    },
+    "tier_bool_true_is_not_zero": {
+      "callback": false,
+      "direct": false
+    },
+    "tier_missing": {
+      "callback": false,
+      "direct": false
+    }
+  },
+  "check_all": {
+    "includes_disabled_when_asked": {
+      "keychain_calls": [],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"a\",\n      \"host\": \"ha\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"2026-09-19T00:00:00Z\",\n      \"last_probe\": {\n        \"reachable\": true,\n        \"os\": \"linux\",\n        \"arch\": \"\",\n        \"python\": \"\",\n        \"python_version\": \"\",\n        \"installed\": false,\n        \"installed_version\": \"\",\n        \"error\": \"\"\n      }\n    },\n    {\n      \"name\": \"b\",\n      \"host\": \"hb\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": false,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {\n        \"reachable\": false,\n        \"os\": \"\",\n        \"arch\": \"\",\n        \"python\": \"\",\n        \"python_version\": \"\",\n        \"installed\": false,\n        \"installed_version\": \"\",\n        \"error\": \"连接被拒\"\n      }\n    }\n  ]\n}",
+      "results": [
+        {
+          "advice": "",
+          "detail": "linux/?｜未装引擎",
+          "elapsed_ms": 250,
+          "name": "a",
+          "ok": true,
+          "probe": {
+            "arch": "",
+            "error": "",
+            "installed": false,
+            "installed_version": "",
+            "os": "linux",
+            "python": "",
+            "python_version": "",
+            "reachable": true
+          }
+        },
+        {
+          "advice": "先手工 ssh 连一次看完整报错；仍不通时可导出诊断包",
+          "detail": "连接被拒",
+          "elapsed_ms": 250,
+          "name": "b",
+          "ok": false,
+          "probe": {
+            "arch": "",
+            "error": "连接被拒",
+            "installed": false,
+            "installed_version": "",
+            "os": "",
+            "python": "",
+            "python_version": "",
+            "reachable": false
+          }
+        }
+      ]
+    },
+    "no_write_back_keeps_registry": {
+      "keychain_calls": [],
+      "registry": "{\n  \"schema\": 1,\n  \"remotes\": [\n    {\n      \"name\": \"a\",\n      \"host\": \"ha\"\n    }\n  ]\n}",
+      "results": [
+        {
+          "advice": "",
+          "detail": "linux/?｜未装引擎",
+          "elapsed_ms": 250,
+          "name": "a",
+          "ok": true,
+          "probe": {
+            "arch": "",
+            "error": "",
+            "installed": false,
+            "installed_version": "",
+            "os": "linux",
+            "python": "",
+            "python_version": "",
+            "reachable": true
+          }
+        }
+      ]
+    },
+    "skips_disabled_and_writes_back": {
+      "keychain_calls": [],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"a\",\n      \"host\": \"ha\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"2026-09-19T00:00:00Z\",\n      \"last_probe\": {\n        \"reachable\": true,\n        \"os\": \"linux\",\n        \"arch\": \"x86_64\",\n        \"python\": \"\",\n        \"python_version\": \"\",\n        \"installed\": false,\n        \"installed_version\": \"\",\n        \"error\": \"\"\n      }\n    },\n    {\n      \"name\": \"b\",\n      \"host\": \"hb\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": false,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "results": [
+        {
+          "advice": "",
+          "detail": "linux/x86_64｜未装引擎",
+          "elapsed_ms": 250,
+          "name": "a",
+          "ok": true,
+          "probe": {
+            "arch": "x86_64",
+            "error": "",
+            "installed": false,
+            "installed_version": "",
+            "os": "linux",
+            "python": "",
+            "python_version": "",
+            "reachable": true
+          }
+        }
+      ]
+    },
+    "unreachable_not_written": {
+      "keychain_calls": [],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"a\",\n      \"host\": \"ha\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {\n        \"reachable\": false,\n        \"os\": \"\",\n        \"arch\": \"\",\n        \"python\": \"\",\n        \"python_version\": \"\",\n        \"installed\": false,\n        \"installed_version\": \"\",\n        \"error\": \"连接被拒\"\n      }\n    }\n  ]\n}",
+      "results": [
+        {
+          "advice": "先手工 ssh 连一次看完整报错；仍不通时可导出诊断包",
+          "detail": "连接被拒",
+          "elapsed_ms": 250,
+          "name": "a",
+          "ok": false,
+          "probe": {
+            "arch": "",
+            "error": "连接被拒",
+            "installed": false,
+            "installed_version": "",
+            "os": "",
+            "python": "",
+            "python_version": "",
+            "reachable": false
+          }
+        }
+      ]
+    }
+  },
+  "collect": {
+    "local_plus_remote": {
+      "names": [
+        "local",
+        "prod"
+      ],
+      "opened": [
+        {
+          "askpass_path": false,
+          "label": "example.com"
+        }
+      ],
+      "rows": {
+        "container": {
+          "local": "yes",
+          "prod": "no"
+        },
+        "kb": {
+          "local": "fts5",
+          "prod": "unknown"
+        },
+        "os": {
+          "local": "linux",
+          "prod": "darwin"
+        }
+      },
+      "to_dict": {
+        "by_remote": {
+          "local": {
+            "container": {
+              "daemon": true
+            },
+            "host": {
+              "os": "linux",
+              "python": "3.11.9"
+            },
+            "kb": {
+              "mode": "fts5"
+            }
+          },
+          "prod": {
+            "container": {
+              "daemon": false
+            },
+            "host": {
+              "os": "darwin"
+            }
+          }
+        },
+        "dimensions": {
+          "local": {
+            "compose": "unknown",
+            "container": "yes",
+            "k8s": "unknown",
+            "kb": "fts5",
+            "os": "linux",
+            "python": "3.11.9",
+            "systemd": "unknown",
+            "toolchain": "unknown"
+          },
+          "prod": {
+            "compose": "unknown",
+            "container": "no",
+            "k8s": "unknown",
+            "kb": "unknown",
+            "os": "darwin",
+            "python": "unknown",
+            "systemd": "unknown",
+            "toolchain": "unknown"
+          }
+        },
+        "errors": {},
+        "names": [
+          "local",
+          "prod"
+        ]
+      }
+    },
+    "local_unavailable": {
+      "names": [
+        "prod"
+      ],
+      "opened": [
+        {
+          "askpass_path": false,
+          "label": "example.com"
+        }
+      ],
+      "rows": {
+        "os": {
+          "prod": "linux"
+        }
+      },
+      "to_dict": {
+        "by_remote": {
+          "prod": {
+            "host": {
+              "os": "linux"
+            }
+          }
+        },
+        "dimensions": {
+          "prod": {
+            "compose": "unknown",
+            "container": "unknown",
+            "k8s": "unknown",
+            "kb": "unknown",
+            "os": "linux",
+            "python": "unknown",
+            "systemd": "unknown",
+            "toolchain": "unknown"
+          }
+        },
+        "errors": {},
+        "names": [
+          "prod"
+        ]
+      }
+    },
+    "password_ref_target_gets_secret": {
+      "names": [
+        "prod"
+      ],
+      "opened": [
+        {
+          "op": "get_ref",
+          "ref": "keychain:deployfix/prod"
+        },
+        {
+          "askpass_path": true,
+          "label": "example.com"
+        }
+      ],
+      "rows": {
+        "os": {
+          "prod": "linux"
+        }
+      },
+      "to_dict": {
+        "by_remote": {
+          "prod": {
+            "host": {
+              "os": "linux"
+            }
+          }
+        },
+        "dimensions": {
+          "prod": {
+            "compose": "unknown",
+            "container": "unknown",
+            "k8s": "unknown",
+            "kb": "unknown",
+            "os": "linux",
+            "python": "unknown",
+            "systemd": "unknown",
+            "toolchain": "unknown"
+          }
+        },
+        "errors": {},
+        "names": [
+          "prod"
+        ]
+      }
+    },
+    "remote_names_filter": {
+      "names": [
+        "b"
+      ],
+      "opened": [
+        {
+          "askpass_path": false,
+          "label": "hb"
+        }
+      ],
+      "rows": {
+        "os": {
+          "b": "darwin"
+        }
+      },
+      "to_dict": {
+        "by_remote": {
+          "b": {
+            "host": {
+              "os": "darwin"
+            }
+          }
+        },
+        "dimensions": {
+          "b": {
+            "compose": "unknown",
+            "container": "unknown",
+            "k8s": "unknown",
+            "kb": "unknown",
+            "os": "darwin",
+            "python": "unknown",
+            "systemd": "unknown",
+            "toolchain": "unknown"
+          }
+        },
+        "errors": {},
+        "names": [
+          "b"
+        ]
+      }
+    },
+    "remote_open_fails_becomes_unknown": {
+      "names": [
+        "local",
+        "prod"
+      ],
+      "opened": [
+        {
+          "askpass_path": false,
+          "label": "example.com"
+        }
+      ],
+      "rows": {
+        "os": {
+          "local": "linux",
+          "prod": "unknown"
+        }
+      },
+      "to_dict": {
+        "by_remote": {
+          "local": {
+            "host": {
+              "os": "linux"
+            }
+          },
+          "prod": {}
+        },
+        "dimensions": {
+          "local": {
+            "compose": "unknown",
+            "container": "unknown",
+            "k8s": "unknown",
+            "kb": "unknown",
+            "os": "linux",
+            "python": "unknown",
+            "systemd": "unknown",
+            "toolchain": "unknown"
+          },
+          "prod": {
+            "compose": "unknown",
+            "container": "unknown",
+            "k8s": "unknown",
+            "kb": "unknown",
+            "os": "unknown",
+            "python": "unknown",
+            "systemd": "unknown",
+            "toolchain": "unknown"
+          }
+        },
+        "errors": {
+          "prod": "未取到能力表（连接失败或未探测）"
+        },
+        "names": [
+          "local",
+          "prod"
+        ]
+      }
+    },
+    "skips_disabled": {
+      "names": [
+        "a"
+      ],
+      "opened": [
+        {
+          "askpass_path": false,
+          "label": "ha"
+        }
+      ],
+      "rows": {
+        "os": {
+          "a": "linux"
+        }
+      },
+      "to_dict": {
+        "by_remote": {
+          "a": {
+            "host": {
+              "os": "linux"
+            }
+          }
+        },
+        "dimensions": {
+          "a": {
+            "compose": "unknown",
+            "container": "unknown",
+            "k8s": "unknown",
+            "kb": "unknown",
+            "os": "linux",
+            "python": "unknown",
+            "systemd": "unknown",
+            "toolchain": "unknown"
+          }
+        },
+        "errors": {},
+        "names": [
+          "a"
+        ]
+      }
+    }
+  },
+  "constants": {
+    "DIMENSIONS": [
+      "os",
+      "python",
+      "container",
+      "compose",
+      "systemd",
+      "k8s",
+      "toolchain",
+      "kb"
+    ],
+    "LOCAL_NAME": "local",
+    "REGISTRY_NAME": "remotes.json",
+    "REGISTRY_SCHEMA": 1
+  },
+  "credential": {
+    "agent_default_true": {
+      "kind": "agent",
+      "to_dict": {
+        "identity": "",
+        "kind": "agent",
+        "password_ref": "",
+        "use_agent": true
+      }
+    },
+    "agent_off": {
+      "kind": "none",
+      "to_dict": {
+        "identity": "",
+        "kind": "none",
+        "password_ref": "",
+        "use_agent": false
+      }
+    },
+    "default": {
+      "kind": "agent",
+      "to_dict": {
+        "identity": "",
+        "kind": "agent",
+        "password_ref": "",
+        "use_agent": true
+      }
+    },
+    "identity_wins": {
+      "kind": "key",
+      "to_dict": {
+        "identity": "/k/id_ed25519",
+        "kind": "key",
+        "password_ref": "keychain:deployfix/prod",
+        "use_agent": true
+      }
+    },
+    "null_fields": {
+      "kind": "none",
+      "to_dict": {
+        "identity": "",
+        "kind": "none",
+        "password_ref": "",
+        "use_agent": false
+      }
+    },
+    "password_ref_kind": {
+      "kind": "password-ref",
+      "to_dict": {
+        "identity": "",
+        "kind": "password-ref",
+        "password_ref": "keychain:deployfix/prod",
+        "use_agent": true
+      }
+    },
+    "string_false_is_truthy": {
+      "kind": "agent",
+      "to_dict": {
+        "identity": "",
+        "kind": "agent",
+        "password_ref": "",
+        "use_agent": true
+      }
+    }
+  },
+  "dedupe": {
+    "bool_seq_is_kept": [
+      {
+        "seq": true
+      },
+      {
+        "seq": 1
+      }
+    ],
+    "empty": [],
+    "float_seq_is_kept": [
+      {
+        "seq": 1
+      },
+      {
+        "seq": 1.5
+      }
+    ],
+    "negative_seq_filtered_by_default": [
+      {
+        "seq": 1
+      }
+    ],
+    "no_seq_kept": [
+      {
+        "kind": "note"
+      },
+      {
+        "seq": 1
+      },
+      {
+        "seq": 2
+      }
+    ],
+    "since_seq_filters": [
+      {
+        "seq": 3
+      }
+    ],
+    "sorts_and_dedupes": [
+      {
+        "seq": 1
+      },
+      {
+        "seq": 2
+      },
+      {
+        "seq": 3
+      }
+    ]
+  },
+  "dimensions": {
+    "compose_from_forms": {
+      "compose": "yes",
+      "container": "unknown",
+      "k8s": "unknown",
+      "kb": "unknown",
+      "os": "unknown",
+      "python": "unknown",
+      "systemd": "unknown",
+      "toolchain": "unknown"
+    },
+    "daemon_null_is_unknown": {
+      "compose": "unknown",
+      "container": "unknown",
+      "k8s": "unknown",
+      "kb": "unknown",
+      "os": "unknown",
+      "python": "unknown",
+      "systemd": "unknown",
+      "toolchain": "unknown"
+    },
+    "empty_caps": {
+      "compose": "unknown",
+      "container": "unknown",
+      "k8s": "unknown",
+      "kb": "unknown",
+      "os": "unknown",
+      "python": "unknown",
+      "systemd": "unknown",
+      "toolchain": "unknown"
+    },
+    "falsy_is_no": {
+      "compose": "unknown",
+      "container": "no",
+      "k8s": "no",
+      "kb": "unknown",
+      "os": "unknown",
+      "python": "unknown",
+      "systemd": "no",
+      "toolchain": "unknown"
+    },
+    "full_table": {
+      "compose": "yes",
+      "container": "yes",
+      "k8s": "yes",
+      "kb": "fts5",
+      "os": "linux",
+      "python": "3.11.9",
+      "systemd": "yes",
+      "toolchain": "maven:ready、gradle:install"
+    },
+    "host_platform_fallback": {
+      "compose": "unknown",
+      "container": "unknown",
+      "k8s": "unknown",
+      "kb": "unknown",
+      "os": "windows",
+      "python": "unknown",
+      "systemd": "unknown",
+      "toolchain": "unknown"
+    },
+    "null_sections": {
+      "compose": "unknown",
+      "container": "unknown",
+      "k8s": "unknown",
+      "kb": "unknown",
+      "os": "unknown",
+      "python": "unknown",
+      "systemd": "unknown",
+      "toolchain": "unknown"
+    }
+  },
+  "entry": {
+    "credential_not_dict": {
+      "label": "p（h）",
+      "spec": "h",
+      "to_dict": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "p",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      }
+    },
+    "empty_name": {
+      "label": "（h）",
+      "spec": "h",
+      "to_dict": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      }
+    },
+    "enabled_null_is_false": {
+      "label": "p（h）",
+      "spec": "h",
+      "to_dict": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": false,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "p",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      }
+    },
+    "full": {
+      "label": "prod（root@example.com:2222）",
+      "spec": "root@example.com:2222",
+      "to_dict": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "credential": {
+          "identity": "/k/id_rsa",
+          "kind": "key",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "example.com",
+        "last_probe": {
+          "os": "linux",
+          "reachable": true
+        },
+        "last_seen_at": "2026-01-02T00:00:00Z",
+        "name": "prod",
+        "port": 2222,
+        "proxy_jump": "j@bastion",
+        "python": "/usr/bin/python3.11",
+        "root": "/opt/df",
+        "tags": [
+          "web",
+          "prod"
+        ],
+        "user": "root"
+      }
+    },
+    "minimal": {
+      "label": "prod（example.com）",
+      "spec": "example.com",
+      "to_dict": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "example.com",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      }
+    },
+    "missing_name": {
+      "label": "（h）",
+      "spec": "h",
+      "to_dict": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      }
+    },
+    "port_bad_raises": {
+      "error": "ValueError: invalid literal for int() with base 10: 'abc'"
+    },
+    "port_is_string": {
+      "label": "p（h:8080）",
+      "spec": "h:8080",
+      "to_dict": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "p",
+        "port": 8080,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      }
+    },
+    "port_null": {
+      "label": "p（h）",
+      "spec": "h",
+      "to_dict": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "p",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      }
+    },
+    "python_null_falls_back": {
+      "label": "p（h）",
+      "spec": "h",
+      "to_dict": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "p",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      }
+    },
+    "tags_coerced": {
+      "label": "p（h）",
+      "spec": "h",
+      "to_dict": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "p",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [
+          "1",
+          "two",
+          "True"
+        ],
+        "user": ""
+      }
+    }
+  },
+  "explain": {
+    "chinese_private_key_hint": {
+      "text": "私钥权限太松，ssh 拒绝使用它（/k/id_rsa）：在「远程目标」里点「测试连接」会自动收紧；也可以手工执行 icacls \"/k/id_rsa\" /inheritance:r /grant:r \"%USERNAME%:F\" /grant:r \"SYSTEM:F\" /grant:r \"Administrators:F\""
+    },
+    "connection_refused_custom_port": {
+      "text": "连接被拒：目标机 h:2222 上 sshd 是否在跑、端口是否放通"
+    },
+    "connection_refused_default_port": {
+      "text": "连接被拒：目标机 h:22 上 sshd 是否在跑、端口是否放通"
+    },
+    "dns_failure": {
+      "text": "域名解析失败：检查 h 拼写与 DNS/VPN 是否连通"
+    },
+    "empty_error": {
+      "text": "原因未知：先用 ssh 手工连一次看报什么错"
+    },
+    "fallback": {
+      "text": "先手工 ssh 连一次看完整报错；仍不通时可导出诊断包"
+    },
+    "host_key_changed": {
+      "text": "主机密钥变了：确认这台机器可信后执行 ssh-keygen -R h 再试"
+    },
+    "name_not_known": {
+      "text": "域名解析失败：检查 h 拼写与 DNS/VPN 是否连通"
+    },
+    "no_route": {
+      "text": "网络不可达：确认在同一个网段/VPN，或加 --proxy-jump 走堡垒机"
+    },
+    "permission_denied_with_identity": {
+      "text": "认证失败：确认私钥可用（ssh -i /k/id_rsa root@h）或改用 --password（记 keychain 引用）"
+    },
+    "permission_denied_without_identity": {
+      "text": "认证失败：把公钥加到目标机（ssh-copy-id root@h）或用 --identity 指定私钥"
+    },
+    "private_key_loose": {
+      "text": "私钥权限太松，ssh 拒绝使用它（/k/id_rsa）：在「远程目标」里点「测试连接」会自动收紧；也可以手工执行 icacls \"/k/id_rsa\" /inheritance:r /grant:r \"%USERNAME%:F\" /grant:r \"SYSTEM:F\" /grant:r \"Administrators:F\""
+    },
+    "private_key_loose_without_identity": {
+      "text": "私钥权限太松，ssh 拒绝使用它（（登记里的私钥路径））：在「远程目标」里点「测试连接」会自动收紧；也可以手工执行 icacls \"（登记里的私钥路径）\" /inheritance:r /grant:r \"%USERNAME%:F\" /grant:r \"SYSTEM:F\" /grant:r \"Administrators:F\""
+    },
+    "publickey_only": {
+      "text": "认证失败：把公钥加到目标机（ssh-copy-id h）或用 --identity 指定私钥"
+    },
+    "timed_out": {
+      "text": "超时：网络不通或被防火墙丢包（试试 ping h / 是否需要跳板机 --proxy-jump）"
+    },
+    "timeout_word": {
+      "text": "超时：网络不通或被防火墙丢包（试试 ping h / 是否需要跳板机 --proxy-jump）"
+    }
+  },
+  "get_remote": {
+    "found": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null
+    },
+    "found_normalized": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod-web",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null
+    },
+    "missing_empty_registry": {
+      "entry": null,
+      "error": "RegistryError: 没有这个目标：nope。已登记：（还没有任何目标）"
+    },
+    "missing_lists_known": {
+      "entry": null,
+      "error": "RegistryError: 没有这个目标：nope。已登记：a、b"
+    }
+  },
+  "health": {
+    "key_note_changed": {
+      "keychain_calls": [],
+      "result": {
+        "advice": "",
+        "detail": "linux/?｜未装引擎｜已收紧私钥权限（0600）",
+        "elapsed_ms": 250,
+        "name": "prod",
+        "ok": true,
+        "probe": {
+          "arch": "",
+          "error": "",
+          "installed": false,
+          "installed_version": "",
+          "os": "linux",
+          "python": "",
+          "python_version": "",
+          "reachable": true
+        }
+      },
+      "summary": "✓ prod：linux/?｜未装引擎｜已收紧私钥权限（0600）（250ms）"
+    },
+    "key_note_failed": {
+      "keychain_calls": [],
+      "result": {
+        "advice": "",
+        "detail": "linux/?｜未装引擎｜拿不到可靠主体，什么也没做",
+        "elapsed_ms": 250,
+        "name": "prod",
+        "ok": true,
+        "probe": {
+          "arch": "",
+          "error": "",
+          "installed": false,
+          "installed_version": "",
+          "os": "linux",
+          "python": "",
+          "python_version": "",
+          "reachable": true
+        }
+      },
+      "summary": "✓ prod：linux/?｜未装引擎｜拿不到可靠主体，什么也没做（250ms）"
+    },
+    "key_note_on_failure": {
+      "keychain_calls": [],
+      "result": {
+        "advice": "私钥权限太松，ssh 拒绝使用它（/k/id_rsa）：在「远程目标」里点「测试连接」会自动收紧；也可以手工执行 icacls \"/k/id_rsa\" /inheritance:r /grant:r \"%USERNAME%:F\" /grant:r \"SYSTEM:F\" /grant:r \"Administrators:F\"",
+        "detail": "私钥被 ssh 拒绝使用（/k/id_rsa）：权限太松｜已收紧私钥权限（已修，请再测一次）",
+        "elapsed_ms": 250,
+        "name": "prod",
+        "ok": false,
+        "probe": {
+          "arch": "",
+          "error": "私钥被 ssh 拒绝使用（/k/id_rsa）：权限太松",
+          "installed": false,
+          "installed_version": "",
+          "os": "",
+          "python": "",
+          "python_version": "",
+          "reachable": false
+        }
+      },
+      "summary": "✗ prod：私钥被 ssh 拒绝使用（/k/id_rsa）：权限太松｜已收紧私钥权限（已修，请再测一次）（250ms）"
+    },
+    "ok_missing_facts": {
+      "keychain_calls": [],
+      "result": {
+        "advice": "",
+        "detail": "?/?｜未装引擎",
+        "elapsed_ms": 250,
+        "name": "prod",
+        "ok": true,
+        "probe": {
+          "arch": "",
+          "error": "",
+          "installed": false,
+          "installed_version": "",
+          "os": "",
+          "python": "",
+          "python_version": "",
+          "reachable": true
+        }
+      },
+      "summary": "✓ prod：?/?｜未装引擎（250ms）"
+    },
+    "ok_with_engine": {
+      "keychain_calls": [],
+      "result": {
+        "advice": "",
+        "detail": "linux/x86_64｜python 3.11.9｜已装引擎 0.1.0",
+        "elapsed_ms": 250,
+        "name": "prod",
+        "ok": true,
+        "probe": {
+          "arch": "x86_64",
+          "error": "",
+          "installed": true,
+          "installed_version": "0.1.0",
+          "os": "linux",
+          "python": "",
+          "python_version": "3.11.9",
+          "reachable": true
+        }
+      },
+      "summary": "✓ prod：linux/x86_64｜python 3.11.9｜已装引擎 0.1.0（250ms）"
+    },
+    "ok_without_engine": {
+      "keychain_calls": [],
+      "result": {
+        "advice": "",
+        "detail": "linux/x86_64｜未装引擎",
+        "elapsed_ms": 250,
+        "name": "prod",
+        "ok": true,
+        "probe": {
+          "arch": "x86_64",
+          "error": "",
+          "installed": false,
+          "installed_version": "",
+          "os": "linux",
+          "python": "",
+          "python_version": "",
+          "reachable": true
+        }
+      },
+      "summary": "✓ prod：linux/x86_64｜未装引擎（250ms）"
+    },
+    "password_ref_backend_down": {
+      "keychain_calls": [
+        {
+          "op": "get_ref",
+          "ref": "keychain:deployfix/prod"
+        }
+      ],
+      "result": {
+        "advice": "认证失败：把公钥加到目标机（ssh-copy-id h）或用 --identity 指定私钥",
+        "detail": "SSH 认证失败：Permission denied (publickey)｜凭据：密码已在注册表登记，但本机没有可用的凭据库（没有 `secret-tool`）→ 取不到密码。改用密钥/ssh-agent，或先装上凭据库再 `deployfix remote secret set <名字>`",
+        "elapsed_ms": 250,
+        "name": "prod",
+        "ok": false,
+        "probe": {
+          "arch": "",
+          "error": "SSH 认证失败：Permission denied (publickey)",
+          "installed": false,
+          "installed_version": "",
+          "os": "",
+          "python": "",
+          "python_version": "",
+          "reachable": false
+        }
+      },
+      "summary": "✗ prod：SSH 认证失败：Permission denied (publickey)｜凭据：密码已在注册表登记，但本机没有可用的凭据库（没有 `secret-tool`）→ 取不到密码。改用密钥/ssh-agent，或先装上凭据库再 `deployfix remote secret set <名字>`（250ms）"
+    },
+    "password_ref_stored": {
+      "keychain_calls": [
+        {
+          "op": "get_ref",
+          "ref": "keychain:deployfix/prod"
+        }
+      ],
+      "result": {
+        "advice": "",
+        "detail": "linux/arm64｜未装引擎",
+        "elapsed_ms": 250,
+        "name": "prod",
+        "ok": true,
+        "probe": {
+          "arch": "arm64",
+          "error": "",
+          "installed": false,
+          "installed_version": "",
+          "os": "linux",
+          "python": "",
+          "python_version": "",
+          "reachable": true
+        }
+      },
+      "summary": "✓ prod：linux/arm64｜未装引擎（250ms）"
+    },
+    "probe_raises": {
+      "keychain_calls": [],
+      "result": {
+        "advice": "检查 ssh 是否可用（本机需要 ssh 客户端）",
+        "detail": "<ERR>: boom",
+        "elapsed_ms": 250,
+        "name": "prod",
+        "ok": false,
+        "probe": {}
+      },
+      "summary": "✗ prod：<ERR>: boom（250ms）"
+    },
+    "unreachable_actionable_keeps_error": {
+      "keychain_calls": [],
+      "result": {
+        "advice": "",
+        "detail": "SSH 认证失败（root@h）：请确认已配置免密登录（如 ssh-copy-id root@h），或用 --identity 指定私钥",
+        "elapsed_ms": 250,
+        "name": "prod",
+        "ok": false,
+        "probe": {
+          "arch": "",
+          "error": "SSH 认证失败（root@h）：请确认已配置免密登录（如 ssh-copy-id root@h），或用 --identity 指定私钥",
+          "installed": false,
+          "installed_version": "",
+          "os": "",
+          "python": "",
+          "python_version": "",
+          "reachable": false
+        }
+      },
+      "summary": "✗ prod：SSH 认证失败（root@h）：请确认已配置免密登录（如 ssh-copy-id root@h），或用 --identity 指定私钥（250ms）"
+    },
+    "unreachable_empty_error": {
+      "keychain_calls": [],
+      "result": {
+        "advice": "先手工 ssh 连一次看完整报错；仍不通时可导出诊断包",
+        "detail": "不可达",
+        "elapsed_ms": 250,
+        "name": "prod",
+        "ok": false,
+        "probe": {
+          "arch": "",
+          "error": "",
+          "installed": false,
+          "installed_version": "",
+          "os": "",
+          "python": "",
+          "python_version": "",
+          "reachable": false
+        }
+      },
+      "summary": "✗ prod：不可达（250ms）"
+    },
+    "unreachable_not_actionable_gets_advice": {
+      "keychain_calls": [],
+      "result": {
+        "advice": "先手工 ssh 连一次看完整报错；仍不通时可导出诊断包",
+        "detail": "something odd happened",
+        "elapsed_ms": 250,
+        "name": "prod",
+        "ok": false,
+        "probe": {
+          "arch": "",
+          "error": "something odd happened",
+          "installed": false,
+          "installed_version": "",
+          "os": "",
+          "python": "",
+          "python_version": "",
+          "reachable": false
+        }
+      },
+      "summary": "✗ prod：something odd happened（250ms）"
+    }
+  },
+  "list_remotes": {
+    "empty": [],
+    "port_defaults_to_22": [
+      {
+        "credential_kind": "agent",
+        "enabled": true,
+        "host": "ha",
+        "label": "a（ha）",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "a",
+        "port": 22,
+        "root": "",
+        "tags": [],
+        "user": ""
+      }
+    ],
+    "two_sorted": [
+      {
+        "credential_kind": "password-ref",
+        "enabled": false,
+        "host": "ha",
+        "label": "a（root@ha:2222）",
+        "last_probe": {
+          "reachable": true
+        },
+        "last_seen_at": "2026-01-01T00:00:00Z",
+        "name": "a",
+        "port": 2222,
+        "root": "",
+        "tags": [
+          "x"
+        ],
+        "user": "root"
+      },
+      {
+        "credential_kind": "key",
+        "enabled": true,
+        "host": "hb",
+        "label": "b（hb）",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "b",
+        "port": 22,
+        "root": "",
+        "tags": [],
+        "user": ""
+      }
+    ]
+  },
+  "looks_actionable": {
+    "diagnostics": true,
+    "icacls": true,
+    "identity_flag": true,
+    "nothing": false,
+    "ping": true,
+    "proxy_jump": true,
+    "ssh_copy_id": true,
+    "sshd": true
+  },
+  "merge": {
+    "empty_source_dict": {
+      "names": [
+        "prod"
+      ],
+      "rows": {
+        "os": {
+          "prod": "unknown"
+        }
+      },
+      "to_dict": {
+        "by_remote": {
+          "prod": {}
+        },
+        "dimensions": {
+          "prod": {
+            "compose": "unknown",
+            "container": "unknown",
+            "k8s": "unknown",
+            "kb": "unknown",
+            "os": "unknown",
+            "python": "unknown",
+            "systemd": "unknown",
+            "toolchain": "unknown"
+          }
+        },
+        "errors": {
+          "prod": "未取到能力表（连接失败或未探测）"
+        },
+        "names": [
+          "prod"
+        ]
+      }
+    },
+    "failed_remote_gets_unknown_column": {
+      "names": [
+        "prod"
+      ],
+      "rows": {
+        "kb": {
+          "prod": "unknown"
+        },
+        "os": {
+          "prod": "unknown"
+        }
+      },
+      "to_dict": {
+        "by_remote": {
+          "prod": {}
+        },
+        "dimensions": {
+          "prod": {
+            "compose": "unknown",
+            "container": "unknown",
+            "k8s": "unknown",
+            "kb": "unknown",
+            "os": "unknown",
+            "python": "unknown",
+            "systemd": "unknown",
+            "toolchain": "unknown"
+          }
+        },
+        "errors": {
+          "prod": "未取到能力表（连接失败或未探测）"
+        },
+        "names": [
+          "prod"
+        ]
+      }
+    },
+    "no_sources": {
+      "names": [],
+      "rows": {
+        "os": {}
+      },
+      "to_dict": {
+        "by_remote": {},
+        "dimensions": {},
+        "errors": {},
+        "names": []
+      }
+    },
+    "two_remotes": {
+      "names": [
+        "dev",
+        "prod"
+      ],
+      "rows": {
+        "container": {
+          "dev": "unknown",
+          "prod": "yes"
+        },
+        "kb": {
+          "dev": "unknown",
+          "prod": "fts5"
+        },
+        "os": {
+          "dev": "darwin",
+          "prod": "linux"
+        },
+        "toolchain": {
+          "dev": "unknown",
+          "prod": "unknown"
+        }
+      },
+      "to_dict": {
+        "by_remote": {
+          "dev": {
+            "container": {},
+            "forms": {},
+            "host": {
+              "os": "darwin"
+            },
+            "kb": {},
+            "toolchains": {}
+          },
+          "prod": {
+            "container": {
+              "daemon": true
+            },
+            "forms": {},
+            "host": {
+              "os": "linux",
+              "python": "3.11.9"
+            },
+            "kb": {
+              "mode": "fts5"
+            },
+            "toolchains": {}
+          }
+        },
+        "dimensions": {
+          "dev": {
+            "compose": "unknown",
+            "container": "unknown",
+            "k8s": "unknown",
+            "kb": "unknown",
+            "os": "darwin",
+            "python": "unknown",
+            "systemd": "unknown",
+            "toolchain": "unknown"
+          },
+          "prod": {
+            "compose": "unknown",
+            "container": "yes",
+            "k8s": "unknown",
+            "kb": "fts5",
+            "os": "linux",
+            "python": "3.11.9",
+            "systemd": "unknown",
+            "toolchain": "unknown"
+          }
+        },
+        "errors": {},
+        "names": [
+          "dev",
+          "prod"
+        ]
+      }
+    }
+  },
+  "normalize_name": {
+    "at_becomes_dash": {
+      "name": "root-example.com"
+    },
+    "chinese_is_alnum": {
+      "name": "生产-web"
+    },
+    "colon_and_port": {
+      "name": "example.com-22"
+    },
+    "dots_and_underscores_kept": {
+      "name": "prod_web.example-1"
+    },
+    "empty": {
+      "error": "RegistryError: 目标名不能为空（用 --name 指定，例：--name prod-web）"
+    },
+    "leading_trailing_dash_dot_stripped": {
+      "name": "prod"
+    },
+    "letters_digits": {
+      "name": "web01"
+    },
+    "null_becomes_empty": {
+      "error": "RegistryError: 目标名不能为空（用 --name 指定，例：--name prod-web）"
+    },
+    "only_punctuation": {
+      "error": "RegistryError: 目标名不能为空（用 --name 指定，例：--name prod-web）"
+    },
+    "plain": {
+      "name": "prod-web"
+    },
+    "slash_becomes_dash": {
+      "name": "a-b-c"
+    },
+    "space_becomes_dash": {
+      "name": "prod-web"
+    },
+    "surrounding_space_stripped": {
+      "name": "prod"
+    }
+  },
+  "note": "由 regen.py 跑参考实现（时间/凭据库/远端探测/私钥收紧全部注入）生成，**不要手改**",
+  "password_ref": {
+    "chinese": "keychain:deployfix/生产",
+    "prod": "keychain:deployfix/prod-web"
+  },
+  "probe_from_dict": {
+    "empty": {
+      "arch": "",
+      "error": "",
+      "installed": false,
+      "installed_version": "",
+      "os": "",
+      "python": "",
+      "python_version": "",
+      "reachable": false
+    },
+    "full": {
+      "arch": "x86_64",
+      "error": "",
+      "installed": true,
+      "installed_version": "0.1.0",
+      "os": "linux",
+      "python": "/usr/bin/python3",
+      "python_version": "3.11.9",
+      "reachable": true
+    },
+    "nulls_coerced": {
+      "arch": "",
+      "error": "",
+      "installed": true,
+      "installed_version": "12",
+      "os": "",
+      "python": "",
+      "python_version": "",
+      "reachable": false
+    }
+  },
+  "reconnect": {
+    "approval_bridge_attached": {
+      "calls": [
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 0
+          }
+        }
+      ],
+      "error": null,
+      "opened": [
+        "example.com"
+      ],
+      "result": {
+        "close": 0,
+        "on_approval": true,
+        "resume": {
+          "attempts": 1,
+          "event_count": 0,
+          "last_seq": 0,
+          "note": "",
+          "replayable": true,
+          "session_id": "s1"
+        }
+      },
+      "slept": []
+    },
+    "entry_success": {
+      "calls": [
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 0
+          }
+        }
+      ],
+      "error": null,
+      "opened": [
+        "root@example.com"
+      ],
+      "result": {
+        "close": 0,
+        "on_approval": false,
+        "resume": {
+          "attempts": 1,
+          "event_count": 1,
+          "last_seq": 1,
+          "note": "",
+          "replayable": true,
+          "session_id": "s1"
+        }
+      },
+      "slept": []
+    },
+    "no_approval_keeps_default_deny": {
+      "calls": [
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 0
+          }
+        }
+      ],
+      "error": null,
+      "opened": [
+        "example.com"
+      ],
+      "result": {
+        "close": 0,
+        "on_approval": false,
+        "resume": {
+          "attempts": 1,
+          "event_count": 0,
+          "last_seq": 0,
+          "note": "",
+          "replayable": true,
+          "session_id": "s1"
+        }
+      },
+      "slept": []
+    },
+    "open_always_fails": {
+      "calls": [],
+      "error": "RemoteError: 重连失败（试了 2 次）：<ERR>: boom",
+      "opened": [
+        "example.com",
+        "example.com"
+      ],
+      "result": null,
+      "slept": [
+        0.25
+      ]
+    },
+    "retries_open_then_succeeds": {
+      "calls": [
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 0
+          }
+        }
+      ],
+      "error": null,
+      "opened": [
+        "example.com",
+        "example.com",
+        "example.com"
+      ],
+      "result": {
+        "close": 0,
+        "on_approval": false,
+        "resume": {
+          "attempts": 3,
+          "event_count": 1,
+          "last_seq": 1,
+          "note": "",
+          "replayable": true,
+          "session_id": "s1"
+        }
+      },
+      "slept": [
+        0.5,
+        1.0
+      ]
+    },
+    "target_success": {
+      "calls": [
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 0
+          }
+        }
+      ],
+      "error": null,
+      "opened": [
+        "root@example.com:2222"
+      ],
+      "result": {
+        "close": 0,
+        "on_approval": false,
+        "resume": {
+          "attempts": 1,
+          "event_count": 1,
+          "last_seq": 4,
+          "note": "",
+          "replayable": true,
+          "session_id": "s1"
+        }
+      },
+      "slept": []
+    }
+  },
+  "registry_load": {
+    "broken_json": {
+      "entries": null,
+      "error": "RegistryError: 注册表读取失败：<ERR>"
+    },
+    "duplicate_names_last_wins": {
+      "entries": {
+        "a": {
+          "created_at": "",
+          "credential": {
+            "identity": "",
+            "kind": "agent",
+            "password_ref": "",
+            "use_agent": true
+          },
+          "enabled": true,
+          "host": "h2",
+          "last_probe": {},
+          "last_seen_at": "",
+          "name": "a",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "",
+          "tags": [],
+          "user": ""
+        }
+      },
+      "error": null
+    },
+    "empty_file": {
+      "entries": null,
+      "error": "RegistryError: 注册表读取失败：<ERR>"
+    },
+    "empty_object": {
+      "entries": {},
+      "error": null
+    },
+    "entry_without_name_skipped": {
+      "entries": {
+        "a": {
+          "created_at": "",
+          "credential": {
+            "identity": "",
+            "kind": "agent",
+            "password_ref": "",
+            "use_agent": true
+          },
+          "enabled": true,
+          "host": "ha",
+          "last_probe": {},
+          "last_seen_at": "",
+          "name": "a",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "",
+          "tags": [],
+          "user": ""
+        }
+      },
+      "error": null
+    },
+    "missing_file": {
+      "entries": {},
+      "error": null
+    },
+    "remotes_null": {
+      "entries": {},
+      "error": null
+    },
+    "two_entries": {
+      "entries": {
+        "a": {
+          "created_at": "",
+          "credential": {
+            "identity": "",
+            "kind": "agent",
+            "password_ref": "",
+            "use_agent": true
+          },
+          "enabled": true,
+          "host": "ha",
+          "last_probe": {},
+          "last_seen_at": "",
+          "name": "a",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "",
+          "tags": [],
+          "user": ""
+        },
+        "b": {
+          "created_at": "",
+          "credential": {
+            "identity": "",
+            "kind": "agent",
+            "password_ref": "",
+            "use_agent": true
+          },
+          "enabled": true,
+          "host": "hb",
+          "last_probe": {},
+          "last_seen_at": "",
+          "name": "b",
+          "port": 0,
+          "proxy_jump": "",
+          "python": "python3",
+          "root": "",
+          "tags": [],
+          "user": ""
+        }
+      },
+      "error": null
+    }
+  },
+  "registry_op": {
+    "add_duplicate_rejected": {
+      "entry": null,
+      "error": "RegistryError: 目标名已存在：dup（换 --name，或先 remove）",
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"remotes\": [\n    {\n      \"name\": \"dup\",\n      \"host\": \"old\"\n    }\n  ]\n}",
+      "registry_mode": "0o644"
+    },
+    "add_keeps_existing": {
+      "entry": {
+        "created_at": "2026-09-19T00:00:00Z",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "new.example.com",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "b",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "~/.deployfix/agent",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"a\",\n      \"host\": \"ha\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    },\n    {\n      \"name\": \"b\",\n      \"host\": \"new.example.com\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"~/.deployfix/agent\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"2026-09-19T00:00:00Z\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "add_minimal": {
+      "entry": {
+        "created_at": "2026-09-19T00:00:00Z",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "example.com",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "example.com",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "~/.deployfix/agent",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"example.com\",\n      \"host\": \"example.com\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"~/.deployfix/agent\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"2026-09-19T00:00:00Z\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "add_user_port_name": {
+      "entry": {
+        "created_at": "2026-09-19T00:00:00Z",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "example.com",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod-2",
+        "port": 2222,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "~/.deployfix/agent",
+        "tags": [],
+        "user": "root"
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod-2\",\n      \"host\": \"example.com\",\n      \"user\": \"root\",\n      \"port\": 2222,\n      \"root\": \"~/.deployfix/agent\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"2026-09-19T00:00:00Z\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "add_with_identity": {
+      "entry": {
+        "created_at": "2026-09-19T00:00:00Z",
+        "credential": {
+          "identity": "/k/id_rsa",
+          "kind": "key",
+          "password_ref": "",
+          "use_agent": false
+        },
+        "enabled": true,
+        "host": "example.com",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "key",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "~/.deployfix/agent",
+        "tags": [],
+        "user": "root"
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"key\",\n      \"host\": \"example.com\",\n      \"user\": \"root\",\n      \"port\": 0,\n      \"root\": \"~/.deployfix/agent\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"/k/id_rsa\",\n        \"use_agent\": false,\n        \"password_ref\": \"\",\n        \"kind\": \"key\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"2026-09-19T00:00:00Z\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "add_with_options": {
+      "entry": {
+        "created_at": "2026-09-19T00:00:00Z",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "example.com",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "opts",
+        "port": 0,
+        "proxy_jump": "j@b",
+        "python": "/usr/bin/python3.11",
+        "root": "/opt/df",
+        "tags": [
+          "a",
+          "b"
+        ],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"opts\",\n      \"host\": \"example.com\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"/opt/df\",\n      \"python\": \"/usr/bin/python3.11\",\n      \"proxy_jump\": \"j@b\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [\n        \"a\",\n        \"b\"\n      ],\n      \"enabled\": true,\n      \"created_at\": \"2026-09-19T00:00:00Z\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "add_with_password": {
+      "entry": {
+        "created_at": "2026-09-19T00:00:00Z",
+        "credential": {
+          "identity": "",
+          "kind": "password-ref",
+          "password_ref": "keychain:deployfix/pw",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "example.com",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "pw",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "~/.deployfix/agent",
+        "tags": [],
+        "user": "root"
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"pw\",\n      \"host\": \"example.com\",\n      \"user\": \"root\",\n      \"port\": 0,\n      \"root\": \"~/.deployfix/agent\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"keychain:deployfix/pw\",\n        \"kind\": \"password-ref\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"2026-09-19T00:00:00Z\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "enable_password": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "password-ref",
+          "password_ref": "keychain:deployfix/prod",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"h\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"keychain:deployfix/prod\",\n        \"kind\": \"password-ref\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "enable_password_idempotent": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "password-ref",
+          "password_ref": "keychain:deployfix/prod",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"h\",\n      \"credential\": {\n        \"password_ref\": \"keychain:deployfix/prod\"\n      }\n    }\n  ]\n}",
+      "registry_mode": "0o644"
+    },
+    "enable_password_unknown": {
+      "entry": null,
+      "error": "RegistryError: 没有这个目标：nope（先 `deployfix remote add`）",
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"remotes\": []\n}",
+      "registry_mode": "0o644"
+    },
+    "remove_existing": {
+      "entry": null,
+      "error": null,
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"keep\",\n      \"host\": \"h2\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600",
+      "removed": true
+    },
+    "remove_missing": {
+      "entry": null,
+      "error": null,
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"remotes\": []\n}",
+      "registry_mode": "0o644",
+      "removed": false
+    },
+    "remove_name_normalized": {
+      "entry": null,
+      "error": null,
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": []\n}",
+      "registry_mode": "0o600",
+      "removed": true
+    },
+    "update_clear_identity": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": [],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"h\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_clear_password_ref": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": [],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"h\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_disable": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": false,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": [],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"h\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": false,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_host_only": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "new.example.com",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod",
+        "port": 22,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": [
+        "地址变了：上次探测结果已清空，请重新「测试连接」"
+      ],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"new.example.com\",\n      \"user\": \"\",\n      \"port\": 22,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_identity_untouched_when_absent": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "/k/id_rsa",
+          "kind": "key",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h2",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": [
+        "地址变了：上次探测结果已清空，请重新「测试连接」"
+      ],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"h2\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"/k/id_rsa\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"key\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_name_normalized": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h2",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod-web",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": [
+        "地址变了：上次探测结果已清空，请重新「测试连接」"
+      ],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod-web\",\n      \"host\": \"h2\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_password_move_fails": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "password-ref",
+          "password_ref": "keychain:deployfix/prod-2",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod-2",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [
+        {
+          "op": "get_ref",
+          "ref": "keychain:deployfix/prod"
+        },
+        {
+          "account": "prod-2",
+          "op": "set_secret",
+          "secret": "s3cret",
+          "service": "deployfix"
+        }
+      ],
+      "notes": [
+        "改名：凭据没能迁移（写新凭据失败：<ERR>）",
+        "已改名为 prod-2"
+      ],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod-2\",\n      \"host\": \"h\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"keychain:deployfix/prod-2\",\n        \"kind\": \"password-ref\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_password_purge_fails": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "password-ref",
+          "password_ref": "keychain:deployfix/prod-2",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod-2",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [
+        {
+          "op": "get_ref",
+          "ref": "keychain:deployfix/prod"
+        },
+        {
+          "account": "prod-2",
+          "op": "set_secret",
+          "secret": "s3cret",
+          "service": "deployfix"
+        },
+        {
+          "op": "purge_ref",
+          "ref": "keychain:deployfix/prod"
+        }
+      ],
+      "notes": [
+        "改名：凭据引用已迁移",
+        "已改名为 prod-2"
+      ],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod-2\",\n      \"host\": \"h\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"keychain:deployfix/prod-2\",\n        \"kind\": \"password-ref\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_port_only": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod",
+        "port": 2222,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": [
+        "地址变了：上次探测结果已清空，请重新「测试连接」"
+      ],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"h\",\n      \"user\": \"\",\n      \"port\": 2222,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_probe_reachable": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {
+          "arch": "x86_64",
+          "error": "",
+          "installed": true,
+          "installed_version": "0.1.0",
+          "os": "linux",
+          "python": "/usr/bin/python3",
+          "python_version": "",
+          "reachable": true
+        },
+        "last_seen_at": "2026-09-19T00:00:00Z",
+        "name": "prod",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"h\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"2026-09-19T00:00:00Z\",\n      \"last_probe\": {\n        \"reachable\": true,\n        \"os\": \"linux\",\n        \"arch\": \"x86_64\",\n        \"python\": \"/usr/bin/python3\",\n        \"python_version\": \"\",\n        \"installed\": true,\n        \"installed_version\": \"0.1.0\",\n        \"error\": \"\"\n      }\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_probe_unknown_target": {
+      "entry": null,
+      "error": "RegistryError: 没有这个目标：nope",
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"remotes\": []\n}",
+      "registry_mode": "0o644"
+    },
+    "update_probe_unreachable_keeps_last_seen": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {
+          "arch": "",
+          "error": "连接被拒",
+          "installed": false,
+          "installed_version": "",
+          "os": "",
+          "python": "",
+          "python_version": "",
+          "reachable": false
+        },
+        "last_seen_at": "2026-01-01T00:00:00Z",
+        "name": "prod",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"h\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"2026-01-01T00:00:00Z\",\n      \"last_probe\": {\n        \"reachable\": false,\n        \"os\": \"\",\n        \"arch\": \"\",\n        \"python\": \"\",\n        \"python_version\": \"\",\n        \"installed\": false,\n        \"installed_version\": \"\",\n        \"error\": \"连接被拒\"\n      }\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_rename_collision": {
+      "entry": null,
+      "error": "RegistryError: 目标名已存在：other（换一个名字）",
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"h\"\n    },\n    {\n      \"name\": \"other\",\n      \"host\": \"h2\"\n    }\n  ]\n}",
+      "registry_mode": "0o644"
+    },
+    "update_rename_empty_old_secret": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "password-ref",
+          "password_ref": "keychain:deployfix/prod-2",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod-2",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [
+        {
+          "op": "get_ref",
+          "ref": "keychain:deployfix/prod"
+        }
+      ],
+      "notes": [
+        "改名：凭据引用已迁移",
+        "已改名为 prod-2"
+      ],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod-2\",\n      \"host\": \"h\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"keychain:deployfix/prod-2\",\n        \"kind\": \"password-ref\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_rename_keeps_explicit_ref": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "password-ref",
+          "password_ref": "keychain:deployfix/other",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod-2",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [
+        {
+          "op": "get_ref",
+          "ref": "keychain:deployfix/prod"
+        },
+        {
+          "account": "other",
+          "op": "set_secret",
+          "secret": "s3cret",
+          "service": "deployfix"
+        },
+        {
+          "op": "purge_ref",
+          "ref": "keychain:deployfix/prod"
+        }
+      ],
+      "notes": [
+        "改名：凭据引用已迁移",
+        "已改名为 prod-2"
+      ],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod-2\",\n      \"host\": \"h\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"keychain:deployfix/other\",\n        \"kind\": \"password-ref\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_rename_moves_secret": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "password-ref",
+          "password_ref": "keychain:deployfix/prod-2",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod-2",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [
+        {
+          "op": "get_ref",
+          "ref": "keychain:deployfix/prod"
+        },
+        {
+          "account": "prod-2",
+          "op": "set_secret",
+          "secret": "s3cret",
+          "service": "deployfix"
+        },
+        {
+          "op": "purge_ref",
+          "ref": "keychain:deployfix/prod"
+        }
+      ],
+      "notes": [
+        "改名：凭据引用已迁移",
+        "已改名为 prod-2"
+      ],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod-2\",\n      \"host\": \"h\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"keychain:deployfix/prod-2\",\n        \"kind\": \"password-ref\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_rename_moves_secret_with_address_change": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "password-ref",
+          "password_ref": "keychain:deployfix/prod-2",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "new.example.com",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod-2",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [
+        {
+          "op": "get_ref",
+          "ref": "keychain:deployfix/prod"
+        },
+        {
+          "account": "prod-2",
+          "op": "set_secret",
+          "secret": "s3cret",
+          "service": "deployfix"
+        },
+        {
+          "op": "purge_ref",
+          "ref": "keychain:deployfix/prod"
+        }
+      ],
+      "notes": [
+        "改名：凭据引用已迁移",
+        "已改名为 prod-2",
+        "地址变了：上次探测结果已清空，请重新「测试连接」"
+      ],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod-2\",\n      \"host\": \"new.example.com\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"keychain:deployfix/prod-2\",\n        \"kind\": \"password-ref\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_rename_same_name": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h2",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": [
+        "地址变了：上次探测结果已清空，请重新「测试连接」"
+      ],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"h2\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_same_host_keeps_probe": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "old.example.com",
+        "last_probe": {
+          "reachable": true
+        },
+        "last_seen_at": "",
+        "name": "prod",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3.12",
+        "root": "",
+        "tags": [],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": [],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"old.example.com\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3.12\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {\n        \"reachable\": true\n      }\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_tags_replace": {
+      "entry": {
+        "created_at": "",
+        "credential": {
+          "identity": "",
+          "kind": "agent",
+          "password_ref": "",
+          "use_agent": true
+        },
+        "enabled": true,
+        "host": "h",
+        "last_probe": {},
+        "last_seen_at": "",
+        "name": "prod",
+        "port": 0,
+        "proxy_jump": "",
+        "python": "python3",
+        "root": "",
+        "tags": [
+          "new"
+        ],
+        "user": ""
+      },
+      "error": null,
+      "keychain_calls": [],
+      "notes": [],
+      "registry": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"h\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [\n        \"new\"\n      ],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}",
+      "registry_mode": "0o600"
+    },
+    "update_unknown_no_entries": {
+      "entry": null,
+      "error": "RegistryError: 没有这个目标：nope。已登记：（还没有任何目标）",
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"remotes\": []\n}",
+      "registry_mode": "0o644"
+    },
+    "update_unknown_target": {
+      "entry": null,
+      "error": "RegistryError: 没有这个目标：nope。已登记：prod",
+      "keychain_calls": [],
+      "notes": null,
+      "registry": "{\n  \"schema\": 1,\n  \"remotes\": [\n    {\n      \"name\": \"prod\",\n      \"host\": \"h\"\n    }\n  ]\n}",
+      "registry_mode": "0o644"
+    }
+  },
+  "registry_path": {
+    "config_home": {
+      "path": "<TMP>/cfg/remotes.json"
+    },
+    "config_home_empty_string_falls_through": {
+      "path": "<TMP>/env/remotes.json"
+    },
+    "environ_empty_falls_back": {
+      "path": "<HOME>/.deployfix/remotes.json"
+    },
+    "environ_override": {
+      "path": "<TMP>/env/remotes.json"
+    },
+    "nothing_given": {
+      "path": "<HOME>/.deployfix/remotes.json"
+    }
+  },
+  "registry_save": {
+    "chinese_kept_unescaped": {
+      "mode": "0o600",
+      "path": "<TMP>/chinese_kept_unescaped/remotes.json",
+      "text": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"生产\",\n      \"host\": \"例子.com\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}"
+    },
+    "empty_registry": {
+      "mode": "0o600",
+      "path": "<TMP>/empty_registry/remotes.json",
+      "text": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": []\n}"
+    },
+    "two_entries_sorted": {
+      "mode": "0o600",
+      "path": "<TMP>/two_entries_sorted/remotes.json",
+      "text": "{\n  \"schema\": 1,\n  \"updated_at\": \"2026-09-19T00:00:00Z\",\n  \"remotes\": [\n    {\n      \"name\": \"alpha\",\n      \"host\": \"ha\",\n      \"user\": \"root\",\n      \"port\": 2222,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [\n        \"x\"\n      ],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    },\n    {\n      \"name\": \"zeta\",\n      \"host\": \"hz\",\n      \"user\": \"\",\n      \"port\": 0,\n      \"root\": \"\",\n      \"python\": \"python3\",\n      \"proxy_jump\": \"\",\n      \"credential\": {\n        \"identity\": \"\",\n        \"use_agent\": true,\n        \"password_ref\": \"\",\n        \"kind\": \"agent\"\n      },\n      \"tags\": [],\n      \"enabled\": true,\n      \"created_at\": \"\",\n      \"last_seen_at\": \"\",\n      \"last_probe\": {}\n    }\n  ]\n}"
+    }
+  },
+  "resume": {
+    "all_attempts_fail": {
+      "calls": [
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 0
+          }
+        },
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 0
+          }
+        },
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 0
+          }
+        }
+      ],
+      "events": [],
+      "slept": [
+        0.5,
+        1.0
+      ],
+      "to_dict": {
+        "attempts": 3,
+        "event_count": 0,
+        "last_seq": 0,
+        "note": "重连补发失败：boom-3",
+        "replayable": false,
+        "session_id": "s1"
+      }
+    },
+    "attempts_zero_means_one_try": {
+      "calls": [
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 0
+          }
+        }
+      ],
+      "events": [],
+      "slept": [],
+      "to_dict": {
+        "attempts": 0,
+        "event_count": 0,
+        "last_seq": 0,
+        "note": "重连补发失败：boom",
+        "replayable": false,
+        "session_id": "s1"
+      }
+    },
+    "empty_events_keep_since_seq": {
+      "calls": [
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 7
+          }
+        }
+      ],
+      "events": [],
+      "slept": [],
+      "to_dict": {
+        "attempts": 1,
+        "event_count": 0,
+        "last_seq": 7,
+        "note": "",
+        "replayable": true,
+        "session_id": "s1"
+      }
+    },
+    "no_seq_events_kept": {
+      "calls": [
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 0
+          }
+        }
+      ],
+      "events": [
+        {
+          "kind": "note"
+        },
+        {
+          "seq": 1
+        }
+      ],
+      "slept": [],
+      "to_dict": {
+        "attempts": 1,
+        "event_count": 2,
+        "last_seq": 1,
+        "note": "",
+        "replayable": true,
+        "session_id": "s1"
+      }
+    },
+    "note_means_not_replayable": {
+      "calls": [
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 0
+          }
+        }
+      ],
+      "events": [
+        {
+          "seq": 1
+        }
+      ],
+      "slept": [],
+      "to_dict": {
+        "attempts": 1,
+        "event_count": 1,
+        "last_seq": 1,
+        "note": "本进程没有缓冲（agent 重启过）",
+        "replayable": false,
+        "session_id": "s1"
+      }
+    },
+    "ordered_and_deduped": {
+      "calls": [
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 1
+          }
+        }
+      ],
+      "events": [
+        {
+          "seq": 2
+        },
+        {
+          "seq": 3
+        }
+      ],
+      "slept": [],
+      "to_dict": {
+        "attempts": 1,
+        "event_count": 2,
+        "last_seq": 3,
+        "note": "",
+        "replayable": true,
+        "session_id": "s1"
+      }
+    },
+    "retry_then_success": {
+      "calls": [
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 0
+          }
+        },
+        {
+          "method": "session.replay",
+          "params": {
+            "session_id": "s1",
+            "since_seq": 0
+          }
+        }
+      ],
+      "events": [
+        {
+          "seq": 1
+        }
+      ],
+      "slept": [
+        0.5
+      ],
+      "to_dict": {
+        "attempts": 2,
+        "event_count": 1,
+        "last_seq": 1,
+        "note": "",
+        "replayable": true,
+        "session_id": "s1"
+      }
+    }
+  },
+  "suggest_name": {
+    "bad_spec_falls_back": {
+      "name": "not-a-host"
+    },
+    "empty_spec_errors": {
+      "error": "RegistryError: 目标名不能为空（用 --name 指定，例：--name prod-web）"
+    },
+    "host_only": {
+      "name": "example.com"
+    },
+    "host_port_stripped": {
+      "name": "prod-web.example.com"
+    },
+    "ipv6_errors": {
+      "name": "1"
+    },
+    "user_host_port": {
+      "name": "example.com"
+    }
+  },
+  "toolchain_cell": {
+    "both_ready": "maven:ready、gradle:ready",
+    "empty": "unknown",
+    "install_not_installable": "maven:install",
+    "installable": "maven:install",
+    "kind_missing": "unknown",
+    "not_a_dict": "unknown",
+    "other_kind": "gradle:weird",
+    "shim_and_tools": "maven:ready、gradle:ready",
+    "unknown_tool_ignored": "unknown"
+  }
+}

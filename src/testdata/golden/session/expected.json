@@ -1,0 +1,948 @@
+{
+  "cases": {
+    "ask_debug_note": {
+      "calls": [
+        {
+          "classify_intent": "部署到一半卡住了"
+        },
+        {
+          "print": "[dim]意图判定：部署卡点诊断（llm）｜项目：/srv/demo[/dim]"
+        },
+        {
+          "_looks_like_project": "/srv/demo"
+        },
+        {
+          "run_diagnose": [
+            "/srv/demo",
+            false,
+            "",
+            null,
+            null
+          ]
+        },
+        {
+          "print": "[dim]用户诉求注释：用户诉求注释[/dim]"
+        }
+      ],
+      "result": {
+        "branch": "debug",
+        "exit": null,
+        "lines": [
+          "[dim]意图判定：部署卡点诊断（llm）｜项目：/srv/demo[/dim]",
+          "[dim]用户诉求注释：用户诉求注释[/dim]"
+        ],
+        "location": "/srv/demo",
+        "mission": "",
+        "stop": false
+      }
+    },
+    "ask_debug_note_200_boundary": {
+      "calls": [
+        {
+          "classify_intent": "卡住了"
+        },
+        {
+          "print": "[dim]意图判定：部署卡点诊断（llm）｜项目：/srv/demo[/dim]"
+        },
+        {
+          "_looks_like_project": "/srv/demo"
+        },
+        {
+          "run_diagnose": [
+            "/srv/demo",
+            false,
+            "",
+            null,
+            null
+          ]
+        },
+        {
+          "print": "[dim]用户诉求注释：N:注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释[/dim]"
+        }
+      ],
+      "result": {
+        "branch": "debug",
+        "exit": null,
+        "lines": [
+          "[dim]意图判定：部署卡点诊断（llm）｜项目：/srv/demo[/dim]",
+          "[dim]用户诉求注释：N:注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释注释[/dim]"
+        ],
+        "location": "/srv/demo",
+        "mission": "",
+        "stop": false
+      }
+    },
+    "ask_degraded_empty_reason": {
+      "calls": [
+        {
+          "classify_intent": "部署一下"
+        },
+        {
+          "print": "[dim]意图判定：部署卡点诊断（rules）｜项目：/srv/demo[/dim]"
+        },
+        {
+          "print": "[yellow]⚠ 意图判定已降级为关键词规则（模型不可用）——结果可能不准，可用 --project / --template 明确指定[/yellow]"
+        },
+        {
+          "_looks_like_project": "/srv/demo"
+        },
+        {
+          "run_diagnose": [
+            "/srv/demo",
+            false,
+            "",
+            null,
+            null
+          ]
+        }
+      ],
+      "result": {
+        "branch": "debug",
+        "exit": null,
+        "lines": [
+          "[dim]意图判定：部署卡点诊断（rules）｜项目：/srv/demo[/dim]",
+          "[yellow]⚠ 意图判定已降级为关键词规则（模型不可用）——结果可能不准，可用 --project / --template 明确指定[/yellow]"
+        ],
+        "location": "/srv/demo",
+        "mission": "",
+        "stop": false
+      }
+    },
+    "ask_degraded_rules": {
+      "calls": [
+        {
+          "classify_intent": "部署一下"
+        },
+        {
+          "print": "[dim]意图判定：部署项目（rules）｜项目：/srv/demo[/dim]"
+        },
+        {
+          "print": "[yellow]⚠ 意图判定已降级为关键词规则（模型不可用）——结果可能不准，可用 --project / --template 明确指定[/yellow]"
+        },
+        {
+          "_looks_like_project": "/srv/demo"
+        },
+        {
+          "run_diagnose": [
+            "/srv/demo",
+            false,
+            "bringup",
+            null,
+            null
+          ]
+        }
+      ],
+      "result": {
+        "branch": "deploy",
+        "exit": null,
+        "lines": [
+          "[dim]意图判定：部署项目（rules）｜项目：/srv/demo[/dim]",
+          "[yellow]⚠ 意图判定已降级为关键词规则（模型不可用）——结果可能不准，可用 --project / --template 明确指定[/yellow]"
+        ],
+        "location": "/srv/demo",
+        "mission": "bringup",
+        "stop": false
+      }
+    },
+    "ask_deploy_with_location": {
+      "calls": [
+        {
+          "classify_intent": "把这个项目部署起来"
+        },
+        {
+          "print": "[dim]意图判定：部署项目（llm）｜项目：/srv/demo[/dim]"
+        },
+        {
+          "_looks_like_project": "/srv/demo"
+        },
+        {
+          "run_diagnose": [
+            "/srv/demo",
+            false,
+            "bringup",
+            null,
+            null
+          ]
+        }
+      ],
+      "result": {
+        "branch": "deploy",
+        "exit": null,
+        "lines": [
+          "[dim]意图判定：部署项目（llm）｜项目：/srv/demo[/dim]"
+        ],
+        "location": "/srv/demo",
+        "mission": "bringup",
+        "stop": false
+      }
+    },
+    "ask_invalid_path_prompt": {
+      "calls": [
+        {
+          "classify_intent": "部署"
+        },
+        {
+          "print": "[dim]意图判定：部署卡点诊断（llm）｜项目：flink[/dim]"
+        },
+        {
+          "_looks_like_project": "flink"
+        },
+        {
+          "print": "[dim]「flink」不是有效项目路径，按新建部署工程处理[/dim]"
+        },
+        {
+          "_scaffold_flow": [
+            "部署",
+            null
+          ]
+        },
+        {
+          "_prompt_project_path": true
+        },
+        {
+          "run_diagnose": [
+            "/srv/manual",
+            false,
+            "",
+            null,
+            null
+          ]
+        }
+      ],
+      "result": {
+        "branch": "debug",
+        "exit": null,
+        "lines": [
+          "[dim]意图判定：部署卡点诊断（llm）｜项目：flink[/dim]",
+          "[dim]「flink」不是有效项目路径，按新建部署工程处理[/dim]"
+        ],
+        "location": "/srv/manual",
+        "mission": "",
+        "stop": false
+      }
+    },
+    "ask_invalid_path_scaffold": {
+      "calls": [
+        {
+          "classify_intent": "装一个 redis"
+        },
+        {
+          "print": "[dim]意图判定：部署项目（llm）｜项目：redis[/dim]"
+        },
+        {
+          "_looks_like_project": "redis"
+        },
+        {
+          "print": "[dim]「redis」不是有效项目路径，按新建部署工程处理[/dim]"
+        },
+        {
+          "_scaffold_flow": [
+            "装一个 redis",
+            null
+          ]
+        },
+        {
+          "run_diagnose": [
+            "/srv/redis-deploy",
+            false,
+            "bringup",
+            null,
+            null
+          ]
+        }
+      ],
+      "result": {
+        "branch": "deploy",
+        "exit": null,
+        "lines": [
+          "[dim]意图判定：部署项目（llm）｜项目：redis[/dim]",
+          "[dim]「redis」不是有效项目路径，按新建部署工程处理[/dim]"
+        ],
+        "location": "/srv/redis-deploy",
+        "mission": "bringup",
+        "stop": false
+      }
+    },
+    "ask_no_location_at_all": {
+      "calls": [
+        {
+          "classify_intent": "部署"
+        },
+        {
+          "print": "[dim]意图判定：部署项目（llm）[/dim]"
+        },
+        {
+          "_scaffold_flow": [
+            "部署",
+            null
+          ]
+        },
+        {
+          "_prompt_project_path": true
+        }
+      ],
+      "result": {
+        "branch": "",
+        "exit": 1,
+        "lines": [
+          "[dim]意图判定：部署项目（llm）[/dim]"
+        ],
+        "location": "",
+        "mission": "",
+        "stop": true
+      }
+    },
+    "ask_other_stops": {
+      "calls": [
+        {
+          "classify_intent": "你好"
+        },
+        {
+          "print": "[dim]意图判定：与部署无关/没说清（llm）[/dim]"
+        },
+        {
+          "print": "[yellow]这句话看不出是部署还是排障诉求；请说清目标，或用 `deployfix ask \"...\" --project <路径>` 直接指定项目。[/yellow]"
+        }
+      ],
+      "result": {
+        "branch": "",
+        "exit": 1,
+        "lines": [
+          "[dim]意图判定：与部署无关/没说清（llm）[/dim]",
+          "[yellow]这句话看不出是部署还是排障诉求；请说清目标，或用 `deployfix ask \"...\" --project <路径>` 直接指定项目。[/yellow]"
+        ],
+        "location": "",
+        "mission": "",
+        "stop": true
+      }
+    },
+    "ask_preflight": {
+      "calls": [
+        {
+          "classify_intent": "部署这个项目需要什么环境"
+        },
+        {
+          "print": "[dim]意图判定：部署前环境体检（llm）｜项目：/srv/demo[/dim]"
+        },
+        {
+          "_looks_like_project": "/srv/demo"
+        },
+        {
+          "run_preflight": [
+            "/srv/demo",
+            false,
+            false
+          ]
+        }
+      ],
+      "result": {
+        "branch": "preflight",
+        "exit": null,
+        "lines": [
+          "[dim]意图判定：部署前环境体检（llm）｜项目：/srv/demo[/dim]"
+        ],
+        "location": "/srv/demo",
+        "mission": "",
+        "stop": false
+      }
+    },
+    "ask_project_override_skips_looks_like": {
+      "calls": [
+        {
+          "classify_intent": "部署"
+        },
+        {
+          "print": "[dim]意图判定：部署项目（llm）｜项目：redis[/dim]"
+        },
+        {
+          "run_diagnose": [
+            "/srv/explicit",
+            false,
+            "bringup",
+            null,
+            null
+          ]
+        }
+      ],
+      "result": {
+        "branch": "deploy",
+        "exit": null,
+        "lines": [
+          "[dim]意图判定：部署项目（llm）｜项目：redis[/dim]"
+        ],
+        "location": "/srv/explicit",
+        "mission": "bringup",
+        "stop": false
+      }
+    },
+    "constants": {
+      "calls": [],
+      "result": {
+        "prune_keep": 20,
+        "prune_max_age_days": 14,
+        "session_db_name": "sessions.db",
+        "session_id_hex_len": 10,
+        "session_id_prefix": "s",
+        "sessions_dir_name": "sessions",
+        "write_gate_env": "DEPLOYFIX_AGENT_ALLOW_WRITE"
+      }
+    },
+    "diagnose_bringup_mission": {
+      "calls": [
+        {
+          "_deploy_options_flow": "/srv/demo"
+        },
+        {
+          "prepare_project": [
+            "/srv/demo",
+            null
+          ]
+        },
+        {
+          "collect_env": true
+        },
+        {
+          "_profile_table": true
+        },
+        {
+          "print": "PROFILE_TABLE"
+        },
+        {
+          "_selfcheck_gate": "auto"
+        },
+        {
+          "mkdir": [
+            "<HOME>/sessions/sffeeddccbb",
+            true,
+            true
+          ]
+        },
+        {
+          "SessionStore": "<HOME>/sessions.db"
+        },
+        {
+          "EventBus": true
+        },
+        {
+          "subscribe": true
+        },
+        {
+          "SnapshotManager": [
+            "<HOME>/sessions/sffeeddccbb",
+            "/srv/demo"
+          ]
+        },
+        {
+          "RunIO": [
+            "<HOME>/sessions/sffeeddccbb"
+          ]
+        },
+        {
+          "ToolContext": [
+            "config",
+            "deploy_mode",
+            "deploy_options",
+            "deps_ready",
+            "env",
+            "events",
+            "io",
+            "mission",
+            "project",
+            "request_approval",
+            "request_budget",
+            "resume_info",
+            "session_dir",
+            "snapshot",
+            "store"
+          ]
+        },
+        {
+          "_preflight_table": true
+        },
+        {
+          "print": "PREFLIGHT_TABLE"
+        },
+        {
+          "LLMGateway": [
+            "timeout"
+          ]
+        },
+        {
+          "print": "[dim]开始部署（Agent 循环）：目标 = 成功部署并运行[/dim]"
+        },
+        {
+          "build_default_registry": true
+        },
+        {
+          "Agent": "REGISTRY"
+        },
+        {
+          "agent_run": "sffeeddccbb"
+        },
+        {
+          "write_bg_pids": [
+            "<HOME>/sessions/sffeeddccbb",
+            []
+          ]
+        },
+        {
+          "prune_sessions": [
+            "<HOME>/sessions",
+            20,
+            14
+          ]
+        },
+        {
+          "render_report": "已修复并验证"
+        }
+      ],
+      "result": {
+        "db_path": "<HOME>/sessions.db",
+        "mkdir": [
+          "<HOME>/sessions/sffeeddccbb"
+        ],
+        "prune_sessions": [
+          [
+            "<HOME>/sessions",
+            20,
+            14
+          ]
+        ],
+        "resumed": false,
+        "session_dir": "<HOME>/sessions/sffeeddccbb",
+        "session_id": "sffeeddccbb",
+        "write_bg_pids": [
+          [
+            "<HOME>/sessions/sffeeddccbb",
+            []
+          ]
+        ]
+      }
+    },
+    "diagnose_fresh": {
+      "calls": [
+        {
+          "prepare_project": [
+            "/srv/demo",
+            null
+          ]
+        },
+        {
+          "collect_env": true
+        },
+        {
+          "_profile_table": true
+        },
+        {
+          "print": "PROFILE_TABLE"
+        },
+        {
+          "mkdir": [
+            "<HOME>/sessions/saabbccddee",
+            true,
+            true
+          ]
+        },
+        {
+          "SessionStore": "<HOME>/sessions.db"
+        },
+        {
+          "EventBus": true
+        },
+        {
+          "subscribe": true
+        },
+        {
+          "SnapshotManager": [
+            "<HOME>/sessions/saabbccddee",
+            "/srv/demo"
+          ]
+        },
+        {
+          "RunIO": [
+            "<HOME>/sessions/saabbccddee"
+          ]
+        },
+        {
+          "ToolContext": [
+            "config",
+            "deploy_mode",
+            "deploy_options",
+            "deps_ready",
+            "env",
+            "events",
+            "io",
+            "mission",
+            "project",
+            "request_approval",
+            "request_budget",
+            "resume_info",
+            "session_dir",
+            "snapshot",
+            "store"
+          ]
+        },
+        {
+          "LLMGateway": [
+            "timeout"
+          ]
+        },
+        {
+          "print": "[dim]开始诊断（Agent 循环）：[/dim]"
+        },
+        {
+          "build_default_registry": true
+        },
+        {
+          "Agent": "REGISTRY"
+        },
+        {
+          "agent_run": "saabbccddee"
+        },
+        {
+          "write_bg_pids": [
+            "<HOME>/sessions/saabbccddee",
+            [
+              4242,
+              77
+            ]
+          ]
+        },
+        {
+          "prune_sessions": [
+            "<HOME>/sessions",
+            20,
+            14
+          ]
+        },
+        {
+          "render_report": "已修复并验证"
+        }
+      ],
+      "result": {
+        "db_path": "<HOME>/sessions.db",
+        "mkdir": [
+          "<HOME>/sessions/saabbccddee"
+        ],
+        "prune_sessions": [
+          [
+            "<HOME>/sessions",
+            20,
+            14
+          ]
+        ],
+        "resumed": false,
+        "session_dir": "<HOME>/sessions/saabbccddee",
+        "session_id": "saabbccddee",
+        "write_bg_pids": [
+          [
+            "<HOME>/sessions/saabbccddee",
+            [
+              4242,
+              77
+            ]
+          ]
+        ]
+      }
+    },
+    "diagnose_resume": {
+      "calls": [
+        {
+          "prepare_project": [
+            "/srv/demo",
+            null
+          ]
+        },
+        {
+          "collect_env": true
+        },
+        {
+          "_profile_table": true
+        },
+        {
+          "print": "PROFILE_TABLE"
+        },
+        {
+          "mkdir": [
+            "<HOME>/sessions/s1122334455",
+            true,
+            true
+          ]
+        },
+        {
+          "SessionStore": "<HOME>/sessions.db"
+        },
+        {
+          "EventBus": true
+        },
+        {
+          "subscribe": true
+        },
+        {
+          "SnapshotManager": [
+            "<HOME>/sessions/s1122334455",
+            "/srv/demo"
+          ]
+        },
+        {
+          "RunIO": [
+            "<HOME>/sessions/s1122334455"
+          ]
+        },
+        {
+          "ToolContext": [
+            "config",
+            "deploy_mode",
+            "deploy_options",
+            "deps_ready",
+            "env",
+            "events",
+            "io",
+            "mission",
+            "project",
+            "request_approval",
+            "request_budget",
+            "resume_info",
+            "session_dir",
+            "snapshot",
+            "store"
+          ]
+        },
+        {
+          "LLMGateway": [
+            "timeout"
+          ]
+        },
+        {
+          "print": "[dim]开始诊断（Agent 循环）：[/dim]"
+        },
+        {
+          "build_default_registry": true
+        },
+        {
+          "Agent": "REGISTRY"
+        },
+        {
+          "agent_run": "s1122334455"
+        },
+        {
+          "write_bg_pids": [
+            "<HOME>/sessions/s1122334455",
+            []
+          ]
+        },
+        {
+          "prune_sessions": [
+            "<HOME>/sessions",
+            20,
+            14
+          ]
+        },
+        {
+          "render_report": "已修复并验证"
+        }
+      ],
+      "result": {
+        "db_path": "<HOME>/sessions.db",
+        "mkdir": [
+          "<HOME>/sessions/s1122334455"
+        ],
+        "prune_sessions": [
+          [
+            "<HOME>/sessions",
+            20,
+            14
+          ]
+        ],
+        "resumed": true,
+        "session_dir": "<HOME>/sessions/s1122334455",
+        "session_id": "s1122334455",
+        "write_bg_pids": [
+          [
+            "<HOME>/sessions/s1122334455",
+            []
+          ]
+        ]
+      }
+    },
+    "replay_missing_transcript": {
+      "calls": [
+        {
+          "exists": "<HOME>/sessions/s0123456789/transcript.jsonl"
+        },
+        {
+          "print": "[red]会话轨迹不存在: s0123456789[/red]"
+        }
+      ],
+      "result": {
+        "exit": 1,
+        "lines": [
+          "[red]会话轨迹不存在: s0123456789[/red]"
+        ],
+        "replay": null,
+        "transcript_path": "<HOME>/sessions/s0123456789/transcript.jsonl"
+      }
+    },
+    "replay_present_transcript": {
+      "calls": [
+        {
+          "exists": "<HOME>/sessions/s0123456789/transcript.jsonl"
+        },
+        {
+          "replay_transcript": [
+            "<HOME>/sessions/s0123456789",
+            true
+          ]
+        }
+      ],
+      "result": {
+        "exit": null,
+        "lines": [],
+        "replay": {
+          "fast": true,
+          "session_dir": "<HOME>/sessions/s0123456789"
+        },
+        "transcript_path": "<HOME>/sessions/s0123456789/transcript.jsonl"
+      }
+    },
+    "replay_real_home_masked": {
+      "calls": [
+        {
+          "exists": "<HOME>/.deployfix/sessions/s-mask/transcript.jsonl"
+        },
+        {
+          "print": "[red]会话轨迹不存在: s-mask[/red]"
+        }
+      ],
+      "result": {
+        "exit": 1,
+        "lines": [
+          "[red]会话轨迹不存在: s-mask[/red]"
+        ],
+        "replay": null,
+        "transcript_path": "<HOME>/.deployfix/sessions/s-mask/transcript.jsonl"
+      }
+    },
+    "replay_trailing_slash_home": {
+      "calls": [
+        {
+          "exists": "<HOME>/sessions/sabc/transcript.jsonl"
+        },
+        {
+          "print": "[red]会话轨迹不存在: sabc[/red]"
+        }
+      ],
+      "result": {
+        "exit": 1,
+        "lines": [
+          "[red]会话轨迹不存在: sabc[/red]"
+        ],
+        "replay": null,
+        "transcript_path": "<HOME>/sessions/sabc/transcript.jsonl"
+      }
+    },
+    "resume_found": {
+      "calls": [
+        {
+          "print": "[dim]续诊自 s-old-1（ESCALATE）—— 项目: /srv/demo[/dim]"
+        },
+        {
+          "run_diagnose": [
+            "/srv/demo",
+            false,
+            "",
+            "s-old-1",
+            "ESCALATE"
+          ]
+        }
+      ],
+      "result": {
+        "diagnose": {
+          "location": "/srv/demo",
+          "mission": "",
+          "resume_of_id": "s-old-1",
+          "resume_of_state": "ESCALATE",
+          "yes": false
+        },
+        "exit": null,
+        "lines": [
+          "[dim]续诊自 s-old-1（ESCALATE）—— 项目: /srv/demo[/dim]"
+        ]
+      }
+    },
+    "resume_found_yes": {
+      "calls": [
+        {
+          "print": "[dim]续诊自 s-old-2（HARVEST）—— 项目: /srv/ok[/dim]"
+        },
+        {
+          "run_diagnose": [
+            "/srv/ok",
+            true,
+            "",
+            "s-old-2",
+            "HARVEST"
+          ]
+        }
+      ],
+      "result": {
+        "diagnose": {
+          "location": "/srv/ok",
+          "mission": "",
+          "resume_of_id": "s-old-2",
+          "resume_of_state": "HARVEST",
+          "yes": true
+        },
+        "exit": null,
+        "lines": [
+          "[dim]续诊自 s-old-2（HARVEST）—— 项目: /srv/ok[/dim]"
+        ]
+      }
+    },
+    "resume_missing": {
+      "calls": [
+        {
+          "print": "[red]会话不存在: s-nope[/red]"
+        }
+      ],
+      "result": {
+        "diagnose": null,
+        "exit": 1,
+        "lines": [
+          "[red]会话不存在: s-nope[/red]"
+        ]
+      }
+    },
+    "session_id_empty": {
+      "calls": [
+        {
+          "expression": "f\"s{uuid.uuid4().hex[:10]}\""
+        }
+      ],
+      "result": {
+        "id": "s"
+      }
+    },
+    "session_id_hex32": {
+      "calls": [
+        {
+          "expression": "f\"s{uuid.uuid4().hex[:10]}\""
+        }
+      ],
+      "result": {
+        "id": "s0123456789"
+      }
+    },
+    "session_id_hex_short": {
+      "calls": [
+        {
+          "expression": "f\"s{uuid.uuid4().hex[:10]}\""
+        }
+      ],
+      "result": {
+        "id": "sabc"
+      }
+    }
+  },
+  "note": "由 regen.py 跑参考实现（`src/deployfix/cli/main.py` 2604 行 + `src/deployfix/core/session.py` 245 行 + `src/deployfix/gc.py`）生成；注入面见 regen.py 文件头的表（console / cfg.APP_DIR / uuid / 命令体入口 / 装配件 / gc 两条 / classify_intent / replay_transcript）。`resume` 三条用例走**真的** `core.session.SessionStore`（临时目录里的真 sqlite）。**一次真子进程、一次真出网都没有**。异常分支只冻类名（掩码成 `<EXC>`）。`result` 是 Go 侧逐条对位的面；`calls` 是参考实现侧的现场证据。敏感值已掩码，**不要手改**"
+}

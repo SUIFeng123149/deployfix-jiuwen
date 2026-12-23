@@ -1,8 +1,11 @@
-module deployfix.integrations.jiuwen
+module deployfix/src/integrations/jiuwen
 
 go 1.22
 
-require golang.org/x/sys v0.22.0
+require (
+	deployfix/src v0.0.0
+	golang.org/x/sys v0.22.0
+)
 
 require (
 	github.com/BurntSushi/toml v1.6.0 // indirect
@@ -18,3 +21,5 @@ require (
 	modernc.org/memory v1.8.0 // indirect
 	modernc.org/sqlite v1.34.5 // indirect
 )
+
+replace deployfix/src => ../../src

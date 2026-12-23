@@ -1,0 +1,530 @@
+{
+  "note": "远程一键部署编排线（`src/deployfix/remote_deploy.py`，350 行）的用例表。全部用例**离线**：通道是协议级假件（`channels[].responses` / `events`），探测与推包是假件（`probe` / `bootstrap_raise`）——**一次真 ssh、一次真出网、一次真写盘都没有**（真通道那一段没有真机证据，见 docs）。",
+  "cases": [
+    {
+      "id": "happy_path_terminal_done",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "auto_deploy": true,
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s1", "location": "/srv/app"},
+            "session.list": {"sessions": [{"id": "s1", "state": "DONE", "summary": "部署完成"}]}
+          },
+          "events": [
+            {"type": "state", "seq": 1, "payload": {"state": "DEPLOY"}},
+            {"type": "log", "seq": 2, "payload": {"text": "docker compose up"}},
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mission_omitted_uses_default",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "omit_mission": true,
+      "omit_auto_deploy": true,
+      "clock": {"start": 1000.0, "step": 0.25},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s2"},
+            "session.list": {"sessions": [{"id": "s2", "state": "DONE", "summary": ""}]}
+          },
+          "events": [null]
+        }
+      ]
+    },
+    {
+      "id": "auto_deploy_false",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 0},
+      "location": "/srv/app",
+      "mission": "",
+      "auto_deploy": false,
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s3", "location": "/other"},
+            "session.list": {"sessions": [{"id": "s3", "state": "BLOCKED", "summary": "缺权限"}]}
+          },
+          "events": [null]
+        }
+      ]
+    },
+    {
+      "id": "no_events_eof_terminal_cancelled",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s4"},
+            "session.list": {"sessions": [{"id": "s4", "state": "CANCELLED", "summary": "用户取消"}]}
+          },
+          "events": [null]
+        }
+      ]
+    },
+    {
+      "id": "dedupe_by_seq",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s5"},
+            "session.list": {"sessions": [{"id": "s5", "state": "DONE", "summary": "ok"}]}
+          },
+          "events": [
+            {"type": "log", "seq": 1, "payload": {"text": "a"}},
+            {"type": "log", "seq": 1, "payload": {"text": "重复补发"}},
+            {"type": "log", "seq": 2, "payload": {"text": "b"}},
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seq_missing_and_zero_not_deduped",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s6"},
+            "session.list": {"sessions": [{"id": "s6", "state": "DONE", "summary": "ok"}]}
+          },
+          "events": [
+            {"type": "step", "seq": 0, "payload": {"text": "seq=0 永不因补发被跳过"}},
+            {"type": "step", "payload": {"text": "没有 seq 字段"}},
+            {"type": "step", "payload": {"text": "也没有 seq 字段"}},
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "approval_decided_allow",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "decide": true,
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s7"},
+            "session.list": {"sessions": [{"id": "s7", "state": "DONE", "summary": "ok"}]}
+          },
+          "events": [
+            {"approval": true, "request_id": "r1", "tier": 2, "danger": false,
+             "detail": "systemctl restart app", "payload": {"command": "", "description": "重启服务"}},
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "approval_decided_deny",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "",
+      "decide": false,
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s8"},
+            "session.list": {"sessions": [{"id": "s8", "state": "DONE", "summary": "ok"}]}
+          },
+          "events": [
+            {"approval": true, "request_id": "r2", "tier": 3, "danger": true,
+             "payload": {"command": "rm -rf /data"}},
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "approval_tier0_auto_allowed",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "auto_allow_tier0": true,
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s9"},
+            "session.list": {"sessions": [{"id": "s9", "state": "DONE", "summary": "ok"}]}
+          },
+          "events": [
+            {"approval": true, "request_id": "r3", "tier": 0, "danger": false,
+             "payload": {"command": "ls -la /srv/app"}},
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "approval_tier3_never_auto",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "auto_allow_tier0": true,
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s10"},
+            "session.list": {"sessions": [{"id": "s10", "state": "DONE", "summary": "ok"}]}
+          },
+          "events": [
+            {"approval": true, "request_id": "r4", "tier": 3, "danger": false,
+             "payload": {"command": "systemctl stop firewalld"}},
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "approval_sudo_never_auto",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "auto_allow_tier0": true,
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s11"},
+            "session.list": {"sessions": [{"id": "s11", "state": "DONE", "summary": "ok"}]}
+          },
+          "events": [
+            {"approval": true, "request_id": "r5", "tier": 0, "danger": false,
+             "payload": {"command": "sudo systemctl restart app"}},
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "approval_payload_wins_and_truncates",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "decide": true,
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s12"},
+            "session.list": {"sessions": [{"id": "s12", "state": "DONE", "summary": "ok"}]}
+          },
+          "events": [
+            {"approval": true, "request_id": "frame-level", "tier": 1, "danger": false,
+             "detail": "帧顶层的 detail（应被 payload.command 压过）",
+             "payload": {"request_id": "payload-level", "tier": 0, "danger": true,
+                         "command": "COMMAND-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"}},
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "event_limit",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "max_events": 2,
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {"session.start": {"session_id": "s13"}},
+          "events": [
+            {"type": "log", "seq": 1, "payload": {"text": "a"}},
+            {"type": "log", "seq": 2, "payload": {"text": "b"}},
+            {"type": "log", "seq": 3, "payload": {"text": "c"}},
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "idle_timeout",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "read_timeout_s": 1.0,
+      "clock": {"start": 1000.0, "step": 2.0},
+      "channels": [
+        {
+          "responses": {"session.start": {"session_id": "s14"}},
+          "events": [
+            {"type": "log", "seq": 1, "payload": {"text": "a"}},
+            {"type": "log", "seq": 2, "payload": {"text": "b"}},
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "start_failure_remote_error",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {},
+          "errors": {"session.start": "远端拒绝了 session.start"},
+          "events": []
+        }
+      ]
+    },
+    {
+      "id": "open_failure",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "open": {"raise_times": 1, "message": "ssh 连不上"},
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": []
+    },
+    {
+      "id": "eof_no_terminal_reconnect_limit_zero",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "max_reconnects": 0,
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {"session.start": {"session_id": "s15"}, "session.list": {"sessions": []}},
+          "events": [{"type": "log", "seq": 1, "payload": {"text": "a"}}, null]
+        }
+      ]
+    },
+    {
+      "id": "session_state_non_terminal_treated_as_gone",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "max_reconnects": 0,
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s16"},
+            "session.list": {"sessions": [{"id": "s16", "state": "RUNNING", "summary": ""}]}
+          },
+          "events": [null]
+        }
+      ]
+    },
+    {
+      "id": "reconnect_replay",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {"session.start": {"session_id": "s17"}, "session.list": {"sessions": []}},
+          "events": [{"type": "log", "seq": 1, "payload": {"text": "a"}}, null]
+        },
+        {
+          "responses": {
+            "session.replay": {"events": [{"type": "log", "seq": 1, "payload": {"text": "a"}},
+                                          {"type": "log", "seq": 2, "payload": {"text": "b"}}],
+                               "note": ""},
+            "session.list": {"sessions": [{"id": "s17", "state": "DONE", "summary": "补发后收尾"}]}
+          },
+          "events": [{"type": "log", "seq": 3, "payload": {"text": "c"}}, null]
+        }
+      ]
+    },
+    {
+      "id": "reconnect_replay_not_available",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {"session.start": {"session_id": "s18"}, "session.list": {"sessions": []}},
+          "events": [null]
+        },
+        {
+          "responses": {
+            "session.replay": {"events": [], "note": "本进程没有缓冲"},
+            "session.list": {"sessions": [{"id": "s18", "state": "DONE", "summary": "ok"}]}
+          },
+          "events": [null]
+        }
+      ]
+    },
+    {
+      "id": "reconnect_open_fails",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "open": {"raise_times": 2, "message": "认证失败"},
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {"session.start": {"session_id": "s19"}, "session.list": {"sessions": []}},
+          "events": [{"type": "log", "seq": 1, "payload": {"text": "a"}}, null]
+        }
+      ]
+    },
+    {
+      "id": "bootstrap_reuse",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "bootstrap": true,
+      "bundle": "golden",
+      "probe": {"reachable": true, "os": "linux", "arch": "x86_64", "python": "/usr/bin/python3",
+                "python_version": "3.11.2", "installed": true, "installed_version": "1.2.3"},
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s20"},
+            "session.list": {"sessions": [{"id": "s20", "state": "DONE", "summary": "ok"}]}
+          },
+          "events": [null]
+        }
+      ]
+    },
+    {
+      "id": "bootstrap_blocked",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "bootstrap": true,
+      "bundle": "golden",
+      "probe": {"reachable": false, "error": "连接超时（tester@box:2222）：可能被防火墙拦"},
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": []
+    },
+    {
+      "id": "bootstrap_push",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "bootstrap": true,
+      "bundle": "golden",
+      "probe": {"reachable": true, "os": "linux", "arch": "aarch64", "python": "/usr/bin/python3"},
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s21"},
+            "session.list": {"sessions": [{"id": "s21", "state": "DONE", "summary": "ok"}]}
+          },
+          "events": [null]
+        }
+      ]
+    },
+    {
+      "id": "bootstrap_force_reuse_pushes",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "bootstrap": true,
+      "bundle": "golden",
+      "force_bootstrap": true,
+      "probe": {"reachable": true, "os": "linux", "arch": "x86_64", "python": "/usr/bin/python3",
+                "installed": true, "installed_version": "1.2.3"},
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s22"},
+            "session.list": {"sessions": [{"id": "s22", "state": "DONE", "summary": "ok"}]}
+          },
+          "events": [null]
+        }
+      ]
+    },
+    {
+      "id": "bootstrap_push_fails_skipped",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "bootstrap": true,
+      "bundle": "golden",
+      "probe": {"reachable": true, "os": "linux", "arch": "x86_64", "python": "/usr/bin/python3"},
+      "bootstrap_raise": "推送失败：disk full",
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s23"},
+            "session.list": {"sessions": [{"id": "s23", "state": "DONE", "summary": "ok"}]}
+          },
+          "events": [null]
+        }
+      ]
+    },
+    {
+      "id": "bootstrap_probe_raises_skipped",
+      "fn": "deploy",
+      "target": {"host": "box", "user": "tester", "port": 2222},
+      "location": "/srv/app",
+      "mission": "bringup",
+      "bootstrap": true,
+      "bundle": "golden",
+      "probe": {"raise": "probe 炸了"},
+      "clock": {"start": 1000.0, "step": 0.5},
+      "channels": [
+        {
+          "responses": {
+            "session.start": {"session_id": "s24"},
+            "session.list": {"sessions": [{"id": "s24", "state": "DONE", "summary": "ok"}]}
+          },
+          "events": [null]
+        }
+      ]
+    }
+  ]
+}

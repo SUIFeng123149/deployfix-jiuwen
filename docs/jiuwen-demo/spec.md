@@ -80,10 +80,8 @@ INTAKE → PLAN → DIAGNOSE → VERIFY
                          └── 验证失败：返回 DIAGNOSE，最多一次
 ```
 
-`ojw.agents.assembly` 创建 openJiuwen `WorkflowAgent`，按
-`INTAKE → PLAN → DIAGNOSE → VERIFY` 建立工作流节点和连接，并在验证失败时
-返回诊断阶段一次。`ojw.agents.orchestrator` 保存无需 openJiuwen 即可运行的
-阶段状态和交棒记录。
+`ojw.agents.orchestrator` 负责阶段顺序和失败回环。该模块不导入 openJiuwen
+或 MCP 传输实现。Agent 创建和工具挂载由 `ojw.agents.assembly` 完成。
 
 ### 4.3 启用与回退
 
@@ -102,13 +100,15 @@ INTAKE → PLAN → DIAGNOSE → VERIFY
 
 ### 5.1 语言模型
 
-模型设置从 `DEPLOYFIX_JIUWEN_MODEL_PROVIDER`、
-`DEPLOYFIX_JIUWEN_MODEL`、`DEPLOYFIX_JIUWEN_API_BASE` 和
-`DEPLOYFIX_API_KEY` 读取。provider 未设置时为 `OpenAI`；服务商、模型名称、
-API 地址不可硬编码为某个外部服务。
+模型设置按以下顺序解析：
 
-模型地址、模型名称或 API 密钥缺失时，`build()` 抛出
-`AssemblyUnavailable`，原因信息列出缺失的环境变量。占位值不作为有效配置。
+1. `DEPLOYFIX_JIUWEN_MODEL_PROVIDER`、`DEPLOYFIX_JIUWEN_MODEL`、
+   `DEPLOYFIX_JIUWEN_API_BASE`；
+2. `~/.deployfix/config.toml` 中优先级最高的非 Ollama provider；
+3. 地址或模型仍缺失时报告装配不可用。
+
+API 密钥优先使用 `DEPLOYFIX_API_KEY`，其次使用 provider 的 `api_key`。
+占位值 `sk-...` 不作为有效密钥。
 
 ### 5.2 Embedding
 
@@ -213,7 +213,7 @@ integrations/jiuwen/
 
 ## 11. 已知限制
 
-- 工作流使用固定阶段和一次诊断回环，阶段扩展需同时修改 Agent 白名单与测试；
+- 当前使用固定顺序编排，不调用 openJiuwen `WorkflowAgent`；
 - AIO 是外部服务，部署和容量不随 DeployFix 自动管理；
 - 单/多 Agent 评估当前只有单轮样本，不能作为稳定性结论；
 - DeployFix 现有 `fs_patch` 存在写入结果不准确的问题，详见

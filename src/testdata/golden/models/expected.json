@@ -1,0 +1,378 @@
+{
+  "constants": {
+    "DEPLOY_METHODS": [
+      "compose",
+      "dockerfile",
+      "script",
+      "local",
+      "systemd",
+      "helm",
+      "k8s",
+      "unknown"
+    ],
+    "LOCAL_KINDS": [
+      "maven",
+      "gradle",
+      "node",
+      "python",
+      "go",
+      "rust",
+      "dotnet",
+      "php",
+      "make",
+      "unknown"
+    ],
+    "STACK_PRIORITY": [
+      "node",
+      "python",
+      "go",
+      "java",
+      "rust",
+      "dotnet",
+      "ruby",
+      "php"
+    ]
+  },
+  "fields": {
+    "EnvFingerprint": [
+      {
+        "default_canon": "null",
+        "name": "system",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "machine",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "platform",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "kernel",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "docker_version",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "compose_version",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "kubectl_version",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "helm_version",
+        "required": false
+      },
+      {
+        "default_canon": "<factory>",
+        "name": "runtimes",
+        "required": false
+      },
+      {
+        "default_canon": "<factory>",
+        "name": "runtime_exec",
+        "required": false
+      },
+      {
+        "default_canon": "<factory>",
+        "name": "tools",
+        "required": false
+      },
+      {
+        "default_canon": "\"bare\"",
+        "name": "env_kind",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "disk_free_gb",
+        "required": false
+      },
+      {
+        "default_canon": "\"\"",
+        "name": "proxy_env",
+        "required": false
+      },
+      {
+        "default_canon": "<factory>",
+        "name": "ports_in_use",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "free_mem_mb",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "cpu_count",
+        "required": false
+      }
+    ],
+    "HealthTarget": [
+      {
+        "default_canon": "null",
+        "name": "compose_service",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "port",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "http_path",
+        "required": false
+      },
+      {
+        "default_canon": "false",
+        "name": "use_healthcheck",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "service_unit",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "k8s_app",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "k8s_namespace",
+        "required": false
+      },
+      {
+        "default_canon": "\"\"",
+        "name": "origin",
+        "required": false
+      }
+    ],
+    "ProjectProfile": [
+      {
+        "default_canon": "<required>",
+        "name": "root",
+        "required": true
+      },
+      {
+        "default_canon": "null",
+        "name": "git_url",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "head_commit",
+        "required": false
+      },
+      {
+        "default_canon": "\"unknown\"",
+        "name": "stack",
+        "required": false
+      },
+      {
+        "default_canon": "<factory>",
+        "name": "stacks",
+        "required": false
+      },
+      {
+        "default_canon": "\"unknown\"",
+        "name": "deploy_method",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "compose_file",
+        "required": false
+      },
+      {
+        "default_canon": "null",
+        "name": "dockerfile",
+        "required": false
+      },
+      {
+        "default_canon": "\"\"",
+        "name": "local_hint",
+        "required": false
+      },
+      {
+        "default_canon": "<factory>",
+        "name": "local_steps",
+        "required": false
+      },
+      {
+        "default_canon": "<factory>",
+        "name": "health_targets",
+        "required": false
+      },
+      {
+        "default_canon": "<factory>",
+        "name": "warnings",
+        "required": false
+      }
+    ]
+  },
+  "note": "由 regen.py 从 src/deployfix/models.py 生成，**不要手改**",
+  "validate": {
+    "env_defaults": {
+      "dump_canon": "{\"compose_version\":null,\"cpu_count\":null,\"disk_free_gb\":null,\"docker_version\":null,\"env_kind\":\"bare\",\"free_mem_mb\":null,\"helm_version\":null,\"kernel\":null,\"kubectl_version\":null,\"machine\":null,\"platform\":null,\"ports_in_use\":[],\"proxy_env\":\"\",\"runtime_exec\":{},\"runtimes\":{},\"system\":null,\"tools\":{}}",
+      "json_canon": "{\"compose_version\":null,\"cpu_count\":null,\"disk_free_gb\":null,\"docker_version\":null,\"env_kind\":\"bare\",\"free_mem_mb\":null,\"helm_version\":null,\"kernel\":null,\"kubectl_version\":null,\"machine\":null,\"platform\":null,\"ports_in_use\":[],\"proxy_env\":\"\",\"runtime_exec\":{},\"runtimes\":{},\"system\":null,\"tools\":{}}",
+      "keys": [
+        "system",
+        "machine",
+        "platform",
+        "kernel",
+        "docker_version",
+        "compose_version",
+        "kubectl_version",
+        "helm_version",
+        "runtimes",
+        "runtime_exec",
+        "tools",
+        "env_kind",
+        "disk_free_gb",
+        "proxy_env",
+        "ports_in_use",
+        "free_mem_mb",
+        "cpu_count"
+      ],
+      "result": "ok"
+    },
+    "env_full": {
+      "dump_canon": "{\"compose_version\":\"2.40.3\",\"cpu_count\":32,\"disk_free_gb\":23.5,\"docker_version\":\"29.7.2\",\"env_kind\":\"wsl\",\"free_mem_mb\":8192,\"helm_version\":null,\"kernel\":\"6.6.87\",\"kubectl_version\":null,\"machine\":\"x86_64\",\"platform\":\"Linux-6.6\",\"ports_in_use\":[8080,9527],\"proxy_env\":\"http://127.0.0.1:7890\",\"runtime_exec\":{\"node\":\"C:\\\\Program Files\\\\nodejs\\\\node.exe\"},\"runtimes\":{\"node\":\"v22.11.0\",\"python\":null},\"system\":\"Linux\",\"tools\":{\"mvn\":null,\"npm\":\"10.9.0\"}}",
+      "json_canon": "{\"compose_version\":\"2.40.3\",\"cpu_count\":32,\"disk_free_gb\":23.5,\"docker_version\":\"29.7.2\",\"env_kind\":\"wsl\",\"free_mem_mb\":8192,\"helm_version\":null,\"kernel\":\"6.6.87\",\"kubectl_version\":null,\"machine\":\"x86_64\",\"platform\":\"Linux-6.6\",\"ports_in_use\":[8080,9527],\"proxy_env\":\"http://127.0.0.1:7890\",\"runtime_exec\":{\"node\":\"C:\\\\Program Files\\\\nodejs\\\\node.exe\"},\"runtimes\":{\"node\":\"v22.11.0\",\"python\":null},\"system\":\"Linux\",\"tools\":{\"mvn\":null,\"npm\":\"10.9.0\"}}",
+      "keys": [
+        "system",
+        "machine",
+        "platform",
+        "kernel",
+        "docker_version",
+        "compose_version",
+        "kubectl_version",
+        "helm_version",
+        "runtimes",
+        "runtime_exec",
+        "tools",
+        "env_kind",
+        "disk_free_gb",
+        "proxy_env",
+        "ports_in_use",
+        "free_mem_mb",
+        "cpu_count"
+      ],
+      "result": "ok"
+    },
+    "env_wrong_list_type": {
+      "error": "ValidationError",
+      "error_kind": "list_type",
+      "result": "error"
+    },
+    "health_defaults": {
+      "dump_canon": "{\"compose_service\":null,\"http_path\":null,\"k8s_app\":null,\"k8s_namespace\":null,\"origin\":\"\",\"port\":null,\"service_unit\":null,\"use_healthcheck\":false}",
+      "json_canon": "{\"compose_service\":null,\"http_path\":null,\"k8s_app\":null,\"k8s_namespace\":null,\"origin\":\"\",\"port\":null,\"service_unit\":null,\"use_healthcheck\":false}",
+      "keys": [
+        "compose_service",
+        "port",
+        "http_path",
+        "use_healthcheck",
+        "service_unit",
+        "k8s_app",
+        "k8s_namespace",
+        "origin"
+      ],
+      "result": "ok"
+    },
+    "health_extra_field_ignored": {
+      "dump_canon": "{\"compose_service\":null,\"http_path\":null,\"k8s_app\":null,\"k8s_namespace\":null,\"origin\":\"\",\"port\":9527,\"service_unit\":null,\"use_healthcheck\":false}",
+      "json_canon": "{\"compose_service\":null,\"http_path\":null,\"k8s_app\":null,\"k8s_namespace\":null,\"origin\":\"\",\"port\":9527,\"service_unit\":null,\"use_healthcheck\":false}",
+      "keys": [
+        "compose_service",
+        "port",
+        "http_path",
+        "use_healthcheck",
+        "service_unit",
+        "k8s_app",
+        "k8s_namespace",
+        "origin"
+      ],
+      "result": "ok"
+    },
+    "health_full": {
+      "dump_canon": "{\"compose_service\":\"backend\",\"http_path\":\"/actuator/health\",\"k8s_app\":\"web\",\"k8s_namespace\":\"prod\",\"origin\":\"ports\",\"port\":8080,\"service_unit\":\"myapp.service\",\"use_healthcheck\":true}",
+      "json_canon": "{\"compose_service\":\"backend\",\"http_path\":\"/actuator/health\",\"k8s_app\":\"web\",\"k8s_namespace\":\"prod\",\"origin\":\"ports\",\"port\":8080,\"service_unit\":\"myapp.service\",\"use_healthcheck\":true}",
+      "keys": [
+        "compose_service",
+        "port",
+        "http_path",
+        "use_healthcheck",
+        "service_unit",
+        "k8s_app",
+        "k8s_namespace",
+        "origin"
+      ],
+      "result": "ok"
+    },
+    "health_wrong_type": {
+      "error": "ValidationError",
+      "error_kind": "int_parsing",
+      "result": "error"
+    },
+    "profile_defaults": {
+      "dump_canon": "{\"compose_file\":null,\"deploy_method\":\"unknown\",\"dockerfile\":null,\"git_url\":null,\"head_commit\":null,\"health_targets\":[],\"local_hint\":\"\",\"local_steps\":[],\"root\":\"/tmp/proj\",\"stack\":\"unknown\",\"stacks\":[],\"warnings\":[]}",
+      "json_canon": "{\"compose_file\":null,\"deploy_method\":\"unknown\",\"dockerfile\":null,\"git_url\":null,\"head_commit\":null,\"health_targets\":[],\"local_hint\":\"\",\"local_steps\":[],\"root\":\"/tmp/proj\",\"stack\":\"unknown\",\"stacks\":[],\"warnings\":[]}",
+      "keys": [
+        "root",
+        "git_url",
+        "head_commit",
+        "stack",
+        "stacks",
+        "deploy_method",
+        "compose_file",
+        "dockerfile",
+        "local_hint",
+        "local_steps",
+        "health_targets",
+        "warnings"
+      ],
+      "result": "ok"
+    },
+    "profile_full": {
+      "dump_canon": "{\"compose_file\":\"D:\\\\test\\\\docker-compose.yml\",\"deploy_method\":\"local\",\"dockerfile\":null,\"git_url\":\"https://gitee.com/a/b.git\",\"head_commit\":\"abc1234\",\"health_targets\":[{\"compose_service\":\"backend\",\"http_path\":null,\"k8s_app\":null,\"k8s_namespace\":null,\"origin\":\"ports\",\"port\":8080,\"service_unit\":null,\"use_healthcheck\":false}],\"local_hint\":\"maven\",\"local_steps\":[\"mvn package\",\"java -jar target/app.jar\"],\"root\":\"D:\\\\test\",\"stack\":\"java\",\"stacks\":[\"java\",\"node\"],\"warnings\":[\"端口 8080 被占用\"]}",
+      "json_canon": "{\"compose_file\":\"D:\\\\test\\\\docker-compose.yml\",\"deploy_method\":\"local\",\"dockerfile\":null,\"git_url\":\"https://gitee.com/a/b.git\",\"head_commit\":\"abc1234\",\"health_targets\":[{\"compose_service\":\"backend\",\"http_path\":null,\"k8s_app\":null,\"k8s_namespace\":null,\"origin\":\"ports\",\"port\":8080,\"service_unit\":null,\"use_healthcheck\":false}],\"local_hint\":\"maven\",\"local_steps\":[\"mvn package\",\"java -jar target/app.jar\"],\"root\":\"D:\\\\test\",\"stack\":\"java\",\"stacks\":[\"java\",\"node\"],\"warnings\":[\"端口 8080 被占用\"]}",
+      "keys": [
+        "root",
+        "git_url",
+        "head_commit",
+        "stack",
+        "stacks",
+        "deploy_method",
+        "compose_file",
+        "dockerfile",
+        "local_hint",
+        "local_steps",
+        "health_targets",
+        "warnings"
+      ],
+      "result": "ok"
+    },
+    "profile_missing_root": {
+      "error": "ValidationError",
+      "error_kind": "missing",
+      "result": "error"
+    }
+  }
+}

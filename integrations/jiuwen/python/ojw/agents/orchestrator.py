@@ -83,7 +83,6 @@ def run(
     *,
     call_tool: Callable[[str, dict[str, Any]], dict[str, Any]],
     max_loops: int = 2,
-    on_step: Callable[[Step], None] | None = None,
 ) -> RunResult:
     """按固定顺序跑一遍；VERIFY 不过最多回 DIAGNOSE 一次（max_loops）。
 
@@ -109,8 +108,6 @@ def run(
             step.reason = _reason_for(state, step.ok)
         result.steps.append(step)
         result.states.append(state)
-        if on_step is not None:
-            on_step(step)
         if state == "VERIFY":
             verify_attempts += 1
             if not step.ok and verify_attempts <= max_loops:
@@ -119,24 +116,6 @@ def run(
         index += 1
     result.usage = {"loops": verify_attempts, "steps": len(result.steps)}
     return result
-
-
-def recorded_steps(result: RunResult, scenario: str) -> list[dict[str, Any]]:
-    """Serialize only actual Step timestamps and handoff reasons for the N6 source."""
-    out = []
-    for seq, step in enumerate(result.steps, 1):
-        out.append({
-            "seq": seq,
-            "ts": step.started_ms,
-            "agent": step.agent,
-            "action": step.action,
-            "handoff_to": step.handoff_to or "",
-            "reason": step.reason,
-            "scenario": scenario,
-            "ended_ms": step.ended_ms,
-            "ok": step.ok,
-        })
-    return out
 
 
 def _primary_tool(state: str) -> str:

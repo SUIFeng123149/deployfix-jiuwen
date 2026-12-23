@@ -10,9 +10,8 @@
 `ReActAgent`。Agent 通过 MCP 调用 DeployFix 工具，使用统一的审批、执行和
 审计链路。
 
-多 Agent 默认启用。显式设置 `DEPLOYFIX_JIUWEN_AGENTS=0` 时，装配返回
-`None`。openJiuwen 未安装、模型配置缺失或装配失败时，装配抛出
-`AssemblyUnavailable` 并返回到具体的配置或环境错误。
+多 Agent 默认启用。openJiuwen 未安装或模型配置缺失时，调用方回退到
+DeployFix 单体 Agent。回退原因可通过 `ojw.agents.unavailable_reason()` 获取。
 
 ## 2. 系统结构
 
@@ -51,7 +50,7 @@ MCP 层不复制工具实现。工具调用进入 `ToolRegistry.Execute`，与�
 | Go | 1.22 或更高版本 |
 | Python | 3.11 至 3.13 |
 | openJiuwen | `openjiuwen==0.1.21` |
-| Docker | 使用沙箱功能时需要 |
+| Docker | 使用沙箱或 Compose 示例时需要 |
 
 安装 Python 依赖：
 
@@ -77,8 +76,9 @@ source .venv/bin/activate
 
 ### 4.1 模型
 
-Agent 从以下环境变量读取模型配置。`api_base`、`model` 和 `api_key` 必须
-全部提供；provider 类型也通过环境变量指定：
+Agent 优先读取 `~/.deployfix/config.toml` 中优先级最高的非 Ollama
+provider，并使用其中的 `base_url`、`model` 和 `api_key`。环境变量可逐项
+覆盖：
 
 | 环境变量 | 说明 |
 |---|---|
@@ -117,14 +117,17 @@ export DEPLOYFIX_JIUWEN_EMBED_MODEL="<embedding-model>"
 
 ## 5. 操作
 
-### 5.1 MCP 服务
-
-本仓库提供 `cmd/deployfix-mcp` 的集成层源码。完整构建依赖 DeployFix 产品
-工作区中的工具注册表，单独检出本仓库不能构建整个 MCP 服务。宿主环境构建
-后，可执行文件应提供以下命令：
+### 5.1 构建 MCP 服务
 
 ```bash
+cd integrations/jiuwen
+go build -o bin/deployfix-mcp ./cmd/deployfix-mcp
 ./bin/deployfix-mcp --list-names
+```
+
+Windows 下可执行文件为 `bin\deployfix-mcp.exe`。检查工具 schema：
+
+```bash
 ./bin/deployfix-mcp --dump-schemas
 ```
 
@@ -132,11 +135,10 @@ export DEPLOYFIX_JIUWEN_EMBED_MODEL="<embedding-model>"
 
 ```bash
 cd integrations/jiuwen/python
-python -c "from ojw.agents import assembly; result = assembly.build('../bin/deployfix-mcp'); print(type(result).__name__)"
+python -c "from ojw.agents import assembly; result = assembly.build('../bin/deployfix-mcp'); print(result or assembly.unavailable_reason())"
 ```
 
-成功时返回 `Assembled` 对象；openJiuwen 未安装或模型配置缺失时抛出
-`AssemblyUnavailable`。运行前须按 4.1 节配置模型和 API 密钥。
+成功时返回 `Assembled` 对象。返回 `None` 时，同一表达式会输出具体原因。
 
 ### 5.3 启用沙箱
 
@@ -247,7 +249,7 @@ bash run.sh criteria
 
 ## 10. 已知限制
 
-- 工作流使用固定阶段和一次诊断回环，阶段扩展需同步更新 Agent 白名单与测试；
+- 当前使用固定顺序编排，不调用 openJiuwen `WorkflowAgent`；
 - AIO 沙箱是外部服务，不由 DeployFix 自动管理；
 - `skill.yaml` 是 DeployFix 自定义清单，不是 openJiuwen 内置 Skill 格式；
 - 长期记忆的 embedding 服务必须显式配置；
