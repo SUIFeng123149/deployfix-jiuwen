@@ -1,4 +1,0 @@
-*.sh text eol=lf
-*.py text eol=lf
-*.go text eol=lf
-*.md text eol=lf merge=union

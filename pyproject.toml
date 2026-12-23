@@ -1,84 +1,10 @@
 [project]
 name = "deployfix"
 version = "0.56.193"
-description = "妙手（DeployFix）— 开源项目部署排障助手 + 部署托底（bring-up）"
+description = "DeployFix openJiuwen multi-agent integration"
 readme = "README.md"
-requires-python = ">=3.10"
-dependencies = [
-    "typer>=0.12",
-    "rich>=13.7",
-    "pydantic>=2.7",
-    "pyyaml>=6.0",
-    "httpx[socks]>=0.27",
-    "tomli>=2.0; python_version < '3.11'",   # 3.10 下 tomllib 的兼容替身
-    "fastapi>=0.110",                        # Web 薄层
-    "uvicorn>=0.29",
-]
-# 可选：向量检索（chromadb + fastembed/ONNX，约 55MB）。
-# v0.13.1 起**默认不装**：默认走纯 BM25（SQLite FTS5 trigram，中文可命中），
-# 安装包体积与首启体验优先（见 docs/client-roadmap.md §3.3）。
-# 需要向量检索：pip install 'deployfix[vector]'，并把 [kb] vector 设为 true。
-[project.optional-dependencies]
-vector = [
-    "chromadb>=0.5",
-    "fastembed>=0.4",                        # ONNX 本地 embedding/rerank（免 torch）
-]
-# 可选：客户端壳的原生窗口与托盘（ADR-8 选 A：Python 壳）。
-# **默认不装**也完全可用——壳自带三档降级链（pywebview 原生窗口 → 系统浏览器 → 只打印 URL），
-# 只是少一层体验（见 docs/client-shell.md §2）。Windows 上 pywebview 走系统自带 WebView2。
-# 想开原生窗口/托盘：pip install 'deployfix[client]'。
-client = [
-    "pywebview>=5.3",                        # Windows=WebView2；无依赖时壳自动退浏览器
-    "pystray>=0.19.5",                       # 托盘（菜单：打开界面/导出诊断包/退出）
-]
+requires-python = ">=3.11,<3.14"
+dependencies = []
 
-[project.scripts]
-deployfix = "deployfix.cli.main:app"
-
-[dependency-groups]
-dev = [
-    "pytest>=8.0",
-    # 钉上界：ruff 的**默认规则集会随版本变化**（v0.11.6 实测：ruff 0.16.4 默认集比历史默认宽得多，
-    # 一次性"冒出"169 项）。升级 ruff 时必须同步复核 [tool.ruff.lint].select 并跑 `uv run ruff check`。
-    "ruff>=0.16,<0.17",
-    # 开发环境显式带上"可选向量依赖"：测试要覆盖 vector=true 的路径（用户按需安装的 extras）。
-    # 与 [project.optional-dependencies].vector 保持同版本区间（两处一起改）。
-    "chromadb>=0.5",
-    "fastembed>=0.4",
-    # 打包工具（P1 交付物 2 的第二片）：把客户端壳打成单目录可执行产物。
-    # **必须在目标平台本机构建**（PyInstaller 不交叉编译）——Windows 的 妙手/妙手.exe
-    # 只能在 Windows 上构建，见 docs/client-packaging.md。
-    "pyinstaller>=6.6",
-]
-
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-# 这是 openJiuwen DEMO 的公开源码快照，不构建 DeployFix 产品 wheel。
-# openJiuwen Python 包及其测试位于 integrations/jiuwen/python。
-# 依赖索引固定为国内镜像（与既有 uv.lock 一致）：避免每次重解时源漂移导致
-# 锁文件 2800+ 行无意义变更（官方源在部分网络下不可达）
-[[tool.uv.index]]
-url = "https://mirrors.aliyun.com/pypi/simple/"
-default = true
-
-[tool.pytest.ini_options]
-testpaths = ["integrations/jiuwen/python/tests"]
-# DEMO 的 Go / Python 验证均从 integrations/jiuwen 运行。
-pythonpath = []
-# -q：安静模式。
-# 本机被 ROS2 与用户级 site-packages "污染"（dash、ament_*、launch_testing 等注册了 pytest
-# 插件且缺依赖），pytest 启动时自动加载它们会直接崩溃。以下入口与本项目无关，全部禁用。
-# 若未来又出现 pytest 启动崩溃：把报错插件的入口名追加进本列表（或搜索页面确认方式用
-# `uv run --env-file .env pytest` 彻底关闭自动加载）。
-addopts = "-q -p no:dash -p no:ament_copyright -p no:ament_flake8 -p no:ament_lint -p no:ament_pep257 -p no:ament_xmllint -p no:launch_testing -p no:launch_ros"
-# 测试分层（v0.14.1）：全量套件已 750+ 项、约 7 分钟 —— 迭代时跑快层，提交/打 tag 前跑全量。
-#   uv run pytest -m "not slow"                      # 快层（秒级~1 分钟）：日常改代码
-#   uv run pytest -m "not slow and not network"      # 再加"不依赖外网"的约束（离线/内网环境）
-#   uv run pytest                                    # 全量（提交闸门，与项目既有纪律一致）
-markers = [
-    "slow: 单测本身就要跑真实子进程/全量识别（单条 >2s），提交闸门仍要跑",
-    "network: 需要外网或本机 LLM/Ollama（离线环境用 -m 'not network' 跳过）",
-    "integration: 需要 Docker/真实引擎进程等外部依赖",
-]
+# Python 包依赖与构建元数据位于
+# integrations/jiuwen/python/pyproject.toml。

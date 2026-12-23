@@ -1,87 +1,14 @@
 .venv/
-# 本机自己起的 openJiuwen 解释器（判据 N3/N4 跑真后端用；不是交付物）
 .venv-ojw/
-.gotmp/
-.pip-cache/
-.piptmp/
 __pycache__/
-*.pyc
-*.egg-info/
-dist/
-build/
-data/
-.deployfix/
+*.py[cod]
 .pytest_cache/
 .ruff_cache/
-
-# Windows 构建工具偶发把未展开的环境变量当目录名写进仓库根（v0.24.0 实测）
-%SystemDrive%/
-
-# 发行产物（apt-get download 之类会把包装到当前目录 —— 别让它进仓库）
-/*.deb
-/*.zip
-/*.AppImage
-/*.exe
-
-# Go（P0 起）：编译产物、测试二进制、覆盖率、vendor（用到再加）
-/bin/
-*.test
-*.out
-coverage.txt
-/vendor/
-
-# ⚠ **在 `src/`（Go 模块根）里跑裸 `go build ./acceptance/<名>` / `go build ./cmd/<名>`
-# 会把二进制落在 `src/` 根下**（Go 的默认行为：不带 `-o` 就以"当前目录"为落点、以包名命名）。
-# 实测踩到**两次**：`go build ./acceptance/39` 产出 24 MB 的 `src/39`（提交 `1781dcd`）、
-# `go build ./acceptance/detect/` 产出 14 MB 的 `src/detect`（提交 `e998bb9`）——
-# 两次都被 `git add -A` 收进提交。
-#
-# 纪律：验收 / 交叉编译**一律用 `-o <输出路径>`**（`run_all_acceptance.sh` 就是这么做的，
-# 产物落 `_scratch/build/accept/`）。
-#
-# 这条规则按**白名单**写（比逐个猜包名可靠）：`src/` 下**只允许**下面这 8 个条目，
-# 其余一律忽略 —— 于是"忘了 `-o`"落下来的任何文件名都会被挡住。
-# ⚠ 将来给 Go 模块根**新增**顶层文件/目录时，必须在下面补一行白名单，否则它不会被提交。
-/src/*
-!/src/acceptance/
-!/src/assets/
-!/src/cmd/
-!/src/internal/
-!/src/scripts/
-# Windows 安装包源（Inno Setup 的 .iss + 简体中文语言文件）：与 scripts/ 同一条理由，必须入库
-!/src/packaging/
-!/src/testdata/
-!/src/go.mod
-!/src/go.sum
-
-# 环境文件：`.env` 放的是本机开关（也可能放密钥），**不该跟着版本走**
-# （审计发现 `.env` 曾被跟踪、而当时没有任何忽略规则；当前那份内容无密钥）。
-# 这一行**只加规则**：跟不跟版本是另一个决定，不在这条改动里替用户做（不 git rm --cached）。
+bin/
+dist/
+build/
+*.egg-info/
+logs/
+/_artifacts/
+.ojw-eval-home/
 .env
-
-# 按需解包的 Python 参考实现（`python-reference/extract-in-repo.sh` 生成；不进版本控制）
-/python-reference/src/
-# 解包暂存目录（`bash python-reference/extract.sh .pyref` 的落点）
-/.pyref/
-
-# 本机临时件：git 提交信息草稿、一次性脚本。
-# 2026-12-15 实测踩到：`git add -A` 把 `.git-msg3.tmp` 一起收进了提交，靠 `git rm --cached`
-# + `--amend` 才摘干净。写死规则比每次记得手删可靠。
-/.git-msg*.tmp
-/.tmp-*
-/.tmp_*/
-/output/
-
-# 知识库数据：**运行期数据，不进版本控制**。
-# 历史遗留：`kb/kb.db` 与 `kb/chroma/chroma.sqlite3` 是 v0.8.1–v0.8.3 那几版被提交进来的开发痕迹
-# （最后写入 2026-09-09），**运行时不读它** —— 代码里的默认 KB 路径是 `~/deployfix-data/kb`
-# （`src/internal/config/default_config.toml`），全文搜索没有任何代码/脚本把 KB 指向仓库根。
-# 2026-10-09 已 `git rm --cached` 并从磁盘删除，加这条规则免得再被 `git add -A` 收进来。
-/kb/
-
-# openJiuwen 真机评测产物（2026-11-29）：家目录里有 api_key 与会话库，绝不入库
-/.ojw-eval-home/
-/logs/
-/dist/gobuild/
-# Inno 的默认输出目录（构建产物不进版本控制）
-/src/packaging/inno/Output/

@@ -9,11 +9,12 @@
 分成两个模块的好处：**编排正确**与**连得上 openJiuwen** 是两条独立判据 ——
 没有 openJiuwen 的机器照样能跑编排判据，装了之后跑装配判据。
 
-## 降级（开关 `DEPLOYFIX_JIUWEN_AGENTS`）
+## 启用与降级（开关 `DEPLOYFIX_JIUWEN_AGENTS`）
 
-- 关（默认）：`build()` 返回 `None`，调用方回落单体；**不 import openjiuwen**；
-- 开但 openJiuwen 不可用：抛 `AssemblyUnavailable`（不假装建好了）；
-- 开且可用：真的建四个 ReActAgent，把白名单用 `set_mcp_tool_allowlist` 钉上去。
+- 未设置或为空（默认）：启用多 Agent；
+- 设为 `0` / `false` / `no` / `off`：`build()` 返回 `None`，调用方回落单体；
+- 启用但 openJiuwen 不可用：抛 `AssemblyUnavailable`（不假装建好了）；
+- 启用且可用：建四个 ReActAgent，把白名单用 `set_mcp_tool_allowlist` 钉上去。
 
 `build()` **不调用模型**：建 Agent 与跑 Agent 是两件事，建的成本应该在
 启动时一次付清，而不是每次排障都重新付。
@@ -66,12 +67,15 @@ MCP_SERVER_NAME = "deployfix"
 #: 开关名（与 Go 侧 `export.GatesFrom` 读的是同一个环境变量）。
 GATE_ENV = "DEPLOYFIX_JIUWEN_AGENTS"
 
-#: 与 Go 侧同口径：只认这三个词，其余一律关（**不猜**）。
+#: 仅以下值表示启用。
 TRUTHY = frozenset({"1", "true", "yes"})
 
-#: 模型侧默认值（可用环境变量覆盖；`build()` 不校验它们是否有效）。
-DEFAULT_MODEL = "mistral-large-latest"
-DEFAULT_API_BASE = "https://api.mistral.ai/v1"
+#: 仅以下值表示显式关闭；未设置时默认启用。
+FALSY = frozenset({"0", "false", "no", "off"})
+
+#: 模型侧的回退值。仓库不绑定服务商，实际使用时应通过配置或环境变量指定。
+DEFAULT_MODEL = ""
+DEFAULT_API_BASE = ""
 DEFAULT_PROVIDER = "OpenAI"
 
 WORKFLOW_ID = "deployfix-fixed-flow"
@@ -184,8 +188,13 @@ def gate_value(raw: str | None) -> bool:
 
 
 def enabled(getenv=os.environ.get) -> bool:
-    """`DEPLOYFIX_JIUWEN_AGENTS` 是否打开（默认关）。"""
-    return gate_value(getenv(GATE_ENV))
+    """`DEPLOYFIX_JIUWEN_AGENTS` 是否启用（默认开，显式假值关闭）。"""
+    raw = (getenv(GATE_ENV) or "").strip().lower()
+    if not raw:
+        return True
+    if raw in FALSY:
+        return False
+    return raw in TRUTHY
 
 
 def _recorded_steps(assembled):
@@ -316,14 +325,29 @@ def model_config(getenv=os.environ.get) -> Any:
     `model_client_config` 的入口，只赋属性不调它 ⇒ 首次推理直接 ValueError。
     把它收在这里，四个 Agent 就不会漏掉任何一个。
     """
+    model_name = ((getenv("DEPLOYFIX_JIUWEN_MODEL") or DEFAULT_MODEL).strip())
+    api_base = ((getenv("DEPLOYFIX_JIUWEN_API_BASE") or DEFAULT_API_BASE).strip())
+    api_key = ((getenv("DEPLOYFIX_API_KEY") or "").strip())
+    missing = [
+        name
+        for name, value in (
+            ("DEPLOYFIX_JIUWEN_API_BASE", api_base),
+            ("DEPLOYFIX_JIUWEN_MODEL", model_name),
+            ("DEPLOYFIX_API_KEY", api_key),
+        )
+        if not value
+    ]
+    if missing:
+        raise AssemblyUnavailable("模型配置缺失: " + ", ".join(missing))
+
     from openjiuwen.core.single_agent import ReActAgentConfig
 
     config = ReActAgentConfig(max_iterations=6, on_max_iterations="final_answer")
     config.configure_model_client(
         provider=getenv("DEPLOYFIX_JIUWEN_MODEL_PROVIDER") or DEFAULT_PROVIDER,
-        api_key=getenv("DEPLOYFIX_API_KEY") or "",
-        api_base=getenv("DEPLOYFIX_JIUWEN_API_BASE") or DEFAULT_API_BASE,
-        model_name=getenv("DEPLOYFIX_JIUWEN_MODEL") or DEFAULT_MODEL,
+        api_key=api_key,
+        api_base=api_base,
+        model_name=model_name,
     )
     return config
 
@@ -407,7 +431,7 @@ def build(binary_path: str = "", project_root: str = "",
         return None
     if not jiuwen_available():
         raise AssemblyUnavailable(
-            "DEPLOYFIX_JIUWEN_AGENTS=1 但 openJiuwen 不可用：拒绝静默回落单体"
+            "DEPLOYFIX_JIUWEN_AGENTS 已启用，但 openJiuwen 不可用：拒绝静默回落单体"
         )
 
     with _assembly_event_loop():

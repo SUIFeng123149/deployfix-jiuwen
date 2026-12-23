@@ -240,9 +240,14 @@ def test_memory_timeout_does_not_block_or_change_verdict(monkeypatch):
 def test_no_openjiuwen_returns_safe_fallback(monkeypatch):
     monkeypatch.setenv(assembly.GATE_ENV, "1")
     monkeypatch.setattr(assembly, "jiuwen_available", lambda: False)
-    with pytest.raises(assembly.AssemblyUnavailable):
+    try:
         assembly.build(getenv=_env)
-    assert assembly.build(getenv=lambda _name: "") is None
+    except assembly.AssemblyUnavailable:
+        pass
+    else:
+        raise AssertionError("openJiuwen 不可用时应抛出 AssemblyUnavailable")
+    disabled = lambda name: "0" if name == assembly.GATE_ENV else ""
+    assert assembly.build(getenv=disabled) is None
 
 
 def test_production_bridge_confirms_one_successful_write(monkeypatch):

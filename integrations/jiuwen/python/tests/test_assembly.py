@@ -9,11 +9,11 @@ MCP 工具按白名单挂上去的，是这里。
 分成两个模块的好处：**编排正确**与**连得上 openJiuwen** 是两条独立判据 ——
 没有 openJiuwen 的机器照样能跑编排判据，装了之后跑装配判据。
 
-## 降级（开关 `DEPLOYFIX_JIUWEN_AGENTS`）
+## 启用与降级（开关 `DEPLOYFIX_JIUWEN_AGENTS`）
 
-- 关（默认）：`build()` 返回 `None`，调用方回落单体；**不 import openjiuwen**；
-- 开但 openJiuwen 不可用：抛 `AssemblyUnavailable`（不假装建好了）；
-- 开且可用：真的建四个 ReActAgent，把白名单用 `set_mcp_tool_allowlist` 钉上去。
+- 未设置或为空：启用多 Agent；
+- 显式关闭：`build()` 返回 `None`，调用方回落单体；
+- 启用但 openJiuwen 不可用：抛 `AssemblyUnavailable`（不假装建好了）。
 
 `build()` **不调用模型**：建 Agent 与跑 Agent 是两件事，建的成本应该在
 启动时一次付清，而不是每次排障都重新付。
@@ -55,17 +55,23 @@ def _test_env(name: str = "", default: str = "") -> str:
 
 
 def test_gate_off_returns_none_without_touching_jiuwen(monkeypatch):
-    """开关关着 ⇒ 不建、不 import（默认路径必须与今天逐字节一致）。"""
+    """显式关闭时不创建 Agent，也不导入 openJiuwen。"""
     monkeypatch.setenv("DEPLOYFIX_JIUWEN_AGENTS", "0")
     assert assembly.enabled() is False
     assert assembly.build() is None
 
 
 def test_gate_reads_the_same_truthy_set_as_the_go_side():
-    """与 Go 侧 GatesFrom 同口径：只认 1/true/yes（大小写不敏感）。"""
+    """开关值按大小写不敏感的真实值解析。"""
     for raw, want in [("1", True), ("true", True), ("YES", True),
                       ("0", False), ("off", False), ("", False), (None, False)]:
         assert assembly.gate_value(raw) is want, raw
+
+
+def test_agents_are_enabled_by_default():
+    assert assembly.enabled({}.get) is True
+    for raw in ("0", "false", "FALSE", "no", "off"):
+        assert assembly.enabled(lambda key, value=raw: value if key == assembly.GATE_ENV else None) is False
 
 
 def test_build_maps_each_state_to_its_agent_name():

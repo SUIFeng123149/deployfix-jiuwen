@@ -1,4 +1,4 @@
-"""长期记忆的真实后端（N4）：把 `memory_bridge` 接到 openJiuwen LongTermMemory。
+"""长期记忆后端：把 `memory_bridge` 接到 openJiuwen LongTermMemory。
 
 ## 分工（三层，各管一段，互不越界）
 
@@ -289,10 +289,9 @@ def _case_text(case: dict[str, Any]) -> str:
 # ⚠ embedding 的 `base_url` 必须是**完整端点**（`.../v1/embeddings`），
 # 传 `.../v1` 会 404 —— 这个坑 APIEmbedding 不校验，只在请求时炸。
 
-#: embedding 的默认端点（与 LLM 的 base_url 不同：这里要带 /embeddings）。
-DEFAULT_EMBED_BASE = "https://api.mistral.ai/v1/embeddings"
-#: embedding 模型名。
-DEFAULT_EMBED_MODEL = "mistral-embed"
+#: embedding 配置必须显式提供完整端点与模型名称。
+DEFAULT_EMBED_BASE = ""
+DEFAULT_EMBED_MODEL = ""
 
 
 def _storage_dir() -> str:
@@ -321,11 +320,25 @@ def _configure(memory: Any, getenv=os.environ.get) -> None:
     api_key = getenv("DEPLOYFIX_API_KEY") or ""
     if not api_key:
         raise RuntimeError("DEPLOYFIX_API_KEY 为空：记忆后端的 LLM/embedding 都要凭据")
-    base = getenv("DEPLOYFIX_JIUWEN_API_BASE") or "https://api.mistral.ai/v1"
-    model = getenv("DEPLOYFIX_JIUWEN_MODEL") or "mistral-large-latest"
+    base = getenv("DEPLOYFIX_JIUWEN_API_BASE") or ""
+    if not base:
+        raise RuntimeError("DEPLOYFIX_JIUWEN_API_BASE 为空：记忆后端需要 API 地址")
+    model = getenv("DEPLOYFIX_JIUWEN_MODEL") or ""
+    if not model:
+        raise RuntimeError("DEPLOYFIX_JIUWEN_MODEL 为空：记忆后端需要模型名称")
     provider = getenv("DEPLOYFIX_JIUWEN_MODEL_PROVIDER") or "OpenAI"
     embed_base = getenv("DEPLOYFIX_JIUWEN_EMBED_BASE") or DEFAULT_EMBED_BASE
     embed_model = getenv("DEPLOYFIX_JIUWEN_EMBED_MODEL") or DEFAULT_EMBED_MODEL
+    missing = [
+        name
+        for name, value in (
+            ("DEPLOYFIX_JIUWEN_EMBED_BASE", embed_base),
+            ("DEPLOYFIX_JIUWEN_EMBED_MODEL", embed_model),
+        )
+        if not value.strip()
+    ]
+    if missing:
+        raise RuntimeError("embedding 配置缺失: " + ", ".join(missing))
 
     from openjiuwen.core.foundation.store import create_vector_store  # type: ignore
     from openjiuwen.core.foundation.store.db.default_db_store import DefaultDbStore  # type: ignore

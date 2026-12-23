@@ -1,4 +1,4 @@
-"""降级判据：没有 openJiuwen 时，本子系统的模块**不许抛栈**（N2-3）。"""
+"""没有 openJiuwen 时，集成模块应返回不可用状态而不是抛出导入异常。"""
 from __future__ import annotations
 
 import importlib
@@ -8,7 +8,7 @@ import pytest
 
 
 def test_modules_import_without_openjiuwen(monkeypatch):
-    """把 openjiuwen 从 sys.modules 里摘掉后，ojw 的核心模块仍要能 import。"""
+    """移除 openJiuwen 后，核心模块仍应可以导入。"""
     for name in list(sys.modules):
         if name == "openjiuwen" or name.startswith("openjiuwen."):
             monkeypatch.delitem(sys.modules, name, raising=False)
@@ -32,7 +32,7 @@ def test_orchestrator_runs_without_openjiuwen(monkeypatch):
 
 
 def test_jiuwen_availability_probe_is_truthful():
-    """可用性探测必须**说真话**：装了就 True，没装就 False，装坏了也不许抛。"""
+    """可用性探测应返回布尔值，并在导入失败时保持稳定。"""
     from ojw import jiuwen_available
 
     value = jiuwen_available()

@@ -1,26 +1,9 @@
-"""对照报告生成器（判据 N6-b）：成功率 / 耗时 / token 三列。
+"""Generate the single-agent and multi-agent comparison report.
 
-## 它为什么不去调模型
-
-「单 Agent vs 多 Agent」的真对照要花真 token、跑真场景。
-本脚本的职责是**把已有结果折成一张可复核的表**，而不是自己生成数据 ——
-自己生成数据的「对照」在评审面前一文不值。
-
-## 输入（每种都有两份，程序自己配对）
-
-| 档位 | 结果文件 | token / 耗时 sidecar |
-|---|---|---|
-| 单体 | `--single`（`verify/run-eval.py` 产的 JSON） | `--single-tokens`（`verify/tokens.py` 产的） |
-| 多 Agent | `--multi`（`verify/run-eval-agents.py` 产的） | `--multi-tokens`（`verify/agents-tokens.py` 产的） |
-
-为什么 token 要单独一个文件：评测主表里没有 token 这一列（那是引擎命令树的稳定契约，
-动它要改对账）。token 从**各自的账本**里现算：单体是 `sessions.db`、四 Agent 是
-`llm.log` —— 两边都是**被测系统自己写的账**，不是我推算的。
-
-## 判据怎么写
-
-成功率不降、token ≤ 单体的 80%。**不达标就写「未达标」并给实际数字**，
-缺数据写「未跑」，不计入比较 —— 三条都不许含糊成一句「基本符合」。
+The generator only formats evaluation results. It does not invoke a model or
+manufacture measurements. Token usage is read from the evaluator records:
+``sessions.db`` for the single-agent run and ``llm.log`` for the multi-agent
+run. Missing values are reported as not run, never as zero.
 """
 from __future__ import annotations
 
@@ -153,49 +136,64 @@ def verdict(single: dict[str, Any], multi: dict[str, Any]) -> list[str]:
 def build(single: dict[str, Any] | None, multi: dict[str, Any] | None,
           single_tokens: dict[str, Any] | None = None,
           multi_tokens: dict[str, Any] | None = None) -> str:
-    single_row, single_sum = summarize(single, "单体 11 态 Agent", single_tokens)
-    multi_row, multi_sum = summarize(multi, "四专职 Agent + 固定顺序编排", multi_tokens)
+    single_row, single_sum = summarize(single, "单体 Agent", single_tokens)
+    multi_row, multi_sum = summarize(multi, "四专职 Agent + 固定流程编排", multi_tokens)
 
     lines = [
-        "# 单 Agent vs 多 Agent 对照报告",
+        "# 单 Agent 与多 Agent 对照",
         "",
-        "> 状态：**内容核对到 v0.56.176**（首次落地 2026-11-29，由 `verify/report.py` 生成）",
+        "> 状态：**内容核对到 v0.56.176**（首次生成于 2026-11-29）",
         ">",
-        "> 数字全部来自**被测系统自己写的账**：单体档读 `sessions.db` 的 `tokens`，",
-        "> 四 Agent 档读 openJiuwen 的 `llm.log`。未采集的格子写「未采集」，",
-        "> 没跑过的档位写「未跑」，**不补 0**。",
+        "> 本文数据由 `integrations/jiuwen/verify/report.py` 从评估结果生成。单体 Agent",
+        "> 的 token 来自 `sessions.db`，多 Agent 的 token 来自 openJiuwen `llm.log`。",
+        "> 未执行或未采集的数据不记为 0。",
         "",
         HEADER,
         SEP,
         single_row,
         multi_row,
         "",
-        "## 判据",
+        "## 1. 指标与判定",
         "",
-        "- 成功率：多 Agent **不下降**；",
-        "- 平均 token：多 Agent **≤ 单体的 80%**。",
+        "- 成功率：多 Agent 不低于单体 Agent。",
+        "- 平均 token：多 Agent 不超过单体 Agent 的 80%。",
         "",
-        "### 本次结论",
+        "### 1.1 结果",
         "",
         *verdict(single_sum, multi_sum),
         "",
-        "## 复算方式",
+        "## 2. 复现方法",
+        "",
+        "以下命令均从仓库根目录执行。",
         "",
         "```bash",
-        "# 单体档",
-        "bash integrations/jiuwen/verify/run-eval.py --out .ojw-eval-home/monolith.json",
-        "python integrations/jiuwen/verify/tokens.py --workdir .ojw-eval-home/eval-work \\",
+        "# 单体 Agent",
+        "bash integrations/jiuwen/verify/run-eval.py \\",
+        "  --out .ojw-eval-home/monolith.json",
+        "python integrations/jiuwen/verify/tokens.py \\",
+        "  --workdir .ojw-eval-home/eval-work \\",
         "  --out .ojw-eval-home/monolith-tokens.json",
-        "# 四 Agent 档",
-        "python verify/run-eval-agents.py --out .ojw-eval-home/agents.json",
-        "python integrations/jiuwen/verify/agents-tokens.py --log logs/logs/llm.log",
+        "",
+        "# 四 Agent",
+        "python integrations/jiuwen/verify/run-eval-agents.py \\",
+        "  --out .ojw-eval-home/agents.json",
+        "python integrations/jiuwen/verify/agents-tokens.py \\",
+        "  --log logs/logs/llm.log",
+        "",
         "# 本报告",
-        "python integrations/jiuwen/verify/report.py --single … --single-tokens … \\",
-        "  --multi … --multi-tokens … --out docs/jiuwen-demo/compare.md",
+        "python integrations/jiuwen/verify/report.py \\",
+        "  --single .ojw-eval-home/monolith.json \\",
+        "  --single-tokens .ojw-eval-home/monolith-tokens.json \\",
+        "  --multi .ojw-eval-home/agents.json \\",
+        "  --multi-tokens .ojw-eval-home/agents-tokens.json \\",
+        "  --out docs/jiuwen-demo/compare.md",
         "```",
         "",
-        "> 两档跑的是**同一批 18 个场景、同一个模型**（`mistral-large-latest`），",
-        "> 唯一变量是「谁在决策」。",
+        "## 3. 测试条件",
+        "",
+        "两档使用同一批 18 个场景和固定测试模型 `mistral-large-latest`。该模型只用于",
+        "形成可重复的对照实验，不是 DeployFix 的默认模型。每档仅运行一轮；多 Agent",
+        "另有两次运行的通过数为 14/18 和 15/18，因此本表不足以证明长期稳定性。",
         "",
     ]
     return "\n".join(lines)

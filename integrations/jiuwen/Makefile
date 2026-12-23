@@ -29,8 +29,7 @@ skill:
 report:
 	bash run.sh report
 
-# 打 DEMO 包（判据 Q32：zip ≤ 5GB）。排除 .venv / __pycache__ / bin，
-# 它们是本机产物 —— 打进包里只会让包变大且与环境绑死。
+# 生成 DEMO 分发包。排除虚拟环境、缓存和构建产物。
 dist:
 	bash run.sh dist
 

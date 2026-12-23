@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "deployfix-ojw"
 version = "0.1.0"
-description = "妙手（DeployFix）× openJiuwen：四个专职 Agent 与编排（N1/N4）"
+description = "DeployFix openJiuwen multi-agent integration"
 requires-python = ">=3.11,<3.14"
 dependencies = ["openjiuwen==0.1.21"]
 
@@ -19,3 +19,4 @@ include = ["ojw*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
