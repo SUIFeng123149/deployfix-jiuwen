@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Validate connector metadata and discover the deployed MCP tool surface."""
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+
+EXPECTED = [
+    "read_file",
+    "list_dir",
+    "search",
+    "env_info",
+    "logs_fetch",
+    "exec_command",
+    "fs_patch",
+    "verify_probe",
+    "env_plan",
+    "wait_service_ready",
+    "service_events",
+    "kb_search",
+    "known_issue_lookup",
+    "http_probe",
+]
+
+
+def inspect_package(package: pathlib.Path) -> list[str]:
+    problems: list[str] = []
+    required = (
+        "manifest.json",
+        "mcp.json",
+        "README.md",
+        "scripts/safe-deployfix-mcp",
+        "scripts/install.py",
+        "scripts/preflight.py",
+    )
+    for relative in required:
+        if not (package / relative).is_file():
+            problems.append(f"missing {relative}")
+    try:
+        manifest = json.loads(
+            (package / "manifest.json").read_text(encoding="utf-8")
+        )
+        config = json.loads((package / "mcp.json").read_text(encoding="utf-8"))
+        if manifest.get("package_type") != "mcp":
+            problems.append("manifest package_type must be mcp")
+        if manifest.get("id") != "deployfix-mcp":
+            problems.append("manifest id must be deployfix-mcp")
+        if not manifest.get("display_name", {}).get("zh"):
+            problems.append("manifest needs a Chinese display name")
+        server = config.get("mcpServers", {}).get("deployfix-mcp", {})
+        if server.get("command") != "safe-deployfix-mcp":
+            problems.append("mcp.json must use the safe launcher")
+        if not isinstance(server.get("args"), list):
+            problems.append("mcp.json server args must be a list")
+    except (OSError, json.JSONDecodeError) as exc:
+        problems.append(f"metadata is invalid: {exc}")
+    return problems
+
+
+def exercise_launcher(package: pathlib.Path,
+                      binary: pathlib.Path | None) -> dict:
+    launcher = package / "scripts" / "safe-deployfix-mcp"
+    with tempfile.TemporaryDirectory(prefix="deployfix-connector-") as tmp:
+        discovery = [sys.executable, str(launcher), "--list-names"]
+        if binary is None:
+            executable = pathlib.Path(tmp) / "deployfix-mcp"
+            executable.write_text(
+                "#!/usr/bin/env python3\n"
+                "import sys\n"
+                "print('read_file')\n"
+                "raise SystemExit(0 if '--list-names' in sys.argv else 2)\n",
+                encoding="utf-8",
+            )
+            if sys.platform != "win32":
+                executable.chmod(0o755)
+            smoke = True
+        else:
+            executable = binary.resolve()
+            smoke = False
+        discovery.extend(["--binary", str(executable)])
+        result = subprocess.run(
+            discovery,
+            text=True,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+            check=False,
+        )
+        handshake: dict = {}
+        if not smoke:
+            request = json.dumps({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {},
+            }).encode("utf-8") + b"\n"
+            process = subprocess.Popen(
+                [sys.executable, str(launcher), "--binary", str(executable)],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            try:
+                response, errors = process.communicate(request, timeout=30)
+                frame = json.loads(response.decode("utf-8"))
+                server = frame.get("result", {}).get("serverInfo", {})
+                handshake = {
+                    "ok": (
+                        process.returncode == 0
+                        and server.get("name") == "deployfix-mcp"
+                    ),
+                    "server": server.get("name", ""),
+                    "protocol": frame.get("result", {}).get("protocolVersion", ""),
+                    "stderr": errors.decode("utf-8", errors="replace").strip(),
+                }
+            except (
+                json.JSONDecodeError,
+                subprocess.TimeoutExpired,
+                UnicodeDecodeError,
+            ) as exc:
+                process.kill()
+                process.wait(timeout=5)
+                handshake = {"ok": False, "error": str(exc)}
+    names = result.stdout.splitlines()
+    discovery_ok = result.returncode == 0 and (smoke or names == EXPECTED)
+    output = {
+        "smoke": smoke,
+        "returncode": result.returncode,
+        "tools": len(names),
+        "stderr": result.stderr.strip(),
+    }
+    if handshake:
+        output["handshake"] = handshake
+    output["ok"] = discovery_ok and (smoke or handshake.get("ok", False))
+    return output
+
+
+def validate(package: pathlib.Path,
+             binary: pathlib.Path | None) -> dict:
+    problems = inspect_package(package)
+    launcher = exercise_launcher(package, binary)
+    if not launcher["ok"]:
+        problems.append("safe launcher discovery test failed")
+    return {
+        "ok": not problems,
+        "package": str(package.resolve()),
+        "launcher": launcher,
+        "problems": problems,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--package",
+        type=pathlib.Path,
+        default=pathlib.Path(__file__).resolve().parents[1],
+    )
+    parser.add_argument("--binary", type=pathlib.Path)
+    args = parser.parse_args(argv)
+    result = validate(args.package.resolve(), args.binary)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    print("PREFLIGHT=PASS" if result["ok"] else "PREFLIGHT=FAIL")
+    return 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -15,6 +15,7 @@ HERE = pathlib.Path(__file__).resolve().parents[1]
 ROOT = pathlib.Path(__file__).resolve().parents[4]
 SWARMS = HERE.parent
 SKILL = SWARMS / "deployfix-check"
+CONNECTOR = SWARMS / "deployfix-mcp-connector"
 RELEASE = HERE / "release"
 EVIDENCE = ROOT / "docs" / "jiuwen-demo" / "swarmskills-evidence.json"
 EXPECTED_TOOLS = [
@@ -94,6 +95,17 @@ def validate(stage: str) -> dict:
     for path in required:
         if not path.is_file():
             problems.append(f"missing {path.relative_to(ROOT)}")
+    connector_required = [
+        CONNECTOR / "manifest.json",
+        CONNECTOR / "mcp.json",
+        CONNECTOR / "README.md",
+        CONNECTOR / "scripts" / "safe-deployfix-mcp",
+        CONNECTOR / "scripts" / "install.py",
+        CONNECTOR / "scripts" / "preflight.py",
+    ]
+    for path in connector_required:
+        if not path.is_file():
+            problems.append(f"missing {path.relative_to(ROOT)}")
     manifest: dict = {}
     if (HERE / "manifest.json").is_file():
         try:
@@ -170,11 +182,28 @@ def validate(stage: str) -> dict:
                 connection_mcp = _read_json_from_zip(connection, "mcp.json")
                 if connection_manifest.get("package_type") != "mcp":
                     problems.append("connection package_type must be mcp")
+                if connection_manifest.get("id") != "deployfix-mcp":
+                    problems.append("connection id must be deployfix-mcp")
+                if connection_manifest.get("mcp", {}).get("config") != "./mcp.json":
+                    problems.append("connection manifest must reference ./mcp.json")
                 server = connection_mcp.get("mcpServers", {}).get("deployfix-mcp", {})
                 if server.get("command") != "safe-deployfix-mcp":
                     problems.append("connection must use the packaged launcher")
-                if server.get("args") != ["--bootstrap"]:
-                    problems.append("connection launcher must use explicit --bootstrap")
+                if server.get("args") != []:
+                    problems.append("connection launcher must default to read-only args")
+                with zipfile.ZipFile(connection) as package:
+                    names = set(package.namelist())
+                for required in {
+                    "mcp.example.json",
+                    "README.md",
+                    "scripts/install.py",
+                    "scripts/preflight.py",
+                    "scripts/safe-deployfix-mcp",
+                }:
+                    if required not in names:
+                        problems.append(
+                            f"connection archive is missing {required}"
+                        )
             except (KeyError, json.JSONDecodeError, zipfile.BadZipFile) as exc:
                 problems.append(f"connection metadata is invalid: {exc}")
         _release_evidence(problems)

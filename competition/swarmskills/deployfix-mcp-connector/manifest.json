@@ -1,0 +1,38 @@
+{
+  "version": "1.0.0",
+  "package_type": "mcp",
+  "id": "deployfix-mcp",
+  "name": "deployfix-mcp",
+  "description": "DeployFix deployment, diagnostics, and verification tools over stdio MCP",
+  "display_name": {
+    "en": "DeployFix MCP",
+    "zh": "DeployFix MCP 连接器"
+  },
+  "display_description": {
+    "en": "Connects an Agent to DeployFix's 14-tool deployment and troubleshooting surface. The launcher is read-only by default; writes and commands require explicit enablement and operator approval.",
+    "zh": "通过 stdio MCP 接入 DeployFix 的 14 个部署与排障工具。启动器默认只读，写操作和命令执行需显式开启并逐次审批。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "tags": [
+    {
+      "en": "Deployment",
+      "zh": "部署"
+    },
+    {
+      "en": "Troubleshooting",
+      "zh": "排障"
+    },
+    {
+      "en": "MCP",
+      "zh": "MCP"
+    }
+  ],
+  "mcp": {
+    "config": "./mcp.json",
+    "description": {
+      "en": "Launch DeployFix MCP over stdio after installing the packaged safe launcher.",
+      "zh": "安装包内安全启动器后，通过 stdio 启动 DeployFix MCP。"
+    }
+  }
+}

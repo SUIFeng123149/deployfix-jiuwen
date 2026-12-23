@@ -87,6 +87,10 @@ var nilHookRoutes = []struct{ method, path string }{
 	{"POST", "/api/v1/storage/data-dir"},
 	{"POST", "/api/v1/pick-folder"},
 	{"POST", "/api/v1/open-folder"},
+	{"GET", "/api/v1/jiuwen/status"},
+	{"POST", "/api/v1/jiuwen/probe"},
+	{"POST", "/api/v1/jiuwen/start"},
+	{"GET", "/api/v1/jiuwen/events"},
 	// ── P3 第十五块（W8 远端编排链三条写路由）──
 	//
 	// ⚠ 它们与 `GET …/{bridge_id}/events` **共用** `RemoteEvents` 那条"桥存在性"判据：
@@ -170,7 +174,7 @@ func TestDepsHookFieldsAreNilCheckable(t *testing.T) {
 	// 账本：钩子字段数（23 个旧 + P3 第一块 12 个 + P3 第六块 7 个 + P3 第十一块后半 1 个
 	// + P3 第十三块 6 个 + P3 第十五块 3 个 + 第 2 条 2 个 + 第 3 条 3 个 + R1 回滚 2 个 = 59，
 	// 去掉 4 个纯值字段 = 55）。少一个说明有人删了钩子没同步这里。
-	if seen != 56 {
+	if seen != 57 {
 		t.Errorf("Deps 的钩子字段数是 %d（期望 56）—— 增删钩子时记得同步这个数与"+
 			"`nilHookRoutes` 账本", seen)
 	}

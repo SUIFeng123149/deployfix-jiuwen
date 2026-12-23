@@ -224,6 +224,11 @@ type Deps struct {
 	// （`/api/selfcheck/start` 的第一件事 —— 闸门关着就只推"未执行"帧）。
 	GateEnv func(string) string
 
+	// Jiuwen optional openJiuwen status, probe, start, and event stream.
+	// All four routes share one dependency so a partial wiring cannot start
+	// work that it is unable to observe.
+	Jiuwen *JiuwenDeps
+
 	// ── P3 第六块：会话写接口 + 自检同步端点 ──────────────────────────────────
 	//
 	// 口径与上面完全一致：**没填 → 端点不注册 → 404**（`nilHookRoutes` 账本逐条断言）。
@@ -539,6 +544,12 @@ func (s *Server) routes() {
 	}
 	if s.deps.OpenFolder != nil {
 		s.mux.HandleFunc("POST /api/v1/open-folder", s.openFolder)
+	}
+	if s.deps.Jiuwen != nil {
+		s.mux.HandleFunc("GET /api/v1/jiuwen/status", s.jiuwenStatus)
+		s.mux.HandleFunc("POST /api/v1/jiuwen/probe", s.jiuwenProbe)
+		s.mux.HandleFunc("POST /api/v1/jiuwen/start", s.jiuwenStart)
+		s.mux.HandleFunc("GET /api/v1/jiuwen/events", s.jiuwenEvents)
 	}
 	if s.deps.IndexHTML != "" {
 		s.mux.HandleFunc("GET /{$}", s.index)

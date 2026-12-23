@@ -4,7 +4,7 @@
       "calls": [],
       "result": {
         "EMBED_RELATIVE_DIR": "internal/webstatic/static",
-        "INDEX_BYTES": 411585,
+        "INDEX_BYTES": 422726,
         "INDEX_CACHE_CONTROL": "no-store",
         "INDEX_CONTENT_TYPE": "text/html; charset=utf-8",
         "INDEX_FILE_NAME": "index.html",
@@ -12,7 +12,7 @@
           "GET"
         ],
         "INDEX_ROUTE_PATH": "/",
-        "INDEX_SHA256": "9ff71d6440335eaa79ce0f8604ef1ae0f3672dfa96ec9ad9977a6542c4f9fc20",
+        "INDEX_SHA256": "37d67544b37ffc6c0b9e1c425f4ff7df717ffe59a8f9980c52ad9ff2e3886cdb",
         "MOUNTS": [],
         "RESOURCES": [
           "index.html"

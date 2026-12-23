@@ -16,6 +16,7 @@ package web
 //   - `Build` **不碰机器**：所有"读机器"的部分都推迟到闭包里第一次被调用。
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"net/http"
@@ -37,6 +38,7 @@ import (
 	"deployfix/src/internal/gc"
 	"deployfix/src/internal/httpapi"
 	"deployfix/src/internal/intake"
+	"deployfix/src/internal/jiuwenbridge"
 	"deployfix/src/internal/llm"
 	"deployfix/src/internal/models"
 	"deployfix/src/internal/packaging"
@@ -578,6 +580,12 @@ func Build(opts SystemOptions) *System {
 	// UI 静态文件的落点（`/`）：`go:embed` 的那份副本 —— 装配期就确认它在（副本不在 =
 	// 构建缺陷，当场响亮；否则用户看到的是白屏）。
 	static := webstatic.System(webstatic.SystemOptions{GateEnv: getenv})
+	jiuwen := jiuwenbridge.New(jiuwenbridge.Options{
+		Home: home,
+		Environ: func() []string {
+			return os.Environ()
+		},
+	})
 	system := &System{Options: opts, Workers: workers, Sessions: sessions, Static: static,
 		Backfill: backfillDeps, RunnerOptions: runnerOptions}
 	system.Deps = httpapi.Deps{
@@ -587,6 +595,14 @@ func Build(opts SystemOptions) *System {
 		PID:             opts.PID,
 		IndexHTML:       opts.IndexHTML,
 		GateEnv:         getenv,
+		Jiuwen: &httpapi.JiuwenDeps{
+			Status: jiuwen.Status,
+			Probe: func() jiuwenbridge.Status {
+				return jiuwen.Probe(context.Background())
+			},
+			Start:  jiuwen.Start,
+			Events: jiuwen.Events,
+		},
 
 		Footprint:   storageDeps.Footprint,
 		CleanupTemp: storageDeps.CleanupTemp,

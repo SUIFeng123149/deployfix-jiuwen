@@ -675,6 +675,22 @@
                 background: var(--faint); }
   .tline.state .dot { background: var(--accent); }
   .tline.tool .dot { background: var(--warn); }
+  .jiuwen-agents { display: flex; flex-direction: column; gap: 7px; }
+  .jiuwen-agent { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 7px;
+                  align-items: start; font-size: 12px; color: var(--dim); }
+  .jiuwen-agent .index { width: 18px; height: 18px; border-radius: 50%;
+                         display: grid; place-items: center; font-size: 10px;
+                         border: 1px solid var(--border-soft); color: var(--faint); }
+  .jiuwen-agent.running .index { border-color: var(--accent); color: var(--accent); }
+  .jiuwen-agent.ok .index { border-color: var(--ok); color: var(--ok); }
+  .jiuwen-agent.failed .index { border-color: var(--bad); color: var(--bad); }
+  .jiuwen-agent b { display: block; color: var(--text); font-size: 12px; font-weight: 600; }
+  .jiuwen-agent span { display: block; margin-top: 2px; word-break: break-word; }
+  .jiuwen-feature { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px;
+                    align-items: center; font-size: 13px; }
+  .jiuwen-feature .state { font-size: 12px; color: var(--faint); }
+  .jiuwen-feature .detail { grid-column: 1 / -1; color: var(--faint); font-size: 12px; }
+  .jiuwen-toolbar { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
   /* v0.56.196：`state_warning` 挪进时间线之后要有一个"提示"档（原来是 tool 的橙色）。 */
   .tline.warn .dot { background: var(--warn); }
   .tline.warn .txt { color: var(--warn); }
@@ -1416,6 +1432,15 @@
       <div class="panel-title">事件时间线</div>
       <div class="timeline" id="timeline"></div>
     </div>
+    <div id="jiuwenInspector">
+      <div class="panel-title">openJiuwen 工作流</div>
+      <div class="kv">
+        <div class="k">运行模式</div><div id="jiuwenMode">未检测</div>
+        <div class="k">流程</div><div id="jiuwenWorkflow">未运行</div>
+        <div class="k">项目结论</div><div id="jiuwenVerdict">未验证</div>
+      </div>
+      <div class="jiuwen-agents" id="jiuwenAgentList" style="margin-top:10px"></div>
+    </div>
   </aside>
 </div>
 
@@ -1473,6 +1498,11 @@ const S = {
   reportEl: null,            // v0.56.42：当前结果卡元素（重画时先摘掉旧的，不留两张）
   lastEventAt: 0,            // v0.56.42：最近事件时间戳（顶栏"最近事件 N 秒前"）
   lastWarnAt: 0,             // v0.56.196：上一条 state_warning 进时间线的时刻（10 秒内去重）
+  jiuwen: null,              // 最近一次状态载荷
+  jiuwenEvents: null,        // 独立于部署会话的 Agent 事件流
+  jiuwenSeq: 0,
+  jiuwenAgents: {},          // Agent 名 → {state,status,summary}
+  jiuwenProbePending: null,
   editingRemote: "",         // v0.56.43：非空 = 正在编辑这条连接（保存走 PATCH）
   browse: false,             // 只读浏览历史会话
   view: "chat",              // 当前视图（v0.44.1：只由 showView 改）
@@ -1829,7 +1859,199 @@ function resetInspector() {
   for (const id of ["inspIntent", "inspProject", "inspMethod", "inspStack", "inspHealth"])
     $(id).textContent = "—";
   $("timeline").innerHTML = "";
+  renderJiuwenAgents([]);
+  $("jiuwenMode").textContent = "未检测";
+  $("jiuwenWorkflow").textContent = "未运行";
+  $("jiuwenVerdict").textContent = "未验证";
   setPlan(null, "");            // v0.56.67：换会话/回首页时把常驻的部署计划一起收掉
+}
+
+const JIUWEN_AGENTS = [
+  ["INTAKE", "IntakeScout", "项目接入"],
+  ["PLAN", "DependencyPlanner", "依赖规划"],
+  ["DIAGNOSE", "Diagnoser", "故障诊断"],
+  ["VERIFY", "Verifier", "修复验证"],
+];
+
+function jiuwenModeText(mode) {
+  return mode === "live" ? "真实运行" :
+         mode === "degraded" ? "降级运行" : "未检测";
+}
+
+function jiuwenVerdictText(verdict) {
+  return {
+    healthy: "健康",
+    unhealthy: "不健康",
+    not_verified: "未验证",
+    not_run: "未运行",
+  }[verdict] || (verdict || "未验证");
+}
+
+function renderJiuwenAgents(rows) {
+  const box = $("jiuwenAgentList");
+  if (!box) return;
+  const byName = {};
+  for (const row of rows || []) byName[row.agent] = row;
+  box.innerHTML = JIUWEN_AGENTS.map(([, name, label], index) => {
+    const row = byName[name] || {};
+    const status = row.status || "pending";
+    const icon = status === "ok" ? "✓" : status === "failed" ? "×" :
+                 status === "running" ? "•" : String(index + 1);
+    const detail = row.summary || (status === "running" ? "正在执行" :
+                   status === "pending" ? "等待上一阶段" :
+                   status === "failed" ? "未完成" : "");
+    return `<div class="jiuwen-agent ${esc(status)}">
+      <span class="index">${icon}</span>
+      <div><b>${esc(label)} · ${esc(name)}</b><span>${esc(detail)}</span></div>
+    </div>`;
+  }).join("");
+}
+
+function jiuwenStatusFromPayload(data) {
+  const agents = data && data.agents || {};
+  $("jiuwenMode").textContent = jiuwenModeText(agents.mode);
+  $("jiuwenWorkflow").textContent =
+    data.status === "running" ? "四 Agent 执行中" :
+    data.workflow_completed ? "四 Agent 已完成" :
+    data.status === "failed" ? "执行失败" :
+    data.status === "needs_configuration" ? "等待模型配置" :
+    data.status === "unavailable" ? "运行环境不可用" :
+    data.status === "ready" ? "就绪，尚未运行" : "未运行";
+  $("jiuwenVerdict").textContent = jiuwenVerdictText(data.project_verdict);
+}
+
+function applyJiuwenStatus(data) {
+  S.jiuwen = data || {};
+  jiuwenStatusFromPayload(S.jiuwen);
+}
+
+function upsertJiuwenAgent(event) {
+  if (!event.agent || event.agent === "Workflow") return;
+  const current = S.jiuwenAgents[event.agent] || { agent: event.agent };
+  if (event.type === "agent_started") current.status = "running";
+  if (event.type === "agent_completed") {
+    current.status = event.ok === false ? "failed" : "ok";
+    current.summary = event.summary || "";
+  }
+  S.jiuwenAgents[event.agent] = current;
+  renderJiuwenAgents(Object.values(S.jiuwenAgents));
+}
+
+function handleJiuwenEvent(item) {
+  const type = item.type || "";
+  const payload = item.payload || {};
+  if (item.seq && item.seq <= S.jiuwenSeq) return;
+  if (item.seq) S.jiuwenSeq = item.seq;
+  if (type === "runtime_started") {
+    S.jiuwenAgents = {};
+    renderJiuwenAgents(JIUWEN_AGENTS.map(([, name]) => ({
+      agent: name, status: "pending",
+    })));
+    $("jiuwenWorkflow").textContent = "四 Agent 执行中";
+    $("jiuwenVerdict").textContent = "未验证";
+    return;
+  }
+  if (type === "agent_started" || type === "agent_completed") {
+    upsertJiuwenAgent(Object.assign({ type }, payload));
+    return;
+  }
+  if (type === "workflow_completed") {
+    $("jiuwenWorkflow").textContent = payload.workflow_completed ?
+      "四 Agent 已完成" : "四 Agent 未完整执行";
+    $("jiuwenVerdict").textContent = jiuwenVerdictText(payload.project_verdict);
+    return;
+  }
+  if (type === "runtime_failed") {
+    $("jiuwenWorkflow").textContent = "执行失败";
+    $("jiuwenVerdict").textContent = "未验证";
+    if (payload.detail) addNotice("openJiuwen：" + payload.detail, "warn");
+  }
+}
+
+function connectJiuwenEvents() {
+  if (S.jiuwenEvents) return;
+  const source = new EventSource(
+    `/api/v1/jiuwen/events?token=${encodeURIComponent(TOKEN)}`);
+  S.jiuwenEvents = source;
+  source.onmessage = (message) => {
+    let item;
+    try { item = JSON.parse(message.data); } catch (e) { return; }
+    handleJiuwenEvent(item);
+  };
+  source.onerror = () => {
+    source.close();
+    if (S.jiuwenEvents === source) S.jiuwenEvents = null;
+  };
+}
+
+async function refreshJiuwenStatus(probe) {
+  const shouldProbe = probe || !S.jiuwen || S.jiuwen.status === "unknown";
+  if (shouldProbe && S.jiuwenProbePending) return S.jiuwenProbePending;
+  const request = (async () => {
+  try {
+    const r = await v1(shouldProbe ? "/jiuwen/probe" : "/jiuwen/status",
+                       shouldProbe ? { method: "POST", body: "{}" } : {});
+    if (!r.ok) return;
+    applyJiuwenStatus(await r.json());
+    connectJiuwenEvents();
+    const card = $("jiuwenSettingsStatus");
+    if (card) renderJiuwenSettingsCard(card);
+  } catch (e) {
+    const card = $("jiuwenSettingsStatus");
+    if (card) card.innerHTML =
+      `<div class="side-foot">读取失败：${esc(String(e))}</div>`;
+  }
+  })();
+  if (shouldProbe) {
+    S.jiuwenProbePending = request;
+    request.finally(() => {
+      if (S.jiuwenProbePending === request) S.jiuwenProbePending = null;
+    });
+  }
+  return request;
+}
+
+function currentJiuwenProject() {
+  const project = S.project || {};
+  const facts = S.deployFacts || {};
+  return String(project.root || project.project_root || facts.root || "");
+}
+
+async function startJiuwenWorkflow() {
+  const project = currentJiuwenProject();
+  if (!project) {
+    addNotice("openJiuwen：请先接入一个项目，再运行四 Agent 检查。", "warn");
+    return;
+  }
+  const button = $("jiuwenStartBtn");
+  if (button) button.disabled = true;
+  try {
+    const r = await v1("/jiuwen/start", {
+      method: "POST",
+      body: JSON.stringify({
+        project,
+        mission: S.mission || "diagnose",
+        deploy_method: (S.project && S.project.deploy_method) || "auto",
+      }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error?.message || data.message || `HTTP ${r.status}`);
+    S.jiuwenSeq = 0;
+    S.jiuwenAgents = {};
+    applyJiuwenStatus(data);
+    if (S.jiuwenEvents) {
+      S.jiuwenEvents.close();
+      S.jiuwenEvents = null;
+    }
+    connectJiuwenEvents();
+    const card = $("jiuwenSettingsStatus");
+    if (card) renderJiuwenSettingsCard(card);
+  } catch (e) {
+    addNotice("openJiuwen：" + String(e), "warn");
+  } finally {
+    const current = $("jiuwenStartBtn");
+    if (current) current.disabled = false;
+  }
 }
 
 /* ── 部署计划（常驻）（v0.56.67，用户第 5 条） ─────────────────────────────
@@ -2393,6 +2615,56 @@ function renderSettings(data) {
   $("setResult").textContent = "";
   // v0.56.43（用户问的"C 盘都写了什么、能不能改位置"）：存储位置卡片（现算 + 可改 + 可清）
   renderStorageCard(body);
+  renderJiuwenSettingsCard(body);
+  refreshJiuwenStatus(false);
+}
+
+function renderJiuwenSettingsCard(body) {
+  const old = $("jiuwenSettingsStatus");
+  if (old) old.remove();
+  const card = document.createElement("div");
+  card.className = "set-group";
+  card.id = "jiuwenSettingsStatus";
+  body.appendChild(card);
+  const data = S.jiuwen || {};
+  const agents = data.agents || {};
+  const model = data.model_configured ?
+    `${data.model || "已配置"}${data.api_base ? ` · ${data.api_base}` : ""}` :
+    "未配置";
+  const feature = (label, value) => `
+    <div class="jiuwen-feature"><b>${esc(label)}</b>
+      <span class="state">${esc(value.available ? "可用" :
+        value.enabled ? "已启用·不可用" : "未启用")}</span>
+      <span class="detail">${esc(value.detail || (value.enabled ? "已启用" : "未启用"))}</span>
+    </div>`;
+  const projectRoot = currentJiuwenProject();
+  const running = data.status === "running";
+  card.innerHTML = `<h3>openJiuwen</h3>
+    <div class="kv">
+      <div class="k">状态</div><div>${esc(data.detail ||
+        (data.status === "ready" ? "运行环境就绪" :
+         data.status === "running" ? "四 Agent 执行中" :
+         data.status === "completed" ? "最近一次工作流已完成" :
+         data.status === "needs_configuration" ? "需要配置模型" :
+         data.status === "unavailable" ? "运行环境不可用" : "尚未检测"))}</div>
+      <div class="k">模型</div><div style="word-break:break-all">${esc(model)}</div>
+      <div class="k">MCP</div><div>${data.mcp_available ? "可用" : "不可用"}</div>
+      <div class="k">Agent</div><div>${agents.enabled ? "已启用" : "未启用"} ·
+        ${esc(jiuwenModeText(agents.mode))}</div>
+    </div>
+    <div style="margin-top:10px">${feature("沙箱", data.sandbox || {})}
+      ${feature("记忆", data.memory || {})}</div>
+    <div class="jiuwen-toolbar">
+      <button class="ghost" id="jiuwenProbeBtn">重新检测</button>
+      <button class="ghost" id="jiuwenStartBtn"
+        ${running || !projectRoot ? "disabled" : ""}>运行四 Agent 检查</button>
+    </div>
+    <div class="side-foot">${esc(projectRoot ?
+      `当前项目：${projectRoot}` : "接入项目后可运行四 Agent 检查")}</div>`;
+  const button = card.querySelector("#jiuwenProbeBtn");
+  if (button) button.onclick = () => refreshJiuwenStatus(true);
+  const start = card.querySelector("#jiuwenStartBtn");
+  if (start) start.onclick = startJiuwenWorkflow;
 }
 
 /* 存储位置（v0.56.43）：把"落在哪、占多大、谁写的"摆在明面上，并给"改 / 搬 / 清"三个开关。 */
@@ -5658,6 +5930,7 @@ function goHome() {
    为什么拆出来：`clearThread` 与 `goHome` 要做的事一模一样，只差"欢迎块怎么画"与模式复位。 */
 function resetChatState() {
   if (S.es) { S.es.close(); S.es = null; }
+  if (S.jiuwenEvents) { S.jiuwenEvents.close(); S.jiuwenEvents = null; }
   S.session = null; S.done = false; S.seq = 0; S.tools = 0; S.activeAssistant = null;
   S.pendingApprovals = {}; S.runningTools = [];
   S.transient = null; S.browse = false;
@@ -7342,6 +7615,7 @@ async function boot() {
     setMode("ask");
     checkLlmFirstRun();                    // v0.31.0：没配 key 就在首屏提示（可一键去填）
     checkContainerEnvFirstRun();           // v0.45.0：本机没有可用容器环境时也提前说一声
+    refreshJiuwenStatus(false);
     // v0.56.62（用户报的第 2 条）：Docker 后起也要能自己发现 —— 未就绪时轻节拍重探，
     // 切回窗口/获得焦点立刻探一次（就绪即停，见 refreshContainerEnv）。
     startContainerEnvWatch();

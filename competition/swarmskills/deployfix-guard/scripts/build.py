@@ -16,6 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[4]
 SWARMS = HERE.parent
 SKILL_SOURCE = SWARMS / "deployfix-check"
 OUTPUT = HERE / "release"
+CONNECTOR = SWARMS / "deployfix-mcp-connector"
 
 
 def _copy_skill(target: pathlib.Path) -> None:
@@ -52,39 +53,10 @@ def _zip_skill(target: pathlib.Path) -> None:
     _zip_root(target, files, base=SKILL_SOURCE, prefix="deployfix-check/")
 
 
-def _write_connection(directory: pathlib.Path) -> None:
-    if directory.exists():
-        shutil.rmtree(directory)
-    directory.mkdir(parents=True)
-    manifest = {
-        "version": "1.0.0",
-        "package_type": "mcp",
-        "id": "deployfix-mcp",
-        "name": "deployfix-mcp",
-        "description": "DeployFix deployment, diagnostics, and verification tools over stdio MCP",
-        "display_name": {"en": "DeployFix MCP", "zh": "DeployFix MCP 连接器"},
-        "display_description": {
-            "en": "Connects an Agent to DeployFix's 14-tool deployment and troubleshooting surface. Install the MCP runtime and use the packaged safe launcher.",
-            "zh": "通过 stdio MCP 接入 DeployFix 的 14 个部署与排障工具；连接前需安装 MCP 运行时并复用安全启动器。",
-        },
-        "category": "Engineering",
-        "source": "local",
-        "tags": [
-            {"en": "Deployment", "zh": "部署"},
-            {"en": "Troubleshooting", "zh": "排障"},
-            {"en": "MCP", "zh": "MCP"},
-        ],
-    }
-    (directory / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (directory / "mcp.json").write_text(json.dumps({
-        "mcpServers": {
-            "deployfix-mcp": {
-                "command": "safe-deployfix-mcp",
-                "args": ["--bootstrap"],
-            }
-        }
-    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+def _zip_connection(target: pathlib.Path) -> None:
+    files = [path for path in CONNECTOR.rglob("*")
+             if path.is_file() and "__pycache__" not in path.parts]
+    _zip_root(target, files, base=CONNECTOR)
 
 
 def build() -> dict[str, pathlib.Path]:
@@ -103,11 +75,8 @@ def build() -> dict[str, pathlib.Path]:
                         path.relative_to(HERE).parts)]
     plugin_zip = OUTPUT / "deployfix-guard-1.0.0.zip"
     _zip_root(plugin_zip, plugin_files)
-    connection = OUTPUT / "deployfix-mcp"
-    _write_connection(connection)
     connection_zip = OUTPUT / "deployfix-mcp-1.0.0.zip"
-    _zip_root(connection_zip, sorted(
-        path for path in connection.rglob("*") if path.is_file()), base=connection)
+    _zip_connection(connection_zip)
     artifacts = [skill_zip, plugin_zip, connection_zip]
     metadata = {
         "skill": "deployfix-check",

@@ -90,6 +90,11 @@ Source: "{#PayloadDir}\deployfix-engine.zip"; Flags: dontcopy
 ; 算成「被用户改过」（changed_count 保持 0）。
 Source: "variant\DeployFix-Jiuwen.vbs"; DestDir: "{app}"
 Source: "variant\DeployFix-Jiuwen.cmd"; DestDir: "{app}"
+; Self-contained Python/openJiuwen runtime. The inner installer has already
+; populated {app}\app\DeployFix in PrepareToInstall; these files are copied
+; afterwards and are intentionally outside its install.json manifest.
+Source: "{#PayloadDir}\jiuwen\*"; DestDir: "{app}\app\DeployFix\jiuwen"; \
+  Flags: ignoreversion recursesubdirs createallsubdirs
 ; 内层安装的引导脚本（给内层进程单独设 DEPLOYFIX_HOME，见文件头注释）。摊到 {tmp} 用。
 Source: "variant\DeployFix-Jiuwen-Setup.cmd"; Flags: dontcopy
 

@@ -1,12 +1,14 @@
 # SwarmSkills release assets
 
-This directory contains two independently publishable assets:
+This directory contains three independently publishable assets:
 
 - `deployfix-check`: the standalone deployment-health Skill.
 - `deployfix-guard`: the Agent Plugin that embeds the same Skill.
+- `deployfix-mcp-connector`: the stdio MCP connector metadata, launcher, and
+  runtime preflight.
 
-The optional `deployfix-mcp` connection metadata is also generated under
-`deployfix-guard/release/`.
+The connector is a separate marketplace package and does not embed the
+operating-system-specific DeployFix MCP executable.
 
 ## Build and validate
 

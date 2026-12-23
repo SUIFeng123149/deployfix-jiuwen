@@ -26,4 +26,8 @@ target = dir & "\app\DeployFix\DeployFix.exe"
 dataRoot = shell.ExpandEnvironmentStrings("%LOCALAPPDATA%") & "\DeployFix-Jiuwen-data"
 Set env = shell.Environment("PROCESS")
 env("DEPLOYFIX_HOME") = dataRoot
+env("DEPLOYFIX_JIUWEN_AGENTS") = "1"
+env("DEPLOYFIX_JIUWEN_MCP") = "1"
+env("DEPLOYFIX_JIUWEN_SANDBOX") = "1"
+env("DEPLOYFIX_JIUWEN_MEMORY") = "1"
 shell.Run q & target & q, 1, False
