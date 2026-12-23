@@ -1,6 +1,0 @@
-id: compose-command-missing
-deploy: compose
-root_cause: "busybox 镜像无 python 可执行文件，容器启动即退出"
-fix: "命令改为 busybox 内可用程序（如 sh -c sleep 3600）"
-occupy_ports: []
-requires: ["docker"]

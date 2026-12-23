@@ -1,6 +1,0 @@
-id: script-missing-dir
-deploy: script
-root_cause: "data/reports/report.tpl 缺失导致脚本复制失败"
-fix: "创建 data/reports/report.tpl"
-occupy_ports: []
-requires: []

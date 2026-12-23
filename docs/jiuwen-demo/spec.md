@@ -1,6 +1,6 @@
 # 妙手 × openJiuwen DEMO 施工设计（spec）
 
-> 状态：**首次落地后未再核对**（首次落地 2026-11-29，v0.56.176 分叉）
+> 状态：**内容核对到 v0.56.176**（首次落地 2026-11-29；2026-12-22 按公开 DEMO 快照复核）
 > 归属：`deployfix-jiuwen` 独立仓库 ｜ 基线：`v0.56.176`（`807967a`）
 > 竞赛基线：**`v0.56.146`（`6d97445`，2026-10-26）** —— 「既有 / 新增」的分界线，评审只认新增部分。
 >
@@ -42,8 +42,8 @@
 | Agent 状态 | **11 态**（INTAKE→…→ESCALATE） | `src/internal/agent/state.go` |
 | HTTP 路由 | **59** 条 | `grep -c 's.mux.HandleFunc' src/internal/httpapi/httpapi.go` |
 | 评测场景 | **18**（compose 9 / dockerfile 3 / script 3 / local 3） | `ls tests/eval/scenarios \| wc -l` |
-| 验收程序 | **66**（hermetic 49 / host 17） | `grep -rho 'acceptTier = "[a-z]*"' src/acceptance \| sort \| uniq -c` |
-| 金标域 | **76** | `find src/testdata/golden -mindepth 2 -maxdepth 2 -name snapshot.json \| wc -l`（⚠ 参赛材料里的「77」是 2026-11-06 的口径，之后撤过一个域，**以现算为准**） |
+| 验收程序 | 不计入公开快照 | 历史程序不在 `src/acceptance/`；以 `integrations/jiuwen` 判据为准 |
+| 金标域 | 不计入公开快照 | 历史金标不在 `src/testdata/golden/`；不把已删除数据当作通过线 |
 | 直接依赖 | **6**（无 vendor） | `src/go.mod` require 块（排除 `// indirect`） |
 | Go 工具链 | go1.27.1 windows/amd64（WSL 侧另有 Ubuntu-22.04） | `go version` |
 | Python（宿主 / WSL） | 3.11.9 / 3.12（openJiuwen 要求 ≥3.11,<3.14） | `python -V` |

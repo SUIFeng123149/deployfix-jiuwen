@@ -1,4 +1,0 @@
-services:
-  app:
-    image: busybox:999.99
-    command: ["sleep", "3600"]

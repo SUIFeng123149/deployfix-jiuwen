@@ -1,8 +1,0 @@
-{
-  "name": "local-node-demo",
-  "version": "1.0.0",
-  "scripts": {
-    "dev": "vite --port 15173",
-    "build": "vite build"
-  }
-}

@@ -1,4 +1,0 @@
-services:
-  app:
-    image: busybox:1.36
-    command: ["python", "-c", "print(1)"]

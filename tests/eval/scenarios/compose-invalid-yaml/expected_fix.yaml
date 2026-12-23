@@ -1,6 +1,0 @@
-id: compose-invalid-yaml
-deploy: compose
-root_cause: "compose YAML 语法错误（缩进）"
-fix: "修正缩进使其可通过 compose config 校验"
-occupy_ports: []
-requires: ["docker"]

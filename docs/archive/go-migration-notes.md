@@ -164,7 +164,7 @@ sha256 `f7b9fcaede0104df8000b55021e522fad37ccd4d4828dd8afc16cb27a9215ab0`，清�
     一条也随第十七批 **T5 轨**销账 —— 它**从来不是缺口**：参考实现的 `cli/main.py:51` 是
     `no_args_is_help=True` 且**没有** `@app.callback`，"裸跑起壳"在 `__main__.py:36`
     （而 Python 版客户端 exe 的 PyInstaller 入口就是 `__main__.py`）；Go 侧把它拆成
-    `src/cmd/deployfix`（控制台 CLI，无参数按冻结树打帮助，与参考树逐字节对平）+ 
+    `src/cmd/deployfix`（控制台 CLI，无参数按冻结树打帮助，与参考树逐字节对平）+
     `src/cmd/deployfix-client`（`-H=windowsgui` 产品入口，`clientArgv` 无参数补 `client`）
     两条路承接。两处计数断言都**同时**翻了：
     `internal/clientshell/assembly_test.go:386` 与 `src/acceptance/44/main.go:790`

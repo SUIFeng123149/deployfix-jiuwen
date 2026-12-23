@@ -1,5 +1,10 @@
 # 冻结契约快照（golden snapshot）—— 现在怎么守行为
 
+> **公开 DEMO 快照说明（2026-12-22）**：本文件记录完整产品开发树的历史设计与开发纪律。
+> 公开 DEMO 仓库已移除 `src/testdata/golden/`、`python-reference/` 和历史 `tests/`，
+> 因而本文中的重建、提取与旧测试命令仅适用于完整开发树，不能作为本 DEMO 的验证入口。
+> 本 DEMO 的判据见 [criteria.md](../jiuwen-demo/criteria.md)。
+
 > 状态：**内容核对到 v0.56.109**（首次落地 v0.56.85；`§5.2 已登记的域级漂移` 与
 > `§5.2.1 http 撤出登记表` 分别是 2026-10-12 / 2026-10-13 新增的；v0.56.104 加进第 6 条 `sandbox`；
 > v0.56.105 只重算 `webstatic` 的指纹；v0.56.107 加进第 7~11 条 `known_issues` / `templates` /
@@ -90,8 +95,13 @@
 
 ## 4. 守卫：`TestGoldenSnapshots`
 
-位置：`src/internal/golden/snapshot_test.go`（随 `go test ./... -count=1` 进**全量闸门**，
-所以它是在 `cd src` 之后跑的）。
+> **公开 DEMO**：本节及后续章节描述完整产品开发树；公开快照不包含
+> `tests/`、`src/acceptance/` 或 `src/testdata/golden/`。DEMO 验证请从
+> `integrations/jiuwen` 开始。
+
+公开 DEMO 快照不包含 `src/testdata/golden/`，旧快照守卫不会出现在 DEMO 的
+`integrations/jiuwen` 测试模块中。DEMO 验证以 N1-N6 判据为准，缺失的金标不能
+写成通过。
 
 它逐域做四件事：
 
@@ -335,7 +345,8 @@ cd src && go test ./internal/registry/... ./internal/store/... ./internal/doctor
 **归档本体**：`python-reference/deployfix-python-reference-src.tar.gz`
 （130 个文件 / 705,553 字节 / sha256 `f7b9fcaede0104df8000b55021e522fad37ccd4d4828dd8afc16cb27a9215ab0`），
 清单 `python-reference/SHA256SUMS.txt`（`extract.sh` 解包前会核对）。
-细节与另三个"备份"的区别见 [`python-reference/README.md`](../../python-reference/README.md)。
+公开 DEMO 快照不包含上述 Python 参考实现归档与金标数据；这里是历史开发树的操作记录，
+不是该快照的运行前置。
 
 ### 6.3 要重建某个域的冻结金标
 

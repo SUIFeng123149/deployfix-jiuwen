@@ -1,6 +1,6 @@
 # N1–N6 判据表（可复算）
 
-> 状态：**内容核对到 v0.56.176**（首次落地 2026-11-29；同日用真模型复核过一轮）
+> 状态：**内容核对到 v0.56.176**（首次落地 2026-11-29；2026-12-22 按公开 DEMO 快照复核）
 >
 > **规矩**：每条判据给出**命令 + 期望输出**；「实测状态」列只写**跑出来的结果**，
 > 没跑就写「未跑」，跑了不达标就写「未达标 + 实际数字」。**不许**把计划写成已完成。
@@ -28,7 +28,7 @@
 ## 复现前置（跑之前先确认）
 
 ```bash
-# 1) Python 3.11+（openJiuwen 要求 >=3.11,<3.14）
+# 1) Python 3.11-3.13（openJiuwen 要求 >=3.11,<3.14）
 python -V
 # 2) openJiuwen 可导入（不可导入 ⇒ 相关判据一律 SKIP，不算通过）
 python -c "import openjiuwen; print('openjiuwen OK')"
@@ -58,24 +58,11 @@ bash scripts/run.sh --project /path/to/a/real/open-source/project
 
 ---
 
-## §BASELINE 基线失败（与本次新增无关，已取证）
+## 快照与判据边界
 
-分叉后的 `src/` 与上游 `upstream/main`（`807967a`）**逐字节相同**（`git diff --name-only upstream/main..HEAD -- src/` 输出 0 行），
-所以下面两条失败是**仓库自带的**，不是本次新增引入的 —— 在 `git worktree` 拉出的纯净副本上跑同样失败：
+本公开 DEMO 快照保留 `src/` 的 Go 实现和 `integrations/jiuwen/`，不发布
+`python-reference/`、`src/acceptance/` 或 `src/testdata/golden/`。因此：
 
-| 测试 | 现象 | 纯净副本实测（`/d/tmp/pristine` @ `807967a`） |
-|---|---|---|
-| `internal/agent` `TestStoreAdapterCreateIsIdempotent` | Windows 上 SQLite 文件仍被占用，`TempDir RemoveAll` 失败 | **同样失败** |
-| `internal/httpapi` `TestGoldenHTTP`（`detect_empty_dir`） | 金标里 `root` 是 `<TMP>`，Go 侧给出真实临时路径 → 响应体不一致 | **同样失败** |
-
-**2026-12-01 复核补充：宿主机直接 `go test ./...` 是「平台性红」，不是本次新增的锅。**
-
-在纯净副本（`git worktree add /d/tmp/pristine2 807967a`）上跑同一套 `go test ./... -count=1`，
-**失败包集合与本仓库逐行相同**（`diff` 输出为空：41 个 ok / 38 个 FAIL，两边一模一样）。样例：`internal/hostpath`
-`TestStrFollowsPathlib` 期望 `"a/b"` 而 Windows 上 `filepath` 给出 `"a\\b"` —— 这些包按 POSIX
-路径语义写金标，本来就是给 Linux/WSL 门禁跑的。结论：宿主机的 `go test ./...` **不能**
-当成本仓库的通过线；本仓库的通过线是 `integrations/jiuwen` 那 5 个包 + 判据脚本，
-以及 `src/**` 相对基线**零改动**（`git diff --name-only upstream/main..HEAD -- src/` = 0 行）。
-
-> 处置：**不在本次接入分支修改**（评审只认新增；改它们会污染「既有 / 新增」边界）。
-> 记录在此，供决赛前如需提交完整回归时的说明。
+- `integrations/jiuwen` 的 Go / Python 测试与 `run-criteria.sh` 是本 DEMO 的验证入口；
+- 需要已删除金标才能跑的核心包测试，不属于本精简快照的通过线；
+- 历史基线的运行记录保留在技术报告中，不能改造成当前快照已全部通过的证明。

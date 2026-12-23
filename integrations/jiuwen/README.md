@@ -1,11 +1,14 @@
-# integrations/jiuwen —— openJiuwen 接入（新增代码的唯一落点）
+# 妙手 DeployFix x openJiuwen
 
-> **本目录集中承载本次参赛新增的代码**。`src/**` 保持既有行为；必要的进程树安全修复
-> 也落在本目录的 `internal/sandboxadapter`，不在主线业务实现里改写降级语义。
-> 设计见 [`docs/jiuwen-demo/spec.md`](../../docs/jiuwen-demo/spec.md)；施工步骤见
-> [`docs/jiuwen-demo/plan.md`](../../docs/jiuwen-demo/plan.md)。
+本目录是 DeployFix 的 openJiuwen DEMO 实现，包含四 Agent、MCP、沙箱、记忆、
+Skill 和只读事件面板。它与主 Go 模块共用工具注册表，不另造一套部署实现。
 
-## 两条路径，同一份业务逻辑
+> **公开源码**：<https://github.com/SUIFeng123149/deployfix-jiuwen>
+>
+> 当前结论：N2、N3 和 N6-a 通过；N1、N4 有有限样本；N5 仍为 **BLOCKED**。
+> 详细数字、命令和限制见 [`docs/jiuwen-demo/`](../../docs/jiuwen-demo/README.md)。
+
+## 架构
 
 ```text
 deployfix-mcp (Go, stdio JSON-RPC)  ──┐
@@ -22,7 +25,7 @@ MCP Server **不重写**工具实现：它只是把 `ToolRegistry` 里的 14 个
 `internal/agent` 状态机里被拦截并连接审批或用户交互；它们不属于
 `ToolRegistry`，也**不会**通过 MCP 暴露或执行。
 
-## 四个降级开关（默认全关）
+四个实现开关默认关闭；关闭时沿用 DeployFix 原有行为：
 
 | 环境变量 | 关（默认） | 开 |
 |---|---|---|
@@ -31,102 +34,126 @@ MCP Server **不重写**工具实现：它只是把 `ToolRegistry` 里的 14 个
 | `DEPLOYFIX_JIUWEN_SANDBOX` | T2 仍走原有宿主执行路径 | T2 命令只经 AIO 沙箱执行；不可用即拒绝，T3 一律拒绝 |
 | `DEPLOYFIX_JIUWEN_MEMORY` | 本机 SQLite 案例库（现状） | agent-memory + SQLite 兜底 |
 
-> **开关关着的时候，行为与 v0.56.176 逐字节一致** —— 没装 openJiuwen 的机器照样能用。
+## N1-N6 当前结果
 
-## 源码与当前验收状态
-
-当前尚未填写公开 GitHub / AtomGit 地址；只有实际推送并匿名访问成功后，才能把 URL
-写进比赛材料。不要使用本地 `upstream` remote 代替公开地址。
-
-| 项目 | 当前事实 |
+| 编号 | 实测结论 |
 |---|---|
-| N1 | 单轮两档 15/18，token `108,038 → 81,065`（−25.0%），耗时 `77.0 → 208.6s`；四 Agent 另一次 14/18，尚缺多轮稳定性 |
-| N2 | 14 个业务工具可发现；MCP 与进程内路径一致 |
-| N3 | AIO 真容器往返通过；不可用即拒绝，T3 执行数 0 |
-| N4 | 真实后端少量样本写入 3/3、召回 2/3；断网 SQLite 降级通过 |
-| N5 | **BLOCKED**：50 份运行记录为 27 deploy FAIL、22 preflight FAIL、1 无结果、0 PASS；Agentic Hub 和第三方成功复现缺失 |
-| N6 | SSE、事件理由、桌面/移动检查通过；8 条真实事件中 7 条 `ok=false`，不能据此宣称成功部署 |
+| N1 | 18 个场景、同一模型下两档均 15/18；token 108,038 → 81,065（-25.0%）；耗时 77.0 → 208.6 秒。四 Agent 另一次为 14/18，尚缺多轮样本 |
+| N2 | stdio 发现 14 个业务工具；进程内和 MCP 对同一工具的输出一致 |
+| N3 | AIO `1.0.0.121` 真容器往返 `sandbox_probe=PASS`；不可用即拒绝；`t3_executed=0` |
+| N4 | 真实后端写入 3/3、召回 2/3；SQLite 离线降级 `PASS` |
+| N5 | **BLOCKED**：50 份记录中 27 deploy FAIL、22 preflight FAIL、1 无结果、0 PASS；第三方复现缺失 |
+| N6 | 桌面和移动面板检查通过；8 条真实事件中 7 条 `ok=false`，不能据此宣称成功部署 |
 
 N1–N6 的完整命令和历史记录见
 [`docs/jiuwen-demo/criteria.md`](../../docs/jiuwen-demo/criteria.md)。
 
-## 快速开始
+## 构建与测试
+
+需要 Go 1.22+；Python Agent 需要 Python 3.11-3.13。命令均从顶层仓库的
+`integrations/jiuwen` 开始：
 
 ```bash
-# 0) 一条命令看全部动作（Windows 上没有 make，所以走 run.sh）
-cd integrations/jiuwen && bash run.sh help
-
-# 1) Go 侧：编译 MCP Server
-cd integrations/jiuwen && go build -o bin/deployfix-mcp ./cmd/deployfix-mcp
-
-# 2) 看它导出了哪些工具（14 条，顺序与注册表一致）
-./deployfix-mcp --dump-schemas
-
-# 3) Python 侧（N1/N4 需要；推荐把解释器放在仓库外）
-cd python && python -m venv .venv-ojw && . .venv-ojw/bin/activate   # Windows: .venv-ojw\\Scripts\\activate
-pip install -e ".[test]"
-python -m ojw.agents.allowlist --export allowlists.json
-
-# 4) 真装配（可选：要装 openJiuwen，且显式打开开关）
-DEPLOYFIX_JIUWEN_AGENTS=1 python -c "from ojw.agents import assembly; print(assembly.build('bin/deployfix-mcp'))"
-
-# 4b) 沙箱下沉（可选：要装 openjiuwen[sandbox] + 起一个沙箱服务）
-#     pip install -e ".[sandbox]"  # 同一个 .venv-ojw；不是 openjiuwen 裸包
-#     或：pip install -e ".[test,sandbox]"  # 测试和沙箱 extra 一起装
-#     若环境已装普通 openjiuwen，请用这一条加沙箱依赖；仅重跑最后一条
-#     `pip install -e .` 不会自动补上 extra，需显式保留 [sandbox]。
-#     沙箱服务在仓库之外 —— 上游只提供「连已有服务」的 launcher，不提供启动器。
-#     AIO 官方镜像（上游 Sandbox.md §4.2）。**注意 tag**：本机实测 `latest`（77 层 / 3.37GB）
-#     会触发 WSL2 数据盘掉线、层落盘为空，起容器报 `exec format error`；`1.0.0.121`（49 层 / 2.12GB）
-#     一次成功，两者 API 兼容：
-#       docker run -d --name deployfix-aio --security-opt seccomp=unconfined \
-#         -p 8080:8080 ghcr.io/agent-infra/sandbox:1.0.0.121
-#     然后用判据脚本验一次真往返（PASS / FAIL / SKIP 三态）：
-#       DEPLOYFIX_JIUWEN_SANDBOX=1 PYTHON=integrations/jiuwen/python/.venv-ojw/Scripts/python.exe \
-#         bash verify/sandbox-probe.sh
-#     本机结果（2026-12-15）：`sandbox_probe=PASS detail=ok`；`--exec hostname` 回容器 id
-#     `cca16e0ddc8a` 而非宿主名，说明命令真的进了沙箱。
-#
-#     Go 生产桥显式从 DEPLOYFIX_JIUWEN_SANDBOX_PYTHON 选解释器，并用
-#     DEPLOYFIX_JIUWEN_SANDBOX_PYTHONPATH 指到本包的 python 目录。未设置时只探测
-#     python/.venv-ojw；找不到就返回沙箱不可用，不退回 PATH 里的裸 python。
-
-# 5) 打 DEMO 包（≤5GB；Windows 上没有 zip 会走 Python zipfile 回退）
-bash run.sh dist
+cd integrations/jiuwen
+go build -o bin/deployfix-mcp ./cmd/deployfix-mcp
+./bin/deployfix-mcp --dump-schemas
+go test ./... -count=1
 ```
 
-**可重复的候选验收**（Windows PowerShell；从这里开始，路径按自己的克隆位置替换）：
+Windows PowerShell 的二进制路径为 `.\bin\deployfix-mcp.exe`。工具面正常时应有
+14 个业务工具。
+
+Python 侧：
+
+```bash
+cd integrations/jiuwen/python
+python -m venv .venv-ojw
+# Linux / macOS: source .venv-ojw/bin/activate
+# Windows PowerShell: .venv-ojw\Scripts\Activate.ps1
+pip install -e ".[test]"
+python -m pytest -q
+```
+
+如果要测试真实 Agent 装配，显式指向已安装 openJiuwen 的解释器及其 `python/` 路径。
+下面以本机 venv 为示例，不要照抄成仓库内固定路径：
 
 ```powershell
-cd integrations/jiuwen
+$env:DEPLOYFIX_JIUWEN_SANDBOX_PYTHON = 'D:\ojw-test-venv\Scripts\python.exe'
+$env:DEPLOYFIX_JIUWEN_SANDBOX_PYTHONPATH = (Resolve-Path '.\python').Path
 go test ./... -count=1
-
-$interpreter = 'D:\ojw-test-venv\Scripts\python.exe'
-$pythonRoot = (Resolve-Path 'python').Path
-$env:DEPLOYFIX_JIUWEN_SANDBOX_PYTHON = $interpreter
-$env:DEPLOYFIX_JIUWEN_SANDBOX_PYTHONPATH = $pythonRoot
-go test ./internal/sandboxadapter -count=1
-
-cd python
-$env:PYTHONPATH = (Get-Location).Path
-& $interpreter -m pytest -q
-& $interpreter ..\verify\doc-guard.py
 ```
 
-没有 openJiuwen 或外部沙箱时，对应用例会如实跳过或拒绝；**跳过不算通过**。
+它只把沙箱子进程固定到指定解释器。缺少 openJiuwen、AIO 或 LLM 时，对应测试
+应跳过或拒绝，**跳过不算通过**。
+
+## N3 沙箱复现
+
+openJiuwen 提供连接已运行沙箱的适配层，不在仓库内替你启动服务。DEMO 使用 AIO
+镜像 `ghcr.io/agent-infra/sandbox:1.0.0.121`：
+
+```bash
+docker run -d --name deployfix-aio --security-opt seccomp=unconfined \
+  -p 8080:8080 ghcr.io/agent-infra/sandbox:1.0.0.121
+
+cd integrations/jiuwen
+DEPLOYFIX_JIUWEN_SANDBOX=1 \
+PYTHON=python/.venv-ojw/bin/python \
+bash verify/sandbox-probe.sh
+```
+
+Windows 使用 venv 中的 `Scripts\python.exe`。容器固定到该 tag，是因为本机实测
+`latest` 的大文件层落盘失败，不是应用接口存在差异。
+
+## 长期记忆
+
+真实后端的两个入口都是异步：同步调用会拿到 coroutine，而不是结果。
+`memory_backend` 会实际 resolve，超时或不可用则明确降级。没有 LLM 配置时
+写入返回 `False` 是预期结果；离线夹具的命中率增加不等于真实后端通用能力。
+
+## N5 Skill 与已知失败
+
+Skill 位于 [`skills/deployfix-check/`](skills/deployfix-check/)，五阶段目标为：
+预检、部署、验证、排障、回归；只有最后打印 `SKILL_RESULT=PASS` 才能记成功。
+当前 50 份历史记录没有一次达到这个条件，因此 N5 仍是 `BLOCKED`。
+
+本 DEMO 还把以下上游缺陷列为限制，不通过修改历史结果来掩盖：
+
+- `fs_patch` 对未识别的参数名可能返回“已修改”但内容未变。
+- 目标路径实际是目录时，`fs_patch` 可能报告成功但没有写入。
+- MCP 工具层不会替调用者检查多余的参数名；Agent 提示词明确要求
+  `old`/`new` 参数名。
+
+## 事件面板
+
+面板只读，使用 `GET /api/v1/jiuwen/events` 的 SSE 推送事件。没有真实来源时显示
+“来源未配置”，不生成演示假帧：
+
+```bash
+cd integrations/jiuwen
+go run ./cmd/deployfix-panel \
+  --events ../../docs/jiuwen-demo/evidence/mcp-events-final.jsonl
+```
+
+截图的公布口径见 [`evidence/README.md`](../../docs/jiuwen-demo/evidence/README.md)。
+事件中的 7/8 条 `ok=false` 是真实失败留痕，不代表成功部署。
 
 ## 目录
 
 | 路径 | 是什么 |
 |---|---|
-| `cmd/deployfix-mcp/` | MCP Server 入口（stdio / 可选 HTTP） |
-| `internal/mcp/` | JSON-RPC 帧、`tools/list`、`tools/call`（无第三方 SDK） |
-| `internal/export/` | 只读快照 + 降级开关 |
-| `internal/sandboxadapter/` | N3：沙箱执行适配（含 no-op 降级实现） |
-| `internal/panel/` | N6：只读协同事件 + **SSE 端点** `GET /api/v1/jiuwen/events`（独立 mux，不碰 `internal/httpapi`） |
-| `python/ojw/` | N1/N4：四个专职 Agent、编排、**装配层**（`agents/assembly.py`）、记忆桥（`memory_bridge` + `memory_backend`）、沙箱桥（`sandbox_bridge`）、MCP 客户端 |
-| `skills/deployfix-check/` | N5：可发布的 Skill 包 |
-| `verify/` | 判据脚本（每条对应 `docs/jiuwen-demo/criteria.md` 的一行）。**真模型对照三件套**：`run-eval.py`（单体档）、`run-eval-agents.py`（四 Agent 档）、`report.py`（折成对照表）；token 分别由 `tokens.py` / `agents-tokens.py` 从**被测系统自己的账本**取。另有 `agents-e2e.py`（N1-a 装配判据）、`dist.sh`（DEMO 包）、`doc-guard.py`（文档守卫） |
+| `cmd/deployfix-mcp/` | stdio MCP Server |
+| `cmd/deployfix-panel/` | 只读 N6 面板 |
+| `internal/mcp/` | JSON-RPC 帧、工具发现与调用 |
+| `internal/export/` | 工具注册表只读桥接 |
+| `internal/sandboxadapter/` | N3 沙箱与安全进程边界 |
+| `internal/panel/` | 事件源、快照与 SSE |
+| `python/ojw/` | Agent 装配、控制动作与记忆桥 |
+| `skills/deployfix-check/` | N5 Skill 包 |
+| `verify/` | 判据、事件记录与报告生成脚本 |
+
+公开 DEMO 快照不包含 `tests/`、`python-reference/`、`src/acceptance/` 或
+`src/testdata/golden/`。不得把这些历史测试或核心金标重放当作本 DEMO 的通过线；
+以 N1-N6 判据和当前接入层测试为准。
 
 ## N6 面板：启动真实事件流
 

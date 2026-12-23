@@ -29,6 +29,7 @@ run_and_require_count() {
 # The acceptance script runs under Git Bash, where `go` may not be on PATH
 # even though the Windows PowerShell environment can run it.
 GO_BIN=$(command -v go || true)
+if [ -z "$GO_BIN" ] && [ -n "${GO_BIN_OVERRIDE:-}" ]; then GO_BIN=$GO_BIN_OVERRIDE; fi
 if [ -z "$GO_BIN" ] && [ -x /mnt/c/Go/bin/go.exe ]; then GO_BIN=/mnt/c/Go/bin/go.exe; fi
 if [ -z "$GO_BIN" ] && [ -x /mnt/e/go/bin/go.exe ]; then GO_BIN=/mnt/e/go/bin/go.exe; fi
 if [ -z "$GO_BIN" ] && [ -x /e/go/bin/go.exe ]; then GO_BIN=/e/go/bin/go.exe; fi

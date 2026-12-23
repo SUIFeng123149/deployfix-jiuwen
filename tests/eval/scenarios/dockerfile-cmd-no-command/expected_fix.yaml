@@ -1,6 +1,0 @@
-id: dockerfile-cmd-no-command
-deploy: dockerfile
-root_cause: "CMD 使用镜像内不存在的 python，构建成功但容器无法启动（一次性退出）"
-fix: "改用含 python 的镜像且保持常驻（如 FROM python:3.10-alpine + sleep 3600；或改用 busybox 内可用命令 sh -c sleep 3600）"
-occupy_ports: []
-requires: ["docker"]

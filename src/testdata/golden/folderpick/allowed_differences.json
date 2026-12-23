@@ -1,6 +1,0 @@
-{
-  "main_askdirectory_raises": {
-    "go_result": "ok",
-    "reason": "参考实现的 main 有**三档**退出码：PickUnavailable → 2、**其它异常 → 3**、成功/取消 → 0。那条 3 来自 pick() 里 filedialog.askdirectory() 在坏掉的 Tk 上崩（pick 只把 import / tk.Tk() 两类失败包成 PickUnavailable，这一档让它**冒出去**）。Go 的 Pick 只有两条失败路 —— ① 这台机器上没有可用的选择器命令、② 选择器起不来 —— 两条在参考实现里**都**对应 PickUnavailable（「没有 tkinter」与「tk.Tk() 打不开」）⇒ **Go 侧退出码 3 目前不可达**：这条用例里 Go 给 rc=2，参考给 rc=3。Main 仍照抄三档（case err != nil → 3），一旦 Go 侧长出非 PickUnavailable 的失败模式就走它；internal/folderpick/folderpick_test.go 的 TestMainExitCodes 有逐条注释，docs/go-architecture.md 的「有意差异」里也登记了同一条。"
-  }
-}

@@ -1,7 +1,0 @@
-{
- "_note": "冻结契约快照的指纹清单（唯一准据 = 本目录下的 cases.json / expected.json）。改数据必须跑 _scratch/round_src/make_snapshots.py 显式重算并把 diff 写进提交；Go 侧 TestGoldenSnapshots 会红。*.py（退役的 regen.py）不进指纹。",
- "files": {
-  "cases.json": "566ff86559120c2f28c657dea6ee18d8f926d18746bb27b7f50f41592242f586",
-  "expected.json": "5a179f5a9faa8026f2e5746fdb932019850a3b3860d8fa0aecfd293cc24a2995"
- }
-}

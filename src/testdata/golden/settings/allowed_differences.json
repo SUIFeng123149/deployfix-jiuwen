@@ -1,6 +1,0 @@
-{
-  "all_defaults": {
-    "go_result": "ok",
-    "reason": "Go 侧 overlay：本域目录比参考实现**多一组** `client`（`client.close_action`，v0.56.66 用户第 3 条「关窗是收进托盘还是彻底退出」）。为什么不做进 `catalog.json`：那份文件是 `testdata/golden/settings/regen.py` 从 Python 参考侧导出的、sha256 冻在本域 `constants` 里，而 `src/**` 按 D52 一个字节都不许动 ⇒ 新增项只能放 Go 代码（`internal/settings/overlay.go`）。**允许差异的判据不是「整条跳过」**：本域所有比对都先按 `settings.GoOnlyGroupKeys()` 把这几组**剥离**再逐字节对平 —— ① `constants` 子测：组数/项数按「参考 + Go-only」校验，且参考那几组的名字与顺序一个都不许动；② 4 条 `snapshot` 用例（本条登记代表这一整类落点，`all_defaults` 是其中第一条）：Go 的 snapshot 剥掉 Go-only 组之后必须与参考逐字节一致。如果哪天 overlay 组没接上或接错了位置，`constants` 与 snapshot 的**其余部分**照样当场红；overlay 自己那几项由 `overlay_test.go` 正面钉住（目录/默认值/取值/写盘路径/非法值报错）。"
-  }
-}

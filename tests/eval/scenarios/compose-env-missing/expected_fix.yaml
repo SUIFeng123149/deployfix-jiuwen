@@ -1,6 +1,0 @@
-id: compose-env-missing
-deploy: compose
-root_cause: "compose 插值缺少环境变量 APP_HOST_PORT"
-fix: "创建 .env 定义 APP_HOST_PORT（或改为固定端口）"
-occupy_ports: []
-requires: ["docker"]

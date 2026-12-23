@@ -146,7 +146,7 @@ find . -name '*_test.go' | wc -l                        # 测试文件数
 | **跑构建 / 测试** | **先 `cd src`**：`go build ./...` / `go test ./... -count=1` / `gofmt -l .` / `go vet ./...` |
 | **改 / 看金标** | [golden-snapshots.md](golden-snapshots.md)（冻结快照 + `snapshot.json` 指纹；`regen.py` 已退役） |
 | **理解机制**（Agent 循环 / 护栏 / 审批 / 验证 / KB / 依赖编排） | **本文 §5** |
-| **追查 Python 当年的实现** | `bash python-reference/extract.sh` 解包后读，见 [`python-reference/README.md`](../../python-reference/README.md) |
+| **追查 Python 当年的实现** | 公开 DEMO 快照不包含 `python-reference/` 归档；此表其余内容仍描述既有 DeployFix 开发树 |
 
 ### 4.1 入口与编排
 

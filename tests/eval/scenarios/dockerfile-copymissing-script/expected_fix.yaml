@@ -1,6 +1,0 @@
-id: dockerfile-copymissing-script
-deploy: dockerfile
-root_cause: "COPY 引入的 init.sh 缺失导致 RUN 失败"
-fix: "创建 init.sh（可执行内容）"
-occupy_ports: []
-requires: ["docker"]

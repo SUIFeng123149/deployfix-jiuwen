@@ -11,6 +11,32 @@ import (
 	"deployfix/src/internal/tools"
 )
 
+type productionT3Snapshot struct {
+	entries []any
+}
+
+func (s *productionT3Snapshot) Entries() []any { return s.entries }
+
+func (s *productionT3Snapshot) RecordExecPre(argv []string) any {
+	entry := pyjson.NewObjectFrom(pyjson.F("kind", "exec_pre"), pyjson.F("argv", argv))
+	s.entries = append(s.entries, entry)
+	return entry
+}
+
+func (s *productionT3Snapshot) BackupFile(path string) (any, error) {
+	return pyjson.NewObjectFrom(pyjson.F("path", path)), nil
+}
+
+type productionT3Sink struct {
+	calls int
+}
+
+func (s *productionT3Sink) RunSandbox(tools.SandboxCommand,
+	func(string)) (tools.SandboxResult, error) {
+	s.calls++
+	return tools.SandboxResult{}, nil
+}
+
 // TestBuildContextDerivesTheRealProfile 钉住「MCP 侧的项目画像必须真推导」。
 //
 // 2026-11-30 真机踩到：`buildContext` 只填 `models.ProjectProfile{Root: root}`，
@@ -95,4 +121,72 @@ func TestMCPContextDeniesApprovalGatedWrite(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "blocked.txt")); !os.IsNotExist(err) {
 		t.Fatalf("未获批准的文件不得写入，stat err = %v", err)
 	}
+}
+
+// T3 remains a refusal on the production MCP tools/call path, even after the
+// write gate and a typed approval were supplied and a sandbox sink is wired.
+func TestProductionMCPTier3NeverCallsSandboxOrHost(t *testing.T) {
+	root := t.TempDir()
+	ctx := buildContext(root)
+	ctx.Snapshot = &productionT3Snapshot{}
+	ctx.RequestApproval = func(tools.ApprovalRequest) bool { return true }
+	sink := &productionT3Sink{}
+	ctx.SandboxRunner = sink
+	hostCalls := 0
+	deps := tools.Deps{
+		Runner: func([]string, string, map[string]string, int,
+			func(string)) (*tools.RunResult, error) {
+			hostCalls++
+			return &tools.RunResult{Code: 0, Output: "host executed"}, nil
+		},
+		BgLauncher: func([]string, string, map[string]string, string) (int, error) {
+			hostCalls++
+			return 1, nil
+		},
+	}
+	payload, err := pyjson.SerializeCompact(pyjson.NewObjectFrom(
+		pyjson.F("jsonrpc", "2.0"),
+		pyjson.F("id", 1),
+		pyjson.F("method", "tools/call"),
+		pyjson.F("params", pyjson.NewObjectFrom(
+			pyjson.F("name", "exec_command"),
+			pyjson.F("arguments", pyjson.NewObjectFrom(
+				pyjson.F("argv", []any{"rm", "-rf", "/"}),
+				pyjson.F("justification", "N3 production T3 refusal"),
+				pyjson.F("timeout_s", 1),
+			)),
+		)),
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, protoErr := mcp.ParseRequest([]byte(payload))
+	if protoErr != nil {
+		t.Fatalf("parse error: %+v", protoErr)
+	}
+	resp := mcp.HandleWithCall(mcp.CallHandler{
+		Registry:  tools.DefaultRegistry(),
+		Context:   ctx,
+		WriteGate: true,
+		Deps:      deps,
+	}, req)
+	if resp.Error != nil || resp.Result == nil {
+		t.Fatalf("T3 refusal must be a tool result, got protocol error: %+v", resp.Error)
+	}
+	isError, _ := resp.Result.Get("isError")
+	content, _ := resp.Result.Get("content")
+	items := pyjson.AsList(content)
+	if len(items) == 0 {
+		t.Fatal("T3 refusal content is empty")
+	}
+	item, _ := items[0].(*pyjson.Object)
+	text, _ := item.Get("text")
+	output, _ := text.(string)
+	if isError != true || !strings.Contains(output, "T3") {
+		t.Fatalf("T3 response = isError:%v output:%q", isError, output)
+	}
+	if sink.calls != 0 || hostCalls != 0 {
+		t.Fatalf("t3_production_executions=%d, want 0", sink.calls+hostCalls)
+	}
+	t.Logf("t3_production_executions=%d", sink.calls+hostCalls)
 }

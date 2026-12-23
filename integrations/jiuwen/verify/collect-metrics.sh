@@ -16,10 +16,10 @@ echo "== Go 规模 =="
 echo "builtin_tools=$(grep -c 'Name: "' src/internal/tools/defaults.go)"
 # 控制工具 = ControlToolNames 那一行里的元素个数（不是全文出现次数）
 echo "control_tools=$(grep -o 'ControlToolNames = .*' src/internal/agent/constants.go | grep -o '\"[a-z_]*\"' | sort -u | wc -l | tr -d ' ')"
-echo "golden_domains=$(find src/testdata/golden -mindepth 2 -maxdepth 2 -name snapshot.json | wc -l | tr -d ' ')"
-echo "acceptance=$(cd src && go list ./acceptance/... 2>/dev/null | wc -l | tr -d ' ')"
+echo "golden_domains=not_published"
+echo "acceptance=not_published"
 echo "http_routes=$(grep -c 's.mux.HandleFunc' src/internal/httpapi/httpapi.go)"
-echo "eval_scenarios=$(ls tests/eval/scenarios 2>/dev/null | wc -l | tr -d ' ')"
+echo "eval_scenarios=not_published"
 # 直接依赖 = require 块里**没有** indirect 注释的行 + require 单行写法
 echo "direct_deps=$(awk '
   /^require \(/ { inblock=1; next }

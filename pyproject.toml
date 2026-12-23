@@ -55,13 +55,8 @@ dev = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-# ⚠ 2026-10-07 布局变更：**Go 源码搬进了 `src/`**（`src/go.mod`，模块名 `deployfix/src`），
-#   Python 参考实现归档到 `python-reference/`（tar + `extract.sh`）。
-#   所以这里**不再声明 `[tool.hatch.build.targets.wheel]` 的 `src/deployfix`** ——
-#   那条路径已经不存在了；Python 侧现在只剩「仓库根的 `tests/`」与
-#   「`src/testdata/golden/**` 里退役的 `regen.py`」，都不需要打成 wheel。
-#   Go 侧的构建/发版一律走 `src/`（见 `docs/dev/golden-snapshots.md` 与 `python-reference/README.md`）。
-
+# 这是 openJiuwen DEMO 的公开源码快照，不构建 DeployFix 产品 wheel。
+# openJiuwen Python 包及其测试位于 integrations/jiuwen/python。
 # 依赖索引固定为国内镜像（与既有 uv.lock 一致）：避免每次重解时源漂移导致
 # 锁文件 2800+ 行无意义变更（官方源在部分网络下不可达）
 [[tool.uv.index]]
@@ -69,19 +64,8 @@ url = "https://mirrors.aliyun.com/pypi/simple/"
 default = true
 
 [tool.pytest.ini_options]
-# ⚠ 2026-10-23（架构审查 R5-②）：`tests/` 里 **123 个** `.py` 中，只有 **8 个**在提交闸门里跑
-#   （`_scratch/verify_remote.sh` 点名的守卫生：docs_map / docs_links / strict_audit /
-#   ui_source_of_truth / ui_views / web_theme / settings_form / template_options —— 它们的
-#   判据对象是仓库里的文档、界面静态文件与元数据，与 Python 参考实现无关）。
-#   其余约 115 个是**参考实现时代的测试**：它们 `import deployfix`，而那个包已随
-#   `python-reference/` 归档 —— **裸 `pytest` 跑不动它们**（先要 `bash python-reference/extract.sh`）。
-#   所以：裸 `pytest` = "全部 123 个（需先解包参考实现）"，**不是**提交闸门；闸门只认上面那 8 个。
-testpaths = ["tests"]
-# ⚠ 原来是 `pythonpath = ["src"]`（Python 包在 `src/deployfix/`）。现在 `src/` 装的是 Go，
-#   那条路径会让 `import deployfix` 命中一个**空命名空间包**（比直接报错更难查）。
-#   `deployfix` 从哪来：按需解包出来的参考实现，由 `python-reference/extract.sh` 写进
-#   venv 的 editable `.pth`（或 `export DEPLOYFIX_REF=...` / `PYTHONPATH`）。
-#   ⇒ 跑这批 Python 测试前先 `bash python-reference/extract.sh /tmp/pyref`。
+testpaths = ["integrations/jiuwen/python/tests"]
+# DEMO 的 Go / Python 验证均从 integrations/jiuwen 运行。
 pythonpath = []
 # -q：安静模式。
 # 本机被 ROS2 与用户级 site-packages "污染"（dash、ament_*、launch_testing 等注册了 pytest
@@ -98,54 +82,3 @@ markers = [
     "network: 需要外网或本机 LLM/Ollama（离线环境用 -m 'not network' 跳过）",
     "integration: 需要 Docker/真实引擎进程等外部依赖",
 ]
-
-[tool.ruff]
-line-length = 100
-target-version = "py310"
-# 评测场景是**被测夹具**（含故意写坏的语法/配置），不参与本项目 lint。
-extend-exclude = ["tests/eval/scenarios"]
-
-[tool.ruff.lint]
-# 显式固定规则集：**不依赖 ruff 默认值**（默认集随版本漂移，见 dependency-groups 注释）。
-# 覆盖原则：能抓到真 bug / 有明确收益，且全部修复到全绿。
-select = [
-    "E4", "E9", "W",   # pycodestyle：缩进/语法/转义序列
-    "E731",            # 不要用 lambda 赋值，用 def
-    "F",               # pyflakes：未用导入、未定义名、重定义、f-string 无占位符
-    "I",               # isort：导入顺序
-    "UP",              # pyupgrade：语法现代化
-    "B",               # flake8-bugbear：常见陷阱（zip strict / raise from / 循环变量）
-    "C4",              # flake8-comprehensions
-    "SIM",             # flake8-simplify
-    "PIE",             # flake8-pie
-    "ISC",             # 隐式字符串拼接（易吞逗号）
-    "PERF",            # perflint
-    "FLY",             # flynt
-    "TRY201",          # raise 不带参数时省略冗余变量
-    "BLE",             # 裸 except 必须写明理由
-    "S110",            # try/except/pass 必须写明理由
-    "PLW1510",         # subprocess.run 显式写 check=
-    # ruff 自有规则（**不含** RUF001/002/003 中文全角标点歧义告警——本项目文档与提示词大量中文）
-    "RUF007", "RUF012", "RUF015", "RUF022", "RUF059", "RUF100",
-]
-ignore = [
-    # try/except 在循环体内逐项容错是本项目有意为之（单点失败不影响整体），不换微性能。
-    "PERF203",
-]
-
-[tool.ruff.lint.isort]
-# ⚠ 2026-10-12：**必须显式声明 first-party**，否则 `from deployfix import …` 被判成第三方、
-#   与 `pytest` / `httpx` 并组重排 ⇒ 全树 `I001`（HEAD `36e230c` 上实测 **78 项 / 69 文件**，
-#   闸门 `ruff_rc=1`，见 `_scratch/verify_remote.log`）。
-#   为什么 ruff 自己认不出来：它的 `src` 自动探测（默认 `[repo, repo/src]`）找的是**同名包目录**，
-#   而 2026-10-07 布局变更（`DECISIONS` **D72**）后 **`src/` 装的是 Go**（`src/go.mod`，模块名
-#   `deployfix/src`），Python 包只剩归档态的 `python-reference/src/deployfix`（不在探测路径里）。
-#   ⇒ 显式点名，**而不是**去改 `src` 探测路径（那会让 ruff 去遍历 Go 树）。
-known-first-party = ["deployfix"]
-
-[tool.ruff.lint.per-file-ignores]
-# ⚠ 2026-10-12：这里原来是 `"src/deployfix/cli/main.py" = ["B008"]`（typer.Option 默认参数）。
-#   `D72` 布局变更后该路径**已不存在**，而归档后的 `python-reference/` 又不在
-#   `ruff check tests src/testdata` 的扫描面里 ⇒ 这是一条**静默失效的死配置**，删除（不是禁用）。
-# 测试夹具：允许魔术数字与断言外的辅助写法。
-"tests/**" = ["B008"]

@@ -1,4 +1,0 @@
-# Python 参考实现的归档指纹（由 _scratch/round_src/archive_python_ref.sh 生成）
-# 源：deployfix/src/deployfix/（Python 参考实现，冻结于 v0.56.85 时代）
-# 用途：只在「重建某个冻结金标 / 追查当年语义」时按需解包，见 python-reference/README.md
-f7b9fcaede0104df8000b55021e522fad37ccd4d4828dd8afc16cb27a9215ab0  python-reference/deployfix-python-reference-src.tar.gz
