@@ -7,7 +7,7 @@
 #
 # 两个变体（同一个壳，只换身份与启动器）：
 #   （缺省）普通版 —— 脚本 src/packaging/inno/deployfix.iss，产物 deployfix-inno-windows-x86_64-<ver>.exe
-#   jiuwen  参赛版 —— 脚本 src/packaging/inno/deployfix-jiuwen.iss，产物 deployfix-inno-jiuwen-windows-x86_64-<ver>.exe
+#   jiuwen  参赛版 —— 脚本 src/packaging/inno/deployfix-jiuwen.iss，产物 deployfix-jiuwen-windows-x86_64-<ver>.exe
 #   参赛版多铺两件启动器（variant/DeployFix-Jiuwen.{vbs,cmd}），它们把 DEPLOYFIX_HOME 指到
 #   %LOCALAPPDATA%\DeployFix-Jiuwen-data —— 与普通版共用 ~/.deployfix 会互相踩数据。
 #
@@ -15,17 +15,24 @@
 #       ② dist/gobuild/ 里已有 DeployFix-Setup.exe（内层载荷，先跑 build_setup_release 那条链）。
 #
 # 产物：dist/gobuild/deployfix-inno-windows-x86_64-<版本>.exe（普通版）
-#       dist/gobuild/deployfix-inno-jiuwen-windows-x86_64-<版本>.exe（参赛版）
+#       dist/gobuild/deployfix-jiuwen-windows-x86_64-<版本>.exe（参赛版）
 #
-# 用法（Windows 侧 Bash；版本默认取 pyproject.toml）：
-#   bash src/scripts/build-inno.sh
-#   bash src/scripts/build-inno.sh 0.56.185
+# 用法（Windows 侧 Bash；jiuwen 变体默认 1.0.0）：
 #   bash src/scripts/build-inno.sh --variant jiuwen
-#   bash src/scripts/build-inno.sh --variant jiuwen 0.56.187
+#   bash src/scripts/build-inno.sh --variant jiuwen 1.0.0
 #   DEPLOYFIX_SETUP_EXE=<Setup.exe> DEPLOYFIX_ENGINE_ZIP=<engine.zip> bash src/scripts/build-inno.sh
 set -u
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
-REPO_WIN=$(cd "$REPO" && wslpath -w .)
+to_win() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -w "$1"
+  elif command -v wslpath >/dev/null 2>&1; then
+    wslpath -w "$1"
+  else
+    printf '%s' "$1"
+  fi
+}
+REPO_WIN=$(to_win "$REPO")
 OUT=$REPO/dist/gobuild
 SRC=$REPO/src
 INNO=$SRC/packaging/inno
@@ -62,13 +69,18 @@ case "$VARIANT" in
     BASENAME=deployfix-inno-windows-x86_64 ;;
   jiuwen)
     ISS=$INNO/deployfix-jiuwen.iss
-    BASENAME=deployfix-inno-jiuwen-windows-x86_64 ;;
+    BASENAME=deployfix-jiuwen-windows-x86_64 ;;
   *)
     echo "✗ 不认识的变体：$VARIANT（可用：normal / jiuwen）"; exit 2 ;;
 esac
 
-VER=${POSITIONAL[0]:-$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$REPO/pyproject.toml" | head -1 | tr -d '\r')}
-[ -n "$VER" ] || { echo "✗ 读不到版本号（$REPO/pyproject.toml）"; exit 1; }
+if [ "$VARIANT" = "jiuwen" ]; then
+  DEFAULT_VER=1.0.0
+else
+  DEFAULT_VER=$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$REPO/pyproject.toml" 2>/dev/null | head -1 | tr -d '\r')
+fi
+VER=${POSITIONAL[0]:-${DEPLOYFIX_VERSION:-$DEFAULT_VER}}
+[ -n "$VER" ] || { echo "✗ 读不到版本号（可用 DEPLOYFIX_VERSION 指定）"; exit 1; }
 echo "变体：$VARIANT（$(basename "$ISS")）"
 echo "版本：$VER"
 
@@ -118,15 +130,6 @@ else
 fi
 
 echo "── ③ ISCC 编译"
-to_win() {
-  if command -v cygpath >/dev/null 2>&1; then
-    cygpath -w "$1"
-  elif command -v wslpath >/dev/null 2>&1; then
-    wslpath -w "$1"
-  else
-    printf '%s' "$1"
-  fi
-}
 # ⚠ **必须关掉 MSYS2 的路径转换**（`MSYS2_ARG_CONV_EXCL="*"`）：Git-Bash 会把
 #   `/DAppVersion=0.56.186` 这种「斜杠开头」的参数当成 MSYS 路径改写成 Windows 路径，
 #   ISCC 于是收到一个认不出的 /D 与一个被改坏的脚本名，报

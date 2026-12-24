@@ -26,8 +26,8 @@ OUT=$REPO/dist/gobuild
 RUNTIME=$OUT/jiuwen-runtime
 PYTHON_BASE=${PYTHON_BASE:-/mnt/c/Users/22768/AppData/Local/Programs/Python/Python311}
 GO_EXE=${GO_EXE:-$(command -v go.exe || command -v go || printf '%s' /mnt/e/go/bin/go.exe)}
-VER=$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$REPO/pyproject.toml" | head -1 | tr -d '\r')
-[ -n "$VER" ] || { echo "missing the MCP version" >&2; exit 1; }
+VER=${DEPLOYFIX_VERSION:-$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$REPO/pyproject.toml" 2>/dev/null | head -1 | tr -d '\r')}
+[ -n "$VER" ] || { echo "DEPLOYFIX_VERSION is required" >&2; exit 1; }
 
 [ -f "$PYTHON_BASE/python.exe" ] ||
   { echo "missing Python 3.11 runtime: $PYTHON_BASE/python.exe" >&2; exit 1; }
@@ -116,9 +116,7 @@ import ojw.runtime
 
 print("runtime_import=ok")
 PY
-SELFTEST=$(cd "$RUNTIME" && cmd.exe /d /c \
-  'set "PYTHONPATH=%CD%" && python\python.exe runtime_selftest.py' \
-  2>&1) || {
+SELFTEST=$(cd "$RUNTIME" && PYTHONPATH="$RUNTIME" ./python/python.exe runtime_selftest.py 2>&1) || {
   echo "$SELFTEST" >&2
   echo "isolated Python import failed" >&2
   rm -f "$RUNTIME/runtime_selftest.py"
@@ -126,9 +124,8 @@ SELFTEST=$(cd "$RUNTIME" && cmd.exe /d /c \
 }
 rm -f "$RUNTIME/runtime_selftest.py"
 printf '%s\n' "$SELFTEST"
-PROBE=$(cd "$RUNTIME" && cmd.exe /d /c \
-  'set "PYTHONPATH=%CD%" && python\python.exe -m ojw.runtime probe --binary deployfix-mcp.exe' \
-  2>&1) || {
+PROBE=$(cd "$RUNTIME" && PYTHONPATH="$RUNTIME" ./python/python.exe -m ojw.runtime probe \
+  --binary ./deployfix-mcp.exe 2>&1) || {
   echo "$PROBE" >&2
   echo "runtime probe failed" >&2
   exit 1

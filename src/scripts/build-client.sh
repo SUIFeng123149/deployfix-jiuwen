@@ -11,17 +11,18 @@
 #   没有机器时在本仓库 `docs/dev/deploy-coverage-plan.md` §9 的 B1/B2 行写「能编，未验」。
 #
 # 用法：
-#   bash src/scripts/build-client.sh                    # 全部平台（windows/linux/macos × x86_64/arm64）
-#   bash src/scripts/build-client.sh windows-x86_64     # 只出一个
-#   bash src/scripts/build-client.sh --list             # 列出支持的目标
+#   bash src/scripts/build-client.sh                   # 全部平台（版本取 pyproject.toml）
+#   bash src/scripts/build-client.sh windows-x86_64    # 只出一个
+#   bash src/scripts/build-client.sh --list            # 列出支持的目标
+#   DEPLOYFIX_VERSION=1.0.0 bash src/scripts/build-client.sh windows-x86_64
 set -u
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 MODROOT=$REPO/src
 OUT=$REPO/dist/gobuild
 GO_EXE=${GO_EXE:-/e/go/bin/go.exe}
 
-VER=$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$REPO/pyproject.toml" | head -1 | tr -d '\r')
-[ -n "$VER" ] || { echo "✗ 读不到版本号（$REPO/pyproject.toml）"; exit 1; }
+VER=${DEPLOYFIX_VERSION:-$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$REPO/pyproject.toml" 2>/dev/null | head -1 | tr -d '\r')}
+[ -n "$VER" ] || { echo "✗ 读不到版本号（可用 DEPLOYFIX_VERSION 指定）"; exit 1; }
 
 # 目标矩阵：<goos>/<goarch>  <产物平台> <产物架构>
 targets() {

@@ -1,4 +1,4 @@
-; deployfix-jiuwen.iss —— 妙手（DeployFix）**参赛版**（openJiuwen DEMO）的 Inno Setup 6 安装脚本。
+; deployfix-jiuwen.iss —— deployfix-jiuwen（openJiuwen DEMO）的 Inno Setup 6 安装脚本。
 ;
 ; 与 deployfix.iss 的关系：**同一套壳，只换身份与启动器**。
 ;   · 身份（AppId / AppName / 默认目录 / 卸载信息目录 / 产物名）不同 ⇒ 两版可以并存、各自卸载；
@@ -20,7 +20,7 @@
 ;   「有 1 个文件与安装时不一致（用户改过？）」（src/internal/install/client.go:1194）。铺**新文件**
 ;   不在清单里，changed_count 保持 0。
 ;
-; 构建：src/scripts/build-inno.sh --variant jiuwen（版本取 pyproject.toml；产物落 dist/gobuild/）
+; 构建：bash src/scripts/build-inno.sh --variant jiuwen 1.0.0（产物落 dist/gobuild/）
 ; 载荷目录约定：dist/gobuild/payload/{DeployFix-Setup.exe, deployfix.ico, deployfix-engine.zip}
 
 ; 载荷目录（命令行 `/DPayloadDir=<dir>` 传；默认相对本文件所在的 payload/）
@@ -29,9 +29,9 @@
 #endif
 
 #ifndef AppVersion
-  #define AppVersion "0.0.0"
+  #define AppVersion "1.0.0"
 #endif
-#define AppName "妙手（DeployFix）参赛版"
+#define AppName "deployfix-jiuwen"
 #define AppPublisher "DeployFix Project"
 
 [Setup]
@@ -43,7 +43,7 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
 DefaultDirName={localappdata}\DeployFix-Jiuwen
-DefaultGroupName=妙手（DeployFix）参赛版
+DefaultGroupName=deployfix-jiuwen
 DisableProgramGroupPage=yes
 ; 免管理员（与 exe / MSI 同一条：perUser）。需要管理员的只有 Docker 那一步，而提权永不代跑（D4）。
 PrivilegesRequired=lowest
@@ -59,7 +59,7 @@ UninstallDisplayName={#AppName}
 UninstallFilesDir={localappdata}\DeployFixInnoJiuwen
 Compression=lzma2/max
 SolidCompression=yes
-OutputBaseFilename=deployfix-inno-jiuwen-windows-x86_64-{#AppVersion}
+OutputBaseFilename=deployfix-jiuwen-windows-x86_64-{#AppVersion}
 ; 关掉「检测到正在运行的程序」那一页：内层安装自己有「先停掉本根里在跑的妙手」。
 CloseApplications=no
 RestartApplications=no
@@ -74,7 +74,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkedonce
-Name: "openafter"; Description: "安装完成后打开妙手（参赛版）"; GroupDescription: "安装完成后:"; Flags: checkedonce
+Name: "openafter"; Description: "安装完成后打开 deployfix-jiuwen"; GroupDescription: "安装完成后:"; Flags: checkedonce
 Name: "dockeryes"; Description: "启动 Docker 并等它就绪（容器化部署需要）"; GroupDescription: "容器环境:"; Flags: unchecked
 
 [Files]
@@ -100,9 +100,9 @@ Source: "variant\DeployFix-Jiuwen-Setup.cmd"; Flags: dontcopy
 
 [Icons]
 ; 开始菜单/桌面都指向**参赛版**启动器（设好 DEPLOYFIX_HOME 的那一份），双击不闪黑框。
-Name: "{group}\妙手（DeployFix）参赛版"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\DeployFix-Jiuwen.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\app\DeployFix\DeployFix.exe"; Comment: "部署托底 · 排障 · openJiuwen 沙箱 DEMO"
-Name: "{group}\卸载 妙手（DeployFix）参赛版"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\妙手（DeployFix）参赛版"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\DeployFix-Jiuwen.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\app\DeployFix\DeployFix.exe"; Tasks: desktopicon
+Name: "{group}\deployfix-jiuwen"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\DeployFix-Jiuwen.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\app\DeployFix\DeployFix.exe"; Comment: "部署托底 · 排障 · openJiuwen 沙箱 DEMO"
+Name: "{group}\卸载 deployfix-jiuwen"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\deployfix-jiuwen"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\DeployFix-Jiuwen.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\app\DeployFix\DeployFix.exe"; Tasks: desktopicon
 
 [Run]
 ; 装完自动打开（勾了才有，且只在装成功时跑）。
@@ -202,7 +202,7 @@ begin
     for I := From to Total - 1 do
       Tail := Tail + #13#10 + '    ' + Lines[I];
   end;
-  Result := '妙手（参赛版）没装成功（内层退出码 ' + IntToStr(Code) + '）。可以退回上一步换一个安装位置再试；' +
+  Result := 'deployfix-jiuwen 没装成功（内层退出码 ' + IntToStr(Code) + '）。可以退回上一步换一个安装位置再试；' +
     '安装位置不要太浅（不要直接建在盘符根下：D:\DeployFix 不行，D:\Apps\DeployFix 可以）。' +
     Chr(13) + Chr(10) + '内层最后几行：' + Tail;
 end;

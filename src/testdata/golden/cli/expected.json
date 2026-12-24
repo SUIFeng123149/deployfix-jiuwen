@@ -269,7 +269,7 @@
       "exit_code": 0,
       "mode": "process",
       "stderr": "",
-      "stdout": "妙手（DeployFix）v0.56.55\n"
+      "stdout": "deployfix-jiuwen v0.56.55\n"
     },
     "remote_list": {
       "argv": [
@@ -345,7 +345,7 @@
       "exit_code": 0,
       "mode": "inproc",
       "stderr": "",
-      "stdout": "妙手（DeployFix）v0.56.55\n"
+      "stdout": "deployfix-jiuwen v0.56.55\n"
     }
   },
   "masks": {

@@ -311,13 +311,40 @@ func TestGateClosedBusinessLayerSaysNotExecuted(t *testing.T) {
 		t.Errorf("自检的子进程闸门关着时措辞没有点名它：%q", output)
 	}
 
+	// deployfix-jiuwen 的品牌行也必须能通过装后自检。
+	root := t.TempDir()
+	exe := filepath.Join(root, "app", "DeployFix", "DeployFix.exe")
+	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exe, []byte("fixture"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifestText, err := pyjson.Serialize(pyjson.NewObjectFrom(pyjson.F("exe", exe)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "install.json"), []byte(manifestText), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runner := func(_ string, args []string, _ int) (int, string) {
+		if len(args) == 1 && args[0] == "version" {
+			return 0, "deployfix-jiuwen v1.0.0"
+		}
+		return 0, `[{"name":"nginx"},{"name":"redis"}]`
+	}
+	opened := install.System(install.SystemOptions{GateEnv: func(string) string { return "1" }})
+	if ok, output := install.ClientVerifyInstall(opened, root, 60, runner); !ok {
+		t.Fatalf("新品牌的装后自检没有通过：%s", output)
+	}
+
 	// ③ 整条安装：`EngineInstall` 必然失败，且**不是**那几种"试过了但失败"的结论。
 	// 分发包得**真的存在**（否则会先撞"分发包不存在" —— 那是另一条真判断）。
 	bundle := filepath.Join(t.TempDir(), "engine")
 	if mkErr := os.MkdirAll(bundle, 0o755); mkErr != nil {
 		t.Fatalf("造样例分发包失败：%v", mkErr)
 	}
-	_, err := install.EngineInstall(system, bundle, install.EngineInstallOptions{
+	_, err = install.EngineInstall(system, bundle, install.EngineInstallOptions{
 		Root: filepath.Join(t.TempDir(), "inst"), Runtime: "/usr/bin/python3", Verify: true})
 	if err == nil {
 		t.Fatal("闸门关着时 EngineInstall 竟然没报错")

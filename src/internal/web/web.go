@@ -580,8 +580,13 @@ func Build(opts SystemOptions) *System {
 	// UI 静态文件的落点（`/`）：`go:embed` 的那份副本 —— 装配期就确认它在（副本不在 =
 	// 构建缺陷，当场响亮；否则用户看到的是白屏）。
 	static := webstatic.System(webstatic.SystemOptions{GateEnv: getenv})
+	runtimeDir := ""
+	if executable, err := os.Executable(); err == nil {
+		runtimeDir = filepath.Join(filepath.Dir(executable), "jiuwen")
+	}
 	jiuwen := jiuwenbridge.New(jiuwenbridge.Options{
-		Home: home,
+		Home:       home,
+		RuntimeDir: runtimeDir,
 		Environ: func() []string {
 			return os.Environ()
 		},

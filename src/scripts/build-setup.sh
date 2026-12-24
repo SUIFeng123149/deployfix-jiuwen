@@ -8,8 +8,8 @@ OUT=$REPO/dist/gobuild
 PAY=$MODROOT/cmd/deployfix-setup/payload
 GO_EXE=${GO_EXE:-/e/go/bin/go.exe}
 
-VER=$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$REPO/pyproject.toml" | head -1 | tr -d '\r')
-[ -n "$VER" ] || { echo "✗ 读不到版本号（$REPO/pyproject.toml）"; exit 1; }
+VER=${DEPLOYFIX_VERSION:-$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$REPO/pyproject.toml" 2>/dev/null | head -1 | tr -d '\r')}
+[ -n "$VER" ] || { echo "✗ 读不到版本号（可用 DEPLOYFIX_VERSION 指定）"; exit 1; }
 echo "版本：$VER"
 
 CLIENT_SRC=${DEPLOYFIX_CLIENT_ZIP:-$OUT/deployfix-client-windows-x86_64-$VER.zip}
@@ -21,6 +21,9 @@ ENGINE_ZIP=$(basename "$ENGINE_SRC")
 
 PY=$(command -v python3 || command -v python)
 [ -n "$PY" ] || { echo "✗ 没有 python"; exit 1; }
+# Git Bash may inherit a GBK console encoding on Chinese Windows. Keep status
+# glyphs portable in that environment.
+export PYTHONIOENCODING=utf-8
 
 # ── 载荷形态守卫（**装不出来的东西不许编进安装器**）──────────────────────────────
 # zip 里的条目必须恰好是 `DeployFix/DeployFix.exe`：更新器 `release.FindArtifactExe` 的兜底

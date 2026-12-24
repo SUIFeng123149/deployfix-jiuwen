@@ -1044,7 +1044,9 @@ func ClientVerifyInstall(deps Deps, root string, timeout int,
 		check func(string, int) bool
 	}{
 		{[]string{"version"}, func(output string, code int) bool {
-			return code == 0 && strings.Contains(output, "DeployFix")
+			// The branded Jiuwen edition identifies itself as deployfix-jiuwen.
+			return code == 0 && (strings.Contains(output, "DeployFix") ||
+				strings.Contains(output, "deployfix-jiuwen"))
 		}},
 		{[]string{"templates", "--json"}, looksLikeTemplates},
 	}
