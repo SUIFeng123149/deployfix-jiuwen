@@ -43,6 +43,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"deployfix/src/internal/engine"
 )
 
 // SplashStarter 起一个加载页宿主（`ShellOptions.Splash`；nil = 不做加载页，走老路）。
@@ -56,6 +58,8 @@ type SplashHost interface {
 	Ready(appURL string)
 	// Failed 没起来：给出人话原因，页面显示"没能启动成功"那一块。
 	Failed(reason string)
+	// FailedAtPort 与 Failed 相同，并带上尝试过的引擎端口。
+	FailedAtPort(reason string, port int)
 	// Wait 等页面真的跳走（或者超时）—— 返回是否已经跳走。
 	Wait(timeout float64) bool
 	// Close 收摊（关监听；页面已经跳走之后调）。
@@ -194,6 +198,7 @@ type systemSplashHost struct {
 	mu        sync.Mutex
 	appURL    string
 	failed    string
+	enginePort int
 }
 
 // SystemSplashStarter 造生产宿主：**闸门关着时一个监听都不起**（回 `ErrNetworkGateClosed`）。
@@ -238,6 +243,13 @@ func (h *systemSplashHost) Failed(reason string) {
 	h.mu.Unlock()
 }
 
+func (h *systemSplashHost) FailedAtPort(reason string, port int) {
+	h.mu.Lock()
+	h.failed = reason
+	h.enginePort = port
+	h.mu.Unlock()
+}
+
 func (h *systemSplashHost) Wait(timeout float64) bool {
 	if timeout <= 0 {
 		return false
@@ -267,6 +279,14 @@ func (h *systemSplashHost) handlePage(w http.ResponseWriter, r *http.Request) {
 func (h *systemSplashHost) handleState(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	payload := map[string]any{"ready": h.appURL != "", "failed": h.failed}
+	if h.failed != "" && h.appURL == "" {
+		if reservation, reserved := engine.ReservedPort(h.enginePort); reserved {
+			payload["reason"] = "reserved-port"
+			payload["port"] = h.enginePort
+			payload["port_start"] = reservation.Start
+			payload["port_end"] = reservation.End
+		}
+	}
 	h.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")

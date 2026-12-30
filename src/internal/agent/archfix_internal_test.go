@@ -15,7 +15,7 @@ import (
 // 这一组钉的是"**判据本身**"，不重复金标：金标冻的是"给定输入产生什么形状"，
 // 而这里四条各自回答一个"改前是假的/是死的"的问题 ——
 //   - `report.Iterations` 到底用的是哪个单位（P0-④）；
-//   - warn 阈值在**小预算**下还发不发得出来（P0-④ 的另一半）；
+//   - 告警阈值与停止阈值的关系（P0-④ 的另一半）；
 //   - `closure_reserve_pct` 写的 20% 是否真的生效（P1-⑦）；
 //   - `mark_done` 写的验证目标能不能走到 `verify_probe`（P0-②）；
 //   - `contextObject` 里那格恒空的 `evidence` 是不是还在（P1-⑤）。
@@ -56,13 +56,10 @@ func TestIterationNowStartsAtZero(t *testing.T) {
 	}
 }
 
-// ── P0-④ 之二：warn 阈值必须参与钳制 ─────────────────────────────────────────
+// ── P0-④ 之二：warn 阈值必须不超过 stop ─────────────────────────────────────
 
-// TestClampGuardsTightensWarnThresholds 是 P0-④ 的另一半。
-//
-// 病灶：只钳 stop 不钳 warn ⇒ 配 `max_iterations=5` 时 `explore_stop` 被钳到 5、
-// `explore_warn` 仍 6 ⇒ 告警永远发不出来就被终止。判据：钳完之后
-// **必须 warn ≤ 对应的 stop ≤ max_iterations**（否则"提醒模型收敛"是死代码）。
+// TestClampGuardsTightensWarnThresholds 钉住 warn ≤ stop。
+// DeployFix 自设的轮次预算已移除，不再拿轮数去缩小护栏。
 func TestClampGuardsTightensWarnThresholds(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -74,33 +71,25 @@ func TestClampGuardsTightensWarnThresholds(t *testing.T) {
 		wantWr   int
 	}{
 		{
-			name: "默认配置（30 轮）一格都不动",
+			name: "默认配置一格都不动",
 			in: Agent{
-				maxIterations: 30, stallWarn: 3, stallStop: 6,
+				stallWarn: 3, stallStop: 6,
 				exploreWarn: 6, exploreStop: 10, writeWarn: 6,
 			},
 			wantStl: 6, wantStw: 3, wantExpS: 10, wantExpW: 6, wantWr: 6,
 		},
 		{
-			name: "小预算 5 轮：stop 与 warn 一起被钳（writeWarn 不动）",
+			name: "warn 大于 stop：warn 跟到 stop（writeWarn 不动）",
 			in: Agent{
-				maxIterations: 5, stallWarn: 3, stallStop: 6,
-				exploreWarn: 6, exploreStop: 10, writeWarn: 6,
+				stallWarn: 8, stallStop: 6,
+				exploreWarn: 12, exploreStop: 10, writeWarn: 6,
 			},
-			wantStl: 5, wantStw: 3, wantExpS: 5, wantExpW: 5, wantWr: 6,
-		},
-		{
-			name: "预算比 warn 还小：warn 跟着降到 stop",
-			in: Agent{
-				maxIterations: 2, stallWarn: 3, stallStop: 6,
-				exploreWarn: 6, exploreStop: 10, writeWarn: 6,
-			},
-			wantStl: 2, wantStw: 2, wantExpS: 2, wantExpW: 2, wantWr: 6,
+			wantStl: 6, wantStw: 6, wantExpS: 10, wantExpW: 10, wantWr: 6,
 		},
 		{
 			name: "用户显式配了更小的 warn：不许抬回去",
 			in: Agent{
-				maxIterations: 30, stallWarn: 1, stallStop: 6,
+				stallWarn: 1, stallStop: 6,
 				exploreWarn: 2, exploreStop: 10, writeWarn: 2,
 			},
 			wantStl: 6, wantStw: 1, wantExpS: 10, wantExpW: 2, wantWr: 2,

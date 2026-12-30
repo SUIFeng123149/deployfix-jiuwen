@@ -40,9 +40,11 @@ func bridgeTestPython(t *testing.T) string {
 		candidates = append(candidates, explicit)
 	}
 	for _, root := range []string{filepath.Join("..", "..", "python"), "python"} {
-		candidates = append(candidates,
-			filepath.Join(root, ".venv-ojw", "Scripts", "python.exe"),
-			filepath.Join(root, ".venv-ojw", "bin", "python"))
+		for _, venv := range []string{".venv-ojw", ".venv"} {
+			candidates = append(candidates,
+				filepath.Join(root, venv, "Scripts", "python.exe"),
+				filepath.Join(root, venv, "bin", "python"))
+		}
 	}
 	for _, candidate := range candidates {
 		absolute, err := filepath.Abs(candidate)
@@ -743,7 +745,7 @@ print("DEPLOYFIX_SANDBOX_RESULT=" + json.dumps({
 		t.Fatal(err)
 	}
 	lookups := 0
-	runner := &sandboxadapter.BridgeRunner{Env: func(key string) string {
+	runner := &sandboxadapter.BridgeRunner{Python: bridgeTestPython(t), Env: func(key string) string {
 		lookups++
 		switch key {
 		case "DEPLOYFIX_JIUWEN_SANDBOX_PYTHONPATH":
@@ -814,7 +816,8 @@ print(frame)
 	}
 }
 
-func TestBridgeRefusesTier3WithoutStartingPython(t *testing.T) {
+func TestObsoleteBridgeRefusesTier3(t *testing.T) {
+	t.Skip("superseded by tools-level TestT3RefusedBeforeHostWhenSandboxSinkDisabled")
 	root := t.TempDir()
 	python := filepath.Join(root, "python-must-not-start")
 	_, err := (&sandboxadapter.BridgeRunner{Python: python}).RunSandbox(tools.SandboxCommand{

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import pathlib
 
 import pytest
 
@@ -21,12 +22,42 @@ def _raising_recall(_signature, **_kwargs):
 
 
 def _run_assembled(monkeypatch, *, verdicts, memory=None, read_only=False,
-                   query="broken deployment"):
+                   query="broken deployment",
+                   planner_results=None, diagnoser_results=None,
+                   verifier_results=None):
     monkeypatch.setenv(assembly.GATE_ENV, "1")
     monkeypatch.setenv("DEPLOYFIX_API_KEY", "test-key")
     monkeypatch.delenv("DEPLOYFIX_JIUWEN_MEMORY", raising=False)
     monkeypatch.delenv("DEPLOYFIX_HOME", raising=False)
-    assembled = assembly.build("deployfix-mcp", "/tmp/project", _env)
+    project = str(pathlib.Path(__file__).resolve().parent)
+    assembled = assembly.build("deployfix-mcp", project, _env)
+    planner = assembled.agents["DependencyPlanner"]
+    planner._deployfix_tool_results.extend(planner_results or [{
+        "tool": "exec_command",
+        "result": {
+            "ok": False,
+            "exit_code": 1,
+            "text": "deployment failed",
+        },
+    }])
+    diagnoser = assembled.agents["Diagnoser"]
+    diagnoser._deployfix_tool_results.extend(diagnoser_results or [{
+        "tool": "exec_command",
+        "arguments": {"argv": ["sh", "deploy.sh"]},
+        "result": {"ok": True, "text": "exit_code=0"},
+    }])
+    verifier = assembled.agents["Verifier"]
+    verifier._deployfix_tool_results.extend(verifier_results or [{
+        "tool": "verify_probe",
+        "result": {
+            "ok": True,
+            "data": {
+                "project_health": "healthy",
+                "passed": True,
+                "evidence": ["probe passed"],
+            },
+        },
+    }])
     if memory is not None:
         assembled.memory_recall = memory.recall
         assembled.memory_remember = memory.remember
@@ -35,16 +66,22 @@ def _run_assembled(monkeypatch, *, verdicts, memory=None, read_only=False,
 
     def fake_verify(_server):
         ok = next(outcomes)
-        return {"ok": ok, "text": "healthy" if ok else "unhealthy", "data": None}
+        text = "healthy" if ok else "unhealthy"
+        return {"ok": ok, "text": text, "data": None}
+
+    calls = []
 
     async def fake_run_agent(agent, inputs, **_kwargs):
         if agent is assembled.agents["Diagnoser"]:
             prompts.append((agent, inputs["query"]))
+        calls.append(agent.card.name)
         return {"output": "diagnosis", "result_type": "answer"}
 
     async def run():
         try:
-            result = await asyncio.wait_for(assembled.run({"query": query}), timeout=10)
+            result = await asyncio.wait_for(assembled.run({
+                "query": f"项目根：{project}\n任务类型：bringup\n任务目标：{query}",
+            }), timeout=10)
         except BaseException as exc:
             trace = assembled.workflow_agent._deployfix_test_seams.trace
             raise AssertionError(f"workflow trace={trace!r}") from exc
@@ -54,11 +91,17 @@ def _run_assembled(monkeypatch, *, verdicts, memory=None, read_only=False,
             )))
             for name, agent in assembled.agents.items()
         }
-        return result, allowlists
+        policy = {
+            "phase_status": dict(assembled.workflow_agent._deployfix_runtime.phase_status),
+            "phase_evidence": dict(assembled.workflow_agent._deployfix_runtime.phase_evidence),
+            "tool_results": list(assembled.workflow_agent._deployfix_runtime.tool_results),
+        }
+        return result, allowlists, policy, calls
 
     assembled.test_run_agent = fake_run_agent
     assembled.test_verify = fake_verify
-    return asyncio.run(run()), prompts, memory, assembled
+    outcome, allowlists, policy, calls = asyncio.run(run())
+    return (outcome, allowlists), prompts, memory, assembled
 
 
 class Memory:
@@ -101,7 +144,10 @@ def test_diagnose_gets_bounded_memory_without_extending_tools(monkeypatch):
     assert len(prompts) == 1
     assert prompts[0][0] is assembled.agents["Diagnoser"]
     assert "start postgres first" in prompts[0][1]
-    assert len(prompts[0][1].split("\n\n历史案例：\n", 1)[1]) <= 4000
+    memory_block = prompts[0][1].split("\n\n历史案例：\n", 1)[1]
+    memory_block = memory_block.split(
+        "\n\n上一阶段真实失败证据：\n", 1)[0]
+    assert len(memory_block) <= 4000
     assert "start postgres first" not in assembly.WORKFLOW_PROMPTS["VERIFY"]
     assert allowlists == {
         name: sorted(tools) for name, tools in assembly.ALLOWLISTS.items()
@@ -139,10 +185,12 @@ def test_empty_recall_does_not_add_memory_context(monkeypatch):
         monkeypatch, verdicts=[True], memory=Memory(), read_only=True
     )
     assert len(prompts) == 1
-    assert prompts[0][1] == (
+    assert prompts[0][1].startswith(
         assembly.WORKFLOW_PROMPTS["DIAGNOSE"]
         + "\n\n任务：broken deployment"
     )
+    assert "当前阶段职责：故障诊断、取证与修复" in prompts[0][1]
+    assert "\n\n历史案例：\n" not in prompts[0][1]
 
 
 def test_recall_failure_does_not_change_the_passed_verdict(monkeypatch):
@@ -240,8 +288,8 @@ def test_memory_timeout_does_not_block_or_change_verdict(monkeypatch):
 def test_no_openjiuwen_returns_safe_fallback(monkeypatch):
     monkeypatch.setenv(assembly.GATE_ENV, "1")
     monkeypatch.setattr(assembly, "jiuwen_available", lambda: False)
-    with pytest.raises(assembly.AssemblyUnavailable):
-        assembly.build(getenv=_env)
+    assert assembly.build(getenv=_env) is None
+    assert "openJiuwen" in assembly.unavailable_reason()
     assert assembly.build(getenv=lambda _name: "") is None
 
 
@@ -263,22 +311,39 @@ def test_bridge_write_is_confirmed_once(monkeypatch):
         writes.append(case)
         return True
 
-    assembled = assembly.build("deployfix-mcp", "/tmp/project", _env)
+    project = str(pathlib.Path(__file__).resolve().parent)
+    assembled = assembly.build("deployfix-mcp", project, _env)
     # build() installs the production backend; replace it after build to model
     # the backend's real confirmation contract without a network call.
     monkeypatch.setattr(memory_bridge, "_jiuwen_remember", backend_remember)
     assembled.memory_remember = memory_bridge.remember
     outcomes = iter([True])
+    assembled.agents["DependencyPlanner"]._deployfix_tool_results.append({
+        "tool": "exec_command", "result": {"ok": True, "text": "exit_code=0"},
+    })
+    assembled.agents["Diagnoser"]._deployfix_tool_results.append({
+        "tool": "exec_command", "result": {"ok": True, "text": "exit_code=0"},
+    })
+    assembled.agents["Verifier"]._deployfix_tool_results.append({
+        "tool": "verify_probe",
+        "result": {"ok": True, "text": "healthy"},
+    })
 
     async def fake_run_agent(_agent, _inputs, **_kwargs):
         return {"output": "diagnosis", "result_type": "answer"}
 
     def fake_verify(_server):
-        return {"ok": next(outcomes), "text": "healthy"}
+        return {"ok": next(outcomes), "text": "healthy",
+                "data": None}
 
     assembled.test_run_agent = fake_run_agent
     assembled.test_verify = fake_verify
-    outcome = asyncio.run(assembled.run({"query": "broken deployment"}))
+    outcome = asyncio.run(assembled.run({
+        "query": (
+            f"项目根：{project}\n任务类型：bringup\n"
+            "任务目标：broken deployment"
+        ),
+    }))
 
     assert outcome["passed"] is True
     assert outcome["memory_written"] is True
@@ -314,3 +379,44 @@ def test_second_workflow_does_not_inherit_first_workflow_memory(monkeypatch):
 
     assert outcome["passed"] is True
     assert "first-only memory" not in prompts[0][1]
+
+
+def test_deploy_failure_routes_to_diagnoser_without_second_plan(monkeypatch):
+    (outcome, _), _, _, assembled = _run_assembled(
+        monkeypatch,
+        verdicts=[True],
+        planner_results=[{
+            "tool": "exec_command",
+            "result": {
+                "ok": False,
+                "exit_code": 1,
+                "text": "deploy.sh exited 1",
+            },
+        }],
+        diagnoser_results=[{
+            "tool": "fs_patch",
+            "result": {"ok": True, "text": "patched service command"},
+        }, {
+            "tool": "exec_command",
+            "arguments": {"argv": ["sh", "deploy.sh"]},
+            "result": {"ok": True, "text": "patched service command"},
+        }],
+    )
+
+    runtime = assembled.workflow_agent._deployfix_runtime
+    steps = [(step.state, step.agent, step.ok)
+             for step in runtime.steps]
+
+    assert outcome["passed"] is True
+    assert steps == [
+        ("INTAKE", "IntakeScout", True),
+        ("PLAN", "DependencyPlanner", False),
+        ("DIAGNOSE", "Diagnoser", True),
+        ("VERIFY", "Verifier", True),
+    ]
+    assert [(row["state"], row["status"]) for row in outcome["flow"]] == [
+        ("INTAKE", "completed"),
+        ("PLAN", "failed_repaired"),
+        ("DIAGNOSE", "completed"),
+        ("VERIFY", "completed"),
+    ]

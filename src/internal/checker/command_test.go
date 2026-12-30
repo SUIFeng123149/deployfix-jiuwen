@@ -78,7 +78,15 @@ func TestRunCommandCheckWordingAndExitCode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("检查失败：%v", err)
 	}
-	wantLines := []string{"[" + checker.MarkOK + "] 端口 8080 监听中"}
+	// v0.56.192（缺陷 3）：compose 形态下**只有端口证据**时，结论要补一句「没验证应用应答」
+	// —— Docker Desktop 的端口代理在容器里没有任何服务时也会让宿主端口处于监听。
+	// 这一条是 Go 侧**有意新增**的（Python 参考实现那句话会说成「通过」），口径见
+	// `docs/dev/coverage-verification-20261218.md` §6.4 与 `internal/checker` 的 `runCheck`。
+	wantLines := []string{
+		"[" + checker.MarkOK + "] 端口 8080 监听中",
+		checker.MarkHint + " 以上只验证到端口被发布/监听，未验证应用应答" +
+			"（Docker Desktop 的端口代理在容器里没有服务时也会让宿主端口处于监听）",
+	}
 	wantMessages := append(append([]string{}, wantLines...), "\n"+checker.MarkOK+" 检查通过")
 	if strings.Join(result.Messages, "\n") != strings.Join(wantMessages, "\n") {
 		t.Errorf("通过档文案不一致\n  参考: %q\n  Go  : %q", wantMessages, result.Messages)

@@ -339,9 +339,14 @@ var cliNotYet = map[string]notYetEntry{
 			"提示 / 空行 / 分隔）。" +
 			"**v0.56.184 又加了一组**：`history`（`history.detail_days`，用户第 3 条「完整对话保留期」）" +
 			"⇒ 再多 9 行（同样的组标题 / 表框 / 表头 / 一行 / **两行折行提示** / 空行 / 分隔），" +
-			"合计比参考多 16 行（实测 77 → 93），所以上限放到 17；**这不影响**「逐行对平的那 77 行里有几行不同」 " +
-			"（实测仍是 2 行：第 6、7 行）。",
-		maxDifferentLines: 17,
+			"合计比参考多 16 行（实测 77 → 93）。" +
+			"**v0.56.197—v0.56.200 又移除了 `approval.timeout_s`、`agent.max_iterations`、" +
+			"`agent.continuation_rounds`、`agent.max_continuations` 四行；去掉 `agent.max_iterations` " +
+			"和 `agent.continuation_rounds` 后的折行各少一行，共少 15 行，再加上 13 行 KB 文案和设备默认值差异，" +
+			"总差异为 32 行。**v0.56.200 的 openJiuwen 配置组**（`jiuwen.*`，Go-only）又追加 5 行净差异，" +
+			"实测为 37 行；这不影响逐行对平部分仍只有 dict repr 不同。maxDifferentLines 是防止实现坏掉，" +
+			"不是宣称 37 行都属于同一种格式差异。",
+		maxDifferentLines: 40,
 	},
 	// ⚠ `engine_status` **已销账**（P3 第三块）：`internal/engine` 落地后它走真实现，
 	// 没有实例时逐字节打出参考实现那句「引擎未运行（deployfix engine start 启动）」+ 退出码 1

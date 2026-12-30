@@ -973,6 +973,8 @@ func agentContext(t *testing.T, c *pyjson.Object, fake *agentFake) *agent.Contex
 		RequestBudget:   fake.requestBudget,
 		Cancelled:       fake.cancelled,
 	}
+	// Agent golden runs use the recorded fake runner, never a host process.
+	ctx.ToolContext.AllowHostSandboxFallback(true)
 	if !agent.IsDeployMission(ctx.Mission) {
 		// 部署会话不进入预算闸门，也就不该消费预算选择钩子；排障会话保持原契约。
 		ctx.TakeBudgetChoice = fake.takeBudgetChoice

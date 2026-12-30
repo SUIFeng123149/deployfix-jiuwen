@@ -28,7 +28,11 @@ import (
 //
 // postDeployCheck 在部署会话成功之后留一份体检清单并当场跑一次，返回**这条命令该用的**
 // 退出码：体检不通过 ⇒ `ExitBusiness`，其余情况一律 `ExitOK`（调用方已经成功过了）。
-func postDeployCheck(deps Deps, root string) int {
+// `userPort` 是 `up --port` 给的那个端口（0 = 没给）。它只对 `--init` 那一趟有意义：
+// 项目自己推不出端口时（纯静态站 / 端口写在启动脚本之外的服务），清单里就只剩
+// 「无自动探针」占位，于是紧接着的那一趟 check 必然判失败 —— 服务其实好好的。
+// 这与确定性档 `directexec.System` 里那一处是**同一个理由**（缺陷 1，2026-12-18）。
+func postDeployCheck(deps Deps, root string, userPort int) int {
 	if deps.CheckRun == nil {
 		return ExitOK
 	}
@@ -44,7 +48,7 @@ func postDeployCheck(deps Deps, root string) int {
 		writeConsole(deps, text+"\n")
 	}
 
-	init, err := deps.CheckRun(checker.CommandOptions{Location: root, Init: true})
+	init, err := deps.CheckRun(checker.CommandOptions{Location: root, Init: true, Port: userPort})
 	if err != nil {
 		say("⚠ 没能留下体检清单：" + err.Error())
 		say("（部署跑完了，只是这次没留下可复用的自查清单 —— 要补可以手动跑 deployfix check " + root + " --init）")

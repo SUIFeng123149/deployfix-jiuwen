@@ -1,0 +1,8 @@
+{"id":"edge-cn-two-char","query":"端口","relevant_case_ids":[],"no_answer":true,"evidence":"两字中文短词回归。用于确认短词查询不会因 FTS5 trigram 最小长度为 3 而直接变成空查询；此处不声称语义相关性。","source":"edge_case_regression"}
+{"id":"edge-cn-three-char","query":"端口冲突","relevant_case_ids":[],"no_answer":true,"evidence":"三字中文查询回归。用于确认最小 FTS5 长度边界仍能进入生产检索并可测量延迟。","source":"edge_case_regression"}
+{"id":"edge-version-v2","query":"v2","relevant_case_ids":[],"no_answer":true,"evidence":"独立短版本片段回归。生产增强应保留该精确子串要求，不把单独的字母或数字当作答案。","source":"edge_case_regression"}
+{"id":"edge-version-dotted","query":"16.4","relevant_case_ids":[],"no_answer":true,"evidence":"点号版本片段回归。点号版本必须按精确子串参与过滤，不能拆成泛化数字近似。","source":"edge_case_regression"}
+{"id":"edge-version-semver","query":"v1.2.3","relevant_case_ids":[],"no_answer":true,"evidence":"完整语义版本号回归。用于确认版本号不会被 FTS5 标点分词悄悄丢掉。","source":"edge_case_regression"}
+{"id":"edge-port-version","query":"8080 v1.2.3","relevant_case_ids":[],"no_answer":true,"evidence":"端口与版本号组合回归。两项都是精确片段，不允许只命中其中一个就返回完整查询结果。","source":"edge_case_regression"}
+{"id":"edge-mixed-short","query":"docker compose 端口 8080","relevant_case_ids":[],"no_answer":true,"evidence":"中英混合长短词回归。长词走 FTS5，短词与端口按子串硬过滤，避免只命中 docker compose 的泛化文档。","source":"edge_case_regression"}
+{"id":"edge-hyphen-project","query":"ruoyi-vue-pro","relevant_case_ids":[],"no_answer":true,"evidence":"连字符项目名回归。确认标点不会被解释成 FTS5 语法，且检索失败会如实返回。","source":"edge_case_regression"}

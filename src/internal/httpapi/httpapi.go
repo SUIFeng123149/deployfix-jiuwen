@@ -547,9 +547,13 @@ func (s *Server) routes() {
 	}
 	if s.deps.Jiuwen != nil {
 		s.mux.HandleFunc("GET /api/v1/jiuwen/status", s.jiuwenStatus)
+		s.mux.HandleFunc("GET /api/v1/jiuwen/runs/{run_id}/status",
+			s.jiuwenRunStatus)
 		s.mux.HandleFunc("POST /api/v1/jiuwen/probe", s.jiuwenProbe)
 		s.mux.HandleFunc("POST /api/v1/jiuwen/start", s.jiuwenStart)
 		s.mux.HandleFunc("GET /api/v1/jiuwen/events", s.jiuwenEvents)
+		s.mux.HandleFunc("GET /api/v1/jiuwen/runs/{run_id}/events",
+			s.jiuwenRunEvents)
 	}
 	if s.deps.IndexHTML != "" {
 		s.mux.HandleFunc("GET /{$}", s.index)

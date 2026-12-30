@@ -28,7 +28,7 @@ def test_orchestrator_runs_without_openjiuwen(monkeypatch):
 
     result = orchestrator.run("/tmp/whatever", call_tool=call)
     assert result.ok
-    assert result.states == ["INTAKE", "PLAN", "DIAGNOSE", "VERIFY"]
+    assert result.states == ["INTAKE", "PLAN", "VERIFY"]
 
 
 def test_jiuwen_availability_probe_is_truthful():

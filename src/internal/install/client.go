@@ -132,6 +132,14 @@ func ClientLooksLikeOurInstall(deps Deps, target string) bool {
 			return true
 		}
 	}
+	for _, name := range []string{
+		fmt.Sprintf("%s-Jiuwen.cmd", "DeployFix"),
+		fmt.Sprintf("%s-Jiuwen.vbs", "DeployFix"),
+	} {
+		if deps.FS.Exists(joinPath(target, name)) {
+			return true
+		}
+	}
 	return false
 }
 
@@ -351,13 +359,35 @@ func WipeNoticeFor(deps Deps, target string) (WipeNotice, bool) {
 func isInstallerOwnedEntry(deps Deps, path string) bool {
 	name := baseNameOf(path)
 	for _, owned := range append([]string{AppDir, ManifestName, LogName, EngineBundleName,
-		"DeployFix.cmd", "DeployFix.vbs", "deployfix", UninstallCMDName, "uninstall.sh", "README.txt"},
+		"DeployFix.cmd", "DeployFix.vbs", "deployfix", UninstallCMDName, "uninstall.sh", "README.txt",
+		"DeployFix-Jiuwen.cmd", "DeployFix-Jiuwen.vbs"},
 		"app.old-1", ".update") {
 		if name == owned {
 			return true
 		}
 	}
 	return false
+}
+
+// clientRemoveInstallRoot clears the root one entry at a time.
+//
+// A compressed Windows root can fail inside os.RemoveAll / recursive
+// Directory.Delete with ELOOP. Removing the children first keeps the same
+// overwrite semantics and avoids that root-attribute failure.
+func clientRemoveInstallRoot(deps Deps, target string) error {
+	entries, err := deps.FS.IterDir(target)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if err := deps.FS.RemoveAll(entry); err != nil {
+			return err
+		}
+	}
+	if deps.FS.Exists(target) {
+		return deps.FS.RemoveAll(target)
+	}
+	return nil
 }
 
 // ClientPlanInstall 复刻 `plan_install`：干跑，说清楚会装到哪、装什么、验什么。
@@ -508,7 +538,7 @@ func ClientInstall(deps Deps, source string, opts ClientInstallOptions) (*Client
 			} else {
 				say("检测到既有安装：" + wipeLine(deps, target))
 			}
-			if err := deps.FS.RemoveAll(target); err != nil {
+			if err := clientRemoveInstallRoot(deps, target); err != nil {
 				dropStaging()
 				return nil, err
 			}

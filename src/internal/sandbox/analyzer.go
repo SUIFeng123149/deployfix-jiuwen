@@ -27,7 +27,10 @@
 package sandbox
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -208,6 +211,11 @@ type CommandAnalysis struct {
 	// 参考实现没有「内联程序」这个概念；而 `sandbox` / `analyze` 两个金标域冻的就是它。
 	// 用户看得到的作用面在 `Decision.Reason` 里，不在这里。
 	InlineForm string
+
+	// Roots is the exact project root set used for this analysis. It lets a
+	// resolved executable receive the same narrow project-script exemption
+	// without re-reading host state during argv rebinding.
+	Roots []string
 }
 
 // Display 复刻 `CommandAnalysis.display()`：`" ".join(shlex.quote(a) for a in argv)`。
@@ -346,6 +354,198 @@ func AnalyzeCommandRoots(deps AnalyzerDeps, command any, roots []string) (*Comma
 	return analyzeCommandRoots(deps, command, roots)
 }
 
+// pathDialect follows AnalyzerDeps.Platform rather than the host OS so explicit
+// cross-platform analysis (golden replay and tests) keeps Windows drive paths
+// case-insensitive and POSIX synthesis on the target platform.
+func (d AnalyzerDeps) pathDialect() bool {
+	if d.Platform == nil {
+		return runtime.GOOS == "windows"
+	}
+	platform := strings.ToLower(d.Platform())
+	return platform == "windows" || platform == "win32"
+}
+
+type commandPath struct {
+	windows bool
+}
+
+func (p commandPath) str(path string) string {
+	if !p.windows {
+		if path == "" {
+			return "."
+		}
+		rooted := strings.HasPrefix(path, "/")
+		parts := []string{}
+		for _, part := range strings.FieldsFunc(path, func(r rune) bool { return r == '/' }) {
+			if part == "." || part == "" {
+				continue
+			}
+			parts = append(parts, part)
+		}
+		out := strings.Join(parts, "/")
+		if rooted {
+			return "/" + out
+		}
+		if out == "" {
+			return "."
+		}
+		return out
+	}
+	if path == "" {
+		return "."
+	}
+	volume, rest := windowsVolume(path)
+	rooted := strings.HasPrefix(rest, "/") || strings.HasPrefix(rest, `\`)
+	parts := []string{}
+	for _, part := range strings.FieldsFunc(rest, func(r rune) bool {
+		return r == '/' || r == '\\'
+	}) {
+		if part == "." || part == "" {
+			continue
+		}
+		parts = append(parts, part)
+	}
+	out := volume
+	if rooted {
+		out += `\`
+	}
+	out += strings.Join(parts, `\`)
+	if out == "" {
+		return "."
+	}
+	return out
+}
+
+func windowsVolume(path string) (string, string) {
+	if len(path) >= 2 && ((path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z')) && path[1] == ':' {
+		return path[:2], path[2:]
+	}
+	if strings.HasPrefix(path, `\\`) {
+		rest := path[2:]
+		serverEnd := strings.IndexAny(rest, `/\`)
+		if serverEnd >= 0 {
+			afterServer := rest[serverEnd+1:]
+			shareEnd := strings.IndexAny(afterServer, `/\`)
+			if shareEnd >= 0 {
+				end := 2 + serverEnd + 1 + shareEnd
+				return path[:end], path[end:]
+			}
+		}
+	}
+	return "", path
+}
+
+func (p commandPath) equal(left, right string) bool {
+	left, right = p.str(left), p.str(right)
+	if p.windows {
+		return strings.EqualFold(left, right)
+	}
+	return left == right
+}
+
+func (p commandPath) isAbs(path string) bool {
+	if p.windows {
+		volume, rest := windowsVolume(path)
+		if volume != "" {
+			return strings.HasPrefix(rest, "/") || strings.HasPrefix(rest, `\`)
+		}
+		return strings.HasPrefix(path, `\\`)
+	}
+	return strings.HasPrefix(path, "/")
+}
+
+func (p commandPath) name(path string) string {
+	normalized := p.str(path)
+	if normalized == "." {
+		return ""
+	}
+	base := normalized
+	if index := strings.LastIndexAny(base, `\/`); index >= 0 {
+		base = base[index+1:]
+	}
+	if base == "." {
+		return ""
+	}
+	return base
+}
+
+func (p commandPath) asPosix(path string) string {
+	return strings.ReplaceAll(p.str(path), `\`, "/")
+}
+
+func (p commandPath) parents(path string) []string {
+	normalized := p.str(path)
+	if normalized == "." {
+		return nil
+	}
+	separator := "/"
+	if p.windows {
+		separator = `\`
+	}
+	root := separator
+	if p.windows {
+		volume, rest := windowsVolume(normalized)
+		if volume != "" {
+			root = volume + `\`
+			rest = strings.TrimPrefix(rest, `\`)
+			if rest == "" {
+				return []string{root}
+			}
+			parts := strings.Split(rest, `\`)
+			out := []string{}
+			for len(parts) > 0 {
+				parts = parts[:len(parts)-1]
+				if len(parts) == 0 {
+					out = append(out, root)
+					break
+				}
+				out = append(out, volume+`\`+strings.Join(parts, `\`))
+			}
+			return out
+		}
+	}
+	out := []string{}
+	current := normalized
+	for {
+		index := strings.LastIndex(current, separator)
+		if index < 0 {
+			break
+		}
+		if index == 0 {
+			current = separator
+		} else {
+			current = current[:index]
+		}
+		if len(out) > 0 && p.equal(out[len(out)-1], current) {
+			break
+		}
+		out = append(out, current)
+		if current == root {
+			break
+		}
+	}
+	return out
+}
+
+func (p commandPath) parentsContain(path string, root string) bool {
+	want := p.str(root)
+	for _, parent := range p.parents(path) {
+		if p.equal(parent, want) {
+			return true
+		}
+	}
+	return false
+}
+
+func (p commandPath) parentsContainAny(path string, roots []string) bool {
+	for _, root := range roots {
+		if p.parentsContain(path, root) {
+			return true
+		}
+	}
+	return false
+}
+
 func analyzeCommandRoots(deps AnalyzerDeps, command any, roots []string) (*CommandAnalysis, error) {
 	split := deps.Split
 	if split == nil {
@@ -368,7 +568,7 @@ func analyzeCommandRoots(deps AnalyzerDeps, command any, roots []string) (*Comma
 		if err != nil {
 			return nil, &AnalysisError{Message: "命令解析失败: " + err.Error()}
 		}
-		raw = parsed
+		raw = rebindRelativeProjectScript(parsed, roots)
 		for _, segment := range SplitSegments(item) {
 			if strings.TrimSpace(segment) == "" {
 				continue
@@ -377,7 +577,8 @@ func analyzeCommandRoots(deps AnalyzerDeps, command any, roots []string) (*Comma
 			if splitErr != nil {
 				return nil, &AnalysisError{Message: "命令解析失败: " + splitErr.Error()}
 			}
-			segments = append(segments, tokens)
+			segments = append(segments,
+				rebindRelativeProjectScript(tokens, roots))
 		}
 	default:
 		return nil, &AnalysisError{Message: "空命令"}
@@ -394,7 +595,7 @@ func analyzeCommandRoots(deps AnalyzerDeps, command any, roots []string) (*Comma
 	tier := 0
 	reason := "T0"
 	for _, segment := range segments {
-		value, segmentReason, err := classifyRule(segment)
+		value, segmentReason, err := classifyGitDirectory(segment)
 		if err != nil {
 			return nil, err
 		}
@@ -405,15 +606,45 @@ func analyzeCommandRoots(deps AnalyzerDeps, command any, roots []string) (*Comma
 
 	// 项目根之外的绝对路径 → 至少 T2（丢弃/设备文件豁免）
 	if len(roots) > 0 {
+		pathOps := commandPath{windows: deps.pathDialect()}
 		for _, segment := range segments {
 			win := len(segment) > 0 && slices.Contains(WindowsCmds,
-				strings.ToLower(hostPathName(segment[0])))
-			for _, arg := range segment {
+				strings.ToLower(pathOps.name(segment[0])))
+			gitDirectories := gitDirectoryArgs(segment)
+			for index, arg := range segment {
+				if index > 0 && segment[index-1] == "-C" && len(gitDirectories) > 0 {
+					if pathOps.equal(arg, roots[0]) {
+						continue
+					}
+				}
+				if isGitPathOptionValue(segment, index) {
+					continue
+				}
 				if win && winFlagRe.MatchString(arg) {
 					continue // Windows 开关，不是路径（v0.53.0）
 				}
-				if hostPathIsAbs(arg) && !slices.Contains(PathExempt, hostPathAsPosix(arg)) &&
-					!hostPathParentsContainAny(arg, roots) {
+				gitDirectory := pathOps.parentsContain(arg, roots[0]) ||
+					slices.ContainsFunc(gitDirectories,
+						func(directory string) bool {
+							return (pathOps.parentsContain(directory, roots[0]) ||
+								pathOps.equal(directory, roots[0])) &&
+								pathOps.equal(directory, arg)
+						})
+				insideRoot := pathOps.parentsContain(arg, roots[0])
+				if !insideRoot && len(roots) > 1 {
+					// A second root is a sibling of the primary root; unlike the
+					// historical parents-only rule for the primary root, extra roots
+					// accept paths inside their own subtree.
+					for _, root := range roots[1:] {
+						if pathOps.parentsContain(arg, root) {
+							insideRoot = true
+							break
+						}
+					}
+				}
+				if pathOps.isAbs(arg) && !gitDirectory &&
+					!slices.Contains(PathExempt, pathOps.asPosix(arg)) &&
+					!insideRoot {
 					if tier < 2 {
 						tier, reason = 2, "命令引用了项目根之外的绝对路径"
 					}
@@ -440,6 +671,12 @@ func analyzeCommandRoots(deps AnalyzerDeps, command any, roots []string) (*Comma
 		tier, reason = 3, "危险模式命中，按 T3 处理"
 	}
 
+	// A direct project deployment script is a write action, not an unknown
+	// system command. Keep the origin argv so the MCP policy can apply its
+	// narrower project-bound approval check.
+	if tier > 0 && !danger && isProjectDeployScriptArgv(raw, roots) {
+		tier, reason = 0, "项目内 deploy.sh 脚本执行"
+	}
 	// 内联程序（v0.56.165，候选 ⑧）：只打标、不在这里改档 —— 改档在 policy 层做。
 	inlineForm := ""
 	for _, segment := range segments {
@@ -463,7 +700,85 @@ func analyzeCommandRoots(deps AnalyzerDeps, command any, roots []string) (*Comma
 		tier = 3
 	}
 	return &CommandAnalysis{Argv: raw, Segments: segments, Tier: tier, Danger: danger,
-		Reason: reason, Family: family, InlineForm: inlineForm}, nil
+		Reason: reason, Family: family, InlineForm: inlineForm,
+		Roots: append([]string{}, roots...)}, nil
+}
+
+// Windows argv and string forms can retain quotes around a project script.
+// Normalize only that exact deploy.sh token before the narrow script rule.
+func rebindRelativeProjectScript(argv []string, roots []string) []string {
+	if len(argv) != 2 || !strings.EqualFold(hostPathName(argv[0]), "sh") {
+		return argv
+	}
+	script := strings.Trim(argv[1], `"'`)
+	if script != "deploy.sh" {
+		return argv
+	}
+	for _, root := range roots {
+		if strings.TrimSpace(root) == "" {
+			continue
+		}
+		if info, err := os.Lstat(filepath.Join(root, script)); err == nil &&
+			info.Mode().IsRegular() {
+			copied := append([]string{}, argv...)
+			copied[1] = script
+			return copied
+		}
+	}
+	return argv
+}
+
+func isProjectDeployScriptArgv(argv []string, roots []string) bool {
+	if len(argv) != 2 || len(roots) == 0 ||
+		!strings.EqualFold(argv[1], "deploy.sh") {
+		return false
+	}
+	base := strings.ToLower(hostPathName(argv[0]))
+	if base != "sh" && base != "sh.exe" {
+		return false
+	}
+	for _, root := range roots {
+		if strings.TrimSpace(root) == "" {
+			continue
+		}
+		script := filepath.Join(root, "deploy.sh")
+		info, err := os.Lstat(script)
+		if err == nil && info.Mode().IsRegular() {
+			return true
+		}
+	}
+	return false
+}
+
+// RebindResolvedArgv classifies the executable command that CreateProcess will
+// actually receive. The original argv remains responsible for parsing,
+// segmentation, project-path checks, and danger rules. This second pass only
+// raises the tier/reason when host resolution changes the executable family.
+func RebindResolvedArgv(analysis *CommandAnalysis, resolved []string) *CommandAnalysis {
+	if analysis == nil || len(resolved) == 0 {
+		return analysis
+	}
+	if difference, _, err := classifyGitDirectory(resolved); err == nil &&
+		analysis.Tier == 0 && difference > 0 {
+		return analysis
+	}
+	bounded := *analysis
+	bounded.Argv = append([]string{}, resolved...)
+	bounded.Segments = [][]string{append([]string{}, resolved...)}
+	bounded.Family = FamilyOf(resolved)
+	tier, reason, err := classifyGitDirectory(resolved)
+	if err != nil {
+		return analysis
+	}
+	resolvedScript := isProjectDeployScriptArgv(resolved, analysis.Roots)
+	if isProjectDeployScriptArgv(analysis.Argv, analysis.Roots) && resolvedScript {
+		tier, reason = 0, "项目内 deploy.sh 脚本执行"
+	}
+	if tier > bounded.Tier {
+		bounded.Tier = tier
+		bounded.Reason = reason
+	}
+	return &bounded
 }
 
 // classifyRule 与 `_classify` 同形，但把命中的**那条规则源文本**取出来拼 reason。

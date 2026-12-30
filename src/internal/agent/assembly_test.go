@@ -608,7 +608,6 @@ func selectorChain(expr ast.Expr) (string, bool) {
 // TestBudgetStateKeepsKeyOrder `budget_state()` 的键序进 SSE 帧与前端卡片。
 func TestBudgetStateKeepsKeyOrder(t *testing.T) {
 	want := []string{"used_tokens", "budget_tokens", "used_pct", "iterations",
-		"max_iterations", "continuations_used", "max_continuations", "continuation_rounds",
 		"located_root_cause", "located_by", "stage", "tool_calls"}
 	got := keysOf(agent.BudgetStateForTest())
 	if strings.Join(got, ",") != strings.Join(want, ",") {

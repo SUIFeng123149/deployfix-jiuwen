@@ -133,6 +133,29 @@ func TestClientStatusStaysCleanAfterKeepRootUpdate(t *testing.T) {
 	}
 }
 
+func TestClientOverwriteExistingVariantInstall(t *testing.T) {
+	deps := openInstallDeps()
+	root := filepath.Join(t.TempDir(), "inst")
+	first := clientPayloadFixture(t, "old")
+	if _, err := install.ClientInstall(deps, first, install.ClientInstallOptions{
+		Root: root, Verify: false, Timeout: 300}); err != nil {
+		t.Fatalf("第一次安装：%v", err)
+	}
+	for _, name := range []string{"DeployFix-Jiuwen.cmd", "DeployFix-Jiuwen.vbs"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte("variant"), 0o644); err != nil {
+			t.Fatalf("铺参赛版启动器 %s：%v", name, err)
+		}
+	}
+	second := clientPayloadFixture(t, "new")
+	if _, err := install.ClientInstall(deps, second, install.ClientInstallOptions{
+		Root: root, Verify: false, Timeout: 300}); err != nil {
+		t.Fatalf("覆盖既有参赛版安装：%v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, install.ManifestName)); err != nil {
+		t.Fatalf("覆盖安装后缺少安装清单：%v", err)
+	}
+}
+
 // statusIntForTest 从 `ClientStatus` 的载荷里取一个整数（判据自己数，不借被测函数）。
 func statusIntForTest(t *testing.T, obj interface{ Get(string) (any, bool) }, key string) int64 {
 	t.Helper()

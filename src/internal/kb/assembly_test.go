@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,6 +40,62 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 		if assemblyguard.InjectionMissing(check.value) {
 			t.Errorf("生产装配漏了注入点：%s", check.name)
 		}
+	}
+}
+
+func TestProductionHTTPKeepsGitHubRateLimitGuidance(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		response.Header().Set("Retry-After", "7")
+		response.WriteHeader(http.StatusForbidden)
+		_, _ = response.Write([]byte(`{"message":"You have exceeded a secondary rate limit. Please wait a few minutes before you try again."}`))
+	}))
+	defer server.Close()
+
+	system := kb.System(kb.SystemOptions{
+		GateEnv: func(name string) string {
+			if name == kb.EnvAllowNetwork {
+				return "1"
+			}
+			return ""
+		},
+	})
+	_, err := system.HTTP(kb.HTTPGet{URL: server.URL, TimeoutSeconds: 2})
+	var httpErr *kb.PyHTTPError
+	if !errors.As(err, &httpErr) {
+		t.Fatalf("403 没有保留为 PyHTTPError：%T / %v", err, err)
+	}
+	if httpErr.Status != 403 || httpErr.RetryAfter != "7" || httpErr.Kind != "secondary_rate_limit" {
+		t.Fatalf("没有保留 GitHub 的二次限流说明：%+v", httpErr)
+	}
+}
+
+func TestProductionHTTPReachesGitHubSearch(t *testing.T) {
+	if os.Getenv("DEPLOYFIX_KB_LIVE_TEST") != "1" {
+		t.Skip("set DEPLOYFIX_KB_LIVE_TEST=1 and GITHUB_TOKEN to exercise the real GitHub transport")
+	}
+	token := os.Getenv(kb.TokenEnv)
+	if token == "" {
+		t.Skip("live test skipped: GITHUB_TOKEN is not set")
+	}
+	system := kb.System(kb.SystemOptions{GateEnv: os.Getenv})
+	request := kb.HTTPGet{
+		URL: kb.IngestSearchURL(kb.BuildSearchQueries("docker/compose")[0], 1),
+		Headers: [][2]string{
+			{"Accept", kb.IngestAccept},
+			{"Authorization", "Bearer " + token},
+		},
+		TimeoutSeconds: kb.IngestTimeoutSeconds,
+	}
+	body, err := system.HTTP(request)
+	if err != nil {
+		var httpErr *kb.PyHTTPError
+		if errors.As(err, &httpErr) {
+			t.Fatalf("GitHub Search failed: status=%d kind=%q retry_after=%q", httpErr.Status, httpErr.Kind, httpErr.RetryAfter)
+		}
+		t.Fatalf("GitHub Search failed: %T %v", err, err)
+	}
+	if len(body) == 0 {
+		t.Fatal("GitHub Search returned an empty body")
 	}
 }
 
@@ -185,28 +243,23 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestProductionVectorBackendAlwaysDegrades 生产向量后端**永远**走参考实现既有的降级分支。
-//
-// 这是"照抄降级"的判据（不是"少做一半"）：谁把这里换成"假装有向量"的实现，这条当场红。
-func TestProductionVectorBackendAlwaysDegrades(t *testing.T) {
+// TestProductionVectorBackendDegradesWithoutAPIKey 可选向量后端在缺配置/缺 key 时明确降级。
+func TestProductionVectorBackendDegradesWithoutAPIKey(t *testing.T) {
 	kb.ResetSentinels()
 	system := kb.System(kb.SystemOptions{GateEnv: func(string) string { return "" }})
 	store, err := system.NewVectorStore("/x/chroma", kb.NewEmbedder(nil))
 	if store != nil {
-		t.Error("生产向量后端竟然给了一个可用实现（Go 没有 chromadb/fastembed）")
+		t.Error("未配置 embedding API 时不应构造向量后端")
 	}
 	var missing kb.VectorDepsMissing
 	if !errors.As(err, &missing) {
-		t.Fatalf("生产向量后端没有如实回 VectorDepsMissing：%v", err)
+		t.Fatalf("未配置 embedding API 时没有如实回 VectorDepsMissing：%v", err)
 	}
-	if missing.Missing != "chromadb" {
-		t.Errorf("降级原因不是 chromadb：%q", missing.Missing)
+	if !strings.Contains(missing.Missing, "embedding") {
+		t.Errorf("降级原因没有点名 embedding 配置：%q", missing.Missing)
 	}
-	// 文案是**产品的一部分**（客户端原样展示）→ 逐字钉住两句关键话。
-	for _, needle := range []string{"pip install 'deployfix[vector]'", "默认纯 BM25 关键词检索"} {
-		if !strings.Contains(missing.Error(), needle) {
-			t.Errorf("降级文案里少了关键一句：%q", needle)
-		}
+	if !strings.Contains(missing.Error(), "纯 BM25 关键词检索") {
+		t.Errorf("降级文案没有说明 BM25 兜底：%q", missing.Error())
 	}
 	if calls := kb.VectorBackendCalls(); calls != 1 {
 		t.Errorf("向量后端原语的调用计数不对：%d", calls)
@@ -295,15 +348,15 @@ func TestReadOnlyDSNAndWritesRejected(t *testing.T) {
 //
 // **第十一批 G 轨再销账四条**：`set_case_status` / `add_vote`（`write.go`）、
 // `drop_docs` / `index_docs`（`write.go`）、`kb/ingest.py` 整条（`ingest.go`）、
-// `reindex` 的**降级那一支**（`reindex.go`）—— 清单缩到 4 条，
+// `reindex`（`reindex.go`）—— 清单缩到 3 条，
 // 且每一条都必须是"参考实现里本来就有的那一档"（可选依赖 / 无调用方的死代码）。
 func TestNotMigratedModulesAreLoudAndNamed(t *testing.T) {
 	names := kb.NotMigratedNames()
-	if len(names) != 4 {
+	if len(names) != 3 {
 		t.Fatalf("缺口清单条数变了：%d", len(names))
 	}
 	joined := strings.Join(names, "\n")
-	for _, needle := range []string{"record_signature", "_rerank", "reindex", "rag/store.py"} {
+	for _, needle := range []string{"record_signature", "_rerank", "rag/store.py"} {
 		if !strings.Contains(joined, needle) {
 			t.Errorf("缺口清单没有点名 %s", needle)
 		}
@@ -316,26 +369,20 @@ func TestNotMigratedModulesAreLoudAndNamed(t *testing.T) {
 		}
 	}
 	vectorReason := ""
-	reindexReason := ""
 	for _, item := range kb.NotMigratedModules {
 		if strings.Contains(item.Module, "rag/store.py") {
 			vectorReason = item.Reason
-		}
-		if strings.Contains(item.Module, "reindex") {
-			reindexReason = item.Reason
 		}
 		if strings.TrimSpace(item.Reason) == "" {
 			t.Errorf("缺口 %q 没写理由", item.Module)
 		}
 	}
-	if !strings.Contains(vectorReason, "降级 BM25") {
-		t.Errorf("向量后端的登记必须说清'缺依赖降级 BM25 是契约的一部分'：%q", vectorReason)
-	}
-	if !strings.Contains(reindexReason, "ErrVectorReindexNotMigrated") {
-		t.Errorf("reindex 那一支的登记必须点到那个响亮的错误：%q", reindexReason)
+	if !strings.Contains(vectorReason, "OpenAI-compatible") ||
+		!strings.Contains(vectorReason, "降级 BM25") {
+		t.Errorf("向量后端的登记必须说清已迁 API 后端与缺配置降级 BM25：%q", vectorReason)
 	}
 	if kb.ReindexSelectSQL != "SELECT doc_id, title, url, text FROM kb_fts ORDER BY doc_id" {
-		t.Errorf("未迁移那一支读全表的 SQL 变了：%q", kb.ReindexSelectSQL)
+		t.Errorf("向量重建读全表的 SQL 变了：%q", kb.ReindexSelectSQL)
 	}
 }
 

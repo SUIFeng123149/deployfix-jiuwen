@@ -19,12 +19,14 @@ import asyncio
 import concurrent.futures
 import inspect
 import json
+import os
 import threading
 from typing import Any, Callable
 
 #: 默认召回超时（秒）。取 1.5s 的理由：DIAGNOSE 阶段的召回是**增强**，不是前置；
 #: 超过一秒半还没回来，对排障的边际价值已经低于它拖慢主流程的代价。
 DEFAULT_TIMEOUT_S = 1.5
+TIMEOUT_ENV = "DEPLOYFIX_JIUWEN_MEMORY_TIMEOUT"
 
 _last_mode = "unknown"
 
@@ -48,6 +50,21 @@ def _close_unstarted(value: Any) -> None:
 def _set_mode(mode: str) -> None:
     global _last_mode
     _last_mode = mode
+
+
+def effective_timeout_s(
+    timeout_s: float | None = None,
+    getenv: Callable[[str], str | None] = os.environ.get,
+) -> float:
+    """Resolve the timeout from the caller, environment, or product default."""
+    raw: Any = timeout_s
+    if raw is None:
+        raw = getenv(TIMEOUT_ENV) or DEFAULT_TIMEOUT_S
+    try:
+        resolved = float(raw)
+    except (TypeError, ValueError):
+        return DEFAULT_TIMEOUT_S
+    return resolved if resolved > 0 else DEFAULT_TIMEOUT_S
 
 
 def _jiuwen_recall(signature: str, k: int) -> list[dict[str, Any]]:
@@ -177,8 +194,10 @@ def run_coroutine_bounded(coro: Any,
         return future.result(timeout=timeout_s + 1.0)
 
 
-def recall(signature: str, k: int = 5, timeout_s: float = DEFAULT_TIMEOUT_S) -> list[dict[str, Any]]:
+def recall(signature: str, k: int = 5,
+           timeout_s: float | None = None) -> list[dict[str, Any]]:
     """召回相似案例。**永远返回 list**（出错就降级，不抛）。"""
+    timeout_s = effective_timeout_s(timeout_s)
     _set_mode("unknown")
     pending = None
     try:
@@ -202,8 +221,9 @@ def recall(signature: str, k: int = 5, timeout_s: float = DEFAULT_TIMEOUT_S) -> 
     return list(hits or [])
 
 
-def remember(case: dict[str, Any], timeout_s: float = DEFAULT_TIMEOUT_S) -> str:
+def remember(case: dict[str, Any], timeout_s: float | None = None) -> str:
     """Persist one case and return the backend that confirmed the write."""
+    timeout_s = effective_timeout_s(timeout_s)
     _set_mode("unknown")
     try:
         written = _call_with_timeout(_jiuwen_remember, timeout_s, case)

@@ -64,9 +64,13 @@ func strFieldOf(t *testing.T, obj *pyjson.Object, key string) string {
 func TestLLMModelsPrefersThePresetBaseURLAndUsesTheTypedKey(t *testing.T) {
 	fake := &webModelsFakeHTTP{response: modelsJSON(t, `{"data":[{"id":"deepseek-chat"}]}`)}
 	payload, err := LLMModels(LLMModelsDeps{
-		LoadConfig:          func() (map[string]any, error) { return map[string]any{}, nil },
-		ProvidersFromConfig: func(map[string]any) ([]llm.ProviderConfig, error) { return nil, nil },
-		NewGateway:          webModelsGateway("1", fake),
+		LoadConfig: func() (map[string]any, error) {
+			return map[string]any{"configured": true}, nil
+		},
+		ProvidersFromConfig: func(map[string]any) ([]llm.ProviderConfig, error) {
+			return nil, nil
+		},
+		NewGateway: webModelsGateway("1", fake),
 	}, "deepseek", "", "sk-typed-1234567890")
 	if err != nil {
 		t.Fatalf("LLMModels 出错：%v", err)
@@ -96,7 +100,9 @@ func TestLLMModelsFallsBackToTheConfiguredProvider(t *testing.T) {
 	configured := []llm.ProviderConfig{{Name: "my-api", BaseURL: "https://api.example.com/v1",
 		Model: "m", APIKey: "sk-configured-1234567890"}}
 	payload, err := LLMModels(LLMModelsDeps{
-		LoadConfig: func() (map[string]any, error) { return map[string]any{}, nil },
+		LoadConfig: func() (map[string]any, error) {
+			return map[string]any{"configured": true}, nil
+		},
 		ProvidersFromConfig: func(map[string]any) ([]llm.ProviderConfig, error) {
 			return configured, nil
 		},
@@ -114,11 +120,71 @@ func TestLLMModelsFallsBackToTheConfiguredProvider(t *testing.T) {
 	}
 }
 
+func TestLLMModelsUsesTheStoredEndpointForKeyForTheSameProvider(t *testing.T) {
+	fake := &webModelsFakeHTTP{response: modelsJSON(t, `{"data":[{"id":"m"}]}`)}
+	configured := []llm.ProviderConfig{{
+		Name: "api", BaseURL: "https://api.deepseek.com/v1",
+		Model: "m", APIKey: "sk-configured-1234567890",
+	}}
+	payload, err := LLMModels(LLMModelsDeps{
+		LoadConfig: func() (map[string]any, error) { return map[string]any{"configured": true}, nil },
+		ProvidersFromConfig: func(map[string]any) ([]llm.ProviderConfig, error) {
+			return configured, nil
+		},
+		NewGateway: webModelsGateway("1", fake),
+	}, "api", "", "")
+	if err != nil {
+		t.Fatalf("LLMModels 出错：%v", err)
+	}
+	if ok, _ := payload.Get("ok"); ok != true {
+		t.Fatalf("应当成功：%#v", payload.Fields())
+	}
+	if len(fake.calls) != 1 ||
+		fake.calls[0].URL != "https://api.deepseek.com/v1/models" {
+		t.Fatalf("同一供应商回填已存密钥时必须用已存地址，实际 %+v", fake.calls)
+	}
+	key, _ := fake.calls[0].Headers.Get("Authorization")
+	if key != "Bearer sk-configured-1234567890" {
+		t.Errorf("应当使用已存密钥，实际 %q", key)
+	}
+}
+
+func TestLLMModelsDoesNotSendStoredKeyToAnotherPreset(t *testing.T) {
+	fake := &webModelsFakeHTTP{response: modelsJSON(t, `{"data":[{"id":"m"}]}`)}
+	configured := []llm.ProviderConfig{{
+		Name: "api", BaseURL: "https://api.deepseek.com/v1",
+		Model: "deepseek-chat", APIKey: "sk-configured-1234567890",
+	}}
+	payload, err := LLMModels(LLMModelsDeps{
+		LoadConfig: func() (map[string]any, error) {
+			return map[string]any{"configured": true}, nil
+		},
+		ProvidersFromConfig: func(map[string]any) ([]llm.ProviderConfig, error) {
+			return configured, nil
+		},
+		NewGateway: webModelsGateway("1", fake),
+	}, "siliconflow", "", "")
+	if err != nil {
+		t.Fatalf("LLMModels 出错：%v", err)
+	}
+	if ok, _ := payload.Get("ok"); ok != false {
+		t.Errorf("没有填写新供应商的密钥时不能假装成功：%#v", payload.Fields())
+	}
+	if len(fake.calls) != 0 {
+		t.Fatalf("不能把已存的 deepseek 密钥发到别的主机：%+v", fake.calls)
+	}
+	if detail := strFieldOf(t, payload, "detail"); !strings.Contains(detail, "没有单独填写密钥") {
+		t.Errorf("要说清为什么没有联网：%q", detail)
+	}
+}
+
 func TestLLMModelsSaysHonestlyWhenThereIsNoBaseURL(t *testing.T) {
 	built := 0
 	payload, err := LLMModels(LLMModelsDeps{
-		LoadConfig:          func() (map[string]any, error) { return map[string]any{}, nil },
-		ProvidersFromConfig: func(map[string]any) ([]llm.ProviderConfig, error) { return nil, nil },
+		LoadConfig: func() (map[string]any, error) { return map[string]any{}, nil },
+		ProvidersFromConfig: func(map[string]any) ([]llm.ProviderConfig, error) {
+			return []llm.ProviderConfig{}, nil
+		},
 		NewGateway: func(llm.ProviderConfig) *llm.Gateway {
 			built++
 			return nil
@@ -147,9 +213,11 @@ func TestLLMModelsSaysHonestlyWhenThereIsNoBaseURL(t *testing.T) {
 func TestLLMModelsReportsTheClosedGateInsteadOfAnEmptyList(t *testing.T) {
 	fake := &webModelsFakeHTTP{response: modelsJSON(t, `{"data":[{"id":"m"}]}`)}
 	payload, err := LLMModels(LLMModelsDeps{
-		LoadConfig:          func() (map[string]any, error) { return map[string]any{}, nil },
-		ProvidersFromConfig: func(map[string]any) ([]llm.ProviderConfig, error) { return nil, nil },
-		NewGateway:          webModelsGateway("", fake), // 闸门关着
+		LoadConfig: func() (map[string]any, error) { return map[string]any{}, nil },
+		ProvidersFromConfig: func(map[string]any) ([]llm.ProviderConfig, error) {
+			return []llm.ProviderConfig{}, nil
+		},
+		NewGateway: webModelsGateway("", fake), // 闸门关着
 	}, "deepseek", "", "sk-x-1234567890")
 	if err != nil {
 		t.Fatalf("闸门关着不该是「服务端错误」（它是预期结果）：%v", err)

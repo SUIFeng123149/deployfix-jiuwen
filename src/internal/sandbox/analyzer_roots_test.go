@@ -61,14 +61,15 @@ func TestAnalyzeCommandRootsTreatsTheSecondRootAsInside(t *testing.T) {
 	// ⚠ 用**严格在下层**的路径：老判据是 `project_root in Path(arg).parents`，
 	// 而 `Path(p).parents` **不含 p 自己** ⇒ 参数恰好等于某个根时照样算"根外"。
 	// 这是参考实现的既有语义（金标冻着），多根版逐字继承，不在这里"顺手修好"。
-	argv := []string{"npm", "install", "--prefix", "/proj/front/node_modules"}
-	// 反证的前提：只有主根时，第二个仓库的绝对路径**必须**被判 T2（这是老行为）。
+	argv := []string{"mvn", "-f", "/proj/front/node_modules", "package"}
+	// 反证的前提：只有主根时，第二个仓库的绝对路径必须带根外路径原因。
+	// 项目内构建命令本身是 T1，所以这里断言原因，不把最终级别写死。
 	single, err := sandbox.AnalyzeCommand(deps, argv, ptrOf("/proj/app"))
 	if err != nil {
 		t.Fatalf("单根出错：%v", err)
 	}
-	if single.Tier != 2 || single.Reason != "命令引用了项目根之外的绝对路径" {
-		t.Fatalf("反证前提不成立：单根时应当 T2，实际 tier=%d reason=%q",
+	if single.Tier < 2 || single.Reason != "命令引用了项目根之外的绝对路径" {
+		t.Fatalf("反证前提不成立：单根时应判根外路径，实际 tier=%d reason=%q",
 			single.Tier, single.Reason)
 	}
 	// 多根：第二个仓库的路径算根内 ⇒ 不再因为"根外绝对路径"被抬到 T2。

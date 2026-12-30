@@ -495,6 +495,11 @@ func (gateProbeEngine) Script(targets []models.HealthTarget) (bool, []string, er
 	return true, []string{"假 verify_script"}, nil
 }
 
+func (gateProbeEngine) ExecutedScript(targets []models.HealthTarget,
+	scriptPath string, stdout string) (bool, []string, error) {
+	return true, []string{"假 verify_executed_script"}, nil
+}
+
 func (gateProbeEngine) Local(targets []models.HealthTarget, hint string,
 	bgPids []int) (bool, []string, error) {
 	return true, []string{"假 verify_local"}, nil

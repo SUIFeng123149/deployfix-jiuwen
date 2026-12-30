@@ -313,6 +313,9 @@ func Snapshot(deps Deps) map[string]any {
 	resolved := resolvedValues(config)
 	groups := []any{}
 	for _, group := range catalog.Groups {
+		if group.Key == "jiuwen" {
+			continue
+		}
 		items := []any{}
 		for _, item := range group.Items {
 			items = append(items, itemPayload(item, config, resolved, user, defaults))
@@ -320,10 +323,30 @@ func Snapshot(deps Deps) map[string]any {
 		groups = append(groups, map[string]any{"key": group.Key, "title": group.Title,
 			"hint": group.Hint, "items": items})
 	}
+	if len(GroupItems("jiuwen")) > 0 {
+		groups = append(groups, jiuwenPayload(config, resolved, user, defaults))
+	}
 	return map[string]any{
 		"config_path": configPath(deps),
 		"groups":      groups,
 		"scopes":      catalog.Scopes,
+	}
+}
+
+func jiuwenPayload(config, resolved, user, defaults map[string]any) map[string]any {
+	group := Group{Key: "jiuwen", Title: "openJiuwen", Hint: "沙箱执行与长期记忆"}
+	for _, candidate := range catalog.Groups {
+		if candidate.Key == "jiuwen" {
+			group = candidate
+			break
+		}
+	}
+	items := []any{}
+	for _, item := range group.Items {
+		items = append(items, itemPayload(item, config, resolved, user, defaults))
+	}
+	return map[string]any{
+		"key": group.Key, "title": group.Title, "hint": group.Hint, "items": items,
 	}
 }
 
@@ -360,11 +383,15 @@ func Apply(items any, deps Deps) (map[string]any, error) {
 			providers = normalized
 			providersSet = true
 		} else {
+			if item.Kind == "secret" && strings.TrimSpace(strField(row, "value")) == "" {
+				touched = append(touched, item.Path)
+				continue
+			}
 			value, err := Coerce(item, row["value"])
 			if err != nil {
 				return nil, err
 			}
-			section, key, _ := strings.Cut(item.Path, ".")
+			section, key := splitSettingPath(item.Path)
 			scalars = append(scalars, Scalar{Section: section, Key: key, Value: value})
 		}
 		touched = append(touched, item.Path)
@@ -430,9 +457,23 @@ func itemPayload(item Item, config, resolved, user, defaults map[string]any) map
 	if item.Kind == "providers" {
 		payload["value"] = providerRows(config)
 	} else if value, found := resolved[item.Path]; found {
-		payload["value"] = value
+		if item.Kind == "secret" {
+			text := strings.TrimSpace(pyStr(value))
+			payload["value"] = ""
+			payload["has_value"] = text != ""
+			if text != "" {
+				payload["value_hint"] = MaskKey(text)
+			}
+		} else {
+			payload["value"] = value
+		}
 	} else if item.goDefault != nil {
-		payload["value"] = item.goDefault
+		if item.Kind == "secret" {
+			payload["value"] = ""
+			payload["has_value"] = false
+		} else {
+			payload["value"] = item.goDefault
+		}
 	} else {
 		payload["value"] = resolved[item.Path]
 	}
@@ -490,14 +531,20 @@ func resolvedValues(config map[string]any) map[string]any {
 		if path == ProvidersPath {
 			continue
 		}
-		section, key, _ := strings.Cut(path, ".")
-		if node, ok := config[section].(map[string]any); ok {
-			if value, found := node[key]; found {
-				out[path] = value
-			}
+		if value := lookupPath(config, path); value != nil {
+			out[path] = value
 		}
 	}
 	return out
+}
+
+// splitSettingPath 把最后一段作为 key，前面的部分整体作为 TOML 表路径。
+func splitSettingPath(path string) (string, string) {
+	index := strings.LastIndex(path, ".")
+	if index < 0 {
+		return path, ""
+	}
+	return path[:index], path[index+1:]
 }
 
 // providerRows 把当前 provider 列表转成界面用的行（**密钥只给掩码**）。

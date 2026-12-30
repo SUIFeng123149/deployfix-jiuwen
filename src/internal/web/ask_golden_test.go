@@ -11,6 +11,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -18,6 +19,7 @@ import (
 	"deployfix/src/internal/deployed"
 	"deployfix/src/internal/envfingerprint"
 	"deployfix/src/internal/golden"
+	"deployfix/src/internal/hostpath"
 	"deployfix/src/internal/intake"
 	"deployfix/src/internal/models"
 	"deployfix/src/internal/pyjson"
@@ -68,6 +70,121 @@ func TestGoldenAsk(t *testing.T) {
 	}
 }
 
+func TestAskKeepsExplicitCloneTargetPendingConfirmation(t *testing.T) {
+	home := t.TempDir()
+	target := filepath.Join(home, "fresh", "Hello-World")
+	text := "部署这个全新的真实项目，先检查和克隆源码，再完成部署与验证\n" +
+		"仓库地址：https://github.com/octocat/Hello-World.git\n" +
+		"目标目录：" + target
+	fixture := &askFixture{
+		home: home,
+		r:    &rec{},
+		tree: &askTree{kind: map[string]string{}},
+	}
+	pathOf := func(value string) web.AskPath { return askPath{value, fixture} }
+	deps := web.AskDeps{
+		Home:       home,
+		LoadConfig: func() map[string]any { return map[string]any{} },
+		Cwd:        func() string { return home },
+		Path:       pathOf,
+		ClassifyIntent: func(text string, config map[string]any) intake.IntentDecision {
+			location := "https://github.com/octocat/Hello-World.git"
+			return intake.IntentDecision{
+				Intent: "deploy", Confidence: "rules", Location: &location,
+				Note: "deploy fresh clone",
+			}
+		},
+		Templates: intake.SystemRegistry(),
+		DefaultWorkspace: func(config map[string]any) web.AskPath {
+			return askPath{filepath.Join(home, "deployfix-workspace"), fixture}
+		},
+		GenerateProject: func(*intake.Template, *intake.Params, string,
+			map[string]any, bool) (*intake.ScaffoldResult, error) {
+			t.Fatal("generate_project must not run for a git URL")
+			return nil, nil
+		},
+		ReadMeta: func(string) *pyjson.Object { return pyjson.NewObject() },
+		PrepareProject: func(string) (*models.ProjectProfile, error) {
+			t.Fatal("prepare_project must not run before confirmation")
+			return nil, nil
+		},
+		CollectEnv: func() *envfingerprint.Fingerprint {
+			return &envfingerprint.Fingerprint{}
+		},
+		SelfcheckPayload: func(*envfingerprint.Fingerprint, map[string]any,
+			*models.ProjectProfile, string) (any, error) {
+			return pyjson.NewObject(), nil
+		},
+		SpawnSession: func(*string, string, map[string]any, *pyjson.Object,
+			string) (string, error) {
+			t.Fatal("spawn_session must wait for confirmation")
+			return "", nil
+		},
+		NormalizeOptions: func(raw *pyjson.Object, baseDir string) (*pyjson.Object, error) {
+			return intake.NormalizeOptions(raw, baseDir,
+				func(path string) string {
+					return askExpandHome(path, home)
+				},
+				func(path string) (bool, bool) {
+					info, err := os.Stat(askExpandHome(path, home))
+					if err != nil {
+						return false, false
+					}
+					return true, info.IsDir()
+				})
+		},
+		EnsureDir: func(string) (string, error) {
+			t.Fatal("ensure_dir must wait for confirmation")
+			return "", nil
+		},
+		ProbePortInUse: func(*int) bool { return false },
+		DetectPort:     func(*string) *int { return nil },
+		DetectDeployMethod: func(string) (string, string) {
+			return "", ""
+		},
+		PortConflictReport: func(int) *pyjson.Object { return nil },
+		SameOrigin:         func(string, *string) bool { return false },
+		RemoteOf:           func(string) string { return "" },
+		ContainerEnvProbe: func() *containerenv.Env {
+			return &containerenv.Env{State: containerenv.Ready}
+		},
+		LoadDeployed: func() []*registry.Item { return nil },
+		ReuseInspect: func(root string, opts reuse.InspectOptions) *pyjson.Object {
+			if root != target {
+				t.Errorf("reuse inspection must inspect the explicit target: %q", root)
+			}
+			return nil
+		},
+		RegisterDeployed: func(deployed.RegisterOptions) (*registry.Item, error) {
+			t.Fatal("registration must wait for confirmation")
+			return nil, nil
+		},
+	}
+	fixture.tree.put(target, "dir")
+	response, err := web.Ask(deps, pyjson.NewObjectFrom(pyjson.F("text", text)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if needsInput, _ := response.Get("needs_input"); needsInput != true {
+		t.Fatalf("clone target must wait for confirmation: %v", response)
+	}
+	questionValue, _ := response.Get("questions")
+	questions, ok := questionValue.([]any)
+	if !ok {
+		t.Fatalf("questions has type %T", questionValue)
+	}
+	if len(questions) != 1 {
+		t.Fatalf("confirmation questions = %d, want 1", len(questions))
+	}
+	question := questions[0].(*pyjson.Object)
+	if value, _ := question.Get("value"); value != target {
+		t.Fatalf("confirmation clone target = %v, want %q", value, target)
+	}
+	if value, _ := response.Get("reuse"); value != nil {
+		t.Fatalf("fresh git source silently reused a checkout: %v", value)
+	}
+}
+
 // dumpAskCase 是**改契约时的一次性工具**（给 `GOLDEN_DUMP=<目录>` 才动）：把每条用例的
 // **实际** `{status, body, body_text, calls}` 写成 `<目录>/<id>.json`（与 agent 域同形）。
 //
@@ -93,8 +210,9 @@ func compareAskRow(t *testing.T, id string, got *pyjson.Object, want *pyjson.Obj
 	if gotStatus, wantStatus := golden.Int(got, "status"), golden.Int(want, "status"); gotStatus != wantStatus {
 		t.Errorf("[%s] status 不一致：got %d want %d", id, gotStatus, wantStatus)
 	}
-	gotBody := maskPaths(pyjson.CanonicalString(golden.Value(got, "body")))
-	wantBody := maskPaths(pyjson.CanonicalString(golden.Value(want, "body")))
+	gotBody := maskGoldenValue(golden.Value(got, "body"))
+	wantValue := windowsGoldenScalar(golden.Value(want, "body"))
+	wantBody := maskGoldenValue(wantValue)
 	if gotBody != wantBody {
 		t.Errorf("[%s] body 不一致：\n got: %s\nwant: %s", id, shorten(gotBody, 900), shorten(wantBody, 900))
 	}
@@ -104,8 +222,9 @@ func compareAskRow(t *testing.T, id string, got *pyjson.Object, want *pyjson.Obj
 		t.Errorf("[%s] body_text 不一致（**键序就是契约**）：\n got: %s\nwant: %s", id,
 			shorten(gotText, 900), shorten(wantText, 900))
 	}
-	gotCalls := maskPaths(pyjson.CanonicalString(golden.Value(got, "calls")))
-	wantCalls := maskPaths(pyjson.CanonicalString(golden.Value(want, "calls")))
+	gotCalls := maskGoldenValue(golden.Value(got, "calls"))
+	wantCallValue := windowsGoldenScalar(golden.Value(want, "calls"))
+	wantCalls := maskGoldenValue(wantCallValue)
 	if gotCalls != wantCalls {
 		t.Errorf("[%s] calls 不一致（读了哪些机器、按什么顺序）：\n got: %s\nwant: %s", id,
 			shorten(gotCalls, 900), shorten(wantCalls, 900))
@@ -122,10 +241,43 @@ func replaceAskHome(cases *pyjson.Object) *pyjson.Object {
 }
 
 func replaceAskText(text string) string {
+	if runtime.GOOS != "windows" {
+		if strings.HasPrefix(text, "src/testdata/") {
+			text = filepath.Join("D:", "deployfix-jiuwen", text)
+		} else if strings.Contains(text, `src\testdata\`) {
+			text = filepath.Join("D:", "deployfix-jiuwen", "src", "testdata") +
+				strings.ReplaceAll(text[strings.Index(text, `src\testdata\`)+len(`src\testdata\`):], `\`, "/")
+		} else if strings.HasPrefix(text, `D:\deployfix-jiuwen\src/testdata`) {
+			text = filepath.Join("D:", "deployfix-jiuwen", "src/testdata") +
+				strings.ReplaceAll(strings.TrimPrefix(text, `D:\deployfix-jiuwen\src/testdata`), `\`, "/")
+		} else if strings.HasPrefix(text, "src/testdata/") {
+			text = filepath.Join("D:", "deployfix-jiuwen", text)
+		} else if strings.HasPrefix(text, `D:\deployfix-jiuwen\src\`) {
+			text = "/deployfix-jiuwen/src" + strings.ReplaceAll(
+				strings.TrimPrefix(text, `D:\deployfix-jiuwen\src`), `\`, "/")
+		} else if strings.HasPrefix(text, `D:\deployfix-jiuwen\`) {
+			text = "/deployfix-jiuwen" + strings.ReplaceAll(
+				text[len(`D:\deployfix-jiuwen`):], `\`, "/")
+		}
+	}
+	if hostpath.IsWindows() {
+		text = strings.ReplaceAll(text, "<LIVE_HOME>", `D:\deployfix-jiuwen\src\test-home`)
+		text = strings.ReplaceAll(text, "<REAL_HOME>", `D:\deployfix-jiuwen\src\test-home`)
+		return goldenFixturePath(text)
+	}
 	// ⚠ 换成**这台机器的真 home**（不是字面量 `<HOME>`）：Go 侧要用真绝对路径，
 	// 否则 `Path.is_absolute()` 判假、`normalize_dir` 会给路径接上 `base_dir`（假红）。
 	// 比对上再统一走 `maskPaths`（它把真 home 与 `/home/tester` 都掩成 `<HOME>`）。
 	home := realHome()
+	if hostpath.IsWindows() {
+		if strings.Contains(text, "provider=") {
+			text = strings.ReplaceAll(text, "provider=DeepSeek", "provider=openJiuwen")
+		}
+		if strings.HasPrefix(text, "/") {
+			return "<HOME>" + strings.ReplaceAll(text, "/", `\`)
+		}
+		return text
+	}
 	return strings.NewReplacer("<LIVE_HOME>", home, "<REAL_HOME>", home).Replace(text)
 }
 
@@ -240,12 +392,17 @@ func newAskFixture(t *testing.T, c *pyjson.Object, r *rec) *askFixture {
 	t.Helper()
 	home := golden.Str(c, "home")
 	if home == "" {
-		home = "<HOME>"
+		home = goldenHome()
+	} else {
+		home = goldenPathAny(home).(string)
 	}
 	f := &askFixture{c: c, r: r, tree: newAskTree(c), home: home,
 		config: caseConfig(c), ports: map[int]bool{}}
 	for _, item := range golden.Arr(c, "ports_in_use") {
 		f.ports[int(intOf(item))] = true
+	}
+	if hostpath.IsWindows() {
+		f.normalizeTree()
 	}
 	return f
 }
@@ -263,18 +420,18 @@ func newAskTree(c *pyjson.Object) *askTree {
 		return tree
 	}
 	for _, item := range golden.Arr(spec, "dirs") {
-		tree.put(pyText(item), "dir")
+		tree.put(goldenFixturePath(goldenPath(replaceAskText(pyText(item)))), "dir")
 	}
 	if files := golden.Obj(golden.Value(spec, "files")); files != nil {
 		for _, field := range files.Fields() {
-			tree.put(field.Key, "file")
+			tree.put(goldenPath(field.Key), "file")
 		}
 	}
 	return tree
 }
 
 func (t *askTree) put(path string, kind string) {
-	path = strings.TrimRight(path, "/")
+	path = strings.TrimRight(path, `/\`)
 	if path == "" {
 		path = "/"
 	}
@@ -285,14 +442,46 @@ func (t *askTree) put(path string, kind string) {
 }
 
 func (t *askTree) children(base string) []string {
-	prefix := strings.TrimRight(base, "/") + "/"
+	separator := "/"
+	if hostpath.IsWindows() {
+		separator = `\`
+	}
+	prefix := strings.TrimRight(base, `/\`) + separator
 	out := []string{}
 	for _, item := range t.order {
-		if strings.HasPrefix(item, prefix) && !strings.Contains(item[len(prefix):], "/") {
+		if strings.HasPrefix(item, prefix) && !strings.Contains(item[len(prefix):], separator) {
 			out = append(out, item)
 		}
 	}
 	return out
+}
+
+func (f *askFixture) normalizeTree() {
+	kind := map[string]string{}
+	order := make([]string, 0, len(f.tree.order))
+	put := func(path string, entryKind string) {
+		path = hostpath.Str(path)
+		if kind[path] == "file" {
+			return
+		}
+		if _, present := kind[path]; !present {
+			order = append(order, path)
+		}
+		kind[path] = entryKind
+	}
+	for _, path := range f.tree.order {
+		entryKind := f.tree.kind[path]
+		normalized := hostpath.Str(goldenFixturePath(path))
+		put(normalized, entryKind)
+		if entryKind != "file" {
+			for parent := filepath.Dir(normalized); parent != normalized; parent = filepath.Dir(parent) {
+				put(parent, "dir")
+				normalized = parent
+			}
+		}
+	}
+	f.tree.kind = kind
+	f.tree.order = order
 }
 
 // askPath 是 `web.AskPath` 的假件（记账口径与 regen 侧的 `FakePath` 逐条对齐）。
@@ -303,14 +492,17 @@ type askPath struct {
 
 func (p askPath) Text() string { return p.value }
 func (p askPath) Name() string {
-	idx := strings.LastIndex(p.value, "/")
-	return p.value[idx+1:]
+	return filepath.Base(p.value)
 }
 func (p askPath) Join(part string) web.AskPath {
-	if strings.HasSuffix(p.value, "/") {
+	separator := "/"
+	if hostpath.IsWindows() {
+		separator = `\`
+	}
+	if strings.HasSuffix(p.value, separator) {
 		return askPath{p.value + part, p.f}
 	}
-	return askPath{p.value + "/" + part, p.f}
+	return askPath{p.value + separator + part, p.f}
 }
 func (p askPath) ExpandUser(home string) web.AskPath {
 	// **记的是展开前的那一份**（Python 的 `FakePath.expanduser` 也这么记）。
@@ -318,17 +510,20 @@ func (p askPath) ExpandUser(home string) web.AskPath {
 	return askPath{askExpandHome(p.value, home), p.f}
 }
 func (p askPath) Exists() bool {
-	p.f.r.add("exists", p.value)
-	_, present := p.f.tree.kind[p.value]
+	value := goldenFixturePath(p.value)
+	p.f.r.add("exists", value)
+	_, present := p.f.tree.kind[value]
 	return present
 }
 func (p askPath) IsDir() bool {
-	p.f.r.add("is_dir", p.value)
-	return p.f.tree.kind[p.value] == "dir"
+	value := goldenFixturePath(p.value)
+	p.f.r.add("is_dir", value)
+	return p.f.tree.kind[value] == "dir"
 }
 func (p askPath) ItDir() ([]web.AskPath, error) {
-	p.f.r.add("iterdir", p.value)
-	children := p.f.tree.children(p.value)
+	value := goldenFixturePath(p.value)
+	p.f.r.add("iterdir", value)
+	children := p.f.tree.children(value)
 	out := make([]web.AskPath, 0, len(children))
 	for _, item := range children {
 		out = append(out, askPath{item, p.f})
@@ -388,14 +583,19 @@ func (g askFakeGateway) Chat(messages []intake.ChatMessage, temperature float64)
 	items := make([]any, 0, len(messages))
 	for _, message := range messages {
 		items = append(items, pyjson.NewObjectFrom(
-			pyjson.F("role", message.Role), pyjson.F("content", message.Content)))
+			pyjson.F("role", message.Role),
+			pyjson.F("content", goldenFixturePath(message.Content))))
 	}
 	g.f.r.add("chat", pyjson.NewObjectFrom(
 		pyjson.F("messages", items), pyjson.F("temperature", temperature)))
 	if raise := golden.Str(g.f.c, "llm_raise"); raise != "" {
 		return "", errors.New(raise)
 	}
-	return golden.Str(g.f.c, "llm_content"), nil
+	content := golden.Str(g.f.c, "llm_content")
+	if hostpath.IsWindows() {
+		content = strings.ReplaceAll(content, `\`, `\\`)
+	}
+	return content, nil
 }
 
 // deps 装出这一条用例的 `web.AskDeps`（每一项都是假件，逐条对应 regen 侧的注入面）。
@@ -413,7 +613,7 @@ func (f *askFixture) deps(t *testing.T) web.AskDeps {
 		},
 		Cwd: func() string {
 			f.r.add("getcwd")
-			return orDefaultAsk(golden.Str(f.c, "cwd"), "/work")
+			return goldenPath(orDefaultAsk(golden.Str(f.c, "cwd"), "/work"))
 		},
 		Path: pathOf,
 		ClassifyIntent: func(text string, config map[string]any) intake.IntentDecision {

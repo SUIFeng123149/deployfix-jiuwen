@@ -458,6 +458,19 @@ func (s *storeAdapter) handle() *store.Store {
 	return s.db
 }
 
+// Close releases the lazily opened session database. Agent.Run closes stores
+// that implement io.Closer so long-lived web workers do not retain one SQLite
+// handle per finished session. Clearing s.db also makes a later reuse reopen the
+// database instead of touching a closed handle.
+func (s *storeAdapter) Close() error {
+	if s == nil || s.db == nil {
+		return nil
+	}
+	db := s.db
+	s.db = nil
+	return db.Close()
+}
+
 func (s *storeAdapter) fail(text string) {
 	if s.warn != nil {
 		s.warn(text)

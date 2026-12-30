@@ -22,20 +22,29 @@ def _panel_events():
 
 
 def test_recorded_steps_preserve_actual_timing_and_handoff():
-    seen = []
     result = orchestrator.run(
         "/tmp/project",
         call_tool=lambda name, args: {"ok": True, "text": name, "data": None},
-        on_step=seen.append,
     )
+    seen = result.steps
     rows = orchestrator.recorded_steps(result, "compose-basic")
-    assert len(rows) == len(seen) == 4
+    assert len(rows) == len(seen) == 3
     assert [row["agent"] for row in rows] == [
-        "IntakeScout", "DependencyPlanner", "Diagnoser", "Verifier",
+        "IntakeScout", "DependencyPlanner", "Verifier",
     ]
     assert all(row["ts"] == step.started_ms and row["ts"] > 0 for row, step in zip(rows, seen))
-    assert [row["handoff_to"] for row in rows] == ["PLAN", "DIAGNOSE", "VERIFY", ""]
+    assert [row["handoff_to"] for row in rows] == ["PLAN", "VERIFY", ""]
     assert all(row["reason"] and row["scenario"] == "compose-basic" for row in rows)
+
+
+def test_completed_deploy_skips_diagnoser_in_the_actual_sequence():
+    successful = orchestrator.run(
+        "/tmp/project",
+        call_tool=lambda _name, _args: {"ok": True, "text": "", "data": None},
+    )
+    assert [step.state for step in successful.steps] == [
+        "INTAKE", "PLAN", "VERIFY",
+    ]
 
 
 def test_extractor_rejects_aggregate_only_results(tmp_path):

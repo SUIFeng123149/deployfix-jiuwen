@@ -270,8 +270,8 @@ type Deps struct {
 	KBDropDocs      func(config map[string]any, urlPattern string) (int, error)
 	// KBReindexState 回答"向量检索开没开 / 为什么没开"（`KnowledgeBase.Vector` / `.VectorError`）。
 	KBReindexState func(config map[string]any) (enabled bool, vectorError string, err error)
-	// KBReindex `KnowledgeBase.Reindex()`（生产下永远走**降级那一支**：(0, nil)；
-	// 真注入向量库才会拿到 `kb.ErrVectorReindexNotMigrated` —— 响亮，不静默回 0）。
+	// KBReindex `KnowledgeBase.Reindex()`（API embedding 配置完整时重建 `kb_vectors`；
+	// 未配置时回 0，未知向量后端响亮报错）。
 	KBReindex func(config map[string]any) (int, error)
 	// KBIngest `kb.IngestGithub(…)`（摄取：真出网，**闸门关着时第一步就停**）。
 	KBIngest func(config map[string]any, repos []string, token string,
@@ -280,6 +280,10 @@ type Deps struct {
 	KBIndexDocs func(config map[string]any, docs []kb.KBDoc) (int, error)
 	// KBGithubToken `kb.github_token or os.environ["GITHUB_TOKEN"]`（**读环境的唯一入口**）。
 	KBGithubToken func(config map[string]any) string
+	// KBBackfillComments refreshes selected canonical Issue chunks from GitHub
+	// Issue metadata and bounded comments. Dry-run is the zero-side-effect path.
+	KBBackfillComments func(config map[string]any, req kb.IssueBackfillRequest,
+		token string, apply bool) (*kb.IssueBackfillReport, error)
 
 	// ── `agent --stdio`（判据层 `internal/agentstdio`）─────────────────────────────
 	// 退出码**就是** `run_stdio_agent` 的返回值（本层不翻译）。
@@ -592,6 +596,7 @@ var injectionPoints = []InjectionPoint{
 	{Name: "KBIngest", Missing: func(d Deps) bool { return d.KBIngest == nil }, Drop: func(d *Deps) { d.KBIngest = nil }},
 	{Name: "KBIndexDocs", Missing: func(d Deps) bool { return d.KBIndexDocs == nil }, Drop: func(d *Deps) { d.KBIndexDocs = nil }},
 	{Name: "KBGithubToken", Missing: func(d Deps) bool { return d.KBGithubToken == nil }, Drop: func(d *Deps) { d.KBGithubToken = nil }},
+	{Name: "KBBackfillComments", Missing: func(d Deps) bool { return d.KBBackfillComments == nil }, Drop: func(d *Deps) { d.KBBackfillComments = nil }},
 	{Name: "AgentStdio", Missing: func(d Deps) bool { return d.AgentStdio == nil }, Drop: func(d *Deps) { d.AgentStdio = nil }},
 	{Name: "ServicePlan", Missing: func(d Deps) bool { return d.ServicePlan == nil }, Drop: func(d *Deps) { d.ServicePlan = nil }},
 	{Name: "ServicePlanUninstall", Missing: func(d Deps) bool { return d.ServicePlanUninstall == nil }, Drop: func(d *Deps) { d.ServicePlanUninstall = nil }},
@@ -722,7 +727,7 @@ func InjectionPoints() []InjectionPoint {
 // `implementedCommands` **56 → 57**。判据：`internal/cli/run_ask_test.go`（四段对话的
 // 注入假件 + EOF 立刻收场）+ `internal/secrets` 的真读单测（真文件 / 真管道 / 真伪终端）
 // + 两平台 `acceptance/61`。
-func InjectionPointCount() int { return 122 }
+func InjectionPointCount() int { return 123 }
 
 // Require 逐项点名断言注入点都接上了。
 //

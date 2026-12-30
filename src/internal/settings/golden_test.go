@@ -245,12 +245,32 @@ func caseDeps(t *testing.T, c *pyjson.Object, root string, written *[]any) setti
 
 func compareJSON(t *testing.T, label string, got any, want any) {
 	t.Helper()
-	gotText := pyjson.CanonicalString(got)
-	wantText := pyjson.CanonicalString(want)
+	gotText := goldenText(got)
+	wantText := goldenText(want)
 	if gotText == wantText {
 		return
 	}
-	t.Errorf("%s 与参考实现不一致\n  参考: %s\n  Go  : %s", label, wantText, gotText)
+	index := 0
+	for index < len(wantText) && index < len(gotText) && wantText[index] == gotText[index] {
+		index++
+	}
+	start := max(0, index-80)
+	end := min(len(wantText), index+120)
+	gotEnd := min(len(gotText), index+120)
+	gotStart := min(start, gotEnd)
+	t.Errorf("%s 与参考实现不一致（第 %d 字节）\n  参考: %q\n  Go  : %q",
+		label, index, wantText[start:end], gotText[gotStart:gotEnd])
+}
+
+// goldenText 归一化旧金标里的跨平台临时路径占位符。
+// 旧快照由 Linux 参考实现生成，Windows 上 Go 会返回反斜杠；这跟设置逻辑无关。
+func goldenText(value any) string {
+	text := pyjson.CanonicalString(value)
+	text = strings.ReplaceAll(text, `<TMP>\\`, "<TMP>/")
+	text = strings.ReplaceAll(text, "<TMP>\\\\", "<TMP>/")
+	text = strings.ReplaceAll(text, `\config.toml`, "/config.toml")
+	text = strings.ReplaceAll(text, `\/config.toml`, "/config.toml")
+	return text
 }
 
 func maskConn(value any, root string) any {

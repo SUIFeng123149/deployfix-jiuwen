@@ -19,13 +19,15 @@ import (
 
 // docsHTTP 是按 URL 回放响应的假出网原语（`urls[url]` 是状态到 body 的映射）。
 type docsHTTP struct {
-	status map[string]int
-	body   map[string]string
-	calls  []string
+	status  map[string]int
+	body    map[string]string
+	calls   []string
+	headers [][][2]string
 }
 
 func (h *docsHTTP) get(req kb.HTTPGet) ([]byte, error) {
 	h.calls = append(h.calls, req.URL)
+	h.headers = append(h.headers, req.Headers)
 	status, ok := h.status[req.URL]
 	if !ok {
 		return nil, &kb.PyHTTPError{Status: 404}
@@ -102,6 +104,37 @@ func (docsFS) IsFile(string) bool { return false }
 func (docsFS) IsDir(string) bool  { return false }
 
 func openGate(string) string { return "1" }
+
+func TestFetchRepoDocsUsesTokenForGitHub(t *testing.T) {
+	url := "https://api.github.com/repos/acme/app/readme"
+	http := &docsHTTP{
+		status: map[string]int{url: 200},
+		body: map[string]string{url: `{"path":"README.md","html_url":"https://github.com/acme/app/blob/main/README.md","encoding":"base64","content":"` +
+			base64.StdEncoding.EncodeToString([]byte(strings.Repeat("x", 240))) + `"}`},
+	}
+	deps := docsIngestDeps(http, &docsConn{}, openGate)
+	deps.Env = func(name string) string {
+		if name == kb.TokenEnv {
+			return "token-for-test"
+		}
+		return ""
+	}
+	if _, _, err := kb.FetchRepoDocs(deps, []string{"acme/app"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(http.headers) != 1 {
+		t.Fatalf("expected one request, got %d", len(http.headers))
+	}
+	got := ""
+	for _, header := range http.headers[0] {
+		if header[0] == "Authorization" {
+			got = header[1]
+		}
+	}
+	if got != "Bearer token-for-test" {
+		t.Fatalf("README request lost auth header: %q", got)
+	}
+}
 
 // TestFetchRepoDocsReadsTheGitHubReadmeAPI 钉「404 不算失败 + base64 正文能解开」。
 //

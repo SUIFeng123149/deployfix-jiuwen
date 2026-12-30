@@ -8,7 +8,7 @@ OUT=$REPO/dist/gobuild
 PAY=$MODROOT/cmd/deployfix-setup/payload
 GO_EXE=${GO_EXE:-/e/go/bin/go.exe}
 
-VER=${DEPLOYFIX_VERSION:-$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$REPO/pyproject.toml" 2>/dev/null | head -1 | tr -d '\r')}
+VER=${DEPLOYFIX_VERSION:-1.0.0}
 [ -n "$VER" ] || { echo "✗ 读不到版本号（可用 DEPLOYFIX_VERSION 指定）"; exit 1; }
 echo "版本：$VER"
 
@@ -18,6 +18,16 @@ CLIENT_ZIP=$(basename "$CLIENT_SRC")
 ENGINE_ZIP=$(basename "$ENGINE_SRC")
 [ -f "$CLIENT_SRC" ] || { echo "✗ 缺客户端载荷：$CLIENT_SRC（先跑 build-client.sh windows-x86_64）"; exit 1; }
 [ -f "$ENGINE_SRC" ] || { echo "✗ 缺引擎载荷：$ENGINE_SRC（先跑 build-engine.sh）"; exit 1; }
+
+# 没有新的内外层材料就复用 Setup 时，把旧载荷原样再包一遍是构建成功、
+# 产品未更新。嵌入的客户端和引擎必须晚于源码里的界面/引擎，且彼此不早于客户端。
+CLIENT_MTIME=$(stat -c %Y "$CLIENT_SRC")
+ENGINE_MTIME=$(stat -c %Y "$ENGINE_SRC")
+STATIC_MTIME=$(stat -c %Y "$MODROOT/internal/webstatic/static/index.html")
+[ "$CLIENT_MTIME" -ge "$STATIC_MTIME" ] ||
+  { echo "✗ $CLIENT_ZIP 早于界面源码，请先重建客户端载荷（DEPLOYFIX_CLIENT_ZIP）"; exit 1; }
+[ "$ENGINE_MTIME" -ge "$CLIENT_MTIME" ] ||
+  { echo "✗ $ENGINE_ZIP 不晚于客户端载荷，请按客户端后再引擎的顺序重建"; exit 1; }
 
 PY=$(command -v python3 || command -v python)
 [ -n "$PY" ] || { echo "✗ 没有 python"; exit 1; }

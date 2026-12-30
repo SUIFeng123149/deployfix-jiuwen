@@ -37,14 +37,12 @@
 // 三张表**各自** `Require()` 逐项点名，各有 `InjectionPointCount()` 与装配守卫；
 // 后两张**嵌入**第一张（同一个 `kb.db`、同一个 `~` 展开、同一道写闸门 —— 分开写必然漂移）。
 //
-// # 向量后端：**照抄参考实现既有的降级分支**（不是我们的妥协）
+// # 向量后端：可选 API embeddings + 本地 SQLite 向量表
 //
-// 参考实现的 `[kb] vector = true` 在**缺可选依赖**（chromadb / fastembed）时抛
-// `VectorDepsMissing`，由 `KnowledgeBase.__init__` 吞掉 → `mode = bm25` + `vector_error` 记原因
-// （`prompt.md` §3.13 / §4.1 的 P5 行都写着"缺依赖时降级 BM25（与现状一致），不许因此崩"）。
-// Go 版**没有** chromadb/fastembed → 生产 `NewVectorStore` **永远**回 `VectorDepsMissing`，
-// 于是永远走这条路：**这是契约的一部分**（`TestProductionVectorBackendAlwaysDegrades` 钉住）。
-// 注入一个假向量库时，融合路径（RRF）照样能跑 —— 金标 `kb` 域把两条路都冻住了。
+// `[kb].vector=true` 且 `[embedding].mode="api"`、`api_base`、`api_model` 与 key
+// 齐全时，生产装配使用 OpenAI-compatible `/embeddings` 生成向量，并存入同一个
+// `kb.db` 的 `kb_vectors`；检索时为 dense + sparse RRF。默认纯 BM25；缺配置/key
+// 时仍由 `VectorDepsMissing` 降级并记录原因，不因可选能力缺失而崩。
 //
 // # 注入面（`Deps` 的 7 个注入点，`Require()` 逐项点名，docs §10.4 第 69 条）
 //
@@ -54,7 +52,7 @@
 //	HTTP            `urllib.request.urlopen`（**生产实现挂出网闸门**）
 //	Env             `os.environ`（`GITHUB_TOKEN`）
 //	GateEnv         读闸门环境（单测/验收传"全空"以只跑关着的那条路）
-//	NewVectorStore  `rag.store.VectorStore(...)`（生产：永远 `VectorDepsMissing`）
+//	NewVectorStore  `rag.store.VectorStore(...)`（生产：API embeddings + `kb_vectors`）
 //
 // # 复用谁（不重造判据）
 //
@@ -91,7 +89,7 @@ const (
 	CollectionName = "kb_docs"
 	// HNSWSpace 余弦空间（`metadata={"hnsw:space": "cosine"}`）。
 	HNSWSpace = "cosine"
-	// EmbeddingModelDefault `Embedder` 的默认模型（与 `DEFAULT_CONFIG_TOML` 对齐的那一个）。
+	// EmbeddingModelDefault 本地模式的默认模型；API 模式使用 EmbeddingAPIModelDefault。
 	EmbeddingModelDefault = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 	// EmbedCacheEnv `rag/store.py::model_cache_dir` 认的缓存目录环境变量（只登记，不迁）。
 	EmbedCacheEnv = "DEPLOYFIX_EMBED_CACHE"
@@ -240,6 +238,28 @@ type SQLiteConn interface {
 	Close()
 }
 
+// SQLiteExecer 是写面需要的最小 DML 原语。生产连接额外实现它，用来把多语句
+// （尤其向量表建立与逐块写入）钉在同一连接上；只读连接不实现。
+type SQLiteExecer interface {
+	Exec(sql string, args ...any) (int64, error)
+}
+
+// SQLiteTx is the optional transaction surface used when several FTS/chunk
+// writes must commit or roll back together. It deliberately embeds the normal
+// connection contract so existing query helpers work unchanged.
+type SQLiteTx interface {
+	SQLiteConn
+	Commit() error
+	Rollback() error
+}
+
+// SQLiteTransactor is implemented by the pinned production write connection.
+// Read-only connections and legacy fakes remain valid because they do not
+// implement it.
+type SQLiteTransactor interface {
+	Begin() (SQLiteTx, error)
+}
+
 // SQLiteDB 对应 `sqlite3.connect(db_path)` —— 拿一个连接（或错误）。
 //
 // 参数是**裸路径**（与参考实现逐字同形）；把它翻成只读 DSN 是**生产实现**的责任
@@ -265,16 +285,12 @@ type HTTPGet struct {
 type HTTPFunc func(req HTTPGet) ([]byte, error)
 
 // VectorStore 是向量库的接缝（`rag/store.py::VectorStore` 的检索面）。
-//
-// 本层**不实现**它：生产装配永远回 `VectorDepsMissing`（照抄参考实现的降级分支）。
 type VectorStore interface {
 	Search(query string, topK int) ([]*pyjson.Object, error)
 }
 
-// Embedder 是 `rag/store.py::Embedder` 的**配置面**（模型名 + 原始配置）。
-//
-// 真实的 `embed()` / `embed_docs()`（fastembed / ONNX / HTTP）**未迁移**：
-// 没有向量库时它们一条都走不到（`_ensure` 只在检索时才被调）。
+// Embedder 是 `rag/store.py::Embedder` 的配置面（模型名 + 原始配置）。
+// Go 生产后端只实现 OpenAI-compatible HTTP embeddings；本地 ONNX 模式明确降级 BM25。
 type Embedder struct {
 	Cfg       map[string]any
 	ModelName string
@@ -291,17 +307,17 @@ func NewEmbedder(cfg map[string]any) *Embedder {
 
 // VectorDepsMissing 是"可选向量依赖没装"（`rag/store.py::VectorDepsMissing` 的对位）。
 //
-// **文案逐字照抄** —— 客户端与引擎会把这句话原样展示给用户，所以文案本身就是产品的一部分。
+// 文案会原样展示给用户，因此必须点明实际需要的 API embedding 配置。
 type VectorDepsMissing struct {
 	Missing string
 	Cause   error
 }
 
 func (e VectorDepsMissing) Error() string {
-	return "向量检索需要可选依赖（缺少 " + e.Missing + "）：" +
-		"安装 `pip install 'deployfix[vector]'`（或 `uv pip install 'deployfix[vector]'`）" +
-		"并把配置 [kb].vector 设为 true；" +
-		"不安装也可正常使用：默认纯 BM25 关键词检索（中文可命中），只是没有语义召回。"
+	return "向量检索需要可用的 embedding 配置（缺少 " + e.Missing + "）：" +
+		"设置 [embedding].mode=\"api\"、api_base、api_model，并把 [kb].vector 设为 true；" +
+		"远程服务另需 api_key 或 DEPLOYFIX_EMBED_KEY（回环地址可省略）。" +
+		"未配置时仍可使用纯 BM25 关键词检索（中文可命中），只是没有语义召回。"
 }
 
 // Unwrap 让 `errors.Is/As` 能回到根因（对应 Python 的 `__cause__`）。
@@ -321,7 +337,7 @@ type Deps struct {
 	Env func(name string) string
 	// GateEnv 读闸门环境（生产 = `os.Getenv`；单测/验收传"全空"以只跑关着的那条路）。
 	GateEnv func(string) string
-	// NewVectorStore `rag.store.VectorStore(path, embedder)`（生产：**永远** `VectorDepsMissing`）。
+	// NewVectorStore `rag.store.VectorStore(path, embedder)`（未配置/缺 key 时返回降级原因）。
 	NewVectorStore func(root string, embedder *Embedder) (VectorStore, error)
 }
 
@@ -476,9 +492,8 @@ func pyRound(value float64, digits int) float64 {
 //     出网闸门 `DEPLOYFIX_KB_ALLOW_NETWORK` + 写闸门 `DEPLOYFIX_KB_ALLOW_WRITE`，登记**删掉**；
 //   - 「`kb/search.py::KnowledgeBase.drop_docs` / `index_docs`」：已迁
 //     （`write.go::WriteStore.DropDocs` / `IndexDocs`）；
-//   - 「`kb/search.py::KnowledgeBase.reindex`」：**降级那一支已迁**（`reindex.go::Reindex`：
-//     `vector is None` → 0 + 文案常量），**真有 chromadb/fastembed 的那一支不迁**
-//     （见 `rag/store.py` 那条登记的同一条理由）。
+//   - 「`kb/search.py::KnowledgeBase.reindex`」：**整条已迁**（`reindex.go::Reindex`；
+//     原生 SQLite 向量后端从 `kb_fts` 重嵌入，仍然受写闸门保护）。
 var NotMigratedModules = []struct {
 	Module string
 	Reason string
@@ -492,15 +507,10 @@ var NotMigratedModules = []struct {
 		"重排属'锦上添花'：参考实现**缺 fastembed 时本来就 `return hits`**（原样返回）。" +
 			"Go 版没有 fastembed → 永远走那条既有分支。**装机差异**：装了 fastembed 的机器上" +
 			"Python 版会重排、Go 版不会（登记在 docs §12.23）"},
-	{"`kb/search.py::KnowledgeBase.reindex` 的**向量那一支**（`vector.rebuild()` + 真嵌入）",
-		"`reindex.go` 只迁了**降级那一支**（`vector is None` → 0；生产 Go 永远走它）。" +
-			"真有 chromadb/fastembed 时那一路（`ReindexSelectSQL` 读全表 → 重新嵌入 → 回填）" +
-			"**不迁**：Go 侧没有这两个库、也不会有。人为注入假向量库再调 `Reindex()` 会拿到" +
-			"`ErrVectorReindexNotMigrated`（**响亮**），不静默回 0"},
-	{"`rag/store.py` 的向量后端（chromadb / fastembed / `_ApiEmbedder` / `model_cache_dir`）",
-		"Go 版**不实现**向量后端 —— 参考实现在缺这些可选依赖时本来就抛 `VectorDepsMissing` " +
-			"并降级 BM25（`prompt.md` §3.13 / §4.1 P5 行：'缺依赖时降级 BM25（与现状一致），不许因此崩'）。" +
-			"Go 的 `NewVectorStore` 生产实现**永远**回 `VectorDepsMissing`：**这是契约的一部分**"},
+	{"`rag/store.py` 的本地向量后端（chromadb / fastembed / `model_cache_dir`）",
+		"Go 版不打包本地 ONNX 推理；已迁的是 OpenAI-compatible `/embeddings` + `kb.db` 内的 " +
+			"`kb_vectors` 后端。缺 embedding API 配置/key 时仍按参考实现抛 `VectorDepsMissing` " +
+			"并降级 BM25（`prompt.md` §3.13 / §4.1 P5 行：'缺依赖时降级 BM25（与现状一致），不许因此崩'）"},
 }
 
 // NotMigratedNames 是缺口清单的模块名（装配守卫 / 真机验收按它逐条对账）。

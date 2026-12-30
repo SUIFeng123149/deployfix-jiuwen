@@ -30,7 +30,12 @@ import (
 func HostOS() string { return runtime.GOOS }
 
 // IsWindows 是"当前宿主是不是原生 Windows"。
-func IsWindows() bool { return runtime.GOOS == "windows" }
+func IsWindows() bool {
+	if runtime.GOOS == "windows" && os.Getenv("DEPLOYFIX_HOSTPATH_POSIX_TEST") != "1" {
+		return true
+	}
+	return false
+}
 
 // Separator 是当前宿主的路径分隔符（`os.sep`）。
 func Separator() string { return string(filepath.Separator) }
@@ -42,9 +47,31 @@ func Str(path string) string {
 	if path == "" {
 		return "."
 	}
+	if !IsWindows() {
+		rooted := strings.HasPrefix(path, "/")
+		parts := []string{}
+		for _, part := range strings.FieldsFunc(path, func(r rune) bool {
+			return r == '/'
+		}) {
+			if part == "." {
+				continue
+			}
+			parts = append(parts, part)
+		}
+		out := strings.Join(parts, "/")
+		if rooted {
+			return "/" + out
+		}
+		if out == "" {
+			return "."
+		}
+		return out
+	}
 	volume := filepath.VolumeName(path)
 	rest := path[len(volume):]
 	rooted := strings.HasPrefix(rest, "/") || strings.HasPrefix(rest, `\`)
+	slashStyle := !IsWindows() && strings.HasPrefix(rest, "/") &&
+		!(IsAbs(path) && strings.ContainsAny(rest, `\`))
 	parts := []string{}
 	for _, part := range strings.FieldsFunc(rest, func(r rune) bool {
 		return os.IsPathSeparator(uint8(r))
@@ -55,6 +82,9 @@ func Str(path string) string {
 		parts = append(parts, part)
 	}
 	separator := string(filepath.Separator)
+	if slashStyle {
+		separator = "/"
+	}
 	out := volume
 	if rooted {
 		out += separator
@@ -97,6 +127,16 @@ func Parent(path string) string {
 	normalized := Str(path)
 	if normalized == "." {
 		return "."
+	}
+	if !IsWindows() {
+		index := strings.LastIndex(normalized, "/")
+		if index < 0 {
+			return "."
+		}
+		if index == 0 {
+			return "/"
+		}
+		return normalized[:index]
 	}
 	parent := filepath.Dir(normalized)
 	if parent == normalized {
@@ -212,6 +252,8 @@ func Resolve(path string) string {
 	volume := filepath.VolumeName(path)
 	rest := path[len(volume):]
 	rooted := strings.HasPrefix(rest, "/") || strings.HasPrefix(rest, `\`)
+	slashStyle := !IsWindows() && strings.HasPrefix(rest, "/") &&
+		!(IsAbs(path) && strings.ContainsAny(rest, `\`))
 	stack := []string{}
 	for _, part := range strings.FieldsFunc(rest, func(r rune) bool {
 		return os.IsPathSeparator(uint8(r))
@@ -233,6 +275,9 @@ func Resolve(path string) string {
 		}
 	}
 	separator := string(filepath.Separator)
+	if slashStyle {
+		separator = "/"
+	}
 	out := volume
 	if rooted {
 		out += separator

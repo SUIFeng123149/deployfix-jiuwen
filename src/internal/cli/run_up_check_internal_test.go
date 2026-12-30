@@ -144,3 +144,32 @@ func TestDiagnoseDoesNotLeaveAHealthCheck(t *testing.T) {
 		t.Error("排障不是部署：不该顺手往人家项目里留体检清单")
 	}
 }
+
+// TestUpForwardsTheDeclaredPortIntoTheHealthCheck 钉「`up --port` 那个端口要进收尾体检」。
+//
+// 缺陷 1（2026-12-18）：两档（agent / direct）都走 `check --init` + 执行，而 `check` 会
+// **重新** `PrepareProject` —— 从磁盘推出来的画像里没有用户声明的那个端口。不递进去，
+// 清单就只剩「无自动探针」占位 ⇒ 服务真的起来了却判失败。
+func TestUpForwardsTheDeclaredPortIntoTheHealthCheck(t *testing.T) {
+	deps, rec := upDeps(t)
+	seen := []checker.CommandOptions{}
+	deps.CheckRun = func(opts checker.CommandOptions) (checker.CommandResult, error) {
+		rec.note("CheckRun")
+		seen = append(seen, opts)
+		return checker.CommandResult{Mode: "init", Messages: []string{"✓ 已生成 x"}}, nil
+	}
+
+	code, out, _ := runCommandForTest(t, deps, "up", "/tmp/proj", "--port", "18095")
+	if code != cli.ExitOK {
+		t.Fatalf("退出码 %d：%q", code, out)
+	}
+	if len(seen) != 2 {
+		t.Fatalf("体检该问两次（先写清单、再按清单验一遍），实际 %d 次", len(seen))
+	}
+	if seen[0].Port != 18095 {
+		t.Errorf("--init 那一趟没带上用户端口（清单里会只剩占位探针）：%+v", seen[0])
+	}
+	if seen[1].Port != 0 {
+		t.Errorf("跑检查那一趟不该再带 Port（清单已经写好，带上是第二份口径）：%+v", seen[1])
+	}
+}

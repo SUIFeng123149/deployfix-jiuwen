@@ -1129,11 +1129,11 @@
       "all_proxy"
     ],
     "RETRY_BACKOFF_BASE": 1.5,
-    "SYSTEM_PROMPT_UP_SHA256": "8cee3d2826bcb5c7db63a35468a4531473c7066ebd2fc355858d874d141749d6",
+    "SYSTEM_PROMPT_UP_SHA256": "2c923f875bddcc30d21c329089752766f42a6cc3c4a410310cc16b4a82a04225",
     "SYSTEM_PROMPT_V1_SHA256": "995c403645df4e5824eb1197cbee170b1a8f05c7b8d3e63dbf815cc203c26376",
     "resources_dir": "internal/llm/prompts",
     "resources_sha256": {
-      "system_up.txt": "8cee3d2826bcb5c7db63a35468a4531473c7066ebd2fc355858d874d141749d6",
+      "system_up.txt": "2c923f875bddcc30d21c329089752766f42a6cc3c4a410310cc16b4a82a04225",
       "system_v1.txt": "995c403645df4e5824eb1197cbee170b1a8f05c7b8d3e63dbf815cc203c26376"
     }
   },

@@ -12,25 +12,58 @@
 #      引擎包的两个消费者（远端首推、本地 engine-installer install）都是人发起的 —— 要的正是
 #      「用户点了一下就等于同意」那个语义。
 #
-# 用法：bash src/scripts/build-engine.sh [版本]   （默认取 pyproject.toml；产物落 dist/gobuild/）
+# 用法：bash src/scripts/build-engine.sh [版本]   （默认 1.0.0；产物落 dist/gobuild/）
 set -u
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 MODROOT=$REPO/src
 OUT=$REPO/dist/gobuild
 GO_EXE=${GO_EXE:-/e/go/bin/go.exe}
 
-VER=${1:-$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$REPO/pyproject.toml" | head -1 | tr -d '\r')}
+VER=${1:-${DEPLOYFIX_VERSION:-1.0.0}}
 [ -n "$VER" ] || { echo "✗ 读不到版本号"; exit 1; }
 echo "版本：$VER"
 mkdir -p "$OUT"
-STAGE=$(mktemp -d)
+mkdir -p "$OUT/.build"
+STAGE=$(mktemp -d "$OUT/.build/engine-XXXXXX")
 trap 'rm -rf "$STAGE"' EXIT
+to_win() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -w "$1"
+  elif command -v wslpath >/dev/null 2>&1; then
+    wslpath -w "$1"
+  else
+    printf '%s' "$1"
+  fi
+}
+NATIVE_STAGE=$STAGE
+case "$GO_EXE" in
+  /*|?/*) NATIVE_STAGE=$(to_win "$STAGE") ;;
+esac
 
 echo "-- ① 编两份引擎二进制（cmd/deployfix-client = 产品入口）"
-(cd "$MODROOT" && GOOS=linux GOARCH=amd64 "$GO_EXE" build -trimpath \
-    -ldflags "-X main.version=$VER" -o "$STAGE/DeployFix" ./cmd/deployfix-client) || exit 1
-(cd "$MODROOT" && GOOS=windows GOARCH=amd64 "$GO_EXE" build -trimpath \
-    -ldflags "-X main.version=$VER" -o "$STAGE/DeployFix.exe" ./cmd/deployfix-client) || exit 1
+(
+  cd "$MODROOT"
+  if [ "$GO_EXE" = "/mnt/e/go/bin/go.exe" ]; then
+    # Windows Go treats /mnt/... as an MSYS pseudo-path and can silently write
+    # elsewhere. Convert the final output to a native Windows path.
+    GOOS=linux GOARCH=amd64 "$GO_EXE" build -trimpath \
+      -ldflags "-X main.version=$VER" -o "$NATIVE_STAGE/DeployFix" ./cmd/deployfix-client || exit 1
+    GOOS=windows GOARCH=amd64 "$GO_EXE" build -trimpath \
+      -ldflags "-X main.version=$VER" -o "$NATIVE_STAGE/DeployFix.exe" ./cmd/deployfix-client || exit 1
+  elif printf '%s' "$NATIVE_STAGE" | grep -q '^[A-Za-z]:'; then
+    GOOS=linux GOARCH=amd64 "$GO_EXE" build -trimpath \
+      -ldflags "-X main.version=$VER" -o "$NATIVE_STAGE/DeployFix" ./cmd/deployfix-client || exit 1
+    GOOS=windows GOARCH=amd64 "$GO_EXE" build -trimpath \
+      -ldflags "-X main.version=$VER" -o "$NATIVE_STAGE/DeployFix.exe" ./cmd/deployfix-client || exit 1
+  else
+    GOOS=linux GOARCH=amd64 "$GO_EXE" build -trimpath \
+      -ldflags "-X main.version=$VER" -o "$STAGE/DeployFix" ./cmd/deployfix-client || exit 1
+    GOOS=windows GOARCH=amd64 "$GO_EXE" build -trimpath \
+      -ldflags "-X main.version=$VER" -o "$STAGE/DeployFix.exe" ./cmd/deployfix-client || exit 1
+  fi
+) || exit 1
+[ -s "$STAGE/DeployFix" ] && [ -s "$STAGE/DeployFix.exe" ] ||
+  { echo "✗ 引擎二进制未完整产出"; exit 1; }
 chmod 0755 "$STAGE/DeployFix"
 
 ZIP=$OUT/deployfix-engine-$VER.zip

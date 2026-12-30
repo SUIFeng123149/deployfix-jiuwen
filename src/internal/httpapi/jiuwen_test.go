@@ -124,10 +124,11 @@ func TestJiuwenEventsReplayAndFinish(t *testing.T) {
 	}()
 	select {
 	case frames := <-done:
-		if len(frames) != 2 ||
-			!strings.Contains(frames[0], `"type": "agent_completed"`) ||
-			!strings.Contains(frames[1], `"workflow_completed": true`) ||
-			!strings.Contains(frames[1], `"project_verdict": "healthy"`) {
+		if len(frames) != 3 ||
+			!strings.Contains(frames[0], `"type": "agent_started"`) ||
+			!strings.Contains(frames[1], `"type": "agent_completed"`) ||
+			!strings.Contains(frames[2], `"workflow_completed": true`) ||
+			!strings.Contains(frames[2], `"project_verdict": "healthy"`) {
 			t.Fatalf("补发帧不对：%v", frames)
 		}
 	case <-time.After(2 * time.Second):

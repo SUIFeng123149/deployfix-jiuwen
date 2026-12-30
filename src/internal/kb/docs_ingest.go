@@ -71,6 +71,9 @@ func FetchRepoDocs(deps IngestDeps, repos []string) ([]RepoDoc, []string, error)
 		return nil, nil, ErrNetworkGateClosed
 	}
 	headers := [][2]string{{"Accept", DocsAccept}}
+	if token := deps.Env(TokenEnv); token != "" {
+		headers = append(headers, [2]string{"Authorization", "Bearer " + token})
+	}
 	docs := make([]RepoDoc, 0, len(repos))
 	var failed []string
 	for _, repo := range repos {
@@ -145,9 +148,10 @@ func DocsQualityGate(text string) bool {
 	return len([]rune(strings.TrimSpace(text))) >= DocsMinRunes
 }
 
-// IngestDocs 把抓回来的 README 切块落库（复用 `kb_seen` 做断点续抓）。
+// IngestDocs 把抓回来的 README 切块（复用 `kb_seen` 做断点续抓）。
 //
-// 回三样：新切出来的文档块、跳过的清单（人话，不进 CLI 的「同步失败」）、错误。
+// 默认在分块后提交 `kb_seen`；生产同步设置 `DeferSeen`，由调用方在整批
+// `kb.db` 索引成功后调用 `CommitSeen`，避免索引失败却把语料标成已见。
 func IngestDocs(deps IngestDeps, statePath string, fetched []RepoDoc, now string) ([]KBDoc, []string, error) {
 	deps = deps.Require()
 	createdAt := func() string {
@@ -205,6 +209,9 @@ func IngestDocs(deps IngestDeps, statePath string, fetched []RepoDoc, now string
 			})
 		}
 		newSeen = append(newSeen, item.URL)
+	}
+	if deps.DeferSeen {
+		return out, skipped, nil
 	}
 	for _, url := range newSeen {
 		// 写面走 `execStatement`：它会把游标取空并关掉结果集。

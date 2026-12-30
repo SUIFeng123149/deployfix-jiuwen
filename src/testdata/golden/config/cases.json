@@ -13,8 +13,8 @@
     },
     {
       "id": "scalar_existing_indented_key",
-      "input": "[agent]\n    max_iterations = 30\n",
-      "scalars": [["agent", "max_iterations", 40]]
+      "input": "[agent]\n    log_tail_lines = 30\n",
+      "scalars": [["agent", "log_tail_lines", 40]]
     },
     {
       "id": "scalar_insert_missing_key_in_section",

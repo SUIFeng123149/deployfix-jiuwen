@@ -624,6 +624,12 @@
         },
         {
           "exists": "<HOME>/inst/app"
+        },
+        {
+          "exists": "<HOME>/inst/DeployFix-Jiuwen.cmd"
+        },
+        {
+          "exists": "<HOME>/inst/DeployFix-Jiuwen.vbs"
         }
       ],
       "result": {
@@ -1325,6 +1331,12 @@
         },
         {
           "exists": "<HOME>/inst/app"
+        },
+        {
+          "exists": "<HOME>/inst/DeployFix-Jiuwen.cmd"
+        },
+        {
+          "exists": "<HOME>/inst/DeployFix-Jiuwen.vbs"
         }
       ],
       "result": false

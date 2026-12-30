@@ -15,9 +15,12 @@ from ojw.agents.allowlist import ALLOWLISTS, export_json, mcp_tool_names
 def test_allowlists_match_spec():
     assert set(ALLOWLISTS) == {"IntakeScout", "DependencyPlanner", "Diagnoser", "Verifier"}
     assert ALLOWLISTS["IntakeScout"] == frozenset(
-        {"read_file", "list_dir", "search", "env_info", "env_plan"})
+        {"read_file", "list_dir", "search", "env_info", "env_plan",
+         "exec_command"})
     assert ALLOWLISTS["DependencyPlanner"] == frozenset(
-        {"env_plan", "wait_service_ready", "service_events", "logs_fetch"})
+        {"read_file", "list_dir", "search", "env_info", "env_plan",
+         "exec_command", "logs_fetch", "wait_service_ready",
+         "service_events", "http_probe"})
     assert ALLOWLISTS["Diagnoser"] == frozenset(
         {"logs_fetch", "exec_command", "fs_patch", "kb_search", "known_issue_lookup", "http_probe"})
     assert ALLOWLISTS["Verifier"] == frozenset(
@@ -31,10 +34,11 @@ def test_union_covers_every_tool():
         f"多 {union - set(mcp_tool_names())}")
 
 
-def test_recon_agent_cannot_execute_commands():
-    """侦察阶段不许执行命令 —— 这是上下文隔离之外的安全边界。"""
-    assert "exec_command" not in ALLOWLISTS["IntakeScout"]
+def test_intake_can_only_prepare_source_while_deployer_owns_deployment():
+    """Intake fetches source; the deployment owner executes the project."""
+    assert "exec_command" in ALLOWLISTS["IntakeScout"]
     assert "fs_patch" not in ALLOWLISTS["IntakeScout"]
+    assert "exec_command" in ALLOWLISTS["DependencyPlanner"]
     assert "exec_command" not in ALLOWLISTS["Verifier"]
 
 

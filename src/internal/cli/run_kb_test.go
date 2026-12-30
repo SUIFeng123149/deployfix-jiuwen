@@ -12,6 +12,7 @@ package cli_test
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -153,7 +154,7 @@ func TestKBReindexDegradedBranchIsNotFailure(t *testing.T) {
 	}
 }
 
-// TestKBReindexVectorBranchIsLoud 真有向量库那一支：`ErrVectorReindexNotMigrated` **响亮** + 非 0。
+// TestKBReindexVectorBranchIsLoud 未知向量后端的重建错误**响亮** + 非 0。
 func TestKBReindexVectorBranchIsLoud(t *testing.T) {
 	deps := kbWriteDeps(t)
 	deps.KBReindexState = func(map[string]any) (bool, string, error) { return true, "", nil }
@@ -163,11 +164,37 @@ func TestKBReindexVectorBranchIsLoud(t *testing.T) {
 	if code != cli.ExitBusiness {
 		t.Fatalf("未迁移那一支必须非 0，实际 %d", code)
 	}
-	if !strings.Contains(out, "向量索引重建") || !strings.Contains(out, "未迁移") {
-		t.Errorf("必须原样打印那句未迁移：%q", out)
+	if !strings.Contains(out, "注入的向量后端不支持 Rebuild") {
+		t.Errorf("必须原样打印未知后端错误：%q", out)
 	}
 	if strings.Contains(out, "✓ 已重建向量索引") {
 		t.Errorf("绝不许假装重建成功：%q", out)
+	}
+}
+
+func TestKBReindexReportsAPIModel(t *testing.T) {
+	deps := kbWriteDeps(t)
+	deps.LoadConfig = func() (map[string]any, error) {
+		return map[string]any{
+			"embedding": map[string]any{
+				"mode":      "api",
+				"model":     kb.EmbeddingModelDefault,
+				"api_model": "bge-m3:latest",
+			},
+		}, nil
+	}
+	deps.KBReindexState = func(map[string]any) (bool, string, error) { return true, "", nil }
+	deps.KBReindex = func(map[string]any) (int, error) { return 5083, nil }
+
+	code, out, _ := runCommandForTest(t, deps, "kb", "reindex")
+	if code != cli.ExitOK {
+		t.Fatalf("退出码 %d：%q", code, out)
+	}
+	if !strings.Contains(out, "模型 bge-m3:latest") {
+		t.Errorf("API 模式应显示实际调用的 api_model：%q", out)
+	}
+	if strings.Contains(out, kb.EmbeddingModelDefault) {
+		t.Errorf("API 模式不应误报本地 model：%q", out)
 	}
 }
 
@@ -204,7 +231,11 @@ func TestKBSyncWhitelistTokenAndIndexing(t *testing.T) {
 	deps.KBIngest = func(_ map[string]any, list []string, token string,
 		maxIssues int) ([]kb.KBDoc, []string, error) {
 		repos, tokenSeen, maxIssuesSeen = list, token, maxIssues
-		return []kb.KBDoc{{DocID: "d1"}}, []string{"docker/compose: HTTP 401"}, nil
+		return []kb.KBDoc{
+			{DocID: "i1", Source: kb.IngestDocSource, URL: "https://github.com/docker/compose/issues/1"},
+			{DocID: "i2", Source: kb.IngestDocSource, URL: "https://github.com/docker/compose/issues/1"},
+			{DocID: "r1", Source: kb.DocsSource, URL: "https://github.com/docker/compose/blob/main/README.md"},
+		}, []string{"docker/compose: HTTP 401"}, nil
 	}
 	deps.KBIndexDocs = func(_ map[string]any, docs []kb.KBDoc) (int, error) { return 2, nil }
 
@@ -220,12 +251,21 @@ func TestKBSyncWhitelistTokenAndIndexing(t *testing.T) {
 	}
 	for _, want := range []string{
 		"⚠ 未读取到 GITHUB_TOKEN：请 export 到 ~/.bashrc 并新开终端",
-		"⚠ 同步失败: docker/compose: HTTP 401 （HTTP 401 = token 无效，请重新生成）",
+		"⚠ 同步失败: docker/compose: HTTP 401（HTTP 401 = token 无效，请重新生成）",
 		"✓ 已入库 2 条文档块（模型 bge-small-zh-v1.5）",
+		"其中 Issue 语料 2 条（1 个 Issue）",
+		"其中 README 语料 1 条（1 份文档）",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("输出里没有 %q：\n%s", want, out)
 		}
+	}
+	unwrapped := strings.Join(strings.Fields(out), " ")
+	if !strings.Contains(unwrapped,
+		"corpus layers: 2 sources (2 enabled, 0 disabled); "+
+			"infrastructure: 0 enabled, 0 disabled; product: 2 enabled, 0 disabled; "+
+			"local_case: 0 enabled, 0 disabled") {
+		t.Errorf("layer summary missing or wrapped unexpectedly: %q", out)
 	}
 
 	// 白名单空（配置与 `--repos` 都没有）→ 黄字 + 退出码 1（**不进**摄取）。
@@ -236,21 +276,369 @@ func TestKBSyncWhitelistTokenAndIndexing(t *testing.T) {
 		t.Fatalf("空白名单：code=%d out=%q", code, out)
 	}
 
-	// token 非空 → 打前 7 位（参考实现原样）；没有新增文档 → 黄字 + 退出码 0。
+	// token 非空 → 只确认已配置且隐藏值；没有新增文档 → 黄字 + 退出码 0。
 	deps.LoadConfig = func() (map[string]any, error) {
 		return map[string]any{"kb": map[string]any{
-			"github_repos": []any{"docker/compose"}, "github_token": "ghp_1234567890"}}, nil
+			"github_repos": []any{"docker/compose"}, "github_token": "secret-token-sentinel"}}, nil
 	}
-	deps.KBGithubToken = func(map[string]any) string { return "ghp_1234567890" }
+	deps.KBGithubToken = func(map[string]any) string { return "secret-token-sentinel" }
 	deps.KBIngest = func(map[string]any, []string, string, int) ([]kb.KBDoc, []string, error) {
 		return nil, nil, nil
 	}
 	code, out, _ = runCommandForTest(t, deps, "kb", "sync")
-	if code != cli.ExitOK || !strings.Contains(out, "✓ 已读取 GITHUB_TOKEN（ghp_123...）") {
+	if code != cli.ExitOK || !strings.Contains(out, "✓ 已读取 GITHUB_TOKEN（值已隐藏）") {
 		t.Fatalf("token 那一档：code=%d out=%q", code, out)
 	}
-	if !strings.Contains(out, "本次无新增文档（API 限额或已全部同步）") {
+	const want = "corpus layers: 1 sources (1 enabled, 0 disabled); " +
+		"infrastructure: 0 enabled, 0\ndisabled; product: 1 enabled, 0 disabled; " +
+		"local_case: 0 enabled, 0 disabled\n" +
+		"✓ 已读取 GITHUB_TOKEN（值已隐藏）\n" +
+		"本次无新增文档（已全部同步）\n"
+	if out != want {
+		t.Fatalf("已配置 token 时 CLI 输出必须完全固定且不含 token 材料：\n got: %q\nwant: %q", out, want)
+	}
+	if !strings.Contains(out, "本次无新增文档（已全部同步）") {
 		t.Errorf("没有新增那一档没打：%q", out)
+	}
+}
+
+func TestKBSyncFailureHintsOnlyDescribeHTTPStatus(t *testing.T) {
+	deps := kbWriteDeps(t)
+	deps.KBIngest = func(map[string]any, []string, string, int) ([]kb.KBDoc, []string, error) {
+		return nil, []string{
+			"systemd/systemd (NetworkError)",
+			"comments: budget reached for repository (10 requests)",
+			"redis/redis: HTTP 403",
+		}, nil
+	}
+
+	code, out, _ := runCommandForTest(t, deps, "kb", "sync")
+	if code != cli.ExitOK {
+		t.Fatalf("exit code %d: %q", code, out)
+	}
+	if strings.Contains(out, "systemd/systemd (NetworkError) （HTTP 422/403") ||
+		strings.Contains(out, "budget reached for repository (10 requests) （HTTP 422/403") {
+		t.Fatalf("non-HTTP failures must not receive HTTP hints: %q", out)
+	}
+	if !strings.Contains(out, "redis/redis: HTTP 403（HTTP 422/403 = 未认证或限额，需有效 token）") {
+		t.Fatalf("HTTP 403 hint missing: %q", out)
+	}
+}
+
+func TestKBSyncLayeredConfigPrintsSummaryAndSyncsEnabledOnly(t *testing.T) {
+	deps := kbWriteDeps(t)
+	repos := []string{}
+	tokenCalled := false
+	ingestCalled := false
+	deps.LoadConfig = func() (map[string]any, error) {
+		return map[string]any{
+			"kb": map[string]any{
+				"github_repos": []any{
+					map[string]any{
+						"repo":    "systemd/systemd",
+						"layer":   "infrastructure",
+						"purpose": "service manager failures",
+						"enabled": false,
+					},
+					map[string]any{
+						"repo":    "docker/compose",
+						"layer":   "product",
+						"purpose": "compose diagnostics",
+					},
+					map[string]any{
+						"repo":  "acme/local",
+						"layer": "local_case",
+					},
+				},
+			},
+			"embedding": map[string]any{"model": "bge-small-zh-v1.5"},
+		}, nil
+	}
+	deps.KBGithubToken = func(map[string]any) string {
+		tokenCalled = true
+		return ""
+	}
+	deps.KBIngest = func(_ map[string]any, list []string, _ string, _ int) ([]kb.KBDoc, []string, error) {
+		ingestCalled = true
+		repos = list
+		return nil, nil, nil
+	}
+
+	code, out, _ := runCommandForTest(t, deps, "kb", "sync")
+	if code != cli.ExitOK {
+		t.Fatalf("exit code %d: %q", code, out)
+	}
+	if !tokenCalled || !ingestCalled {
+		t.Fatalf("valid layered config must reach token and ingest: token=%v ingest=%v", tokenCalled, ingestCalled)
+	}
+	if strings.Join(repos, "|") != "docker/compose|acme/local" {
+		t.Fatalf("disabled source leaked into sync: %v", repos)
+	}
+	const summary = "corpus layers: 3 sources (2 enabled, 1 disabled); infrastructure: 0 enabled, 1 disabled; product: 1 enabled, 0 disabled; local_case: 1 enabled, 0 disabled"
+	unwrapped := strings.Join(strings.Fields(out), " ")
+	summaryAt := strings.Index(unwrapped, summary)
+	tokenAt := strings.Index(unwrapped, "⚠ 未读取到 GITHUB_TOKEN")
+	if summaryAt < 0 {
+		t.Fatalf("missing deterministic layer summary: %q", out)
+	}
+	if tokenAt < 0 || summaryAt > tokenAt {
+		t.Fatalf("summary must print before sync output: %q", out)
+	}
+}
+
+func TestKBSyncRejectsMalformedConfigBeforeSideEffects(t *testing.T) {
+	deps := kbWriteDeps(t)
+	tokenCalled := false
+	ingestCalled := false
+	indexCalled := false
+	deps.LoadConfig = func() (map[string]any, error) {
+		return map[string]any{"kb": map[string]any{
+			"github_repos": []any{
+				map[string]any{"repo": "docker/compose", "layer": "random"},
+			},
+		}}, nil
+	}
+	deps.KBGithubToken = func(map[string]any) string {
+		tokenCalled = true
+		return ""
+	}
+	deps.KBIngest = func(map[string]any, []string, string, int) ([]kb.KBDoc, []string, error) {
+		ingestCalled = true
+		return nil, nil, nil
+	}
+	deps.KBIndexDocs = func(map[string]any, []kb.KBDoc) (int, error) {
+		indexCalled = true
+		return 0, nil
+	}
+
+	code, out, _ := runCommandForTest(t, deps, "kb", "sync")
+	if code != cli.ExitBusiness {
+		t.Fatalf("malformed config must be a business error, got %d: %q", code, out)
+	}
+	if !strings.Contains(out, "kb.github_repos") || !strings.Contains(out, "layer") {
+		t.Fatalf("malformed config error must be clear: %q", out)
+	}
+	if tokenCalled || ingestCalled || indexCalled {
+		t.Fatalf("parse failure had side effects: token=%v ingest=%v index=%v",
+			tokenCalled, ingestCalled, indexCalled)
+	}
+}
+
+func TestKBSyncReposOverrideRemainsCommaSeparated(t *testing.T) {
+	deps := kbWriteDeps(t)
+	repos := []string{}
+	deps.KBIngest = func(_ map[string]any, list []string, _ string, _ int) ([]kb.KBDoc, []string, error) {
+		repos = list
+		return nil, nil, nil
+	}
+	code, out, _ := runCommandForTest(t, deps, "kb", "sync", "--repos", "a/b, c/d,a/B")
+	if code != cli.ExitOK {
+		t.Fatalf("exit code %d: %q", code, out)
+	}
+	if strings.Join(repos, "|") != "a/b|c/d" {
+		t.Fatalf("override must keep legacy comma behavior and dedup: %v", repos)
+	}
+}
+
+func TestKBSyncSourceFilterPreservesLayeredConfig(t *testing.T) {
+	deps := kbWriteDeps(t)
+	repos := []string{}
+	deps.LoadConfig = func() (map[string]any, error) {
+		return map[string]any{
+			"kb": map[string]any{
+				"github_repos": []any{
+					map[string]any{
+						"repo":    "docker/compose",
+						"layer":   "product",
+						"enabled": true,
+					},
+					map[string]any{
+						"repo":    "systemd/systemd",
+						"layer":   "infrastructure",
+						"enabled": true,
+					},
+					map[string]any{
+						"repo":    "redis/redis",
+						"layer":   "infrastructure",
+						"enabled": false,
+					},
+				},
+			},
+		}, nil
+	}
+	deps.KBIngest = func(_ map[string]any, list []string, _ string, _ int) ([]kb.KBDoc, []string, error) {
+		repos = list
+		return nil, nil, nil
+	}
+
+	code, out, _ := runCommandForTest(
+		t,
+		deps,
+		"kb", "sync", "--source", "systemd/systemd,docker/compose",
+	)
+	if code != cli.ExitOK {
+		t.Fatalf("exit code %d: %q", code, out)
+	}
+	if strings.Join(repos, "|") != "docker/compose|systemd/systemd" {
+		t.Fatalf("source filter must preserve manifest order: %v", repos)
+	}
+	const summary = "corpus layers: 3 sources (2 enabled, 1 disabled); " +
+		"infrastructure: 1 enabled, 1 disabled; product: 1 enabled, 0 disabled; " +
+		"local_case: 0 enabled, 0 disabled"
+	if !strings.Contains(strings.Join(strings.Fields(out), " "), summary) {
+		t.Fatalf("summary must describe the full declared manifest, got %q", out)
+	}
+}
+
+func TestKBSyncSourceFilterRejectsDisabledBeforeSideEffects(t *testing.T) {
+	deps := kbWriteDeps(t)
+	tokenCalled := false
+	ingestCalled := false
+	deps.LoadConfig = func() (map[string]any, error) {
+		return map[string]any{
+			"kb": map[string]any{
+				"github_repos": []any{
+					map[string]any{
+						"repo":    "redis/redis",
+						"layer":   "infrastructure",
+						"enabled": false,
+					},
+				},
+			},
+		}, nil
+	}
+	deps.KBGithubToken = func(map[string]any) string {
+		tokenCalled = true
+		return ""
+	}
+	deps.KBIngest = func(map[string]any, []string, string, int) ([]kb.KBDoc, []string, error) {
+		ingestCalled = true
+		return nil, nil, nil
+	}
+
+	code, out, _ := runCommandForTest(
+		t,
+		deps,
+		"kb", "sync", "--source", "redis/redis",
+	)
+	if code != cli.ExitBusiness || !strings.Contains(out, "disabled") {
+		t.Fatalf("disabled source must fail clearly: code=%d out=%q", code, out)
+	}
+	if tokenCalled || ingestCalled {
+		t.Fatalf("disabled source filter had side effects: token=%v ingest=%v",
+			tokenCalled, ingestCalled)
+	}
+}
+
+func TestKBSyncSourceFilterRejectsUndeclaredBeforeSideEffects(t *testing.T) {
+	deps := kbWriteDeps(t)
+	ingestCalled := false
+	deps.LoadConfig = func() (map[string]any, error) {
+		return map[string]any{
+			"kb": map[string]any{
+				"github_repos": []any{
+					map[string]any{
+						"repo":    "systemd/systemd",
+						"layer":   "infrastructure",
+						"enabled": true,
+					},
+				},
+			},
+		}, nil
+	}
+	deps.KBIngest = func(map[string]any, []string, string, int) ([]kb.KBDoc, []string, error) {
+		ingestCalled = true
+		return nil, nil, nil
+	}
+
+	code, out, _ := runCommandForTest(
+		t,
+		deps,
+		"kb", "sync", "--source", "redis/redis",
+	)
+	if code != cli.ExitBusiness || !strings.Contains(out, "not declared") {
+		t.Fatalf("undeclared source must fail clearly: code=%d out=%q", code, out)
+	}
+	if ingestCalled {
+		t.Fatal("undeclared source filter must not ingest")
+	}
+}
+
+func TestKBSyncRejectsInvalidReposOverrideBeforeSideEffects(t *testing.T) {
+	deps := kbWriteDeps(t)
+	tokenCalled := false
+	ingestCalled := false
+	deps.KBGithubToken = func(map[string]any) string {
+		tokenCalled = true
+		return ""
+	}
+	deps.KBIngest = func(map[string]any, []string, string, int) ([]kb.KBDoc, []string, error) {
+		ingestCalled = true
+		return nil, nil, nil
+	}
+
+	code, out, _ := runCommandForTest(t, deps, "kb", "sync", "--repos", "docker/compose,not-a-repo")
+	if code != cli.ExitBusiness {
+		t.Fatalf("invalid override must be a business error, got %d: %q", code, out)
+	}
+	if !strings.Contains(out, "owner/name") {
+		t.Fatalf("invalid override error must be clear: %q", out)
+	}
+	if tokenCalled || ingestCalled {
+		t.Fatalf("invalid override had side effects: token=%v ingest=%v", tokenCalled, ingestCalled)
+	}
+}
+
+func TestKBSyncEmptyReposOverrideDoesNotFallBackToConfig(t *testing.T) {
+	deps := kbWriteDeps(t)
+	ingestCalled := false
+	deps.KBIngest = func(map[string]any, []string, string, int) ([]kb.KBDoc, []string, error) {
+		ingestCalled = true
+		return nil, nil, nil
+	}
+
+	code, out, _ := runCommandForTest(t, deps, "kb", "sync", "--repos", "")
+	if code != cli.ExitBusiness {
+		t.Fatalf("empty explicit override must fail, got %d: %q", code, out)
+	}
+	if !strings.Contains(out, "--repos") || !strings.Contains(out, "no corpus sources") {
+		t.Fatalf("empty override error must be clear: %q", out)
+	}
+	if ingestCalled {
+		t.Fatal("empty explicit override must not fall back to config")
+	}
+}
+
+func TestKBSyncNoEnabledSourcesIsClearBusinessError(t *testing.T) {
+	deps := kbWriteDeps(t)
+	ingestCalled := false
+	deps.LoadConfig = func() (map[string]any, error) {
+		return map[string]any{"kb": map[string]any{
+			"github_repos": []any{
+				map[string]any{
+					"repo":    "systemd/systemd",
+					"layer":   "infrastructure",
+					"enabled": false,
+				},
+			},
+		}}, nil
+	}
+	deps.KBIngest = func(map[string]any, []string, string, int) ([]kb.KBDoc, []string, error) {
+		ingestCalled = true
+		return nil, nil, nil
+	}
+	code, out, _ := runCommandForTest(t, deps, "kb", "sync")
+	if code != cli.ExitBusiness {
+		t.Fatalf("disabled-only config must fail, got %d: %q", code, out)
+	}
+	if !strings.Contains(out, "no enabled corpus sources") {
+		t.Fatalf("disabled-only error must be clear: %q", out)
+	}
+	if !strings.Contains(out, "corpus layers: 1 sources (0 enabled, 1 disabled)") {
+		t.Fatalf("summary should report disabled source before the error: %q", out)
+	}
+	if ingestCalled {
+		t.Fatal("disabled-only config must not ingest")
 	}
 }
 
@@ -269,5 +657,29 @@ func TestKBSyncWriteGateOnIndexing(t *testing.T) {
 	}
 	if strings.Contains(out, "已入库") {
 		t.Errorf("写闸门关着时不许报入库成功：%q", out)
+	}
+}
+
+func TestLiveKBSyncUsesEnvironmentToken(t *testing.T) {
+	if os.Getenv("DEPLOYFIX_KB_LIVE_TEST") != "1" {
+		t.Skip("set DEPLOYFIX_KB_LIVE_TEST=1 and GITHUB_TOKEN to exercise the live CLI sync")
+	}
+	token := os.Getenv(kb.TokenEnv)
+	if token == "" {
+		t.Skip("live test skipped: GITHUB_TOKEN is not set")
+	}
+	seen := ""
+	deps := kbWriteDeps(t)
+	deps.KBGithubToken = func(map[string]any) string { return token }
+	deps.KBIngest = func(_ map[string]any, repos []string, gotToken string, maxIssues int) ([]kb.KBDoc, []string, error) {
+		seen = gotToken
+		return nil, nil, nil
+	}
+	code, out, _ := runCommandForTest(t, deps, "kb", "sync", "--repos", "docker/compose")
+	if code != cli.ExitOK {
+		t.Fatalf("live sync command failed: code=%d out=%q", code, out)
+	}
+	if seen != token {
+		t.Fatal("CLI did not pass the environment token unchanged")
 	}
 }

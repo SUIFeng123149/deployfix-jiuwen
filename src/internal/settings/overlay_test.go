@@ -235,6 +235,103 @@ func TestOverlayApplyWritesTheClientSection(t *testing.T) {
 	}
 }
 
+func TestJiuwenSettingsWriteNestedSections(t *testing.T) {
+	root := t.TempDir()
+	configPath := filepath.Join(root, "config.toml")
+	deps := settings.Deps{
+		LoadConfig: func() map[string]any {
+			return map[string]any{
+				"jiuwen": map[string]any{
+					"sandbox": map[string]any{"enabled": true},
+					"memory": map[string]any{
+						"enabled":       true,
+						"embed_api_key": "sk-existing-secret",
+					},
+				},
+			}
+		},
+		Defaults:   map[string]any{},
+		ConfigPath: func() string { return configPath },
+	}
+	var scalars []settings.Scalar
+	deps.WriteValues = func(got []settings.Scalar, _ []any) ([]string, error) {
+		scalars = got
+		changed := make([]string, 0, len(got))
+		for _, scalar := range got {
+			changed = append(changed, scalar.Section+"."+scalar.Key)
+		}
+		return changed, nil
+	}
+	result, err := settings.Apply([]any{
+		map[string]any{"path": "jiuwen.sandbox.enabled", "value": false},
+		map[string]any{"path": "jiuwen.sandbox.base_url", "value": "http://sandbox:8080"},
+		map[string]any{"path": "jiuwen.memory.embed_base", "value": "https://api.example/v1/embeddings"},
+		map[string]any{"path": "jiuwen.memory.embed_model", "value": "embed-demo"},
+	}, deps)
+	if err != nil {
+		t.Fatalf("openJiuwen Apply failed: %v", err)
+	}
+	want := map[string]bool{
+		"jiuwen.sandbox.enabled":    true,
+		"jiuwen.sandbox.base_url":   true,
+		"jiuwen.memory.embed_base":  true,
+		"jiuwen.memory.embed_model": true,
+	}
+	for _, scalar := range scalars {
+		path := scalar.Section + "." + scalar.Key
+		if !want[path] {
+			t.Errorf("unexpected scalar %s", path)
+		}
+		delete(want, path)
+	}
+	if len(want) != 0 {
+		t.Errorf("missing scalars: %v", want)
+	}
+	scopes, _ := result["scopes"].(map[string][]string)
+	if _, found := scopes["保存后重启妙手生效"]; !found {
+		t.Errorf("restart scope missing: %v", scopes)
+	}
+	payload := findGroupItem(t, settings.Snapshot(deps), "jiuwen", "jiuwen.memory.embed_api_key")
+	if payload["value"] != "" {
+		t.Errorf("secret value must not be returned: %v", payload["value"])
+	}
+	if payload["has_value"] != true {
+		t.Errorf("secret presence lost: %v", payload)
+	}
+}
+
+func TestEmptySecretKeepsExistingValue(t *testing.T) {
+	deps := settings.Deps{
+		LoadConfig: func() map[string]any {
+			return map[string]any{
+				"jiuwen": map[string]any{
+					"memory": map[string]any{"embed_api_key": "sk-existing-secret"},
+				},
+			}
+		},
+		Defaults:   map[string]any{},
+		ConfigPath: func() string { return filepath.Join(t.TempDir(), "config.toml") },
+	}
+	var scalars []settings.Scalar
+	deps.WriteValues = func(got []settings.Scalar, _ []any) ([]string, error) {
+		scalars = got
+		return nil, nil
+	}
+	result, err := settings.Apply([]any{
+		map[string]any{"path": "jiuwen.memory.embed_api_key", "value": ""},
+	}, deps)
+	if err != nil {
+		t.Fatalf("Apply failed: %v", err)
+	}
+	if len(scalars) != 0 {
+		t.Fatalf("empty secret must not overwrite the stored key: %+v", scalars)
+	}
+	changed, _ := result["changed"].([]any)
+	if len(changed) != 0 {
+		t.Fatalf("empty secret must not be reported as changed: %v", changed)
+	}
+}
+
 // findGroupItem 在快照里找某一组某一项（找不到直接 Fatal —— 这条判据自身不许假绿）。
 func findGroupItem(t *testing.T, snapshot map[string]any, groupKey, path string) map[string]any {
 	t.Helper()

@@ -1,6 +1,8 @@
 package verify_test
 
 import (
+	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -51,6 +53,40 @@ func TestVerifyScriptNoTargetsIsNotSuccess(t *testing.T) {
 	}
 }
 
+func TestVerifyExecutedScriptOnlyAcceptsReviewedDeployScript(t *testing.T) {
+	deps := verify.Deps{Connect: func(string, int, float64) error {
+		return errors.New("port closed")
+	}}
+	targets := []models.HealthTarget{}
+
+	deployScript := filepath.Join(t.TempDir(), "deploy.sh")
+	ok, lines, err := verify.VerifyExecutedScript(deps, targets,
+		deployScript, "deployed from script")
+	if err != nil || !ok {
+		t.Fatalf("successful reviewed deploy.sh should verify: ok=%v err=%v lines=%v",
+			ok, err, lines)
+	}
+	if joined := strings.Join(lines, "\n"); !strings.Contains(joined, "exit=0") ||
+		!strings.Contains(joined, "deployed from script") ||
+		!strings.Contains(joined, "未声称服务可访问") {
+		t.Fatalf("proof text is not explicit: %q", joined)
+	}
+
+	for _, path := range []string{filepath.Join(t.TempDir(), "other.sh"), ""} {
+		ok, _, err = verify.VerifyExecutedScript(deps, targets, path, "deployed")
+		if err != nil || ok {
+			t.Fatalf("untrusted script path %q must not pass: ok=%v err=%v", path, ok, err)
+		}
+	}
+
+	port := 8080
+	ok, _, err = verify.VerifyExecutedScript(deps, []models.HealthTarget{{Port: &port}},
+		deployScript, "deployed from script")
+	if err != nil || ok {
+		t.Fatalf("a failing port target must remain authoritative: ok=%v err=%v", ok, err)
+	}
+}
+
 // TestVerifyScriptWithTargetsKeepsOldVerdict 保证收紧只发生在"零目标"那一档：
 // 有目标时仍是**端口说了算**（OPEN→true / CLOSED→false），一个字节都没动。
 func TestVerifyScriptWithTargetsKeepsOldVerdict(t *testing.T) {
@@ -79,6 +115,38 @@ func TestVerifyScriptWithTargetsKeepsOldVerdict(t *testing.T) {
 	}
 	if ok {
 		t.Errorf("端口 CLOSED 时 VerifyScript 该回 false，lines=%v", lines)
+	}
+}
+
+func TestVerifyScriptHTTPPathMustActuallyReturnHTTP(t *testing.T) {
+	port := 8080
+	path := "/health"
+	targets := []models.HealthTarget{{Port: &port, HTTPPath: &path}}
+	fake := newVerifyFake(t, pyjson.NewObjectFrom(
+		pyjson.F("open_ports", []any{"127.0.0.1:8080"}),
+		pyjson.F("http", pyjson.NewObjectFrom(
+			pyjson.F("http://127.0.0.1:8080/health",
+				pyjson.NewObjectFrom(pyjson.F("status", 200))),
+		)),
+	))
+	deps := fake.deps()
+	ok, lines, err := verify.VerifyScript(deps, targets)
+	if err != nil || !ok {
+		t.Fatalf("expected HTTP 200 to pass: ok=%v err=%v lines=%v",
+			ok, err, lines)
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), "HTTP 200") {
+		t.Fatalf("successful HTTP evidence is missing: %v", lines)
+	}
+
+	fake.httpSpec["http://127.0.0.1:8080/health"] = 503
+	ok, lines, err = verify.VerifyScript(deps, targets)
+	if err != nil || ok {
+		t.Fatalf("HTTP 503 must not pass: ok=%v err=%v lines=%v",
+			ok, err, lines)
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), "失败: http:HTTPError") {
+		t.Fatalf("503 evidence is missing: %v", lines)
 	}
 }
 

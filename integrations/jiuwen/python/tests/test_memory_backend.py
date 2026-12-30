@@ -11,7 +11,11 @@
 """
 from __future__ import annotations
 
+import asyncio
+import sys
+import threading
 import time
+import types
 
 import pytest
 
@@ -36,6 +40,105 @@ def test_gate_reads_same_truthy_set_as_go(monkeypatch):
     for raw, want in [("1", True), ("true", True), ("YES", True),
                       ("0", False), ("off", False), ("", False), (None, False)]:
         assert memory_backend.gate_value(raw) is want, raw
+
+
+def test_memory_uses_the_active_deployfix_model(monkeypatch, tmp_path):
+    seen = {}
+
+    class Memory:
+        async def register_store(self, **kwargs):
+            seen["store"] = kwargs
+
+        async def set_scope_config(self, scope, config):
+            seen["scope"] = (scope, config)
+
+        def set_config(self, config):
+            seen["config"] = config
+
+    class Embedded:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+    class Engine:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+    class Vector:
+        pass
+
+    class DbStore:
+        def __init__(self, engine):
+            self.engine = engine
+
+    modules = {
+        "openjiuwen.core.foundation.llm.schema.config": {
+            "ModelClientConfig": Embedded,
+            "ModelRequestConfig": Embedded,
+        },
+        "openjiuwen.core.foundation.store.base_embedding": {
+            "EmbeddingConfig": Embedded,
+        },
+        "openjiuwen.core.foundation.store.kv.in_memory_kv_store": {
+            "InMemoryKVStore": Embedded,
+        },
+        "openjiuwen.core.foundation.store": {
+            "create_vector_store": lambda *args, **kwargs: Vector(),
+        },
+        "openjiuwen.core.foundation.store.db.default_db_store": {
+            "DefaultDbStore": DbStore,
+        },
+        "openjiuwen.core.memory": {
+            "MemoryEngineConfig": Engine,
+            "MemoryScopeConfig": Engine,
+        },
+        "openjiuwen.core.retrieval.embedding.api_embedding": {
+            "APIEmbedding": Embedded,
+        },
+        "sqlalchemy.ext.asyncio": {
+            "create_async_engine": lambda url: url,
+        },
+        "ojw.agents.assembly": {
+            "resolve_model_settings": lambda getenv=None: {
+                "api_base": "https://api.mistral.ai/v1",
+                "model": "deepseek-chat",
+                "provider": "OpenAI",
+                "api_key": "secret",
+            },
+        },
+    }
+    for name, attrs in modules.items():
+        monkeypatch.setitem(sys.modules, name, types.SimpleNamespace(**attrs))
+
+    def resolve(value):
+        if not hasattr(value, "__await__"):
+            return value
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return asyncio.run(value)
+        box = {}
+
+        def run():
+            box["value"] = asyncio.run(value)
+
+        thread = threading.Thread(target=run)
+        thread.start()
+        thread.join()
+        return box["value"]
+
+    monkeypatch.setattr(memory_backend, "_resolve", resolve)
+    monkeypatch.setattr(memory_backend, "_storage_dir", lambda: str(tmp_path))
+
+    memory_backend._configure(Memory(), getenv={
+        "DEPLOYFIX_API_KEY": "secret",
+    }.get)
+
+    request = seen["config"].kwargs["default_model_cfg"].kwargs
+    client = seen["config"].kwargs["default_model_client_cfg"].kwargs
+    assert request["model"] == "deepseek-chat"
+    assert client["api_base"] == "https://api.mistral.ai/v1"
+    assert seen["store"]["embedding_model"].kwargs["config"].kwargs["base_url"] == (
+        memory_backend.DEFAULT_EMBED_BASE)
 
 
 def test_unavailable_backend_raises_so_degrade_is_visible(monkeypatch):

@@ -65,7 +65,7 @@ func TestWriteDefaultConfigRespectsForce(t *testing.T) {
 func TestLoadConfigDeepMergesUserOverDefaults(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
-	if err := os.WriteFile(path, []byte("[agent]\nmax_iterations = 111\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("[agent]\nlog_tail_lines = 111\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := config.LoadConfig(path)
@@ -73,11 +73,11 @@ func TestLoadConfigDeepMergesUserOverDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	agent, _ := cfg["agent"].(map[string]any)
-	if got := agent["max_iterations"]; got != int64(111) {
+	if got := agent["log_tail_lines"]; got != int64(111) {
 		t.Fatalf("用户值没生效：%v（%T）", got, got)
 	}
 	// 同段里没写的键仍来自默认值（深合并到同一段）
-	if got := agent["budget_tokens"]; got != int64(1500000) {
+	if got := agent["budget_tokens"]; got != int64(0) {
 		t.Fatalf("同段默认值丢了：budget_tokens=%v", got)
 	}
 	if got := agent["stream_llm"]; got != false {
@@ -94,14 +94,53 @@ func TestLoadConfigDeepMergesUserOverDefaults(t *testing.T) {
 	}
 }
 
+func TestRemovedLimitsAreIgnoredWhenParsingConfig(t *testing.T) {
+	parsed, err := config.ParseTOML("[agent]\nmax_iterations = 30\n\n[approval]\ntimeout_s = 300\n", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, present := parsed["agent"].(map[string]any)["max_iterations"]; present {
+		t.Error("ParseTOML 不应保留旧轮次上限")
+	}
+	if _, present := parsed["approval"].(map[string]any)["timeout_s"]; present {
+		t.Error("ParseTOML 不应保留旧审批超时")
+	}
+}
+
+func TestLegacyRoundLimitsAreIgnored(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	legacy := "[agent]\nmax_iterations = 30\ncontinuation_rounds = 30\nmax_continuations = 3\n\n[approval]\ntimeout_s = 300\n"
+	if err := os.WriteFile(path, []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	section, _ := cfg["agent"].(map[string]any)
+	for _, key := range []string{"max_iterations", "continuation_rounds", "max_continuations"} {
+		if _, present := section[key]; present {
+			t.Errorf("旧轮次限制不应进入配置：%s", key)
+		}
+	}
+	approval, _ := cfg["approval"].(map[string]any)
+	if _, present := approval["timeout_s"]; present {
+		t.Error("旧审批超时不应进入配置：approval.timeout_s")
+	}
+	if got := section["log_tail_lines"]; got != int64(30) {
+		t.Errorf("其他默认项应保留，log_tail_lines=%v", got)
+	}
+}
+
 func TestLoadConfigMissingFileIsPureDefaults(t *testing.T) {
 	cfg, err := config.LoadConfig(filepath.Join(t.TempDir(), "nope.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	agent, _ := cfg["agent"].(map[string]any)
-	if got := agent["max_iterations"]; got != int64(30) {
-		t.Fatalf("缺文件应当回默认值，拿到 %v", got)
+	if got := agent["log_tail_lines"]; got != int64(30) {
+		t.Fatalf("缺文件应当回默认值，拿到 log_tail_lines=%v", got)
 	}
 }
 

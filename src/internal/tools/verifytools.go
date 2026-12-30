@@ -41,6 +41,8 @@ type VerifyEngine interface {
 		composeFile *string, ensure bool) (bool, []string, error)
 	Dockerfile(root string, dockerfile *string, ensure bool) (bool, []string, error)
 	Script(targets []models.HealthTarget) (bool, []string, error)
+	ExecutedScript(targets []models.HealthTarget, scriptPath string,
+		stdout string) (bool, []string, error)
 	Local(targets []models.HealthTarget, hint string, bgPids []int) (bool, []string, error)
 	Services(targets []models.HealthTarget) (bool, []string, error)
 	K8s(targets []models.HealthTarget) (bool, []string, error)
@@ -156,6 +158,9 @@ func VerifyProbe(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	var ok bool
 	var lines []string
 	var err error
+	if executedScriptFallback(method, ctx) {
+		method = "script"
+	}
 	switch method {
 	case "compose":
 		ok, lines, err = deps.Verify.Compose(ctx.Project.Root, ctx.Project.HealthTargets,
@@ -174,7 +179,25 @@ func VerifyProbe(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	case "helm":
 		ok, lines, err = deps.Verify.Helm(ctx.Project.HealthTargets)
 	default:
-		ok, lines, err = deps.Verify.Script(ctx.Project.HealthTargets)
+		if method == "script" && ctx.ScriptEvidence != nil {
+			if ctx.ScriptEvidence.NotFound {
+				ok, lines = false, []string{
+					"script 部署方式：已审查的项目脚本未成功完成",
+					"脚本路径：" + ctx.ScriptEvidence.Path,
+				}
+				if output := strings.TrimSpace(ctx.ScriptEvidence.Stdout); output != "" {
+					lines = append(lines, "脚本输出："+output)
+				}
+			} else {
+				ok, lines, err = deps.Verify.ExecutedScript(
+					ctx.Project.HealthTargets,
+					ctx.ScriptEvidence.Path,
+					ctx.ScriptEvidence.Stdout,
+				)
+			}
+		} else {
+			ok, lines, err = deps.Verify.Script(ctx.Project.HealthTargets)
+		}
 	}
 	if err != nil {
 		// 闸门关着 / 原语起不来 —— **如实**说"未验证"，不把"没跑"说成"验证失败"

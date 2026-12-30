@@ -88,9 +88,11 @@ var nilHookRoutes = []struct{ method, path string }{
 	{"POST", "/api/v1/pick-folder"},
 	{"POST", "/api/v1/open-folder"},
 	{"GET", "/api/v1/jiuwen/status"},
+	{"GET", "/api/v1/jiuwen/runs/{run_id}/status"},
 	{"POST", "/api/v1/jiuwen/probe"},
 	{"POST", "/api/v1/jiuwen/start"},
 	{"GET", "/api/v1/jiuwen/events"},
+	{"GET", "/api/v1/jiuwen/runs/{run_id}/events"},
 	// ── P3 第十五块（W8 远端编排链三条写路由）──
 	//
 	// ⚠ 它们与 `GET …/{bridge_id}/events` **共用** `RemoteEvents` 那条"桥存在性"判据：
@@ -108,7 +110,8 @@ func TestNilHooksDoNotRegisterRoutes(t *testing.T) {
 	}).Handler()
 	for _, row := range nilHookRoutes {
 		path := strings.NewReplacer("{key}", "mysql", "{name}", "box", "{item_id}", "x",
-			"{session_id}", "s1", "{index}", "0", "{job_id}", "j1", "{bridge_id}", "r1",
+			"{session_id}", "s1", "{index}", "0", "{job_id}", "j1",
+			"{bridge_id}", "r1", "{run_id}", "s1",
 		).Replace(row.path)
 		request := httptest.NewRequest(row.method, path, strings.NewReader("{}"))
 		request.Header.Set("X-DeployFix-Token", "tok")

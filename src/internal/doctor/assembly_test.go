@@ -3,6 +3,7 @@ package doctor_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -242,8 +243,13 @@ func TestProductionModelCacheDirFollowsReference(t *testing.T) {
 	deps := doctor.System(doctor.SystemOptions{GateEnv: func(string) string { return "" }})
 	home := filepath.Join(t.TempDir(), "home")
 	t.Setenv("HOME", home)
+	if runtime.GOOS == "windows" {
+		// os.UserHomeDir reads USERPROFILE on Windows.
+		t.Setenv("USERPROFILE", home)
+	}
 	t.Setenv(doctor.EmbedCacheEnv, "")
-	if got, want := deps.ModelCacheDir(), home+"/deployfix-data/models"; got != want {
+	want := filepath.Join(home, "deployfix-data", "models")
+	if got := deps.ModelCacheDir(); got != want {
 		t.Errorf("默认落点不对：%q（期望 %q）", got, want)
 	}
 	override := filepath.Join(t.TempDir(), "cache")

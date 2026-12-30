@@ -16,7 +16,10 @@ import (
 
 // EnvPlan 只读环境规划。
 func EnvPlan(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
-	method := ctx.Project.DeployMethod
+	// 部署方式对齐：与 verify_probe / wait_service_ready 同源，先现读一次
+	// （工作流 PLAN 锁定的有效方式 / 磁盘现读）。RecheckDeployMethod 为 nil 时
+	// 原样返回快照值，金标与单测逐字节不变。
+	method := liveDeployMethod(ctx)
 	env := ctx.Env
 	lines := []string{
 		"部署方式: " + method,

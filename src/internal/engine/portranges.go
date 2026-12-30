@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"net"
 	"regexp"
 	"strconv"
 	"strings"
@@ -48,7 +49,7 @@ func ParseExcludedRanges(out string) []PortRange {
 	return ranges
 }
 
-// SuggestPortOutside 在区间表之外挑一个能用的端口：从 19188 起往上找，跳过任何被保留的段。
+// SuggestPortOutside 在区间表之外挑一个候选端口：从 19188 起往上找，跳过任何被保留的段。
 //
 // 为什么是这个起点：它明显在默认段（8988-8998）之外，也和本机常见的排除段（8939-9780）
 // 之外，而且历史上 UI/文档已经让用户用过 `--port 19188`，不是新编的数字。
@@ -57,7 +58,10 @@ func SuggestPortOutside(ranges []PortRange, tries int) (int, bool) {
 	if tries <= 0 {
 		tries = 200
 	}
-	for port := first; port < first+tries && port <= 65535; port++ {
+	for port := first; tries == 0 || port < first+tries; port++ {
+		if port > 65535 {
+			break
+		}
 		reserved := false
 		for _, r := range ranges {
 			if r.Covers(port) {
@@ -70,6 +74,25 @@ func SuggestPortOutside(ranges []PortRange, tries int) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// FreePortOutsideExclusions is the platform-independent fallback used when
+// the live Windows reservation table cannot be read.
+func FreePortOutsideExclusions(portRanges func() ([]PortRange, error)) (int, bool) {
+	ranges, err := portRanges()
+	if err != nil {
+		return 0, false
+	}
+	port, ok := SuggestPortOutside(ranges, 0)
+	if !ok {
+		return 0, false
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
+	if err != nil {
+		return 0, false
+	}
+	_ = listener.Close()
+	return port, true
 }
 
 // DescribeRanges 把区间表压缩成人读的一段（相邻/重叠的段合并，最多列 limit 段）。

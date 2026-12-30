@@ -1188,6 +1188,17 @@
         },
         {
           "sqlite": "fetchall"
+        },
+        {
+          "params": [
+            "\"docker\" OR \"compose\" OR \"启动失败\"",
+            10
+          ],
+          "sql": "SELECT doc_id, title, url, text, bm25(kb_fts) AS score FROM kb_fts WHERE kb_fts MATCH ? ORDER BY score LIMIT ?",
+          "sqlite": "execute"
+        },
+        {
+          "sqlite": "fetchall"
         }
       ],
       "opens": [
@@ -1323,6 +1334,17 @@
         {
           "params": [
             "\"docker\" AND \"compose\" AND \"启动失败\"",
+            10
+          ],
+          "sql": "SELECT doc_id, title, url, text, bm25(kb_fts) AS score FROM kb_fts WHERE kb_fts MATCH ? ORDER BY score LIMIT ?",
+          "sqlite": "execute"
+        },
+        {
+          "sqlite": "fetchall"
+        },
+        {
+          "params": [
+            "\"docker\" OR \"compose\" OR \"启动失败\"",
             10
           ],
           "sql": "SELECT doc_id, title, url, text, bm25(kb_fts) AS score FROM kb_fts WHERE kb_fts MATCH ? ORDER BY score LIMIT ?",
@@ -1484,6 +1506,17 @@
         {
           "params": [
             "\"something\" AND \"odd\" AND \"happened\" AND \"with\" AND \"code\" AND \"module\" AND \"all\"",
+            10
+          ],
+          "sql": "SELECT doc_id, title, url, text, bm25(kb_fts) AS score FROM kb_fts WHERE kb_fts MATCH ? ORDER BY score LIMIT ?",
+          "sqlite": "execute"
+        },
+        {
+          "sqlite": "fetchall"
+        },
+        {
+          "params": [
+            "\"something\" OR \"odd\" OR \"happened\" OR \"with\" OR \"code\" OR \"module\" OR \"all\"",
             10
           ],
           "sql": "SELECT doc_id, title, url, text, bm25(kb_fts) AS score FROM kb_fts WHERE kb_fts MATCH ? ORDER BY score LIMIT ?",
@@ -1728,7 +1761,7 @@
             "msg_head": null
           }
         },
-        "vector_error": "向量检索需要可选依赖（缺少 chromadb）：安装 `pip install 'deployfix[vector]'`（或 `uv pip install 'deployfix[vector]'`）并把配置 [kb].vector 设为 true；不安装也可正常使用：默认纯 BM25 关键词检索（中文可命中），只是没有语义召回。"
+        "vector_error": "向量检索需要可用的 embedding 配置（缺少 chromadb）：设置 [embedding].mode=\"api\"、api_base、api_model，并把 [kb].vector 设为 true；远程服务另需 api_key 或 DEPLOYFIX_EMBED_KEY（回环地址可省略）。未配置时仍可使用纯 BM25 关键词检索（中文可命中），只是没有语义召回。"
       }
     },
     "kbs_words_first_30": {
@@ -1746,6 +1779,17 @@
         {
           "params": [
             "\"token00\" AND \"token01\" AND \"token02\" AND \"token03\" AND \"token04\" AND \"token05\" AND \"token06\" AND \"token07\" AND \"token08\" AND \"token09\" AND \"token10\" AND \"token11\"",
+            10
+          ],
+          "sql": "SELECT doc_id, title, url, text, bm25(kb_fts) AS score FROM kb_fts WHERE kb_fts MATCH ? ORDER BY score LIMIT ?",
+          "sqlite": "execute"
+        },
+        {
+          "sqlite": "fetchall"
+        },
+        {
+          "params": [
+            "\"token00\" OR \"token01\" OR \"token02\" OR \"token03\" OR \"token04\" OR \"token05\" OR \"token06\" OR \"token07\" OR \"token08\" OR \"token09\" OR \"token10\" OR \"token11\"",
             10
           ],
           "sql": "SELECT doc_id, title, url, text, bm25(kb_fts) AS score FROM kb_fts WHERE kb_fts MATCH ? ORDER BY score LIMIT ?",
@@ -2165,7 +2209,7 @@
         "mode": "bm25",
         "root": "<HOME>/deployfix-data/kb",
         "vector_enabled": true,
-        "vector_error": "向量检索需要可选依赖（缺少 chromadb）：安装 `pip install 'deployfix[vector]'`（或 `uv pip install 'deployfix[vector]'`）并把配置 [kb].vector 设为 true；不安装也可正常使用：默认纯 BM25 关键词检索（中文可命中），只是没有语义召回。"
+        "vector_error": "向量检索需要可用的 embedding 配置（缺少 chromadb）：设置 [embedding].mode=\"api\"、api_base、api_model，并把 [kb].vector 设为 true；远程服务另需 api_key 或 DEPLOYFIX_EMBED_KEY（回环地址可省略）。未配置时仍可使用纯 BM25 关键词检索（中文可命中），只是没有语义召回。"
       }
     },
     "vec_true_installed": {

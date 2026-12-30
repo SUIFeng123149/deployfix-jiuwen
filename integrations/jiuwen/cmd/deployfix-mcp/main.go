@@ -20,11 +20,14 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 
 	"deployfix/src/integrations/jiuwen/internal/export"
 	"deployfix/src/integrations/jiuwen/internal/mcp"
@@ -40,10 +43,14 @@ var version = "0.1.0-dev"
 
 func main() {
 	var (
-		dumpSchemas = flag.Bool("dump-schemas", false, "打印 tools/list 的结果（NDJSON）")
-		listNames   = flag.Bool("list-names", false, "只打印工具名，一行一个")
-		showVersion = flag.Bool("version", false, "打印版本")
-		projectRoot = flag.String("project-root", "", "项目根（工具参数里的相对路径以它为准；默认当前目录）")
+		dumpSchemas   = flag.Bool("dump-schemas", false, "打印 tools/list 的结果（NDJSON）")
+		listNames     = flag.Bool("list-names", false, "只打印工具名，一行一个")
+		showVersion   = flag.Bool("version", false, "打印版本")
+		projectRoot   = flag.String("project-root", "", "项目根（工具参数里的相对路径以它为准；默认当前目录）")
+		probeOnlyPort = flag.Int("probe-only-port", 0,
+			"为本次独立验证只保留一个显式端口观测目标")
+		probeOnlyURL = flag.String("probe-only-url", "",
+			"为本次独立验证只保留一个显式 HTTP 观测目标")
 	)
 	flag.Parse()
 
@@ -68,17 +75,64 @@ func main() {
 	}
 
 	ctx := buildContext(*projectRoot)
+	if *probeOnlyPort > 0 && *probeOnlyPort <= 65535 && ctx != nil {
+		port := *probeOnlyPort
+		path := "/"
+		ctx.Project.HealthTargets = []models.HealthTarget{{
+			Port: &port, HTTPPath: &path, Origin: "ports",
+		}}
+	}
+	if *probeOnlyURL != "" && ctx != nil {
+		port, path, ok := mcp.ParseProbeURL(*probeOnlyURL)
+		if ok {
+			// Both compatibility flags may be present. The URL wins because
+			// it proves an HTTP response rather than only a TCP connection.
+			ctx.Project.HealthTargets = []models.HealthTarget{{
+				Port: &port, HTTPPath: &path, Origin: "ports",
+			}}
+		}
+	}
+	ctx.SessionID = os.Getenv("DEPLOYFIX_JIUWEN_MCP_SESSION")
+	approvalContext := mcp.ConfirmationContext(*projectRoot)
+	handlerContext := ctx
+	normalizedApprovalContext := mcp.AutomaticT1PatchContext(os.Getenv)
+	if ctx != nil && mcp.AutomaticT1PatchApproval(os.Getenv) {
+		ctx.Config["approval"] = map[string]any{"tier1": "auto"}
+	}
+	if configured := os.Getenv(mcp.ConfirmationContextEnv); configured != "" {
+		if normalizedApprovalContext != "" {
+			approvalContext = normalizedApprovalContext
+		} else {
+			approvalContext = configured
+		}
+		// Tool paths and approval context must name the same project. The
+		// workflow sets this env when the stdio child's project-root argument
+		// alone differs in lexical form (for example, an absolute Windows path
+		// versus the caller's canonical path).
+		if handlerContext != nil {
+			handlerContext.Project.Root = configured
+			handlerContext.RootSet = tools.NewRootSet(configured)
+		}
+	}
 	configureSandbox(ctx, os.Getenv)
 	runtimeEnv := os.Getenv
 	stdin := bufio.NewReader(os.Stdin)
 	// Interactive stdin belongs to JSON-RPC, so the server never reads a
 	// human answer from it. A write gate alone is not approval.
-	handler := mcp.CallHandler{Registry: reg, Context: ctx,
-		WriteGate:     mcp.WriteGateOpen(os.Getenv),
-		Confirm:       mcp.GeneralConfirm(os.Getenv),
-		Introspection: true,
-		RuntimeEnv:    runtimeEnv,
-		SandboxEnv:    runtimeEnv}
+	handler := mcp.CallHandler{Registry: reg, Context: handlerContext,
+		WriteGate: mcp.WriteGateOpen(os.Getenv),
+		Confirm: func() func(tools.ApprovalRequest) bool {
+			if mcp.AgentCanRunMultiStep(os.Getenv) {
+				return mcp.GeneralConfirm(os.Getenv)
+			}
+			return mcp.ConfirmReviewedAction(os.Getenv, approvalContext)
+		}(),
+		ProjectRoot:        approvalContext,
+		ScriptReceiptRoot:  os.Getenv("DEPLOYFIX_JIUWEN_SCRIPT_RECEIPT_ROOT"),
+		ScriptReceiptNonce: os.Getenv("DEPLOYFIX_JIUWEN_SCRIPT_RECEIPT_NONCE"),
+		Introspection:      true,
+		RuntimeEnv:         runtimeEnv,
+		SandboxEnv:         runtimeEnv}
 	if err := serve(reg, handler, stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "deployfix-mcp: "+err.Error())
 		os.Exit(1)
@@ -104,36 +158,49 @@ func serve(reg *tools.ToolRegistry, handler mcp.CallHandler, in io.Reader, out i
 	if !ok {
 		reader = bufio.NewReader(in)
 	}
-	for {
-		line, err := mcp.ReadFrame(reader)
-		if err != nil {
-			if err == io.EOF {
-				return nil
-			}
-			return err
-		}
-		req, protoErr := mcp.ParseRequest(line)
-		var resp mcp.Response
-		if protoErr != nil {
-			// 解析失败的帧没有可信 id：仍回一帧错误（协议允许），但**不带 id**。
-			resp = *protoErr
-			if !req.HasID {
-				resp.ID = nil
-			}
-		} else {
-			var ok bool
-			resp, ok = mcp.HandleWithCallMaybe(handler, req)
-			if !ok {
-				// 通知：静默丢弃。**什么都不写** —— 写一帧空 id 的响应会让对端判成连接损坏。
-				continue
-			}
-		}
+	var (
+		outMu    sync.Mutex
+		firstErr error
+	)
+	emit := func(resp mcp.Response) error {
 		payload, err := resp.Encode()
 		if err != nil {
 			return err
 		}
-		if err := mcp.WriteFrame(out, payload); err != nil {
+		outMu.Lock()
+		defer outMu.Unlock()
+		return mcp.WriteFrame(out, payload)
+	}
+	for {
+		line, err := mcp.ReadFrame(reader)
+		if err != nil {
+			if err == io.EOF {
+				if firstErr != nil {
+					return firstErr
+				}
+				return nil
+			}
+			if firstErr != nil {
+				return firstErr
+			}
 			return err
+		}
+		req, protoErr := mcp.ParseRequest(line)
+		if protoErr != nil {
+			// 解析失败的帧没有可信 id：仍回一帧错误（协议允许），但**不带 id**。
+			resp := *protoErr
+			if !req.HasID {
+				resp.ID = nil
+			}
+			if err := emit(resp); err != nil {
+				return err
+			}
+		} else if req.HasID {
+			if resp, ok := mcp.HandleWithCallMaybe(handler, req); !ok {
+				// 通知：静默丢弃。**什么都不写** —— 写一帧空 id 的响应会让对端判成连接损坏。
+			} else if err := emit(resp); err != nil {
+				return err
+			}
 		}
 	}
 }
@@ -186,5 +253,44 @@ func buildContext(root string) *tools.ToolContext {
 	if built, err := intakeDeps.BuildProfile(root, nil, nil); err == nil && built != nil {
 		profile = *built
 	}
-	return tools.NewToolContext(profile, models.EnvFingerprint{}, sessionDir)
+	ctx := tools.NewToolContext(profile, models.EnvFingerprint{}, sessionDir)
+	// 部署方式对齐：PLAN 真正部署完之后，工作流会把「实际用的部署方式」写进
+	// <root>/.deployfix/deploy-method.json（见 ojw/agents/assembly.py）。
+	// verify_probe 每次调用都现读这份记录，保证「怎么部署的，就怎么验证」；
+	// 没有记录时回退到现读磁盘形态（与 classic Web 流程 web/run.go 同一个接缝）。
+	ctx.RecheckDeployMethod = func(target string) string {
+		if recorded := recordedDeployMethod(target); recorded != "" {
+			return recorded
+		}
+		method, _, _ := intakeDeps.DetectDeployMethodDeep(target)
+		return method
+	}
+	return ctx
+}
+
+// recordedDeployMethod 读取工作流在 PLAN 结束后锁定的有效部署方式。
+//
+// 只有白名单里的形态才算数；文件缺失 / 损坏 / 值不认识一律回 ""（交回磁盘现读）。
+// 这是「对齐」的读端：写端在 integrations/jiuwen/python/ojw/agents/assembly.py 的
+// record_effective_deploy_method()，每次新运行开始时清掉上一轮的记录。
+func recordedDeployMethod(root string) string {
+	if strings.TrimSpace(root) == "" {
+		return ""
+	}
+	raw, err := os.ReadFile(filepath.Join(root, ".deployfix", "deploy-method.json"))
+	if err != nil || len(raw) == 0 || len(raw) > 8*1024 {
+		return ""
+	}
+	var record struct {
+		Method string `json:"method"`
+	}
+	if json.Unmarshal(raw, &record) != nil {
+		return ""
+	}
+	switch method := strings.ToLower(strings.TrimSpace(record.Method)); method {
+	case "compose", "dockerfile", "script", "local", "systemd", "k8s", "helm":
+		return method
+	default:
+		return ""
+	}
 }

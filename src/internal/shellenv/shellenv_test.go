@@ -74,6 +74,39 @@ func TestPlanCommandDropsWrapperAndRejectsOperators(t *testing.T) {
 	}
 }
 
+func TestPlanCommandResolvesGitShForDeploymentScript(t *testing.T) {
+	sh := `C:\Program Files\Git\usr\bin\sh.exe`
+	t.Setenv("ProgramFiles", `C:\Program Files`)
+	plan, err := shellenv.PlanCommand([]string{"sh", "deploy.sh"}, "win32",
+		func(path string) bool { return path == sh })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !plan.OK() || len(plan.Argv) != 2 || plan.Argv[0] != sh {
+		t.Fatalf("Git sh was not resolved: %+v", plan)
+	}
+}
+
+func TestPlanCommandKeepsExplicitGitBinSh(t *testing.T) {
+	sh := `C:\Program Files\Git\bin\sh.exe`
+	for _, args := range [][]string{
+		{sh, "./deploy.sh"},
+		{`"` + sh + `"`, "./deploy.sh"},
+	} {
+		plan, err := shellenv.PlanCommand(args, "win32", func(path string) bool {
+			return path == sh
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !plan.OK() || len(plan.Argv) != 2 ||
+			strings.Trim(plan.Argv[0], `"'`) != sh ||
+			plan.Argv[1] != "./deploy.sh" {
+			t.Fatalf("explicit Git bin sh must stay executable: %+v", plan)
+		}
+	}
+}
+
 // 纪律：跑不了 → 必须给 reason；能跑 → 必须有 tool 与 argv。
 func TestScriptPlanNeverFailsSilently(t *testing.T) {
 	noTools := func(string) string { return "" }

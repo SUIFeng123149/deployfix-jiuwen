@@ -41,6 +41,10 @@ func (e *shapeFakeEngine) Dockerfile(string, *string, bool) (bool, []string, err
 func (e *shapeFakeEngine) Script([]models.HealthTarget) (bool, []string, error) {
 	return e.hit("script")
 }
+func (e *shapeFakeEngine) ExecutedScript([]models.HealthTarget,
+	string, string) (bool, []string, error) {
+	return e.hit("executed_script")
+}
 
 func (e *shapeFakeEngine) Local([]models.HealthTarget, string, []int) (bool, []string, error) {
 	return e.hit("local")
@@ -87,6 +91,11 @@ func (w *shapeWarner) EmitStateWarning(message string) {
 func shapeCtx(method string, warn *shapeWarner, recheck func(string) string) *ToolContext {
 	base := NewToolContext(models.ProjectProfile{Root: "/proj", DeployMethod: method},
 		models.NewEnvFingerprint(), "/sess/s1")
+	if method == "script" {
+		base.ScriptEvidence = &ScriptEvidence{
+			Path: "/proj/deploy.sh", Stdout: "deployed from script",
+		}
+	}
 	base.Events = warn
 	base.RecheckDeployMethod = recheck
 	return base
@@ -130,6 +139,37 @@ func TestVerifyProbeRechecksTheShapeAndWarns(t *testing.T) {
 	}
 }
 
+// TestVerifyProbeAlignsDockerfileIntakeToRecordedScript 钉住「PLAN 实际走 script、
+// 验证却仍按 dockerfile 去 docker build」的错位：工作流把 PLAN 观察到的有效方式写进
+// `.deployfix/deploy-method.json`，verify_probe 的现读接缝读到后必须改走 script。
+func TestVerifyProbeAlignsDockerfileIntakeToRecordedScript(t *testing.T) {
+	warn := &shapeWarner{}
+	engine := &shapeFakeEngine{scriptOK: true}
+	ctx := shapeCtx("dockerfile", warn, func(root string) string {
+		if root != "/proj" {
+			t.Fatalf("现读形态用的根不对：%q", root)
+		}
+		return "script"
+	})
+
+	VerifyProbe(Deps{Verify: engine}, pyjson.NewObjectFrom(), ctx)
+
+	if engine.called != "script" {
+		t.Fatalf("PLAN 已按 script 部署，验证却走了 %q —— 部署/验证口径没对齐", engine.called)
+	}
+	if ctx.Project.DeployMethod != "script" {
+		t.Fatalf("采纳后必须写回 ctx.Project.DeployMethod：%q", ctx.Project.DeployMethod)
+	}
+	if len(warn.warnings) != 1 {
+		t.Fatalf("口径被纠正时必须推一条 state_warning，实际 %d 条：%v", len(warn.warnings), warn.warnings)
+	}
+	for _, want := range []string{"dockerfile", "script"} {
+		if !strings.Contains(warn.warnings[0], want) {
+			t.Fatalf("告警没同时说清接入形态与实际形态：%q（缺 %q）", warn.warnings[0], want)
+		}
+	}
+}
+
 // TestVerifyProbeKeepsTheOldShapeWhenNothingChanged 判据①的反证：nil / 同值 / `""` / `unknown`
 // 四种形状都必须**逐字节保持老行为**（不换策略、不告警）——
 // 这是"宁缺勿滥"：现读没探到（`unknown`/`""`）不是"形态变了"的证据。
@@ -157,15 +197,33 @@ func TestVerifyProbeKeepsTheOldShapeWhenNothingChanged(t *testing.T) {
 				t.Fatalf("没变就不许改 ctx.Project.DeployMethod：%q", ctx.Project.DeployMethod)
 			}
 			if item.method == "unknown" && engine.called != "script" {
-				t.Fatalf("unknown 必须仍走 script，实际 %q", engine.called)
+				t.Fatalf("%s: unknown 必须仍走 script，实际 %q",
+					item.name, engine.called)
 			}
 			if item.method == "compose" && engine.called != "compose" {
-				t.Fatalf("compose 必须仍走 compose，实际 %q", engine.called)
+				t.Fatalf("%s: compose 必须仍走 compose，实际 %q",
+					item.name, engine.called)
 			}
-			if item.method == "script" && engine.called != "script" {
-				t.Fatalf("script 必须仍走 script，实际 %q", engine.called)
+			if item.method == "script" && engine.called != "executed_script" {
+				// This fixture carries a fresh success receipt. The unknown
+				// fixtures above are the no-receipt Script assertions.
+				t.Fatalf("%s: script 的成功回执必须走 executed_script，实际 %q",
+					item.name, engine.called)
 			}
 		})
+	}
+}
+
+// TestEnvPlanReadsTheAlignedDeployMethod 钉住规划/验证同源：env_plan 不再只读接入快照，
+// 与 verify_probe / wait_service_ready 共用 liveDeployMethod 的现读接缝。
+func TestEnvPlanReadsTheAlignedDeployMethod(t *testing.T) {
+	ctx := shapeCtx("dockerfile", &shapeWarner{}, func(string) string { return "script" })
+	got := EnvPlan(Deps{}, pyjson.NewObjectFrom(), ctx)
+	if !strings.HasPrefix(got.Output, "部署方式: script\n") {
+		t.Fatalf("env_plan 必须与验证口径一致（script），实际：%q", got.Output)
+	}
+	if ctx.Project.DeployMethod != "script" {
+		t.Fatalf("采纳后必须写回 ctx.Project.DeployMethod：%q", ctx.Project.DeployMethod)
 	}
 }
 

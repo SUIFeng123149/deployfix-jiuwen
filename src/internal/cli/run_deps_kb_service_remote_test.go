@@ -159,6 +159,43 @@ func TestKBSearchPrintsCasePanelAndHitsTable(t *testing.T) {
 	}
 }
 
+func TestKBSearchWithholdsWeakAnyTermFallback(t *testing.T) {
+	depsOut := systemForTest(t)
+	depsOut.LoadConfig = func() (map[string]any, error) { return map[string]any{}, nil }
+	depsOut.KBSearch = func(map[string]any, string, int) (*kb.SearchResult, error) {
+		return &kb.SearchResult{
+			Signature:  &kb.SignatureView{SigHash: "abc123", Kind: "text"},
+			Mode:       "bm25",
+			MatchMode:  kb.SearchMatchAnyTerms,
+			QueryTerms: []string{"docker", "compose", "healthcheck", "dependency", "restart"},
+			Hits: []*pyjson.Object{pyjson.NewObjectFrom(
+				pyjson.F("doc_id", "github:issue:1"),
+				pyjson.F("score", 1.5), pyjson.F("title", "weak hit"),
+				pyjson.F("url", "https://example.com/weak"),
+				pyjson.F("text", "compose restart"),
+			)},
+			KeywordHits: []*pyjson.Object{pyjson.NewObjectFrom(
+				pyjson.F("doc_id", "github:issue:1"),
+				pyjson.F("url", "https://example.com/weak"),
+				pyjson.F("title", "weak hit"),
+				pyjson.F("text", "compose restart"),
+			)},
+		}, nil
+	}
+	code, out, _ := runCommandForTest(t, depsOut, "kb", "search", "docker compose")
+	if code != cli.ExitOK {
+		t.Fatalf("退出码 %d：%q", code, out)
+	}
+	if !strings.Contains(out, "证据不足") {
+		t.Fatalf("CLI 必须明确说明证据不足：\n%s", out)
+	}
+	for _, unwanted := range []string{"参考来源（混合检索）", "weak hit", "https://example.com/weak"} {
+		if strings.Contains(out, unwanted) {
+			t.Fatalf("弱 OR 候选不能展示为参考来源（发现了 %q）：\n%s", unwanted, out)
+		}
+	}
+}
+
 // TestKBSearchNoHitIsNotFailure ③ 无命中 → 那句引导话术 + **退出码 0**。
 func TestKBSearchNoHitIsNotFailure(t *testing.T) {
 	depsOut := systemForTest(t)

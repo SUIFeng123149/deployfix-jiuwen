@@ -74,6 +74,9 @@ func execute(deps Deps, argv []string) int {
 			name := rest[index]
 			sub := findSub(node, name)
 			if sub == nil {
+				if len(path) == 1 && path[0] == "kb" && name == "backfill-comments" {
+					return executeKBBackfillComments(deps, rest[index+1:])
+				}
 				return writeUsageFailure(deps, usageFailure{node, path,
 					noSuchCommandMessage(node, name)})
 			}
@@ -95,6 +98,60 @@ func execute(deps Deps, argv []string) int {
 		}
 		return runCommand(deps, node, path, values)
 	}
+}
+
+// executeKBBackfillComments parses the Go-only maintenance subcommand without
+// mutating the frozen Python-derived command tree.
+func executeKBBackfillComments(deps Deps, tokens []string) int {
+	values := map[string][]string{}
+	for index := 0; index < len(tokens); index++ {
+		token := tokens[index]
+		if isHelpToken(token) {
+			writeText(deps.Stdout, "Usage: "+deps.ProgName+
+				" kb backfill-comments [OPTIONS]\n\n"+
+				"  --issue-url TEXT  exact canonical Issue URL already indexed\n"+
+				"  --repo TEXT       restrict indexed Issues to owner/repo\n"+
+				"  --limit INTEGER   maximum targets (default 10, max 50)\n"+
+				"  --allow-new       import one missing Issue from an enabled source\n"+
+				"  --apply           fetch and replace chunks (default: dry-run)\n"+
+				"  --json            machine-readable report\n\n")
+			return ExitOK
+		}
+		name, inline, hasInline := token, "", false
+		if cut := strings.Index(token, "="); cut >= 0 {
+			name, inline, hasInline = token[:cut], token[cut+1:], true
+		}
+		switch name {
+		case "--apply", "--json", "--allow-new":
+			if hasInline {
+				return writeUsageFailure(deps, usageFailure{
+					path:    []string{"kb", "backfill-comments"},
+					message: "Option '" + name + "' does not take a value.",
+				})
+			}
+			values[strings.TrimPrefix(name, "--")] = []string{"true"}
+		case "--issue-url", "--repo", "--limit":
+			if hasInline {
+				values[strings.TrimPrefix(name, "--")] = []string{inline}
+				continue
+			}
+			if index+1 >= len(tokens) || isFlagToken(tokens[index+1]) {
+				return writeUsageFailure(deps, usageFailure{
+					path:    []string{"kb", "backfill-comments"},
+					message: "Option '" + name + "' requires an argument.",
+				})
+			}
+			index++
+			values[strings.TrimPrefix(name, "--")] = []string{tokens[index]}
+		default:
+			return writeUsageFailure(deps, usageFailure{
+				path:    []string{"kb", "backfill-comments"},
+				message: "No such option: " + name,
+			})
+		}
+	}
+	deps.Require()
+	return commandKBBackfillComments(deps, values)
 }
 
 // isFlagToken 判断一个 token 是不是选项（`-` 单独出现算位置参数，click 同口径）。
@@ -220,6 +277,23 @@ func parseLeaf(node *treeNode, tokens []string) (map[string][]string, *usageFail
 		}
 		param, found := lookupOption(node, name)
 		if !found {
+			if node.Name == "sync" {
+				if name == "--source" {
+					if _, seen := values["source-extension"]; seen {
+						return nil, &usageFailure{message: "Option '--source' given more than once."}
+					}
+					if hasInline {
+						values["source-extension"] = []string{inline}
+						continue
+					}
+					if index+1 >= len(tokens) || isFlagToken(tokens[index+1]) {
+						return nil, &usageFailure{message: "Option '--source' requires an argument."}
+					}
+					index++
+					values["source-extension"] = []string{tokens[index]}
+					continue
+				}
+			}
 			return nil, &usageFailure{message: "No such option: " + name}
 		}
 		if param.IsFlag || param.Count {

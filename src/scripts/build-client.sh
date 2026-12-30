@@ -46,15 +46,22 @@ build_one() {
     [ "$plat-$arch" = "$want" ] || continue
     found=1
     local name="deployfix-client-$plat-$arch-$VER.zip"
+    mkdir -p "$OUT/.build"
     local stage
-    stage=$(mktemp -d)
+    stage=$(mktemp -d "$OUT/.build/client-XXXXXX")
     local exe="DeployFix"
     [ "$plat" = "windows" ] && exe="DeployFix.exe"
     local ldflags='-X main.version='"$VER"
-    [ "$plat" = "windows" ] && ldflags="-H=windowsgui $ldflags"
+    local tags=""
+    [ "$plat" = "windows" ] && { ldflags="-H=windowsgui $ldflags"; tags="clientgui"; }
     echo "-- $name（GOOS=$goos GOARCH=$goarch）"
-    if ! (cd "$MODROOT" && GOOS=$goos GOARCH=$goarch "$GO_EXE" build -trimpath \
-          -ldflags "$ldflags" -o "$stage/DeployFix/$exe" ./cmd/deployfix-client); then
+    local output="$stage/DeployFix/$exe"
+    case "$GO_EXE" in
+      /mnt/*) output=$(wslpath -w "$output") ;;
+    esac
+    if ! (cd "$MODROOT" && GOOS=$goos GOARCH=$goarch "$GO_EXE" build -trimpath ${tags:+-tags "$tags"} \
+          -ldflags "$ldflags" -o "$output" ./cmd/deployfix-client) ||
+       [ ! -s "$stage/DeployFix/$exe" ]; then
       echo "   ✗ 编不出来"; rm -rf "$stage"; return 1
     fi
     mkdir -p "$OUT"
@@ -94,5 +101,5 @@ case "${1:-}" in
     echo "⚠ 这些产物只证明「能交叉编」：macOS 与 arm64 的**真机验证**各自需要一台机器"
     echo "  （mac 上跑 ./DeployFix client；arm 设备上跑 ./DeployFix version）——没验就照实写「未验」。"
     ;;
-  *) build_one "$1" ;;
+  *) build_one "$1" && { [ "$1" != "windows-x86_64" ] || echo BUILD_CLIENT_OK; } ;;
 esac

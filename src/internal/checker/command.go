@@ -22,6 +22,12 @@ type CommandOptions struct {
 	Init bool
 	// CI （配合 `--init`）同时生成 GitHub Actions 回归模板。
 	CI bool
+	// Port 用户声明的对外端口（`up --port`；0 = 没声明）。
+	//
+	// 只对 `--init` 有意义：项目自己推不出端口（纯静态站 / 端口写在启动脚本外的服务）
+	// 时，它就是唯一一条能写进清单的观测目标。0 表示"这次没有额外声明"，
+	// 清单照画像推导 —— 与不给 `--port` 逐字节相同。
+	Port int
 }
 
 // CommandResult 一次 `deployfix check` 的结论（**保序**进 `ToObject()`）。
@@ -57,7 +63,7 @@ func RunCommand(d Deps, opts CommandOptions) (CommandResult, error) {
 	}
 	if opts.Init {
 		result.Mode = "init"
-		path, err := InitCheck(d, profile)
+		path, err := InitCheckWithPort(d, profile, opts.Port)
 		if err != nil {
 			return result, err
 		}
@@ -83,7 +89,7 @@ func RunCommand(d Deps, opts CommandOptions) (CommandResult, error) {
 	if opts.CI {
 		result.Messages = append(result.Messages, "--ci 需与 --init 配合（先生成模板再在 CI 中执行 check）")
 	}
-	ok, lines, err := RunCheck(d, profile.Root)
+	ok, lines, err := runCheck(d, profile.Root, profile.DeployMethod)
 	if err != nil {
 		return result, err
 	}

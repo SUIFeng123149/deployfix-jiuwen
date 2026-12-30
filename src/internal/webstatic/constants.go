@@ -91,9 +91,9 @@ const (
 // 让 `expected.json` 的 `constants` 用例跟上（regen 现在是**从本文件**读页面字节的）。
 const (
 	// IndexBytes 首页字节数（`internal/webstatic/static/index.html`）。
-	IndexBytes = 422872
+	IndexBytes = 452875
 	// IndexSHA256 首页 sha256（与金标 `constants` 用例、`http` 域那条 `/` 的判据**同一个值**）。
-	IndexSHA256 = "e2754c9bf02dcd7b98a422a284caaef2558e93adceca3109030408022177d3e5"
+	IndexSHA256 = "1de1e09019370c3459cb47fc6b3a582e276eeb80e531d10deedb01d1ee068d53"
 )
 
 // Constants 返回这一层的常量表（保序对象；键序由 `pyjson.NewObjectFrom` 固定）。

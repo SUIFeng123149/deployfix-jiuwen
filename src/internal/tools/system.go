@@ -163,6 +163,11 @@ func (a verifyAdapter) Script(targets []models.HealthTarget) (bool, []string, er
 	return verify.VerifyScript(a.deps, targets)
 }
 
+func (a verifyAdapter) ExecutedScript(targets []models.HealthTarget,
+	scriptPath string, stdout string) (bool, []string, error) {
+	return verify.VerifyExecutedScript(a.deps, targets, scriptPath, stdout)
+}
+
 func (a verifyAdapter) Local(targets []models.HealthTarget, hint string,
 	bgPids []int) (bool, []string, error) {
 	return verify.VerifyLocal(a.deps, targets, hint, bgPids)

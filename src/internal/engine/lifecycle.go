@@ -28,12 +28,20 @@ func (d Deps) SelfCommand(host string, port int) []string { return d.selfCommand
 
 // spawnServer 拉起引擎子进程（detach + 日志追加 + **立刻关闭父进程的日志句柄**）。
 func (d Deps) spawnServer(config map[string]any, host string, port int, log bool) (Process, error) {
+	return d.spawnServerWithEnv(config, host, port, log, nil)
+}
+
+func (d Deps) spawnServerWithEnv(config map[string]any, host string, port int, log bool,
+	overrides map[string]string) (Process, error) {
 	cmd := d.selfCommand(host, port)
 	env := d.Environ()
 	if env == nil {
 		env = map[string]string{}
 	}
 	env["DEPLOYFIX_HOME"] = d.appDir(config) // 子进程必须与父进程同一数据目录（token/info 同源）
+	for key, value := range overrides {
+		env[key] = value
+	}
 	var handle File
 	var err error
 	if log {
@@ -168,12 +176,22 @@ func (d Deps) Start(config map[string]any, opts StartOptions) (*Info, error) {
 		EnvAllowWrite); err != nil {
 		return nil, err
 	}
+	requestedPort := opts.Port
+	if requestedPort == 0 {
+		if raw := strings.TrimSpace(d.Environ()["DEPLOYFIX_ENGINE_PORT"]); raw != "" {
+			parsed, parseErr := strconv.Atoi(raw)
+			if parseErr != nil || parsed <= 0 || parsed > 65535 {
+				return nil, fmt.Errorf("DEPLOYFIX_ENGINE_PORT 不是有效端口：%q", raw)
+			}
+			requestedPort = parsed
+		}
+	}
 	engineCfg := engineConfigOf(config)
 	host := opts.Host
 	if host == "" {
 		host = "127.0.0.1"
 	}
-	port := opts.Port
+	port := requestedPort
 	waitS := DefaultWaitS
 	if opts.WaitS != nil {
 		waitS = *opts.WaitS
@@ -207,9 +225,27 @@ func (d Deps) Start(config map[string]any, opts StartOptions) (*Info, error) {
 	}
 
 	d.cleanupFiles(config)
-	chosen, err := d.PickPort(host, port, config) // 先定端口：端口不满足就报错退出，不留副作用
-	if err != nil {
+	chosen := 0
+	var err error
+	usingOverride := false
+	if opts.Port == 0 && requestedPort != 0 {
+		chosen = chooseStartPort(d.PortFree, host, opts.Port, requestedPort)
+		usingOverride = chosen != 0
+	}
+	if chosen == 0 {
+		chosen, err = d.PickPort(host, port, config)
+	}
+	if err != nil { // 先定端口：端口不满足就报错退出，不留副作用
 		return nil, err
+	}
+	childEnv := map[string]string(nil)
+	if usingOverride {
+		childEnv = map[string]string{"DEPLOYFIX_ENGINE_PORT": strconv.Itoa(chosen)}
+	} else if requestedPort >= DefaultPort && requestedPort <= PortScanLast &&
+		chosen != requestedPort {
+		// The child inherits this value. Keep it aligned with the port actually
+		// selected after the normal 8988..8998 scan.
+		childEnv = map[string]string{"DEPLOYFIX_ENGINE_PORT": strconv.Itoa(chosen)}
 	}
 	token, err := d.WriteToken(config) // 真启动才轮换 token
 	if err != nil {
@@ -219,7 +255,7 @@ func (d Deps) Start(config map[string]any, opts StartOptions) (*Info, error) {
 	// 引擎子进程也要继承一个**隐藏**控制台（它自己也会跑 tasklist/netstat 探测）：
 	// 不给的话，窗口版产物拉起的引擎每探测一次就弹一个终端窗口（v0.39.0 用户报的"一直闪"）。
 	d.EnsureHiddenConsole()
-	proc, err := d.spawnServer(config, host, chosen, log)
+	proc, err := d.spawnServerWithEnv(config, host, chosen, log, childEnv)
 	if err != nil {
 		d.cleanupFiles(config)
 		return nil, fmt.Errorf(SpawnFailedTemplate, d.Executable(), err)
@@ -244,6 +280,15 @@ func (d Deps) Start(config map[string]any, opts StartOptions) (*Info, error) {
 	}
 	d.Children.Put(proc.PID(), proc)
 	return info, nil
+}
+
+// chooseStartPort applies DEPLOYFIX_ENGINE_PORT only to a client-style
+// automatic start. Explicit CLI ports keep their normal validation.
+func chooseStartPort(portFree func(string, int) bool, host string, explicit, override int) int {
+	if explicit != 0 || override == 0 || !portFree(host, override) {
+		return 0
+	}
+	return override
 }
 
 // Stop 停止引擎：SIGTERM → 等待 → SIGKILL，清 `engine.json` / `engine.pid`

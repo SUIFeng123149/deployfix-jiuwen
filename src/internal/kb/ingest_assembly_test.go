@@ -2,6 +2,7 @@ package kb_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -182,6 +183,76 @@ func TestIngestGatesCloseLoudly(t *testing.T) {
 	}
 }
 
+func TestCommitSeenRunsAfterIndexing(t *testing.T) {
+	deps := kb.IngestSystem(kb.SystemOptions{GateEnv: openAllGates})
+	deps.DeferSeen = true
+	statePath := filepath.Join(t.TempDir(), "fetch_state.db")
+	fetch := func([]string, string, int) ([]*kb.IngestItem, []string, error) {
+		return []*kb.IngestItem{{
+			Repo:    "docker/compose",
+			Title:   "compose error",
+			Body:    strings.Repeat("x", 80),
+			HTMLURL: "https://github.com/docker/compose/issues/1",
+		}}, nil, nil
+	}
+
+	docs, _, err := kb.IngestGithub(deps, []string{"docker/compose"},
+		t.TempDir(), statePath, "", 30, fetch, "2026-12-20T00:00:00+00:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := seenURLCount(t, deps, statePath); got != 0 {
+		t.Fatalf("索引之前 kb_seen 不得前进：%d", got)
+	}
+	if err := kb.CommitSeen(deps, statePath, docs, "2026-12-20T00:00:00+00:00"); err != nil {
+		t.Fatalf("索引成功后提交状态失败：%v", err)
+	}
+	if got := seenURLCount(t, deps, statePath); got != 1 {
+		t.Fatalf("索引成功后应只记录一个文档 URL：%d", got)
+	}
+}
+
+func TestIndexFailureDoesNotCommitSeen(t *testing.T) {
+	deps := kb.IngestSystem(kb.SystemOptions{GateEnv: openAllGates})
+	deps.DeferSeen = true
+	statePath := filepath.Join(t.TempDir(), "fetch_state.db")
+	docs, _, err := kb.IngestGithub(deps, []string{"docker/compose"}, t.TempDir(), statePath,
+		"", 30, func([]string, string, int) ([]*kb.IngestItem, []string, error) {
+			return []*kb.IngestItem{{
+				Repo: "docker/compose", Title: "compose error", Body: strings.Repeat("x", 80),
+				HTMLURL: "https://github.com/docker/compose/issues/1",
+			}}, nil, nil
+		}, "2026-12-20T00:00:00+00:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := kb.IndexDocs(kb.HarvestSystem(kb.SystemOptions{GateEnv: func(string) string { return "" }}),
+		map[string]any{"kb": map[string]any{"path": filepath.Join(t.TempDir(), "kb")}}, docs); err == nil {
+		t.Fatal("写闸门关着时索引必须失败")
+	}
+	if got := seenURLCount(t, deps, statePath); got != 0 {
+		t.Fatalf("索引失败后 kb_seen 不得前进：%d", got)
+	}
+}
+
+func seenURLCount(t *testing.T, deps kb.IngestDeps, statePath string) int {
+	t.Helper()
+	conn, err := deps.SQLiteWrite.Open(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	cursor, err := conn.Execute(kb.IngestSeenSelectSQL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := cursor.FetchAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(rows)
+}
+
 // TestFetchSleepsOncePerQuery 限流 sleep 是**逐条子句一次**（含失败那一档），
 // 一次不漏、一次不多。
 //
@@ -221,5 +292,294 @@ func TestFetchSleepsOncePerQuery(t *testing.T) {
 	}
 	if len(failed) != 1 || failed[0] != "a/b (HTTP 403)" {
 		t.Errorf("非 200 的失败文案不对（应当是 `repo (HTTP 403)`）：%v", failed)
+	}
+}
+
+// TestFetchRetriesSecondaryRateLimitWithServerDelay 钉住 GitHub Search 的
+// Secondary Rate Limit：一次 `403 + Retry-After` 不是 token 坏了，必须按服务端
+// 指定时长重试同一查询；重试成功后该子句只记一次成功，不能伪造失败清单。
+func TestFetchRetriesSecondaryRateLimitWithServerDelay(t *testing.T) {
+	requests := 0
+	requestURLs := []string{}
+	sleeps := []float64{}
+	deps := kb.IngestSystem(kb.SystemOptions{GateEnv: openAllGates})
+	deps.HTTP = func(req kb.HTTPGet) ([]byte, error) {
+		requests++
+		requestURLs = append(requestURLs, req.URL)
+		if requests == 1 {
+			return nil, &kb.PyHTTPError{
+				Status:     403,
+				RetryAfter: "7",
+				Kind:       "secondary_rate_limit",
+			}
+		}
+		return []byte(`{"items":[]}`), nil
+	}
+	deps.Sleep = func(seconds float64) {
+		sleeps = append(sleeps, seconds)
+	}
+
+	_, failed, err := kb.GithubFetchSync(deps, []string{"a/b"}, "", 30, 6)
+	if err != nil {
+		t.Fatalf("一次可恢复的 Secondary Rate Limit 不应整轮失败：%v", err)
+	}
+	if requests != 3 {
+		t.Fatalf("一条子句重试一次 + 另一条正常请求：请求数=%d，期望 3", requests)
+	}
+	if requestURLs[0] != requestURLs[1] {
+		t.Fatalf("重试必须发同一查询：\n%s\n%s", requestURLs[0], requestURLs[1])
+	}
+	if len(failed) != 0 {
+		t.Fatalf("重试成功后不得记假失败：%v", failed)
+	}
+	if len(sleeps) != 3 || sleeps[0] != 7 || sleeps[1] != 6 || sleeps[2] != 6 {
+		t.Fatalf("应先等 Retry-After=7，再按每条子句结束等 6：%v", sleeps)
+	}
+}
+
+func TestFetchStopsAfterOneSecondaryRateLimitRetry(t *testing.T) {
+	requests := 0
+	deps := kb.IngestSystem(kb.SystemOptions{GateEnv: openAllGates})
+	deps.HTTP = func(kb.HTTPGet) ([]byte, error) {
+		requests++
+		return nil, &kb.PyHTTPError{
+			Status:     403,
+			RetryAfter: "1",
+			Kind:       "secondary_rate_limit",
+		}
+	}
+	deps.Sleep = func(float64) {}
+
+	_, failed, err := kb.GithubFetchSync(deps, []string{"a/b"}, "", 30, 6)
+	if err != nil {
+		t.Fatalf("单条子句重试耗尽不应中断整轮：%v", err)
+	}
+	if requests != 4 {
+		t.Fatalf("两条子句各一次原始请求 + 一次重试：请求数=%d，期望 4", requests)
+	}
+	if len(failed) != 2 || failed[0] != "a/b (HTTP 403)" || failed[1] != "a/b (HTTP 403)" {
+		t.Fatalf("重试耗尽后应逐条保留真实失败：%v", failed)
+	}
+}
+
+func TestGithubFetchSyncUsesExplicitTokenForIssueComments(t *testing.T) {
+	const explicitToken = "configured-token"
+	const envToken = "environment-token"
+	requests := []kb.HTTPGet{}
+	deps := kb.IngestSystem(kb.SystemOptions{GateEnv: openAllGates})
+	deps.EnableComments = true
+	deps.Env = func(name string) string {
+		if name == kb.TokenEnv {
+			return envToken
+		}
+		return ""
+	}
+	deps.Sleep = func(float64) {}
+	deps.HTTP = func(req kb.HTTPGet) ([]byte, error) {
+		requests = append(requests, req)
+		switch {
+		case strings.Contains(req.URL, "/search/issues?"):
+			if len(requests) == 1 {
+				return ingestSearchJSON(ingestSearchItemJSON(
+					42,
+					"compose error",
+					strings.Repeat("error ", 11),
+					"https://github.com/acme/app/issues/42",
+				)), nil
+			}
+			return ingestSearchJSON(), nil
+		case req.URL == issueCommentsEndpoint42:
+			return issueCommentArray(), nil
+		default:
+			t.Fatalf("unexpected request: %s", req.URL)
+			return nil, nil
+		}
+	}
+
+	items, failed, err := kb.GithubFetchSync(deps, []string{"acme/app"}, explicitToken, 30, 0)
+	if err != nil || len(failed) != 0 || len(items) != 1 {
+		t.Fatalf("production fetch with comments failed: items=%d failed=%v err=%v", len(items), failed, err)
+	}
+	if len(requests) != 3 {
+		t.Fatalf("expected two searches and one comments request: %d", len(requests))
+	}
+	headerValue := func(req kb.HTTPGet, name string) string {
+		for _, header := range req.Headers {
+			if header[0] == name {
+				return header[1]
+			}
+		}
+		return ""
+	}
+	for index := 0; index < 2; index++ {
+		if !strings.Contains(requests[index].URL, "/search/issues?") {
+			t.Fatalf("request %d is not a legacy search request: %s", index, requests[index].URL)
+		}
+		if got := headerValue(requests[index], "Authorization"); got != "Bearer "+explicitToken {
+			t.Errorf("legacy search request must use the explicit token: %q", got)
+		}
+		if got := headerValue(requests[index], "User-Agent"); got != "" {
+			t.Errorf("legacy search request must not gain User-Agent: %q", got)
+		}
+	}
+	commentRequest := requests[2]
+	if commentRequest.URL != issueCommentsEndpoint42 {
+		t.Fatalf("comment endpoint mismatch: %q", commentRequest.URL)
+	}
+	envDeps := deps
+	envDeps.Env = func(name string) string {
+		if name == kb.TokenEnv {
+			return envToken
+		}
+		return ""
+	}
+	envComments, envFailure, envErr := kb.FetchIssueComments(envDeps,
+		&kb.IngestItem{
+			Repo:    "acme/app",
+			Number:  42,
+			Title:   "compose error",
+			Body:    strings.Repeat("error ", 11),
+			HTMLURL: "https://github.com/acme/app/issues/42",
+		})
+	if envErr != nil || envFailure != "" || len(envComments) != 0 {
+		t.Fatalf("environment-backed wrapper control failed: comments=%d failure=%q err=%v",
+			len(envComments), envFailure, envErr)
+	}
+	if len(requests) != 4 {
+		t.Fatalf("expected one control comment request from the public wrapper: %d", len(requests))
+	}
+	configuredComment := requests[2]
+	environmentComment := requests[3]
+	if got := headerValue(configuredComment, "Authorization"); got != "Bearer "+explicitToken {
+		t.Fatalf("comment request must use GithubFetchSync's explicit token: %q", got)
+	}
+	if got := headerValue(environmentComment, "Authorization"); got != "Bearer "+envToken {
+		t.Fatalf("public wrapper must retain its environment-backed token behavior: %q", got)
+	}
+	if got := headerValue(configuredComment, "User-Agent"); got != kb.IngestUserAgent {
+		t.Fatalf("comment request must identify the client: %q", got)
+	}
+	if strings.Contains(fmt.Sprint(configuredComment.Headers), envToken) {
+		t.Fatalf("GithubFetchSync comment request incorrectly read the environment token: %v", configuredComment.Headers)
+	}
+}
+
+func TestGithubFetchSyncStopsCommentsWhenNetworkGateClosesAfterSearch(t *testing.T) {
+	gateChecks := 0
+	searchCalls := 0
+	commentCalls := 0
+	deps := kb.IngestSystem(kb.SystemOptions{GateEnv: func(name string) string {
+		if name == kb.EnvAllowNetwork {
+			gateChecks++
+			if searchCalls >= 2 {
+				return ""
+			}
+			return "1"
+		}
+		return "1"
+	}})
+	deps.EnableComments = true
+	deps.Sleep = func(float64) {}
+	deps.HTTP = func(req kb.HTTPGet) ([]byte, error) {
+		switch {
+		case strings.Contains(req.URL, "/search/issues?"):
+			searchCalls++
+			return ingestSearchJSON(ingestSearchItemJSON(
+				42,
+				"compose error",
+				strings.Repeat("error ", 11),
+				"https://github.com/acme/app/issues/42",
+			)), nil
+		case req.URL == issueCommentsEndpoint42:
+			commentCalls++
+			return issueCommentArray(), nil
+		default:
+			t.Fatalf("unexpected request: %s", req.URL)
+			return nil, nil
+		}
+	}
+
+	_, _, err := kb.GithubFetchSync(deps, []string{"acme/app"}, "comment-token", 30, 0)
+	if !errors.Is(err, kb.ErrNetworkGateClosed) {
+		t.Fatalf("a gate closing before comments must remain loud: %v", err)
+	}
+	if searchCalls != 2 {
+		t.Fatalf("both legacy searches must complete before comments: %d", searchCalls)
+	}
+	if commentCalls != 0 {
+		t.Fatalf("closed network gate must make zero comment requests: %d", commentCalls)
+	}
+}
+
+func TestIngestGithubStopsCommentRequestsWhenNetworkGateClosesAfterSearch(t *testing.T) {
+	searchCalls := 0
+	commentCalls := 0
+	deps := kb.IngestSystem(kb.SystemOptions{GateEnv: func(name string) string {
+		if name == kb.EnvAllowNetwork && searchCalls >= 2 {
+			return ""
+		}
+		return "1"
+	}})
+	deps.EnableComments = true
+	deps.DeferSeen = true
+	deps.Sleep = func(float64) {}
+	deps.HTTP = func(req kb.HTTPGet) ([]byte, error) {
+		switch {
+		case strings.Contains(req.URL, "/search/issues?"):
+			searchCalls++
+			return ingestSearchJSON(ingestSearchItemJSON(
+				42,
+				"compose error",
+				strings.Repeat("error ", 11),
+				"https://github.com/acme/app/issues/42",
+			)), nil
+		case req.URL == issueCommentsEndpoint42:
+			commentCalls++
+			return issueCommentArray(), nil
+		default:
+			t.Fatalf("unexpected request: %s", req.URL)
+			return nil, nil
+		}
+	}
+
+	_, _, err := kb.IngestGithub(
+		deps,
+		[]string{"acme/app"},
+		t.TempDir(),
+		filepath.Join(t.TempDir(), "fetch_state.db"),
+		"comment-token",
+		30,
+		nil,
+		"2026-12-20T00:00:00+00:00",
+	)
+	if !errors.Is(err, kb.ErrNetworkGateClosed) {
+		t.Fatalf("a gate closing before comments must remain loud in IngestGithub: %v", err)
+	}
+	if searchCalls != 2 {
+		t.Fatalf("both legacy searches must complete before comments: %d", searchCalls)
+	}
+	if commentCalls != 0 {
+		t.Fatalf("closed network gate must make zero comment requests: %d", commentCalls)
+	}
+}
+
+func TestLiveGithubFetchSyncSingleRepo(t *testing.T) {
+	if os.Getenv("DEPLOYFIX_KB_LIVE_TEST") != "1" {
+		t.Skip("set DEPLOYFIX_KB_LIVE_TEST=1 and GITHUB_TOKEN to exercise the live search loop")
+	}
+	token := os.Getenv(kb.TokenEnv)
+	if token == "" {
+		t.Skip("live test skipped: GITHUB_TOKEN is not set")
+	}
+	deps := kb.IngestSystem(kb.SystemOptions{GateEnv: os.Getenv})
+	items, failed, err := kb.GithubFetchSync(deps, []string{"docker/compose"}, token, 30, 0)
+	if err != nil {
+		t.Fatalf("live fetch failed: %v", err)
+	}
+	if len(failed) != 0 {
+		t.Fatalf("live fetch reported failures: %v", failed)
+	}
+	if len(items) == 0 {
+		t.Fatal("live fetch returned no issues")
 	}
 }

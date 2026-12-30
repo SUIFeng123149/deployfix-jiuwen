@@ -66,10 +66,12 @@ type scenario struct {
 	bus      *events.Bus
 	log      []string
 	handlers map[string]events.Subscriber
+	ids      map[string][]uint64
 }
 
 func newScenario() *scenario {
-	return &scenario{bus: events.NewBus(), handlers: map[string]events.Subscriber{}}
+	return &scenario{bus: events.NewBus(), handlers: map[string]events.Subscriber{},
+		ids: map[string][]uint64{}}
 }
 
 func (s *scenario) makeHandler(name, onEvent, record string) events.Subscriber {
@@ -90,7 +92,7 @@ func (s *scenario) makeHandler(name, onEvent, record string) events.Subscriber {
 		action, target, _ := strings.Cut(onEvent, ":")
 		switch action {
 		case "unsubscribe":
-			s.bus.Unsubscribe(s.handlerFor(target))
+			s.unsubscribe(target)
 		case "subscribe":
 			if _, ok := s.handlers[target]; !ok {
 				s.handlers[target] = s.makeHandler(target, "", "")
@@ -112,11 +114,19 @@ func (s *scenario) handlerFor(name string) events.Subscriber {
 func (s *scenario) subscribe(name, onEvent, record string) {
 	fn := s.makeHandler(name, onEvent, record)
 	s.handlers[name] = fn
-	s.bus.Subscribe(fn)
+	s.ids[name] = append(s.ids[name], s.bus.SubscribeID(fn))
 }
 
 func (s *scenario) unsubscribe(name string) {
-	s.bus.Unsubscribe(s.handlerFor(name))
+	ids := s.ids[name]
+	if len(ids) == 0 {
+		// The reference removes by handler identity; Go funcs from the same
+		// closure body share a code pointer, so this harness uses the exact
+		// subscription ids to preserve the same unsubscribe semantics.
+		return
+	}
+	s.bus.UnsubscribeID(ids[0])
+	s.ids[name] = ids[1:]
 }
 
 // emit 调用总线，并把 panic 转成普通错误（Python 侧是异常；这里只关心"有没有抛"）。

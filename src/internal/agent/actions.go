@@ -11,11 +11,10 @@ import (
 	"deployfix/src/internal/verify"
 )
 
-// 控制动作处理（`_on_submit_plan` / `_on_mark_done` / `_on_mark_stuck` /
-// `_on_ask_user`）+ 普通工具与转人工统一出口。
+// 三个动作处理（`_on_submit_plan` / `_on_mark_done` / `_on_tool_call`）+ 转人工统一出口。
 //
-// 四个控制类工具由**本层**拦截（不进注册中心）：`submit_plan` 走"计划审批"，
-// `mark_done` 强制先跑 `verify_probe`，`mark_stuck` 立即升级，`ask_user` 阻塞问答。
+// 控制类工具由**本层**拦截（不进注册中心）：`submit_plan` 走"计划审批"，
+// `mark_done` 强制先跑 `verify_probe`，`mark_stuck` 立即升级。
 
 // onSubmitPlan 复刻 `_on_submit_plan`：PLAN → 审批 → 获批则 APPROVE + 记根因。
 func (a *Agent) onSubmitPlan(call llm.ToolCall, msgs *[]any, iteration int) int {
@@ -335,12 +334,22 @@ func (a *Agent) onToolCall(call llm.ToolCall, msgs *[]any, iteration int, report
 	// 这条提示词明确要求的证据链在护栏眼里全是空转：bringup 会话（90 轮预算）里连读
 	// 6 个文件就 exploreWarn、读 10 个就强行转人工。
 	//
-	// ⚠ `exec_command` **不在**证据白名单里：历史金标里"空转"用例（run_explore_warn /
-	// run_explore_stop / run_stall_stop / run_write_warn）全是**成功的只读** `exec_command`，
-	// 把它算推进会让这些护栏整体失效。只读取证走专用工具即可（也正是提示词的口径）。
+	// v0.56.196（用户 m02385 第 1 条：评估「连续 6 轮探索未推进」还有没有意义）。
+	//
+	// 结论：**护栏要留，判据要补一格**。旧判据把成功的只读 `exec_command` 一律算空转，
+	// 真机后果是**正常取证的会话被反复提醒** —— 实测 `s9f05720ef3`（一次完全成功的
+	// compose 部署）连续 11 轮被判空转，其中 **9 轮是 exec_command**（docker ps / logs / curl）。
+	// 纯编排工程没有源码可读，`exec_command` 就是唯一取证手段，判据等于在惩罚正确做法。
+	//
+	// 为什么不能干脆一律算推进：历史金标四个「空转」用例（run_explore_warn / run_explore_stop /
+	// run_stall_stop / run_write_warn）全是**同一条只读 exec_command 反复跑**。所以按**命令内容**
+	// 去重：同一 argv 前 `exploreReadRepeat` 次算推进，第 N+1 次起不算 —— 这既承认
+	// 「换着花样查」是有进展的，也仍然抓得住「原地打转」。
 	progressWrite := result.OK &&
 		(call.Name == "exec_command" || call.Name == "fs_patch") &&
 		dataInt(result.Data, "tier", 0) >= 1
+	progressRead := result.OK && call.Name == "exec_command" && !progressWrite &&
+		a.noteReadOnlyCommand(call.ParsedArguments)
 	if (call.Name == "verify_probe" && result.OK) || progressWrite {
 		a.turnProgress = true
 		if progressWrite {
@@ -348,7 +357,7 @@ func (a *Agent) onToolCall(call llm.ToolCall, msgs *[]any, iteration int, report
 		} else {
 			a.turnKind = "verify"
 		}
-	} else if result.OK && a.turnKind == "" && isEvidenceTool(call.Name) {
+	} else if result.OK && a.turnKind == "" && (isEvidenceTool(call.Name) || progressRead) {
 		// 证据类只给 `turnProgress`：不给 `fixAttemptHasWrite`、不推进状态机
 		// （那两个是写操作/验证的语义），也不覆盖本轮已有的 write/verify 判定。
 		a.turnProgress = true
@@ -521,7 +530,7 @@ func (a *Agent) escalate(report *Report, msgs *[]any, reason string, noVerdict b
 	report.FinalState = StateEscalate
 	report.Summary = noteTerminal(pending, a.gotApprovedPlan, summary)
 	// v0.56.110（架构审查 P0-④）：`Iterations` **只用一个单位 = 工具调用轮次**
-	// （与 `max_iterations` 的计费口径一致，也是成功路径 `onMarkDone` 的那个数）。
+	// （也是成功路径 `onMarkDone` 使用的那个数）。
 	//
 	// 改前这里是 `assistants`（assistant 消息条数）——同一个字段两个含义：成功会话报
 	// "迭代 12"（工具调用数）、转人工会话报"迭代 5"（模型说了几句话），下游三处
@@ -798,6 +807,54 @@ func joinStrings(items []string, sep string) string {
 		out += item
 	}
 	return out
+}
+
+// exploreReadRepeat 是同一条只读命令**计入推进**的最多次数（v0.56.196）。
+//
+// 为什么是 2 而不是 1：第一次跑是取证，第二次跑通常是为了“刚才没看清 / 输出被截断”
+// 再看一遍 —— 这也是真取证。第三次起就是原地打转了。
+const exploreReadRepeat = 2
+
+// noteReadOnlyCommand 记一次只读 `exec_command` 并回答“这条命令算不算本次推进”。
+//
+// 判据是**命令内容去重**（见 `exploreReadSeen`）：同一 argv 前 `exploreReadRepeat` 次算推进。
+// 命令归一化与 `internal/tools.ExecCommand` 的取参口径一致（`argv` 优先，退 `command` 串），
+// 但对齐粒度只到“这串字一样不一样”—— 够用，且不需要那一层的平台归一化（`PlanCommand`
+// 会把 `cmd /c foo` 改写成别的形状，拿它当键反而会让同一件事被算成两件）。
+func (a *Agent) noteReadOnlyCommand(args *pyjson.Object) bool {
+	if a.exploreReadSeen == nil {
+		a.exploreReadSeen = map[string]int{}
+	}
+	key := readOnlyCommandKey(args)
+	if key == "" {
+		return false
+	}
+	a.exploreReadSeen[key]++
+	return a.exploreReadSeen[key] <= exploreReadRepeat
+}
+
+// readOnlyCommandKey 把一次 `exec_command` 的参数折成去重键（取不到 → `""`）。
+func readOnlyCommandKey(args *pyjson.Object) string {
+	if args == nil {
+		return ""
+	}
+	parts := []string{}
+	if value, ok := args.Get("argv"); ok && !isFalsy(value) {
+		if items, isList := value.([]any); isList {
+			for _, item := range items {
+				parts = append(parts, pyStr(item))
+			}
+		}
+	}
+	if len(parts) == 0 {
+		if text := objectStr(args, "command"); text != "" {
+			parts = append(parts, text)
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(parts, "\u0000")
 }
 
 // trimSpace 复刻 `str.strip()`（Python 的 strip 去的是 Unicode 空白）。

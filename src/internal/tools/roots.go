@@ -28,6 +28,18 @@ type RootSet struct {
 	roots []string
 }
 
+// Clone returns an independently mutable copy. Long-lived tool contexts can
+// be shared by concurrent callers; cloning keeps attach operations local to
+// one call while preserving the current root membership.
+func (s *RootSet) Clone() *RootSet {
+	if s == nil {
+		return nil
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return &RootSet{roots: append([]string(nil), s.roots...)}
+}
+
 // NewRootSet 造一个只含主根的集合（主根为空 → 空集合，`Contains` 恒假）。
 func NewRootSet(primary string) *RootSet {
 	set := &RootSet{}

@@ -27,6 +27,7 @@ import (
 	"deployfix/src/internal/agent"
 	"deployfix/src/internal/events"
 	"deployfix/src/internal/httpapi"
+	"deployfix/src/internal/jiuwenbridge"
 	"deployfix/src/internal/pyjson"
 	"deployfix/src/internal/pytext"
 	"deployfix/src/internal/tools"
@@ -49,6 +50,13 @@ type LiveSession struct {
 	Home string
 	// Location 项目位置（目录或 git URL）。
 	Location string
+	// SourceRoot is the current session's explicit source destination. It is
+	// only set by this session runner so Agent progress from another project
+	// is not presented as this session's current intake.
+	SourceRoot string
+	// ExpectedRootHint is the approved destination captured before
+	// preparation. project_ready carries it when the real profile root differs.
+	ExpectedRootHint string
 	// Mission ""=排障 | "bringup"=部署托底。
 	Mission string
 	// DeployMode 部署方式偏好（已 normalize）。
@@ -266,6 +274,30 @@ func (s *LiveSession) ProjectRoot() string {
 	s.attachMu.Lock()
 	defer s.attachMu.Unlock()
 	return s.projectRoot
+}
+
+// SourceRoot returns the source destination expected by this session.
+func (s *LiveSession) SourceRootPath() string {
+	s.attachMu.Lock()
+	defer s.attachMu.Unlock()
+	return s.SourceRoot
+}
+
+// SetSourceRoot records the source destination this session expects even
+// before the directory has been cloned.
+func (s *LiveSession) SetSourceRoot(root string) {
+	s.attachMu.Lock()
+	s.SourceRoot = root
+	s.ExpectedRootHint = root
+	s.attachMu.Unlock()
+}
+
+// ExpectedRoot returns the approved source/deploy destination captured at
+// intake. It can differ from ProjectRoot after IntakeScout clones the source.
+func (s *LiveSession) ExpectedRoot() string {
+	s.attachMu.Lock()
+	defer s.attachMu.Unlock()
+	return s.ExpectedRootHint
 }
 
 // rootSetHandle 取根集合（attach 往里加根；可能为 nil —— 还没接入项目）。
@@ -775,6 +807,17 @@ func (s *LiveSession) approvalHandler() func(tools.ApprovalRequest) bool {
 		return s.policy.Approve
 	}
 	return s.RequestApproval
+}
+
+// JiuwenApproval is the narrow bridge from an already-analyzed MCP T2/T3
+// request to this session's existing browser card. Tool execution remains in
+// deployfix-mcp; this method only returns the user's decision.
+func (s *LiveSession) JiuwenApproval(request jiuwenbridge.RequestApproval) bool {
+	return s.approvalHandler()(tools.ApprovalRequest{
+		Kind: request.Kind, Tier: request.Tier, Danger: request.Danger,
+		Description: request.Description, Command: request.Command,
+		Diff: request.Diff,
+	})
 }
 
 // budgetHandler 取这条会话的预算出口（本地策略优先）。

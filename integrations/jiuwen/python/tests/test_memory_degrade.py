@@ -8,6 +8,21 @@ import pytest
 from ojw import memory_bridge
 
 
+def test_timeout_reads_environment_value(monkeypatch):
+    monkeypatch.setenv("DEPLOYFIX_JIUWEN_MEMORY_TIMEOUT", "3.25")
+    assert memory_bridge.effective_timeout_s() == 3.25
+
+
+def test_timeout_argument_overrides_environment(monkeypatch):
+    monkeypatch.setenv("DEPLOYFIX_JIUWEN_MEMORY_TIMEOUT", "3.25")
+    assert memory_bridge.effective_timeout_s(0.4) == 0.4
+
+
+def test_invalid_timeout_falls_back_to_default(monkeypatch):
+    monkeypatch.setenv("DEPLOYFIX_JIUWEN_MEMORY_TIMEOUT", "not-a-number")
+    assert memory_bridge.effective_timeout_s() == memory_bridge.DEFAULT_TIMEOUT_S
+
+
 def test_recall_degrades_without_service(monkeypatch):
     """openjiuwen 不可达 ⇒ 1.5s 内回落到本地案例库，且如实报 mode=sqlite。"""
     monkeypatch.setattr(memory_bridge, "_jiuwen_recall", lambda *a, **k: (_ for _ in ()).throw(

@@ -147,8 +147,8 @@ var notMigrated = map[string]struct {
 	//   **闸门关着时的形状是判据**（G 轨 §⑤ 的两条硬要求）：`kb.ErrWriteGateClosed` /
 	//   `kb.ErrNetworkGateClosed` 的原文**原样**打印 + **非 0 退出**，**绝不**折成
 	//   "无匹配文档块／完成 0 条"（那正是第 75 条说的假成功）。
-	//   `kb reindex` 的降级那一支（生产下**永远**走它）打两句常量 + `VectorError` 后回 0；
-	//   真有向量库那一支回 `kb.ErrVectorReindexNotMigrated`（**响亮**，不静默回 0）。
+	//   `kb reindex` 在未配置 API embedding 时打两句常量 + `VectorError` 后回 0；
+	//   配置完整时真实重建 `kb_vectors`，未知向量后端则响亮报错。
 	//   判据：`internal/cli/run_kb_test.go` + 真机 `acceptance/60` ③。
 	// `tools install` / `tools remove` **已销账（第十一批 · H 轨）**：判据层在
 	// `internal/toolchain` 的安装面（`Install` / `Remove` / `SupportedVersions`，

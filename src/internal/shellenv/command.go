@@ -208,6 +208,13 @@ func PlanCommand(argv []string, platformName string, exists func(string) bool) (
 	if !IsWindows(platformName) {
 		return CommandPlan{Argv: args}, nil
 	}
+	resolved, problem := ResolveWindowsSh(args[0], exists)
+	if problem != "" {
+		return CommandPlan{Argv: args, Problem: problem}, nil
+	}
+	if resolved != "" {
+		args[0] = resolved
+	}
 	base := strings.ToLower(lastPathComponent(args[0]))
 	if (base != "cmd" && base != "cmd.exe") || len(args) < 3 ||
 		(strings.ToLower(args[1]) != "/c" && strings.ToLower(args[1]) != "/k") {
@@ -238,6 +245,67 @@ func PlanCommand(argv []string, platformName string, exists func(string) bool) (
 			Note: "保留了 cmd 包装（内置命令或脚本）"}, nil
 	}
 	return CommandPlan{Argv: tokens, Note: "去掉了多余的 `cmd /c` 包装（直接跑 exe 更可靠）"}, nil
+}
+
+// ResolveWindowsSh maps the Unix shell name used by many deployment scripts to
+// the sh.exe shipped with Git for Windows. Native Windows does not normally put
+// sh on PATH, and treating it as an unknown system command blocks the workflow
+// with a misleading T2 approval.
+func ResolveWindowsSh(name string, exists func(string) bool) (string, string) {
+	base := strings.ToLower(lastPathComponent(name))
+	if base != "sh" && base != "sh.exe" {
+		return "", ""
+	}
+	if strings.ContainsAny(name, `\/`) && exists != nil && exists(name) {
+		return "", ""
+	}
+	candidates := []string{}
+	for _, key := range []string{"DEPLOYFIX_GIT_USR_BIN", "DEPLOYFIX_GIT_BIN"} {
+		if root := os.Getenv(key); root != "" {
+			candidates = append(candidates, windowsPathJoin(root, "sh.exe"))
+		}
+	}
+	for _, key := range []string{"USR_BIN", "GIT_USR_BIN"} {
+		if root := os.Getenv(key); root != "" {
+			candidates = append(candidates, windowsPathJoin(root, "sh.exe"))
+		}
+	}
+	for _, key := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
+		if root := os.Getenv(key); root != "" {
+			candidates = append(candidates,
+				windowsPathJoin(root, "Git", "usr", "bin", "sh.exe"),
+				windowsPathJoin(root, "Git", "bin", "sh.exe"))
+		}
+	}
+	if root := os.Getenv("LOCALAPPDATA"); root != "" {
+		candidates = append(candidates,
+			windowsPathJoin(root, "Programs", "Git", "usr", "bin", "sh.exe"),
+			windowsPathJoin(root, "Programs", "Git", "bin", "sh.exe"))
+	}
+	for _, candidate := range candidates {
+		if exists != nil && exists(candidate) {
+			return candidate, ""
+		}
+	}
+	return "", "Windows 上找不到 sh.exe；请安装 Git for Windows，或改为本机 sh.exe 的绝对路径"
+}
+
+// windowsPathJoin builds a Windows path even when PlanCommand is invoked with
+// an explicit win32 target on a non-Windows host (golden replay and tests).
+func windowsPathJoin(base string, parts ...string) string {
+	base = strings.TrimRight(base, `\\/`)
+	for _, part := range parts {
+		part = strings.Trim(part, `\\/`)
+		if part == "" {
+			continue
+		}
+		if base == "" {
+			base = part
+			continue
+		}
+		base += `\` + part
+	}
+	return base
 }
 
 func hasSuffixFold(text string, suffixes []string) bool {

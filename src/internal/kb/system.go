@@ -10,10 +10,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"deployfix/src/internal/hostpath"
+	"deployfix/src/internal/pyjson"
 
 	_ "modernc.org/sqlite" // 纯 Go 驱动（与 internal/store / internal/capabilities 同一份）
 )
@@ -47,7 +49,7 @@ func System(opts SystemOptions) Deps {
 		HTTP:           gatedHTTP(getenv),
 		Env:            os.Getenv,
 		GateEnv:        getenv,
-		NewVectorStore: degradingVectorStore,
+		NewVectorStore: NewVectorStore,
 	}.Require()
 }
 
@@ -88,7 +90,7 @@ func nowUTCISO() string {
 	return time.Now().UTC().Format("2006-01-02T15:04:05-07:00")
 }
 
-// IngestSystem 是**摄取面**的生产装配：检索面 7 项 + 写面自己的 3 项（`IngestDeps`）。
+// IngestSystem 是**摄取面**的生产装配：检索面 7 项 + 摄取面自己的 3 项（`IngestDeps`）。
 //
 // `deployfix kb sync` 用的就是这一份：状态库（`fetch_state.db`）的写连接挂**同一道写闸门**
 // （`systemSQLiteWrite`，与落案例那条链共用一个原语），`Sleep` 接真 `time.Sleep`
@@ -226,6 +228,57 @@ type systemConn struct {
 	pin *sql.Conn
 }
 
+// Begin starts a transaction on the pinned write connection. The read-only
+// implementation leaves pin nil, so it intentionally does not implement this
+// optional write surface.
+func (c *systemConn) Begin() (SQLiteTx, error) {
+	if c.pin == nil {
+		return nil, errors.New("kb: 当前连接不支持事务写入")
+	}
+	tx, err := c.pin.BeginTx(context.Background(), nil)
+	if err != nil {
+		return nil, err
+	}
+	return &systemTx{tx: tx}, nil
+}
+
+type systemTx struct {
+	tx *sql.Tx
+}
+
+func (t *systemTx) Execute(query string, args ...any) (SQLiteCursor, error) {
+	if t.tx == nil {
+		return nil, errors.New("kb: 事务已结束")
+	}
+	rows, err := t.tx.QueryContext(context.Background(), query, args...)
+	if err != nil {
+		return nil, err
+	}
+	return &systemCursor{rows: rows}, nil
+}
+
+func (t *systemTx) Commit() error {
+	if t.tx == nil {
+		return errors.New("kb: 事务已结束")
+	}
+	err := t.tx.Commit()
+	t.tx = nil
+	return err
+}
+
+func (t *systemTx) Rollback() error {
+	if t.tx == nil {
+		return nil
+	}
+	err := t.tx.Rollback()
+	t.tx = nil
+	return err
+}
+
+func (t *systemTx) Close() {
+	_ = t.Rollback()
+}
+
 // Execute 对应 `conn.execute(sql, params)`（一次查询一条语句）。
 func (c *systemConn) Execute(query string, args ...any) (SQLiteCursor, error) {
 	if c.db == nil && c.pin == nil {
@@ -244,6 +297,27 @@ func (c *systemConn) Execute(query string, args ...any) (SQLiteCursor, error) {
 		return nil, err
 	}
 	return &systemCursor{rows: rows}, nil
+}
+
+// Exec 是写面额外需要的 DML 原语；只读连接没有写闸门，因此这里也不暴露队列式
+// 批处理，只执行调用方已经明确选中的单条语句。
+func (c *systemConn) Exec(query string, args ...any) (int64, error) {
+	if c.db == nil && c.pin == nil {
+		return 0, errors.New("kb: 连接已关闭")
+	}
+	var (
+		result sql.Result
+		err    error
+	)
+	if c.pin != nil {
+		result, err = c.pin.ExecContext(context.Background(), query, args...)
+	} else {
+		result, err = c.db.Exec(query, args...)
+	}
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 // Close 对应 `conn.close()`（Go 侧显式关：调用方负责）。
@@ -373,33 +447,50 @@ func gatedHTTP(getenv func(string) string) HTTPFunc {
 		if response.StatusCode >= 400 {
 			// 参考实现是 urllib 抛 `HTTPError`（被 `except (OSError, ValueError, HTTPError)` 吞掉）
 			// → 上层静默降级成空表。这里用同一个"错误"形状，语义一致。
-			return nil, &PyHTTPError{Status: response.StatusCode}
+			body, _ := io.ReadAll(response.Body)
+			return nil, httpResponseError(response, body)
 		}
 		return io.ReadAll(response.Body)
 	}
 }
 
 // PyHTTPError 是"HTTP 4xx/5xx"（对位 `urllib.error.HTTPError` 被吞掉那条路）。
-type PyHTTPError struct{ Status int }
+// RetryAfter / Kind 保留 GitHub 对限流的可操作说明；缺省时仍是普通的 HTTP 失败。
+type PyHTTPError struct {
+	Status     int
+	RetryAfter string
+	Kind       string
+}
 
 func (e *PyHTTPError) Error() string {
 	return "HTTPError: HTTP " + http.StatusText(e.Status)
 }
 
-// ── 向量后端（**永远走参考实现既有的降级分支**）─────────────────────────────
-
-// degradingVectorStore 是 `rag.store.VectorStore(...)` 的生产实现。
-//
-// **它永远回 `VectorDepsMissing`**，而且**绝不** import chromadb / fastembed
-// （Go 侧根本没有这两个库，也不会有：`prompt.md` §4.1 把向量路径列在 **P5 可选**，
-// 判据是"缺依赖时降级 BM25（与现状一致），不许因此崩"）。
-//
-// 于是 Go 版**永远**走参考实现里那条既有分支：`mode = bm25` + `vector_error` 记原因。
-// 这就是"照抄降级"，不是"少做一半" —— `TestProductionVectorBackendAlwaysDegrades` 钉住它：
-// 谁把这里换成"假装有向量"的实现，那条测试当场红。
-func degradingVectorStore(root string, embedder *Embedder) (VectorStore, error) {
-	vectorBackendSeen.Add(1)
-	return nil, VectorDepsMissing{Missing: "chromadb"}
+func httpResponseError(response *http.Response, body []byte) *PyHTTPError {
+	out := &PyHTTPError{Status: response.StatusCode}
+	message := ""
+	if parsed, err := pyjson.Decode(body); err == nil {
+		if data, ok := parsed.(*pyjson.Object); ok {
+			value, _ := data.Get("message")
+			message, _ = value.(string)
+		}
+	}
+	if response.StatusCode == http.StatusForbidden &&
+		strings.Contains(strings.ToLower(message), "secondary rate limit") {
+		out.Kind = "secondary_rate_limit"
+		out.RetryAfter = response.Header.Get("Retry-After")
+		if out.RetryAfter == "" {
+			if seconds := response.Header.Get("X-RateLimit-Reset"); seconds != "" {
+				if reset, err := strconv.ParseInt(seconds, 10, 64); err == nil {
+					wait := time.Until(time.Unix(reset, 0)).Seconds()
+					if wait > 0 {
+						out.RetryAfter = strconv.FormatInt(int64(wait+0.999), 10)
+					}
+				}
+			}
+		}
+	}
+	return out
 }
 
 // ── 文件系统 / 家目录 ──────────────────────────────────────────────────────

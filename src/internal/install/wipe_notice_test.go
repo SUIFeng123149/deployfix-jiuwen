@@ -73,10 +73,14 @@ func TestPlanListsOwnFilesAsNotForeign(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, install.AppDir), 0o755); err != nil {
 		t.Fatalf("造 app/：%v", err)
 	}
-	for _, name := range []string{install.ManifestName, install.LogName, "DeployFix.vbs", "README.txt"} {
+	for _, name := range []string{install.ManifestName, install.LogName, "DeployFix.vbs", "README.txt",
+		"DeployFix-Jiuwen.vbs", "DeployFix-Jiuwen.cmd"} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte("x"), 0o644); err != nil {
 			t.Fatalf("写 %s：%v", name, err)
 		}
+	}
+	if err := os.WriteFile(filepath.Join(root, install.ManifestName), []byte("{}"), 0o644); err != nil {
+		t.Fatalf("写 %s：%v", install.ManifestName, err)
 	}
 	notice, worth := install.WipeNoticeFor(deps, root)
 	if !worth {
@@ -87,5 +91,8 @@ func TestPlanListsOwnFilesAsNotForeign(t *testing.T) {
 	}
 	if line := notice.Describe(root); strings.Contains(line, "不是本次安装铺设的") {
 		t.Fatalf("没有外来文件时不该说这句话：%s", line)
+	}
+	if !install.ClientLooksLikeOurInstall(deps, root) {
+		t.Fatal("参赛版启动器应当能被识别为本安装器留下的文件")
 	}
 }

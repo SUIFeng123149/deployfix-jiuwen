@@ -1,17 +1,28 @@
 @echo off
 rem DeployFix command-line entry -- competition (openJiuwen DEMO) variant.
-rem Same rule as DeployFix-Jiuwen.vbs: the data root is pinned to
-rem %LOCALAPPDATA%\DeployFix-Jiuwen-data and never falls back to the normal build's
-rem %USERPROFILE%\.deployfix.
-rem NOTE: keep this file ASCII-only. cmd.exe reads .cmd byte-by-byte in the OEM code
-rem page, so UTF-8 Chinese comments can be mangled into something it tries to run.
+rem Every graphical or command-line entry delegates to the same launcher, so
+rem the data root, openJiuwen gates, and engine setup cannot drift by entry point.
 setlocal
-set "DEPLOYFIX_HOME=%LOCALAPPDATA%\DeployFix-Jiuwen-data"
-rem Competition defaults: enable every openJiuwen subsystem. Write-capable
-rem MCP tools still go through the product approval gate.
+set "DEPLOYFIX_HOME=D:\DeployFix-Jiuwen-data"
 set "DEPLOYFIX_JIUWEN_AGENTS=1"
 set "DEPLOYFIX_JIUWEN_MCP=1"
 set "DEPLOYFIX_JIUWEN_SANDBOX=1"
 set "DEPLOYFIX_JIUWEN_MEMORY=1"
+set "DEPLOYFIX_ENGINE_ALLOW_NETWORK=1"
+set "DEPLOYFIX_ENGINE_ALLOW_SUBPROCESS=1"
+set "DEPLOYFIX_ENGINE_ALLOW_WRITE=1"
+set "DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS=1"
+if exist "%~dp0app\DeployFix\DeployFix.exe" goto installed
+rem Keep the inner installer's unpack directory on the selected install drive.
+set "DEPLOYFIX_JIUWEN_SETUP_STAGE=D:\DeployFix-Jiuwen-setup"
+if not exist "%DEPLOYFIX_JIUWEN_SETUP_STAGE%\" mkdir "%DEPLOYFIX_JIUWEN_SETUP_STAGE%" || exit /b 1
+set "TEMP=%DEPLOYFIX_JIUWEN_SETUP_STAGE%"
+set "TMP=%DEPLOYFIX_JIUWEN_SETUP_STAGE%"
+"%~dp0DeployFix-Setup.exe" %*
+set "JIUWEN_SETUP_EXIT=%ERRORLEVEL%"
+rd /s /q "%DEPLOYFIX_JIUWEN_SETUP_STAGE%" 2>nul
+exit /b %JIUWEN_SETUP_EXIT%
+
+:installed
 "%~dp0app\DeployFix\DeployFix.exe" %*
 exit /b %ERRORLEVEL%

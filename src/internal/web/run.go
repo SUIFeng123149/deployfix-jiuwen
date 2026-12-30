@@ -15,9 +15,11 @@ package web
 //     于是"一次真写盘都没有"仍然成立）。
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"path/filepath"
 	"strings"
 
 	"deployfix/src/internal/agent"
@@ -26,6 +28,7 @@ import (
 	"deployfix/src/internal/events"
 	"deployfix/src/internal/hostpath"
 	"deployfix/src/internal/intake"
+	"deployfix/src/internal/jiuwenbridge"
 	"deployfix/src/internal/models"
 	"deployfix/src/internal/pyjson"
 	"deployfix/src/internal/rollback"
@@ -94,6 +97,29 @@ type SessionRunnerOptions struct {
 	// `Require()` panic，而 `backfillSafely` 会把它**吞掉**（那是给真机上一次回填失败用的），
 	// 于是"刻意不接"与"忘了接"长得一模一样 —— 第 75 条那一类假账。开关是写下来的决定。
 	BackfillEnabled bool
+
+	// AutoStartJiuwen 是“项目接入后自动运行四 Agent”的落点。
+	//
+	// nil = 不接（CLI / 单测 / 金标）⇒ 既有路径零行为变化。Web 装配会把它接到
+	// openJiuwen bridge；启用并启动成功时四 Agent 流程接管本次部署，启动失败或
+	// 显式关闭时才回落到原来的 Go Agent 主循环。
+	AutoStartJiuwen func(runID, project, mission, deployMethod, goal string,
+		approval jiuwenbridge.AuthorizeSession) (jiuwenbridge.Status, error)
+	// AutoStartJiuwenWithRoot also carries the approved source URL and expected
+	// clone root. The URL is data owned by IntakeScout, not guessed from prose.
+	AutoStartJiuwenWithRoot func(runID, project, expectedRoot, mission,
+		deployMethod, sourceURL, goal string,
+		approval jiuwenbridge.AuthorizeSession) (jiuwenbridge.Status, error)
+	// WaitJiuwen waits for the four-Agent run that owns the session. When set
+	// together with a successful start, the legacy Go agent is not started in
+	// parallel with IntakeScout/DependencyPlanner/Diagnoser/Verifier.
+	WaitJiuwen func(ctx context.Context, runID string) jiuwenbridge.Status
+	// CancelJiuwen stops the active four-Agent run when the user cancels the
+	// owning deployment session.
+	CancelJiuwen func(runID string) bool
+	// JiuwenSession is the owning LiveSession's tool/approval surface. The
+	// bridge uses only its already-gated RequestApproval callback.
+	JiuwenSession func(session *LiveSession) jiuwenbridge.AuthorizeSession
 }
 
 // CurrentConfig 取"这一条会话要用的配置"：有现读钩子就现读，否则回装配期那份快照。
@@ -208,18 +234,48 @@ func runSessionInner(opts SessionRunnerOptions, session *LiveSession,
 	defer func() { _ = db.Close() }()
 
 	destDir := ""
+	expectedRoot := ""
+	expectedGitURL := ""
+	goal := ""
 	if session.DeployOptions != nil {
 		if value, present := session.DeployOptions.Get("deploy_dir"); present {
 			if text, ok := value.(string); ok && text != "" {
 				destDir = text
 			}
 		}
+		if value, present := session.DeployOptions.Get("goal"); present {
+			if text, ok := value.(string); ok {
+				goal = strings.TrimSpace(text)
+			}
+		}
 	}
-	var destPtr *string
 	if destDir != "" {
-		destPtr = &destDir
+		expectedRoot = destDir
 	}
-	profile, err := opts.Intake.PrepareProject(session.Location, destPtr)
+	if expectedRoot != "" {
+		session.SetSourceRoot(expectedRoot)
+	}
+	if expectedRoot == "" {
+		if normalized := intake.NormalizeLocation(session.Location); normalized != nil &&
+			!intake.LooksLikeGitURL(*normalized) {
+			expectedRoot = *normalized
+		}
+	}
+	// URL intake should start in a safe staging directory. IntakeScout must
+	// stay visibly active while the approved source/clone lands in its final
+	// expected root, instead of starting after Go has already cloned it.
+	locationValue := session.Location
+	if intake.IsRemote(&locationValue) && expectedRoot != "" {
+		if normalized := intake.NormalizeLocation(session.Location); normalized != nil {
+			expectedGitURL = *normalized
+			if err := opts.Intake.FS.MkdirAll(expectedRoot); err != nil {
+				return nil, errorResult(err)
+			}
+		}
+	}
+	profile, err := opts.Intake.BuildProfile(expectedRoot, nil, []string{
+		intake.WarnEmptyUnknown,
+	})
 	if err != nil {
 		return nil, errorResult(err)
 	}
@@ -243,6 +299,9 @@ func runSessionInner(opts SessionRunnerOptions, session *LiveSession,
 	if session.Cancelled() {
 		recordCancelled(db, session, profile)
 		return nil, cancelledResult()
+	}
+	if opts.CollectEnv == nil {
+		return nil, errorResult(errors.New("web: CollectEnv 未装配"))
 	}
 	facts := opts.CollectEnv()
 	if session.Cancelled() {
@@ -319,6 +378,37 @@ func runSessionInner(opts SessionRunnerOptions, session *LiveSession,
 	}
 
 	session.Push("project_ready", projectReadyPayload(session, profile, ctx, facts))
+	// 项目真正接入后默认启动四 Agent。这里在 Go 侧触发，不依赖浏览器是否还开着；
+	// bridge 自己会拒绝重复启动，失败则如实进入会话时间线，不阻塞主部署流程。
+	if opts.AutoStartJiuwen != nil || opts.AutoStartJiuwenWithRoot != nil {
+		var approval jiuwenbridge.AuthorizeSession
+		if opts.JiuwenSession != nil {
+			approval = opts.JiuwenSession(session)
+		}
+		var started jiuwenbridge.Status
+		var startErr error
+		if opts.AutoStartJiuwenWithRoot != nil {
+			started, startErr = opts.AutoStartJiuwenWithRoot(
+				session.ID, profile.Root, expectedRoot, session.Mission,
+				profile.DeployMethod, expectedGitURL, goal, approval)
+		} else {
+			started, startErr = opts.AutoStartJiuwen(
+				session.ID, profile.Root, session.Mission,
+				profile.DeployMethod, goal, approval)
+		}
+		if startErr != nil {
+			session.Push("state_warning", pyjson.NewObjectFrom(
+				pyjson.F("message",
+					"openJiuwen 四 Agent 自动启动失败："+startErr.Error())))
+		} else if started.Status == jiuwenbridge.StatusRunning && opts.WaitJiuwen != nil {
+			runID := strings.TrimSpace(started.RunID)
+			if runID == "" {
+				runID = session.ID
+			}
+			return ctx, runJiuwenSession(opts, db, session, sessionDir,
+				profile, expectedRoot, runID)
+		}
+	}
 
 	// v0.56.70（用户第 2 条）：**编排声明层（L2）**的技术栈/镜像证据。
 	//
@@ -378,7 +468,24 @@ func runSessionInner(opts SessionRunnerOptions, session *LiveSession,
 			}
 		}
 	}
+	// A URL clone is owned by IntakeScout. Rebuild the profile after that
+	// handoff, so DependencyPlanner targets the actual source rather than the
+	// empty staging directory seen before intake.
+	if intake.IsRemote(&locationValue) && expectedRoot != "" {
+		if refreshed, refreshErr := opts.Intake.PrepareProject(
+			expectedRoot, nil); refreshErr == nil {
+			profile = refreshed
+		} else {
+			session.Push("state_warning", pyjson.NewObjectFrom(
+				pyjson.F("message",
+					"IntakeScout 未把源码接入目标目录："+refreshErr.Error())))
+			return ctx, errorResult(refreshErr)
+		}
+	}
 
+	if opts.AgentDepsFor == nil {
+		return ctx, errorResult(errors.New("web: AgentDepsFor 未装配"))
+	}
 	agentDeps := opts.AgentDepsFor(session, sessionDir)
 	stream := true
 	// **把 agent 上下文留一个句柄**：`_backfill_deployed` 读的是 `ctx.project`
@@ -639,6 +746,144 @@ func runSessionInner(opts SessionRunnerOptions, session *LiveSession,
 	return ctx, result
 }
 
+// runJiuwenSession keeps the owning deployment session alive while the four
+// Agent graph performs intake, dependency planning/deployment, diagnosis, and
+// verification. The legacy Go agent must not run beside it: two agents writing
+// the same worktree produced duplicate approvals and let the Go agent ask for
+// a repository URL while IntakeScout was already cloning it.
+func runJiuwenSession(opts SessionRunnerOptions, db *store.Store,
+	session *LiveSession, sessionDir string,
+	profile *models.ProjectProfile, expectedRoot, runID string) *pyjson.Object {
+	waitCh := make(chan jiuwenbridge.Status, 1)
+	go func() {
+		waitCh <- opts.WaitJiuwen(context.Background(), runID)
+	}()
+
+	var status jiuwenbridge.Status
+	select {
+	case <-session.CancelSignal():
+		if opts.CancelJiuwen != nil {
+			opts.CancelJiuwen(runID)
+		}
+		recordCancelled(db, session, profile)
+		return cancelledResult()
+	case status = <-waitCh:
+	}
+
+	if session.Cancelled() {
+		if opts.CancelJiuwen != nil {
+			opts.CancelJiuwen(runID)
+		}
+		recordCancelled(db, session, profile)
+		return cancelledResult()
+	}
+	if status.RunID != "" && status.RunID != runID {
+		session.Push("state_warning", pyjson.NewObjectFrom(
+			pyjson.F("message", "openJiuwen 状态属于另一条会话，无法作为本次结论")))
+	}
+
+	if expectedRoot != "" && opts.Intake.DetectFS != nil {
+		if refreshed, err := opts.Intake.PrepareProject(expectedRoot, nil); err == nil {
+			profile = refreshed
+			session.SetProjectRoot(profile.Root, nil)
+			session.SetSourceRoot(profile.Root)
+			session.seedAccessPoints(profile, sessionDir, opts.WriteFile)
+			session.seedBackendTargets(profile.Root, opts.Intake)
+			recordProjectSnapshot(db, session, profile)
+			session.Push("project_facts", intake.FactsOf(profile))
+		} else {
+			session.Push("state_warning", pyjson.NewObjectFrom(pyjson.F("message",
+				"四 Agent 完成后刷新项目事实失败："+err.Error())))
+		}
+	}
+
+	evidence := stackEvidence(opts, profile)
+	state := "ESCALATE"
+	if status.WorkflowComplete && status.ProjectVerdict == "healthy" {
+		state = "HARVEST"
+	}
+	summary := jiuwenSessionSummary(status)
+	result := pyjson.NewObjectFrom(
+		pyjson.F("state", state),
+		pyjson.F("summary", summary),
+		pyjson.F("iterations", jiuwenAgentIterations(status)),
+		pyjson.F("tool_calls", 0),
+		pyjson.F("project", sessionDoneFacts(profile)),
+		pyjson.F("stack_evidence", evidence.Object()),
+		pyjson.F("workflow_completed", status.WorkflowComplete),
+		pyjson.F("project_verdict", status.ProjectVerdict),
+	)
+	if points, present := accessPointsField(session); present {
+		result.Set("access_points", points)
+	}
+	if session.Mission == "bringup" && opts.BackfillEnabled {
+		backfillSafely(opts.Backfill, BackfillInput{
+			Project:      profile,
+			Profile:      profile,
+			State:        state,
+			Summary:      summary,
+			SessionID:    session.ID,
+			Location:     session.Location,
+			Images:       evidence.Images,
+			Components:   session.Components(),
+			AccessPoints: session.accessPointsOrNil(),
+		}, db)
+	}
+	_ = db.SetSummary(session.ID, summary)
+	return result
+}
+
+func jiuwenSessionSummary(status jiuwenbridge.Status) string {
+	var head string
+	if status.WorkflowComplete && status.ProjectVerdict == "healthy" {
+		head = "四 Agent 工作流已完成：项目健康验证通过"
+	} else {
+		detail := strings.TrimSpace(status.Error)
+		if detail == "" {
+			detail = strings.TrimSpace(status.Detail)
+		}
+		if detail == "" {
+			detail = "项目未通过最终验证"
+		}
+		head = "四 Agent 工作流未通过：" + detail
+	}
+	var lines []string
+	lines = append(lines, head)
+	for _, row := range status.AgentProgress {
+		text := strings.TrimSpace(row.Summary)
+		if text == "" {
+			continue
+		}
+		if status.WorkflowComplete && row.Name != "Verifier" {
+			continue
+		}
+		if !status.WorkflowComplete &&
+			row.Name != "Verifier" && row.Name != "DependencyPlanner" &&
+			row.Name != "Diagnoser" {
+			continue
+		}
+		lines = append(lines, row.Name+"："+text)
+	}
+	text := strings.Join(lines, "\n")
+	if runes := []rune(text); len(runes) > 1600 {
+		text = string(runes[:1600])
+	}
+	return text
+}
+
+func jiuwenAgentIterations(status jiuwenbridge.Status) int {
+	count := 0
+	for _, row := range status.AgentProgress {
+		if row.Status != jiuwenbridge.StatusReady {
+			count++
+		}
+	}
+	if count == 0 {
+		return 1
+	}
+	return count
+}
+
 // stackEvidence 是**编排声明层（L2）**的证据采集（用户第 2 条）。
 //
 // 数据源两条，都是现成的：
@@ -715,6 +960,14 @@ func cancelledResult() *pyjson.Object {
 //
 // 失败不阻断：库里没有这一行，会话照跑（这是记审计，不是闸门）。
 func recordStarted(db *store.Store, session *LiveSession, profile *models.ProjectProfile) {
+	recordProjectSnapshot(db, session, profile)
+}
+
+// recordProjectSnapshot writes or refreshes the project facts attached to a
+// session row. The Jiuwen path uses it after a remote clone to replace the
+// empty staging profile with the real project root and health targets.
+func recordProjectSnapshot(db *store.Store, session *LiveSession,
+	profile *models.ProjectProfile) {
 	if db == nil || session == nil || profile == nil {
 		return
 	}
@@ -869,6 +1122,7 @@ func projectReadyPayload(session *LiveSession, profile *models.ProjectProfile,
 		warnings = append(warnings, warning)
 	}
 	payload := pyjson.NewObjectFrom(
+		pyjson.F("run_id", session.ID),
 		pyjson.F("project_root", profile.Root),
 		pyjson.F("stack", profile.Stack),
 		pyjson.F("deploy_method", profile.DeployMethod),
@@ -881,6 +1135,10 @@ func projectReadyPayload(session *LiveSession, profile *models.ProjectProfile,
 		pyjson.F("deploy_options", copyObject(session.DeployOptions)),
 		pyjson.F("deploy_mode", session.DeployMode),
 	)
+	if expected := session.ExpectedRoot(); expected != "" &&
+		filepath.Clean(expected) != filepath.Clean(profile.Root) {
+		payload.Set("expected_root", expected)
+	}
 	// v0.56.78：`access_points`（与 `endpoints` 同形 + `kind` 粗分类）**只在非空时才加** ——
 	// 采集器没启用（CLI / 金标 / 单测）或一个端口都没有 ⇒ 这个键**根本不出现**，
 	// 于是既有的 `project_ready` 逐字节不变（这条事件**没有任何金标**，但"零行为变化"

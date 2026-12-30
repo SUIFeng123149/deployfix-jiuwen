@@ -37,6 +37,7 @@ func (h *fakeSplash) Ready(appURL string) {
 	h.ready = append(h.ready, appURL)
 }
 func (h *fakeSplash) Failed(reason string) { h.failed = append(h.failed, reason) }
+func (h *fakeSplash) FailedAtPort(reason string, _ int) { h.Failed(reason) }
 func (h *fakeSplash) Wait(timeout float64) bool {
 	h.waits = append(h.waits, timeout)
 	return h.waitHits

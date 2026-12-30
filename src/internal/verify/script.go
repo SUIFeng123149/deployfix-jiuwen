@@ -1,8 +1,11 @@
 package verify
 
 import (
+	"fmt"
+	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	"deployfix/src/internal/models"
 )
@@ -42,6 +45,26 @@ func VerifyScript(deps Deps, targets []models.HealthTarget) (bool, []string, err
 			return false, lines, err
 		}
 		lines = append(lines, "端口 "+strconv.Itoa(*target.Port)+": "+openClosed(reachable))
+		if target.HTTPPath != nil {
+			if !reachable {
+				lines = append(lines, fmt.Sprintf(
+					"HTTP http://127.0.0.1:%d%s: 未执行（端口未开放）",
+					*target.Port, *target.HTTPPath))
+			} else {
+				status, requestErr := HTTPStatus(
+					deps, *target.Port, *target.HTTPPath, 5.0)
+				if requestErr != nil {
+					return false, lines, requestErr
+				}
+				lines = append(lines, fmt.Sprintf(
+					"HTTP http://127.0.0.1:%d%s: %s",
+					*target.Port, *target.HTTPPath, status))
+				if !strings.HasPrefix(status, "HTTP 2") &&
+					!strings.HasPrefix(status, "HTTP 3") {
+					reachable = false
+				}
+			}
+		}
 		portOK = portOK && reachable
 	}
 	if !probed {
@@ -53,6 +76,31 @@ func VerifyScript(deps Deps, targets []models.HealthTarget) (bool, []string, err
 		return false, lines, nil
 	}
 	return portOK, lines, nil
+}
+
+// VerifyExecutedScript accepts a script project only after its reviewed
+// project-local deploy.sh completed with exit 0.
+func VerifyExecutedScript(deps Deps, targets []models.HealthTarget,
+	scriptPath string, stdout string) (bool, []string, error) {
+	for _, target := range targets {
+		if target.Port != nil && *target.Port != 0 {
+			return VerifyScript(deps, targets)
+		}
+	}
+	path := filepath.Clean(strings.TrimSpace(scriptPath))
+	if !strings.EqualFold(filepath.Base(path), "deploy.sh") {
+		return VerifyScript(deps, targets)
+	}
+	lines := []string{
+		"script 部署方式：已审查的项目脚本实际执行并成功退出（exit=0）",
+		"脚本路径：" + path,
+	}
+	if output := strings.TrimSpace(stdout); output != "" {
+		lines = append(lines, "脚本输出："+output)
+	}
+	lines = append(lines,
+		"本项目按执行型脚本验证：无服务端口目标，未声称服务可访问")
+	return true, lines, nil
 }
 
 // PidAlive 复刻 `_pid_alive`："这个后台进程还在吗"（local 形态的进程侧验证）。

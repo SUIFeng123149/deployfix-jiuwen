@@ -347,6 +347,23 @@ func InjectionPointCount() int { return 16 }
 // 探针的**类型与顺序**是契约（`--init` 的产物会被用户提交进仓库、被 CI 直接执行）。
 // 闸门关着（写盘）时返回 `ErrWriteGateClosed` —— **绝不**返回一个"看起来生成了"的路径。
 func InitCheck(d Deps, profile *models.ProjectProfile) (string, error) {
+	return InitCheckWithPort(d, profile, 0)
+}
+
+// InitCheckWithPort 是 `InitCheck` + 「用户声明的端口」（`up --port` / 纯静态站）。
+//
+// `userPort` 非 0 且画像里**没有**同端口目标时，补一条 `port` 探针。两条判据：
+//
+//   - **只在缺失时补**：compose 的 `ports:` 已经给出同一个端口时不再写第二条 ——
+//     同一次观测写两行，只会让清单看起来像两个服务（与 `intake.addDerivedPort`
+//     的「一个端口就是一次观测」同一条纪律）；
+//   - **补在画像探针之后**：清单顺序是契约（`deployfix-check.yml` 会被提交进仓库、
+//     被 CI 直接执行），既有条目的相对次序一个字都不许动。
+//
+// 为什么这一层需要它：`up --port` 在确定性档下是**唯一**能证明"服务该监听在哪"的东西
+// （`directexec.Plan` 据此放行），而验证走的是 `check --init` + 执行 —— 清单里没有这条
+// 探针，验证就必然落到"未配置任何有效探针"，部署成功却报失败（缺陷 1 的另一半）。
+func InitCheckWithPort(d Deps, profile *models.ProjectProfile, userPort int) (string, error) {
 	d.Require()
 	probes := []any{}
 	if profile.DeployMethod == "compose" {
@@ -392,6 +409,10 @@ func InitCheck(d Deps, profile *models.ProjectProfile) (string, error) {
 	if profile.DeployMethod == "helm" {
 		probes = append(probes, pyjson.NewObjectFrom(pyjson.F("type", "helm_releases")))
 	}
+	if userPort != 0 && !probeHasPort(probes, userPort) {
+		probes = append(probes, pyjson.NewObjectFrom(
+			pyjson.F("type", "port"), pyjson.F("port", userPort)))
+	}
 	if len(probes) == 0 {
 		probes = append(probes, pyjson.NewObjectFrom(
 			pyjson.F("type", "port"), pyjson.F("port", nil),
@@ -413,6 +434,23 @@ func InitCheck(d Deps, profile *models.ProjectProfile) (string, error) {
 		return "", err
 	}
 	return out, nil
+}
+
+// probeHasPort 报告探针表里是否已经有「这个端口」的那一条（同端口只写一次）。
+func probeHasPort(probes []any, port int) bool {
+	for _, raw := range probes {
+		probe, ok := raw.(*pyjson.Object)
+		if !ok {
+			continue
+		}
+		if pyStr(fieldOf(probe, "type")) != "port" {
+			continue
+		}
+		if value, ok := pyInt(fieldOf(probe, "port")); ok && value == port {
+			return true
+		}
+	}
+	return false
 }
 
 // WriteCIWorkflow 复刻 `write_ci_workflow(root)`：生成 GitHub Actions 回归模板（示例，按部署方式改写）。
@@ -455,6 +493,25 @@ func isOneOf(value string, candidates ...string) bool {
 // 返回 `(ok_all, lines)`；`error` 非 nil 只表示"原语自己抛了且参考实现没有接住"
 // （参考实现在那条路上会冒泡崩溃 —— Go 侧折成返回值，由命令体响亮报错并回退出码 1）。
 func RunCheck(d Deps, root string) (bool, []string, error) {
+	return runCheck(d, root, "")
+}
+
+// isContainerForm 报告"这个形态的端口监听是不是可能由端口代理伪造"。
+//
+// 只有容器形态（compose / dockerfile）有这个问题：Docker Desktop（以及任何含
+// userland-proxy 的配置）只要端口被 publish 就在宿主侧 listen，容器里有没有进程无关。
+// local / script / systemd 是**直接跑在宿主上**的进程 —— 那里的"端口监听"就是进程在监听，
+// 加一句「未验证应用应答」反而是假话。
+func isContainerForm(deployMethod string) bool {
+	return deployMethod == "compose" || deployMethod == "dockerfile"
+}
+
+// runCheck 是 `RunCheck` 的本体，`deployMethod` 只影响**结论的措辞**（不影响判据）。
+//
+// 为什么形态要从外面传进来：`RunCheck` 的契约是"按清单逐条探一遍"，清单里没有形态；
+// 而"端口被发布 ≠ 应用在应答"是**这个形态的证据强度**问题，属于调用方（命令体）
+// 知道的事。金标域冻的是 `RunCheck` 的逐字结论，把它留在原处 = 金标不动。
+func runCheck(d Deps, root string, deployMethod string) (bool, []string, error) {
 	d.Require()
 	path := hostpath.Concat(root, CheckFile)
 	if !d.FS.Exists(path) {
@@ -484,6 +541,15 @@ func RunCheck(d Deps, root string) (bool, []string, error) {
 	// 所以这一档是**Go 侧新增的**：只要有一项没查，聚合结论就**不许**报"通过"
 	// （"没查"不能算"通过" —— 与占位探针同一条纪律），末尾补一行如实的总结。
 	gateSkips := 0
+	// httpProbes / portProbes 数"真的判出结论"的两类探针（闸门跳过 / 环境限制跳过都不算）。
+	//
+	// v0.56.192（缺陷 3，2026-12-18）：只有端口证据时，`✓ 检查通过` 会**说过头**。
+	// Docker Desktop 的端口代理只要端口被 publish 就在宿主侧 listen —— 容器里
+	// 只有 `sleep 3600`（一个服务都没有）也照样 `[✓] 端口 18097 监听中`，而 `curl` 回 000。
+	// 所以聚合结论必须把"验证到哪一步"说出来（与 `delivery-audit.md` R5「200 是什么
+	// 东西回的」同一条纪律，只是这一档连 200 都拿不到）。
+	httpProbes := 0
+	portProbes := 0
 	// envSkips 数"因为这台机器缺工具（docker 没装 / compose ps 超时）而没查成"的探针数。
 	//
 	// v0.56.176 新增：以前这一档返回 `ok=true`（"工具缺失 = 环境限制，不是失败"），
@@ -561,6 +627,7 @@ func RunCheck(d Deps, root string) (bool, []string, error) {
 				continue
 			}
 			lines = append(lines, marker(reachable)+" 端口 "+pyStr(port)+" 监听中")
+			portProbes++
 			okAll = okAll && reachable
 		case "service":
 			name := pyOrStr(fieldOf(probe, "name"), "")
@@ -622,6 +689,7 @@ func RunCheck(d Deps, root string) (bool, []string, error) {
 				line += "（期望 " + strconv.Itoa(expected) + "）"
 			}
 			lines = append(lines, line)
+			httpProbes++
 			okAll = okAll && ok
 		case "k8s_pods":
 			app := pyOrStr(fieldOf(probe, "app"), "")
@@ -696,6 +764,10 @@ func RunCheck(d Deps, root string) (bool, []string, error) {
 		lines = append(lines, MarkBad+" 检查未执行完："+strconv.Itoa(envSkips)+
 			" 项因这台机器缺工具没查成，不能当作检查通过（见上面每一行说的缺什么）")
 		return false, lines, nil
+	}
+	if okAll && portProbes > 0 && httpProbes == 0 && isContainerForm(deployMethod) {
+		lines = append(lines, MarkHint+" 以上只验证到端口被发布/监听，未验证应用应答"+
+			"（Docker Desktop 的端口代理在容器里没有服务时也会让宿主端口处于监听）")
 	}
 	return okAll, lines, nil
 }

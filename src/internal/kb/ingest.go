@@ -2,13 +2,13 @@ package kb
 
 import (
 	"errors"
+	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"deployfix/src/internal/pyjson"
-	"deployfix/src/internal/pytext"
 )
 
 // GitHub Issues **摄取**（G2）：参考实现 `kb/ingest.py`（143 行）的整条链
@@ -26,6 +26,9 @@ import (
 //  2. **写盘默认关着**：状态库（`fetch_state.db`）的写连接走 `IngestDeps.SQLiteWrite`
 //     ——**就是**落案例那条链用的 `systemSQLiteWrite`（既有闸门 `DEPLOYFIX_KB_ALLOW_WRITE`）。
 //     关着时**一个目录都不建、一个文件都不开**，`WriteCalls()` 恒 0。
+//  3. **状态只在索引成功后提交**：生产 `kb sync` 先写 `kb.db`，再调用 `CommitSeen`
+//     写 `kb_seen`；索引失败不能留下"已见"记录，否则下一次同步会误报"无新增"
+//     并永久漏掉该文档。
 //
 // # 逐条对位（金标 `kbingest` 冻的是这些）
 //
@@ -68,7 +71,9 @@ const (
 	// **注意与 `search_project_issues` 的差别**：`kb/ingest.py` 只给 `Accept`
 	// （没有 `User-Agent`），带 token 时再加 `Authorization`。
 	IngestAccept = "application/vnd.github+json"
-	// IngestTimeoutSeconds `httpx.Client(..., timeout=30)`。
+	// IngestUserAgent GitHub REST API 要求的可识别客户端标识。
+	IngestUserAgent = "deployfix"
+	// IngestTimeoutSeconds `httpx.Client(..., timeout=30)`.
 	IngestTimeoutSeconds = 30.0
 	// IngestDelaySeconds 仓库/子句之间的限流 sleep（未认证限额 10 次/分）。
 	IngestDelaySeconds = 6.0
@@ -102,6 +107,20 @@ var IngestSearchQueries = []string{
 	`(port OR "already in use" OR allocated OR bind OR network OR permission)`,
 }
 
+const mysqlServerRepo = "mysql/mysql-server"
+
+// rejectAutomatedIssue drops GitHub Agentic Workflows maintenance records that
+// pass the generic error keyword gate but are not deployment knowledge. The
+// exception is limited to mysql/mysql-server, whose issue history contains
+// enough generated noise to materially displace operational issues.
+func rejectAutomatedIssue(repo string, title any) bool {
+	text, ok := title.(string)
+	if !ok || !strings.EqualFold(repo, mysqlServerRepo) {
+		return false
+	}
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(text)), "[aw]")
+}
+
 // IngestErrorKeywordPattern 是 `ERROR_KEYWORD` 的**模式串**（不含编译标志）——
 // 与 `re.compile(r"…", re.IGNORECASE)` 的 `.pattern` 逐字同形，所以它能进金标 `constants`。
 const IngestErrorKeywordPattern = "(error|failed|exception|traceback|panic|not found|cannot|denied|fatal|报错|失败|不可用)"
@@ -124,18 +143,28 @@ const (
 	IngestSeenInsertSQL = "INSERT OR IGNORE INTO kb_seen (url, ts) VALUES (?,?)"
 )
 
-// ── 注入面（摄取面 10 项）────────────────────────────────────────────────────
+// ── 注入面（摄取面 10 项 + 批量提交控制）────────────────────────────────────
 
 // IngestDeps 是**摄取面**的注入面：检索面 `Deps`（7 项）嵌入 + 摄取面自己的 3 项。
 //
 // 为什么嵌入而不是另起一套：出网闸门（`GateEnv`）、`HTTP`、`Env`（`GITHUB_TOKEN`）、
 // `ExpandUser` 的口径必须与检索面**逐字相同**；分开写就会漂出第二份口径
 // （与 `HarvestDeps` 同一条理由）。
+//
+// `DeferSeen` 是可选批处理控制，不计入 10 项装配契约：金标与既有无写面
+// 调用方传 false 时保持纯分块语义；生产 `kb sync` 延迟 `kb_seen`，
+// 由 `CommitSeen` 在整批索引成功后提交。
 type IngestDeps struct {
 	Deps
 	// SQLiteWrite 状态库（`fetch_state.db`）的**写**连接 —— 与落案例那条链**同一个**
 	// 生产原语（`systemSQLiteWrite`，闸门 `DEPLOYFIX_KB_ALLOW_WRITE` 挂在它身上）。
 	SQLiteWrite SQLiteDB
+	// DeferSeen 只给生产批量同步用：抓取/分块阶段不提交 `kb_seen`，整批索引成功后
+	// 由 CommitSeen 一次提交。默认 false 保持旧金标与单函数语义。
+	DeferSeen bool
+	// EnableComments explicitly enables the production comment phase. Golden and
+	// injected paths leave it false, independent of their storage implementation.
+	EnableComments bool
 	// NowUTCISO `datetime.now(timezone.utc).isoformat(timespec="seconds")` —— `now` 参数
 	// 缺省时用它（`kb_seen.ts` 与 `KBDoc.created_at`）。
 	NowUTCISO func() string
@@ -166,7 +195,7 @@ func (d IngestDeps) Require() IngestDeps {
 	return d
 }
 
-// IngestInjectionPointCount 是摄取面注入面的个数（检索面 7 + 摄取面 3）。
+// IngestInjectionPointCount 是摄取面必填注入面的个数（检索面 7 + 摄取面 3）。
 //
 // 改一个要同步改三处：`IngestDeps.Require()`、`ingest_assembly_test.go` 的两张表、
 // 真机验收 `acceptance/59` ①。
@@ -197,6 +226,9 @@ type IngestItem struct {
 	Title   any
 	Body    string
 	HTMLURL any
+	// comments is populated only by the production fetcher after this Issue
+	// passes QualityGate. Injected fetchers leave it empty.
+	comments []IssueComment
 }
 
 // Object 折成保序对象（`repo` / `number` / `title` / `body` / `html_url`）。
@@ -266,9 +298,19 @@ func hexPair(b byte) string {
 //   - **别的**异常（如 `resp.json()` 的 JSONDecodeError，Python 那个 `except` 抓不到）
 //     **冒出去** —— Go 侧同样上抛（"库坏了"不能看起来像"没结果"）。
 func GithubFetchSync(deps IngestDeps, whitelist []string, token string, maxIssues int, delayS float64) ([]*IngestItem, []string, error) {
+	return fetchGithubSync(deps, whitelist, token, maxIssues, delayS, nil)
+}
+
+// fetchGithubSync optionally receives the already-seen URL set from IngestGithub
+// so the production comment phase never spends Core API quota on a seen Issue.
+func fetchGithubSync(deps IngestDeps, whitelist []string, token string, maxIssues int,
+	delayS float64, seen map[string]bool) ([]*IngestItem, []string, error) {
 	deps = deps.Require()
 	if GateClosedNetwork(deps.GateEnv) {
 		return nil, nil, ErrNetworkGateClosed
+	}
+	if delayS < 0 {
+		delayS = IngestDelaySeconds
 	}
 	headers := [][2]string{{"Accept", IngestAccept}}
 	if token != "" {
@@ -279,13 +321,22 @@ func GithubFetchSync(deps IngestDeps, whitelist []string, token string, maxIssue
 	for _, repo := range whitelist {
 		seenRepo := map[any]bool{}
 		for _, query := range BuildSearchQueries(repo) {
-			body, err := deps.HTTP(HTTPGet{
+			request := HTTPGet{
 				URL:            IngestSearchURL(query, maxIssues),
 				Headers:        headers,
 				TimeoutSeconds: IngestTimeoutSeconds,
-			})
+			}
+			body, err := deps.HTTP(request)
+			var httpErr *PyHTTPError
+			if errors.As(err, &httpErr) && isSecondaryRateLimit(httpErr) {
+				if seconds, ok := parseRetryAfter(httpErr.RetryAfter); ok {
+					deps.Sleep(seconds)
+					body, err = deps.HTTP(request)
+					// 每个搜索子句只接受一次服务端指定的恢复等待；第二次仍 403
+					// 必须进入正常失败记账，不能把“重试后的错误”再次当成新警报。
+				}
+			}
 			if err != nil {
-				var httpErr *PyHTTPError
 				if errors.As(err, &httpErr) {
 					// 参考实现：`resp.status_code != 200` → 记账 + sleep + continue。
 					failed = append(failed, repo+IngestHTTPStatusPrefix+
@@ -311,12 +362,109 @@ func GithubFetchSync(deps IngestDeps, whitelist []string, token string, maxIssue
 				}
 				seenRepo[item.HTMLURL] = true
 				item.Repo = repo
+				if rejectAutomatedIssue(repo, item.Title) {
+					continue
+				}
 				out = append(out, item)
 			}
 			deps.Sleep(delayS) // 每条子句之后**总是**等一次（成功/失败都等）
 		}
 	}
+	if deps.EnableComments {
+		commentsFailed, err := fetchProductionIssueComments(deps, out, token, seen)
+		if err != nil {
+			return nil, failed, err
+		}
+		failed = append(failed, commentsFailed...)
+	}
 	return out, failed, nil
+}
+
+func fetchProductionIssueComments(deps IngestDeps, items []*IngestItem, token string,
+	seen map[string]bool) ([]string, error) {
+	if token == "" {
+		return []string{IssueCommentNoTokenFailure}, nil
+	}
+	failed := []string{}
+	requests := map[string]int{}
+	budgetReported := map[string]bool{}
+	rateLimited := map[string]bool{}
+	attempted := map[string]map[string]bool{}
+	for _, item := range items {
+		if !QualityGate(item) {
+			continue
+		}
+		url, _ := item.HTMLURL.(string)
+		if seen != nil {
+			if url != "" && seen[url] {
+				continue
+			}
+		}
+		repo := item.Repo
+		if rateLimited[repo] {
+			continue
+		}
+		if attempted[repo] == nil {
+			attempted[repo] = map[string]bool{}
+		}
+		attemptKey := url
+		if attemptKey == "" {
+			attemptKey = issueCommentFailureTarget(item, true)
+		}
+		if attempted[repo][attemptKey] {
+			continue
+		}
+		if requests[repo] >= IssueCommentsPerRepo {
+			if !budgetReported[repo] {
+				failed = append(failed, IssueCommentBudgetFailure)
+				budgetReported[repo] = true
+			}
+			continue
+		}
+		attempted[repo][attemptKey] = true
+		requests[repo]++
+		comments, failure, httpErr, err := fetchIssueCommentsDetailed(deps, item, token, true)
+		if err != nil {
+			if isNetworkGateClosed(err) {
+				return failed, err
+			}
+			if errors.Is(err, ErrIngestShape) {
+				failure = IssueCommentFailurePrefix + issueCommentFailureTarget(item, true) +
+					" " + IssueCommentMalformedFailure
+			} else {
+				return failed, err
+			}
+		}
+		item.comments = comments
+		if httpErr != nil && isCoreCommentRateLimit(httpErr) {
+			rateLimited[repo] = true
+			failed = append(failed, issueCommentRateLimitFailure(httpErr.Status))
+			continue
+		}
+		if failure != "" {
+			failed = append(failed, failure)
+		}
+	}
+	return failed, nil
+}
+
+func isCoreCommentRateLimit(err *PyHTTPError) bool {
+	if err == nil {
+		return false
+	}
+	// A comment 403 is conservatively treated as quota/access exhaustion so one
+	// failed Core request cannot fan out across every remaining Issue. The token
+	// gate above prevents the common unauthenticated 0/60 case.
+	return err.Status == http.StatusForbidden || err.Status == http.StatusTooManyRequests
+}
+
+func isSecondaryRateLimit(err *PyHTTPError) bool {
+	return err != nil && err.Status == 403 && err.Kind == "secondary_rate_limit"
+}
+
+func parseRetryAfter(value string) (float64, bool) {
+	seconds, err := strconv.ParseFloat(value, 64)
+	return seconds, err == nil && seconds >= 0
 }
 
 // ErrIngestShape 是"GitHub 回的 JSON 不是参考实现能处理的形状"
@@ -398,12 +546,10 @@ func QualityGate(item *IngestItem) bool {
 func IngestGithub(deps IngestDeps, whitelist []string, rawDir string, statePath string, token string,
 	maxIssues int, fetch IngestFetcher, now string) ([]KBDoc, []string, error) {
 	deps = deps.Require()
+	seen := map[string]bool(nil)
 	if fetch == nil {
 		if GateClosedNetwork(deps.GateEnv) {
 			return nil, nil, ErrNetworkGateClosed
-		}
-		fetch = func(repos []string, token string, issues int) ([]*IngestItem, []string, error) {
-			return GithubFetchSync(deps, repos, token, issues, IngestDelaySeconds)
 		}
 	}
 	conn, err := deps.SQLiteWrite.Open(statePath)
@@ -414,25 +560,24 @@ func IngestGithub(deps IngestDeps, whitelist []string, rawDir string, statePath 
 	if err := ensureIngestSchema(conn); err != nil {
 		return nil, nil, err
 	}
+	if fetch == nil {
+		existing, err := readSeenURLs(conn)
+		if err != nil {
+			return nil, nil, err
+		}
+		seen = existing
+		fetch = func(repos []string, token string, issues int) ([]*IngestItem, []string, error) {
+			return fetchGithubSync(deps, repos, token, issues, IngestDelaySeconds, seen)
+		}
+	}
 	items, failed, err := fetch(whitelist, token, maxIssues)
 	if err != nil {
 		return nil, failed, err
 	}
 
-	cursor, err := conn.Execute(IngestSeenSelectSQL)
+	existing, err := readSeenValues(conn)
 	if err != nil {
 		return nil, failed, err
-	}
-	rows, err := cursor.FetchAll()
-	if err != nil {
-		return nil, failed, err
-	}
-	existing := map[any]bool{}
-	for _, row := range rows {
-		if len(row) != 1 {
-			return nil, failed, ErrRowShape
-		}
-		existing[row[0]] = true // `{r[0] for r in …}`（原值，不折成字符串）
 	}
 
 	createdAt := func() string {
@@ -454,7 +599,7 @@ func IngestGithub(deps IngestDeps, whitelist []string, rawDir string, statePath 
 		if !ok {
 			return nil, failed, ErrIngestShape // `KBDoc(url=None)` 在 pydantic 那边是 ValidationError
 		}
-		title, ok := item.Title.(string)
+		_, ok = item.Title.(string)
 		if !ok {
 			return nil, failed, ErrIngestShape // `item["title"][:180]` 对 None 是 TypeError
 		}
@@ -463,22 +608,9 @@ func IngestGithub(deps IngestDeps, whitelist []string, rawDir string, statePath 
 		}
 		existing[item.HTMLURL] = true
 		newSeen = append(newSeen, url)
-		text := title + "\n\n" + item.Body
-		chunks := ChunkText(text, ChunkSizeDefault, ChunkOverlapDefault)
-		for index, chunk := range chunks {
-			docs = append(docs, KBDoc{
-				DocID:      strings.ReplaceAll(url+IngestDocIDSeparator+strconv.Itoa(index), "/", "_"),
-				Source:     IngestDocSource,
-				URL:        url,
-				Title:      pytext.TruncateRunes(title, IngestDocTitleChars),
-				Stack:      lastRepoSegment(item.Repo),
-				Text:       chunk,
-				ChunkIndex: index,
-				CreatedAt:  createdAt(),
-			})
-		}
+		docs = append(docs, IssueDocs(item, createdAt())...)
 	}
-	if len(newSeen) > 0 {
+	if len(newSeen) > 0 && !deps.DeferSeen {
 		for _, url := range newSeen {
 			if err := execStatement(conn, IngestSeenInsertSQL, url, createdAt()); err != nil {
 				return nil, failed, err
@@ -486,6 +618,67 @@ func IngestGithub(deps IngestDeps, whitelist []string, rawDir string, statePath 
 		}
 	}
 	return docs, failed, nil
+}
+
+func readSeenURLs(conn SQLiteConn) (map[string]bool, error) {
+	values, err := readSeenValues(conn)
+	if err != nil {
+		return nil, err
+	}
+	urls := make(map[string]bool, len(values))
+	for value := range values {
+		if url, ok := value.(string); ok {
+			urls[url] = true
+		}
+	}
+	return urls, nil
+}
+
+func readSeenValues(conn SQLiteConn) (map[any]bool, error) {
+	cursor, err := conn.Execute(IngestSeenSelectSQL)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := cursor.FetchAll()
+	if err != nil {
+		return nil, err
+	}
+	existing := map[any]bool{}
+	for _, row := range rows {
+		if len(row) != 1 {
+			return nil, ErrRowShape
+		}
+		existing[row[0]] = true
+	}
+	return existing, nil
+}
+
+// CommitSeen 在整批索引成功后，按 URL 去重提交到 `fetch_state.db/kb_seen`。
+func CommitSeen(deps IngestDeps, statePath string, docs []KBDoc, now string) error {
+	deps = deps.Require()
+	conn, err := deps.SQLiteWrite.Open(statePath)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if err := ensureIngestSchema(conn); err != nil {
+		return err
+	}
+	stamp := now
+	if stamp == "" {
+		stamp = deps.NowUTCISO()
+	}
+	seen := map[string]bool{}
+	for _, doc := range docs {
+		if doc.URL == "" || seen[doc.URL] {
+			continue
+		}
+		seen[doc.URL] = true
+		if err := execStatement(conn, IngestSeenInsertSQL, doc.URL, stamp); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ensureIngestSchema 跑 `ingest_github` 开头那两条建表（**DDL 不进契约**）。

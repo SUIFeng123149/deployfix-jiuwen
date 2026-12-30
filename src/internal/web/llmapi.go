@@ -58,14 +58,19 @@ type LLMModelsDeps struct {
 func LLMModels(deps LLMModelsDeps, provider string, baseURL string, apiKey string) (*pyjson.Object, error) {
 	preset, hasPreset := llm.PresetByID(strings.TrimSpace(provider))
 	configured := []llm.ProviderConfig{}
+	configAvailable := false
 	if deps.LoadConfig != nil && deps.ProvidersFromConfig != nil {
 		if cfg, err := deps.LoadConfig(); err == nil {
 			if rows, err := deps.ProvidersFromConfig(cfg); err == nil {
-				configured = rows
+				configAvailable = len(cfg) > 0
+				if rows != nil {
+					configured = rows
+				}
 			}
 		}
 	}
 	row := llm.ProviderConfig{Name: strings.TrimSpace(provider), BaseURL: strings.TrimSpace(baseURL)}
+	explicitBaseURL := row.BaseURL != ""
 	if hasPreset {
 		row.BaseURL = preset.BaseURL
 		row.Model = preset.Model
@@ -73,7 +78,38 @@ func LLMModels(deps LLMModelsDeps, provider string, baseURL string, apiKey strin
 	if row.Name == "" && hasPreset {
 		row.Name = preset.ID
 	}
+	presetName := row.Name
+	typedKey := strings.TrimSpace(apiKey) != ""
+	if deps.Environ != nil && !typedKey {
+		typedKey = strings.TrimSpace(deps.Environ(llm.APIKeyEnv)) != ""
+	}
+	ownerIsConfigured := false
+	for _, item := range configured {
+		if item.Name == presetName {
+			ownerIsConfigured = true
+			break
+		}
+	}
+	if configAvailable && len(configured) > 0 &&
+		!typedKey && hasPreset && !ownerIsConfigured {
+		// The settings form intentionally leaves saved keys blank. Selecting a
+		// different provider must not silently pair the old credential with
+		// this preset.
+		return pyjson.NewObjectFrom(
+			pyjson.F("ok", false),
+			pyjson.F("provider", presetName),
+			pyjson.F("base_url", preset.BaseURL),
+			pyjson.F("models", []any{}),
+			pyjson.F("count", 0),
+			pyjson.F("gate_closed", false),
+			pyjson.F("detail",
+				"这个供应商没有单独填写密钥；为避免把已保存的密钥发送给另一个地址，"+
+					"没有发起联网请求。请填写该供应商的密钥，或继续使用已配置的供应商。"),
+		), nil
+	}
 	// 缺地址 / 缺 key 时回去找已配置的那条（按 name，再退到第一条）。
+	keyOwner := ""
+	keyFromConfig := false
 	if row.BaseURL == "" || apiKey == "" {
 		for _, item := range configured {
 			if item.Name == row.Name {
@@ -85,6 +121,8 @@ func LLMModels(deps LLMModelsDeps, provider string, baseURL string, apiKey strin
 				}
 				if apiKey == "" {
 					apiKey = item.APIKey
+					keyFromConfig = item.APIKey != ""
+					keyOwner = item.Name
 				}
 				break
 			}
@@ -100,6 +138,87 @@ func LLMModels(deps LLMModelsDeps, provider string, baseURL string, apiKey strin
 		}
 		if apiKey == "" {
 			apiKey = configured[0].APIKey
+			keyFromConfig = configured[0].APIKey != ""
+			keyOwner = configured[0].Name
+		}
+	}
+	if configAvailable && !typedKey && hasPreset && presetName != keyOwner {
+		// The form intentionally leaves saved keys blank. Selecting another
+		// provider must not silently pair the old credential with this preset.
+		return pyjson.NewObjectFrom(
+			pyjson.F("ok", false),
+			pyjson.F("provider", presetName),
+			pyjson.F("base_url", preset.BaseURL),
+			pyjson.F("models", []any{}),
+			pyjson.F("count", 0),
+			pyjson.F("gate_closed", false),
+			pyjson.F("detail",
+				"这个供应商没有单独填写密钥；为避免把已保存的密钥发送给另一个地址，"+
+					"没有发起联网请求。请填写该供应商的密钥，或继续使用已配置的供应商。"),
+		), nil
+	}
+	if keyOwner != "" && keyFromConfig && !explicitBaseURL &&
+		strings.TrimSpace(presetName) == keyOwner {
+		// A successful stored-key lookup with the same name means the caller
+		// selected the already-configured provider; use its URL unchanged.
+		for _, item := range configured {
+			if item.Name == keyOwner {
+				row.BaseURL = item.BaseURL
+				break
+			}
+		}
+		// The settings form intentionally leaves an existing key blank. When
+		// it is asking for models again, reuse both the key owner and that
+		// provider's stored endpoint so a credential never goes to a different
+		// host because a preset changed in the meantime.
+		row.Name = keyOwner
+	}
+	if strings.TrimSpace(presetName) != "" && keyOwner != "" &&
+		!explicitBaseURL && presetName != keyOwner {
+		row.Name = presetName
+		if hasPreset {
+			row.BaseURL = preset.BaseURL
+		}
+		// Never borrow the first provider's credential for a different preset.
+		// The only stored-key reuse allowed is when names match exactly.
+		apiKey = ""
+	}
+	if !typedKey && presetName != "" && !explicitBaseURL &&
+		presetName != keyOwner && !hasPreset {
+		// The form intentionally omits an existing key. A different preset
+		// must not receive that credential through a preset host or through
+		// the empty base URL fallback.
+		name := presetName
+		endpoint := row.BaseURL
+		if hasPreset {
+			name = preset.ID
+			endpoint = preset.BaseURL
+		}
+		if name == "" {
+			name = configured[0].Name
+			endpoint = configured[0].BaseURL
+		}
+		return pyjson.NewObjectFrom(
+			pyjson.F("ok", false),
+			pyjson.F("provider", name),
+			pyjson.F("base_url", endpoint),
+			pyjson.F("models", []any{}),
+			pyjson.F("count", 0),
+			pyjson.F("gate_closed", false),
+			pyjson.F("detail",
+				"这个供应商没有单独填写密钥；为避免把已保存的密钥发送给另一个地址，"+
+					"没有发起联网请求。请填写该供应商的密钥，或继续使用已配置的供应商。"),
+		), nil
+	}
+	if keyOwner != "" && !explicitBaseURL && presetName == keyOwner {
+		// The provider entry may have been renamed in the configuration. Use
+		// the endpoint the stored key belongs to, not the mutable preset URL.
+		row.Name = keyOwner
+		for _, item := range configured {
+			if item.Name == keyOwner {
+				row.BaseURL = item.BaseURL
+				break
+			}
 		}
 	}
 	if llm.IsPlaceholderKey(apiKey) {

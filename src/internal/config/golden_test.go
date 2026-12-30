@@ -5,12 +5,25 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"deployfix/src/internal/config"
 	"deployfix/src/internal/golden"
 	"deployfix/src/internal/pyjson"
 )
+
+func TestDefaultTemplateHasNoRemovedLimits(t *testing.T) {
+	template := config.DefaultConfigTOML()
+	for _, removed := range []string{"timeout_s = 300", "max_iterations =", "continuation_rounds =", "max_continuations ="} {
+		if strings.Contains(template, removed) {
+			t.Errorf("默认模板不应重新启用已移除的轮次/审批超时限制：%s", removed)
+		}
+	}
+	if strings.Contains(template, "budget_tokens = 1500000") {
+		t.Error("默认模板不应重新启用 token 预算")
+	}
+}
 
 // 配置金标对账（阶段二）：同一批输入 → Python 参考实现的输出 vs Go 实现。
 //

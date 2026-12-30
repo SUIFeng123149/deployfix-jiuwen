@@ -975,6 +975,13 @@ func (v *toolsVerifyFake) Script(targets []models.HealthTarget) (bool, []string,
 	return ok, lines, nil
 }
 
+func (v *toolsVerifyFake) ExecutedScript(targets []models.HealthTarget,
+	scriptPath string, stdout string) (bool, []string, error) {
+	v.record("verify_executed_script", []any{scriptPath, stdout}, nil)
+	ok, lines := v.result("verify_executed_script")
+	return ok, lines, nil
+}
+
 func (v *toolsVerifyFake) Local(targets []models.HealthTarget, hint string,
 	bgPids []int) (bool, []string, error) {
 	argTargets := []any{}
@@ -1415,6 +1422,8 @@ func (f *toolsFake) context(c *pyjson.Object) *tools.ToolContext {
 		sessionDir = "/sess/s1"
 	}
 	ctx := tools.NewToolContext(profile, env, sessionDir)
+	// The golden runner records commands rather than executing them on the host.
+	ctx.AllowHostSandboxFallback(true)
 	ctx.Events = f
 	if table := golden.Obj(golden.Value(c, "config")); table != nil {
 		ctx.Config = objectToMap(table)

@@ -2,6 +2,7 @@ package tools
 
 import (
 	"errors"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -42,23 +43,27 @@ func ExecCommand(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	if raw == nil {
 		return ToolResult{OK: false, Output: "需要 argv（数组）或 command（字符串）"}
 	}
+	textCommand, isText := raw.(string)
 	argv := []string{}
-	if text, isText := raw.(string); isText {
+	originArgv := []string{}
+	if isText {
 		// 命令串形式：本工具**不经过 shell**，所以含 `|&;<>()$` 这类元字符的命令串
 		// 会被拒绝（因为"当字面参数执行"会静默失败），但把**可替代的写法**一起给出来。
-		if operator := shellenv.FindShellOperator(text); operator != "" {
+		if operator := shellenv.FindShellOperator(textCommand); operator != "" {
 			return ToolResult{OK: false, Output: shellenv.OperatorProblem(operator)}
 		}
-		split, err := shellenv.SplitCommandLine(text, deps.Platform())
+		split, err := shellenv.SplitCommandLine(textCommand, deps.Platform())
 		if err != nil {
 			split = nil
 		}
 		argv = split
+		originArgv = append([]string{}, split...)
 	} else if items, isList := raw.([]any); isList {
 		// 参考实现是 `[str(a) for a in raw]` —— **元素原样转字符串**（不加引号！）。
 		for _, item := range items {
 			argv = append(argv, pyStr(item))
 		}
+		originArgv = append([]string{}, argv...)
 	}
 	if len(argv) == 0 {
 		return ToolResult{OK: false, Output: "argv 为空"}
@@ -98,13 +103,26 @@ func ExecCommand(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		cwd = hostpath.Resolve(hostpath.Concat(root, deps.ExpandUser(rawCwd)))
 	}
 
-	// **先把解析做掉**（顺序与老代码一致：分析在前、cwd 判定在后）——多根时"根外绝对路径"
-	// 那条判定按**集合**来（落在任意一个根里都算根内），于是第二个仓库的路径不再被误判 T2。
+	// Array form is already one token per argument. Re-splitting its Display()
+	// would collapse PowerShell switches such as -NoProfile into filenames.
+	command := any(argv)
+	if _, isText := raw.(string); isText {
+		display := plan.Argv[0]
+		for _, arg := range plan.Argv[1:] {
+			if strings.ContainsAny(arg, " \t\r\n") {
+				display = display + " " + pytext.Quote(arg)
+			} else {
+				display = display + " " + arg
+			}
+		}
+		command = display
+	}
 	analysis, analyzeErr := sandbox.AnalyzeCommandRoots(
-		sandbox.AnalyzerDeps{Platform: deps.Platform}, argv, ctx.Roots())
+		sandbox.AnalyzerDeps{Platform: deps.Platform}, command, ctx.Roots())
 	if analyzeErr != nil {
 		return ToolResult{OK: false, Output: "命令解析失败: " + analyzeErr.Error()}
 	}
+	analysis = sandbox.RebindResolvedArgv(analysis, argv)
 
 	if !ctx.ContainsRoot(cwd) {
 		return ToolResult{OK: false, Output: "cwd 越界（严格限定项目根内）: " + cwd +
@@ -142,8 +160,11 @@ func ExecCommand(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	if decision.Action == "user" {
 		request := ApprovalRequest{
 			Kind: "command", Tier: analysis.Tier, Danger: analysis.Danger,
-			Description: justification + "（" + analysis.Reason + "）",
-			Command:     analysis.Display(),
+			Description:   justification + "（" + analysis.Reason + "）",
+			Command:       analysis.Display(),
+			OriginCommand: strings.Join(originArgv, " "),
+			OriginArgv:    append([]string{}, originArgv...),
+			ResolvedArgv:  append([]string{}, argv...),
 		}
 		if !ctx.RequestApproval(request) {
 			auditCommand(ctx, argv, analysis.Tier, "user_no", nil)
@@ -161,8 +182,53 @@ func ExecCommand(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		}
 	}
 
+	// T3 needs an execution boundary that can contain its destructive effects.
+	// Record the ordinary approval/snapshot evidence first, then refuse before
+	// either host primitive. A nil sink is a disabled sandbox, not permission
+	// to fall back to the host process.
+	if analysis.Tier >= 3 && !ctx.sandboxExecutionOptional && ctx.SandboxRunner == nil {
+		if ctx.Snapshot != nil {
+			ctx.Snapshot.RecordExecPre(argv)
+		}
+		auditCommand(ctx, argv, analysis.Tier, approvalLabelForDecision(decision), nil)
+		return ToolResult{OK: false, ApprovalUsed: decision.Action == "user",
+			Output: "T3 危险命令未执行：没有可用的沙箱执行边界（宿主执行闸门关闭）: " +
+				analysis.Display()}
+	}
+
 	if analysis.Tier >= 2 && ctx.Snapshot != nil {
 		ctx.Snapshot.RecordExecPre(argv)
+	}
+	// Keep the receipt on this exact call. A successful script in another MCP
+	// process or an earlier session must not be mistaken for this run.
+	isDeployScript := ctx != nil && ctx.Project.DeployMethod == "script" &&
+		len(originArgv) == 2 && isProjectDeployScript(originArgv[1], ctx.Project.Root)
+	recordScriptEvidence := func(result *RunResult) {
+		if !isDeployScript {
+			return
+		}
+		evidence := &ScriptEvidence{
+			Path:       hostpath.Resolve(hostpath.Concat(ctx.Project.Root, originArgv[1])),
+			RecordedAt: deps.Now(),
+		}
+		if result == nil {
+			evidence.NotFound = true
+		} else {
+			evidence.Stdout = Tail(strings.TrimSpace(result.Output), 2000)
+			evidence.ExitCode = result.Code
+			// PowerShell non-terminating errors can keep exit code 0.
+			if result.Code != 0 || shellenv.LooksLikePSError(result.Output) {
+				evidence.NotFound = true
+			}
+		}
+		if deps.UUID != nil {
+			raw := deps.UUID()
+			for len(raw) < 16 {
+				raw += raw
+			}
+			evidence.Sequence, _ = strconv.ParseUint(raw[:16], 16, 64)
+		}
+		ctx.ScriptEvidence = evidence
 	}
 
 	timeout := argInt(args, "timeout_s", 0)
@@ -170,6 +236,44 @@ func ExecCommand(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		timeout = configInt(ctx.Config, "agent", "command_timeout_s", 1500)
 	}
 	timeout = min(max(timeout, 1), 7200) // 1s ~ 2h
+	if analysis.Tier >= 3 && ctx.SandboxRunner != nil {
+		approvalUsed := decision.Action == "user"
+		audit := beginCommandAudit(ctx, argv, analysis.Tier,
+			approvalLabelForDecision(decision))
+		sandboxed, err := ctx.SandboxRunner.RunSandbox(SandboxCommand{
+			Argv: append([]string{}, argv...), Tier: analysis.Tier,
+			Dir: cwd, TimeoutSeconds: timeout,
+		}, func(line string) {
+			if ctx.Events != nil {
+				ctx.Events.EmitLogLine(line)
+			}
+		})
+		if err != nil || !sandboxed.Sandboxed {
+			audit.discard()
+			detail := "沙箱未确认执行"
+			if err != nil {
+				detail = err.Error()
+			}
+			return ToolResult{OK: false, ApprovalUsed: approvalUsed,
+				Output: "T3 危险命令未执行：沙箱执行失败（不回落宿主）: " +
+					detail + ": " + analysis.Display()}
+		}
+		code := sandboxed.ExitCode
+		audit.finish(approvalLabelForDecision(decision), &code, "")
+		logIndex := writeRunLog(deps, ctx, argv, code,
+			strings.TrimSpace(sandboxed.Stdout+"\n"+sandboxed.Stderr))
+		data := pyjson.NewObjectFrom(
+			pyjson.F("tier", analysis.Tier),
+			pyjson.F("log_index", logIndex),
+		)
+		if code != 0 {
+			data.Set("exit_code", code)
+		}
+		return ToolResult{OK: code == 0, ApprovalUsed: approvalUsed, Data: data,
+			Output: "[exit=" + strconv.Itoa(code) + "]\n" +
+				Tail(strings.TrimSpace(sandboxed.Stdout+"\n"+sandboxed.Stderr),
+					outputLimit(ctx))}
+	}
 
 	// 关键：本机服务探测（curl localhost）绝不能走代理环境变量——注入 NO_PROXY
 	env := map[string]string{}
@@ -184,10 +288,7 @@ func ExecCommand(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	for key, value := range deps.Toolchain(ctx.Config) {
 		env[key] = value
 	}
-	approvalLabel := "auto"
-	if decision.Action != sandbox.Auto {
-		approvalLabel = "user_yes"
-	}
+	approvalLabel := approvalLabelForDecision(decision)
 	// v0.56.110（架构审查 P1-⑥）：`ApprovalUsed` 从"声明了没人写"变成真值。
 	// 走到这里还能继续 ⇒ `decision.Action == "user"` 那一次**已经被用户批准**
 	// （拒绝在上面就 return 了；策略拒绝更是更早的一条 return）。它记的是
@@ -233,6 +334,7 @@ func ExecCommand(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		}
 		if isTimeout(runErr) {
 			audit.finish("auto", exitCodeUnknown(), EndReasonTimeout)
+			recordScriptEvidence(nil)
 			return ToolResult{OK: false, ApprovalUsed: approvalUsed, Data: endReasonData(EndReasonTimeout),
 				Output: "命令超时（" + strconv.Itoa(timeout) + "s）: " +
 					analysis.Display()}
@@ -248,6 +350,7 @@ func ExecCommand(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 			if partial := strings.TrimSpace(cut.Output); partial != "" {
 				body += "\n终止前收到的输出：\n" + Tail(partial, outputLimit(ctx))
 			}
+			recordScriptEvidence(nil)
 			return ToolResult{OK: false, ApprovalUsed: approvalUsed, Data: endReasonData(EndReasonIdle), Output: body}
 		}
 		// v0.56.163：用户按了停止 —— 会话已经停下，这条命令连树一起被收掉了。
@@ -261,9 +364,11 @@ func ExecCommand(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 			if partial := strings.TrimSpace(cut.Output); partial != "" {
 				body += "\n中止前收到的输出：\n" + Tail(partial, outputLimit(ctx))
 			}
+			recordScriptEvidence(nil)
 			return ToolResult{OK: false, ApprovalUsed: approvalUsed, Data: endReasonData(EndReasonCancelled), Output: body}
 		}
 		audit.finish("auto", exitCodeUnknown(), EndReasonStartFailed)
+		recordScriptEvidence(nil)
 		// 真机实测：Windows 上没有 `grep`，原样回一句英文对模型毫无信息量。
 		hint := ""
 		if isExecutableNotFound(runErr) {
@@ -286,6 +391,7 @@ func ExecCommand(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	body := Tail("[exit="+strconv.Itoa(result.Code)+"]\n"+result.Output, outputLimit(ctx))
 	// 假绿检测：PowerShell 的**非终止错误**不会让退出码非 0 —— "退出码 0"不能单独当成功证据。
 	suspect := result.Code == 0 && shellenv.LooksLikePSError(result.Output)
+	recordScriptEvidence(result)
 	if suspect {
 		body = Tail(body+"\n\n[!] 退出码是 0，但输出里有 PowerShell 报错字样"+
 			"（非终止错误不会改退出码）——**不要**据此判定成功；"+
@@ -313,6 +419,37 @@ func ExecCommand(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	return ToolResult{OK: result.Code == 0, Output: body, ApprovalUsed: approvalUsed, Data: data}
 }
 
+func approvalLabelForDecision(decision sandbox.Decision) string {
+	if decision.Action != sandbox.Auto {
+		return "user_yes"
+	}
+	return "auto"
+}
+
+// VerifyProbe uses the script-only strategy when the call belongs to a script
+// project and there is no positive success receipt. Once an exact deploy.sh
+// succeeds, ExecCommand stores receipt evidence and the same probe continues
+// through ExecutedScript. This keeps an empty or failed script from becoming
+// an empty command verification.
+func executedScriptFallback(method string, ctx *ToolContext) bool {
+	return method != "script" && ctx != nil &&
+		ctx.Project.DeployMethod == "script" && ctx.RecheckDeployMethod == nil &&
+		ctx.ScriptEvidence == nil && method == "unknown"
+}
+
+func isProjectDeployScript(raw string, root string) bool {
+	raw = strings.Trim(strings.TrimSpace(raw), `"'`)
+	if raw == "" || strings.ContainsAny(raw, `*?[]`) ||
+		!strings.EqualFold(filepath.Base(raw), "deploy.sh") {
+		return false
+	}
+	path := raw
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(root, path)
+	}
+	return filepath.Clean(filepath.Dir(path)) == filepath.Clean(root)
+}
+
 // backgroundStart 复刻 `exec_command(background=true)` 那一支。
 func backgroundStart(deps Deps, ctx *ToolContext, args *pyjson.Object, argv []string,
 	cwd string, env map[string]string, analysis *sandbox.CommandAnalysis,
@@ -322,7 +459,10 @@ func backgroundStart(deps Deps, ctx *ToolContext, args *pyjson.Object, argv []st
 	_ = deps.FS.MkdirAll(logDir)
 	head := "cmd"
 	if len(argv) > 0 {
-		head = strings.ReplaceAll(argv[0], "/", "-")
+		head = hostpath.Name(argv[0])
+		if head == "" {
+			head = "cmd"
+		}
 	}
 	// 先以 uuid 临时名创建（pid 在 Popen 后才知道），成功后改名为
 	// bg-<name>-<pid>-<ts>.log（v0.8.17：同秒同命令原同名覆盖；pid 进文件名后 gc 可从日志反推）

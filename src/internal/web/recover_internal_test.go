@@ -14,12 +14,16 @@ package web
 //   - 事件队列里留一句解释（否则前端时间线上什么都不显示，用户只看到会话突然结束）。
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"deployfix/src/internal/deps"
 	"deployfix/src/internal/envfingerprint"
 	"deployfix/src/internal/intake"
 	"deployfix/src/internal/pyjson"
+	"deployfix/src/internal/selfcheck"
 )
 
 // panicOptions 造一份"准备阶段会炸"的 Runner 选项。
@@ -98,17 +102,31 @@ func TestRunSessionSafelySurvivesAPanic(t *testing.T) {
 //
 // 没有这一条，把 `runSessionSafely` 写成"永远回 ERROR + 内部错误终止"也能让上面那条绿。
 //
-// 走的是**空 location**：`PrepareProject` 会回 `EmptyLocationError`（一条普通的 error），
+// 走的是**无法读取的目录**：`BuildProfile` 的探测会回一条普通的 error，
 // 于是 `runSessionInner` 正常走 `errorResult(err)` —— 这正是"出错但不 panic"的那条路，
 // 它必须**不**被折成"内部错误终止"。
 func TestRunSessionSafelyReturnsNormallyWhenNothingPanics(t *testing.T) {
-	session := NewLiveSession("snormal001", "", "", nil, nil,
+	root := t.TempDir()
+	project := filepath.Join(root, "project")
+	if err := os.Mkdir(project, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	compose := filepath.Join(project, "docker-compose.yml")
+	if err := os.WriteFile(compose, []byte("services: [\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	session := NewLiveSession("snormal001", project, "", nil, nil,
 		map[string]any{"approval": map[string]any{"timeout_s": 1}})
 	opts := SessionRunnerOptions{
-		Home:   t.TempDir(),
-		Config: map[string]any{},
+		Home:       t.TempDir(),
+		Config:     map[string]any{},
+		Selfcheck:  selfcheck.System(selfcheck.SystemOptions{GateEnv: func(string) string { return "" }}),
+		Deps:       deps.System(deps.SystemOptions{GateEnv: func(string) string { return "" }}),
+		CollectEnv: func() *envfingerprint.Fingerprint { return &envfingerprint.Fingerprint{} },
 	}
-	opts.Intake = intake.System(intake.SystemOptions{GateEnv: func(string) string { return "" }})
+	opts.Intake = intake.System(intake.SystemOptions{
+		GateEnv: func(string) string { return "" },
+	})
 
 	_, result := runSessionSafely(opts, session, t.TempDir())
 	if result == nil {
@@ -119,7 +137,7 @@ func TestRunSessionSafelyReturnsNormallyWhenNothingPanics(t *testing.T) {
 	if strings.Contains(text, "内部错误终止") {
 		t.Errorf("没 panic 时不该走 panic 那条兜底，实际 %q", text)
 	}
-	if !strings.Contains(text, "为空") {
-		t.Errorf("空 location 应当回它自己那条错误（`项目路径/URL 为空`），实际 %q", text)
+	if !strings.Contains(text, "AgentDepsFor 未装配") {
+		t.Errorf("普通错误应当原样回报，实际 %q", text)
 	}
 }

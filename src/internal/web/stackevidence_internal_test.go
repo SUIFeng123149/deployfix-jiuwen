@@ -99,8 +99,8 @@ func TestStackEvidenceHandlesMissingAndBrokenCompose(t *testing.T) {
 // —— 少了一处，用户就会在那一档看到 `—`（这正是用户报的现象）。
 func TestTerminalPayloadCarriesStackEvidence(t *testing.T) {
 	source := readRunSource(t)
-	if got := countText(source, `pyjson.F("stack_evidence", evidence.Object())`); got != 2 {
-		t.Errorf("两个终态都要带 stack_evidence（正常收尾 + 自检挡住），实际 %d 处", got)
+	if got := countText(source, `pyjson.F("stack_evidence", evidence.Object())`); got != 3 {
+		t.Errorf("三个终态都要带 stack_evidence（正常收尾 + 自检挡住 + 四 Agent 收尾），实际 %d 处", got)
 	}
 	if !containsText2(source, "evidence := stackEvidence(opts, profile)") {
 		t.Error("缺少 stackEvidence 的调用点（证据必须在 PrepareProject 之后、两个终态之前算一次）")

@@ -2,7 +2,7 @@ package kb
 
 import "errors"
 
-// `kb reindex` 的**降级分支**（G3）：参考实现 `kb/search.py::KnowledgeBase.reindex`
+// `kb reindex`：参考实现 `kb/search.py::KnowledgeBase.reindex`
 // + `cli/main.py::kb_reindex` 的命令体。
 //
 // # 参考实现怎么写的
@@ -28,20 +28,14 @@ import "errors"
 //
 // `vector is None` 那一支**照抄**：返回 0、不报错；原因是 `VectorError`
 // （`VectorDepsMissing`，文案在 `system.go` 里逐字照抄 `rag/store.py`）。
-// 生产 Go **永远**走这一支 —— `NewVectorStore` 生产实现永远回 `VectorDepsMissing`
-// （`kb.go` 文件头：缺 chromadb/fastembed 时降级 BM25 是**契约**，不是妥协）。
-//
-// **真有 chromadb/fastembed 的那一路不迁**（如实登记）：`vector.rebuild()` +
-// 真嵌入需要那两个库，Go 侧没有、也不会有（`prompt.md` §4.1 把向量路径列在 P5 可选）。
-// 谁注入了假向量库再调 `Reindex()`，会拿到一个**响亮的"未迁移"** ——
-// 绝不静默回 0（那会让 `deployfix kb reindex` 看起来"重建成功、0 条"）。
+// 配置了 API embedding 时，原生 SQLiteVectorStore 会从 kb_fts 重嵌入全部块并替换
+// 当前模型的旧向量；未配置时仍走降级分支（纯 BM25）。其它未知后端响亮报"未迁移"，
+// 避免把"不知道怎么写"伪装成"重建成功、0 条"。
 
-// ReindexSelectSQL 是参考实现 `reindex()` 里读全部块的语句 ——
-// 它属于**未迁移**的那一支（`vector is not None`），列在这里是为了让"没迁的是哪一句"
-// 有唯一一处落点（`docs_section.md` 与 `NotMigratedModules` 都指它）。
+// ReindexSelectSQL 是向量重建读取全部块的语句。
 const ReindexSelectSQL = "SELECT doc_id, title, url, text FROM kb_fts ORDER BY doc_id"
 
-// ReindexSource 是未迁移那一支回填向量库时写死的 `source`（`"kb"`，与 `add` 的其它调用点不同）。
+// ReindexSource 是重建向量时逻辑上的来源标签（`"kb"`）。
 const ReindexSource = "kb"
 
 // ReindexDisabledMessage / ReindexNoNeedMessage 是 `deployfix kb reindex` **降级分支**
@@ -54,20 +48,24 @@ const (
 	ReindexNoNeedMessage   = "纯 BM25 无需 reindex：案例/文档入库即被检索到"
 )
 
-// ErrVectorReindexNotMigrated 是"真的有向量库、要重建索引"那一支的响亮登记。
-//
-// 生产装配下**不可达**（`Vector` 永远是 nil）；只有人为注入假向量库才会走到。
+// ErrVectorReindexNotMigrated 是"有个不认识的向量后端、但不是 SQLiteVectorStore"的响亮登记。
 var ErrVectorReindexNotMigrated = errors.New(
-	"kb: 向量索引重建（chromadb / fastembed）未迁移 —— 纯 BM25 模式不需要 reindex，" +
-		"案例/文档入库即被检索到")
+	"kb: 注入的向量后端不支持 Rebuild —— 请使用 SQLiteVectorStore，" +
+		"纯 BM25 模式不需要 reindex")
 
 // Reindex 复刻 `KnowledgeBase.reindex() -> int` 的**降级那一支**。
 //
-// 返回 `(count, error)`：`Vector == nil` → `(0, nil)`（照抄参考实现）；
-// `Vector != nil` → `(0, ErrVectorReindexNotMigrated)`（未迁移，响亮）。
+// 返回 `(count, error)`：`Vector == nil` → `(0, nil)`；
+// 原生 SQLiteVectorStore 真重建；其它后端 → 响亮错误。
 func (kb *KnowledgeBase) Reindex() (int, error) {
 	if kb == nil || kb.Vector == nil {
 		return 0, nil
+	}
+	if GateClosedWrite(kb.deps.GateEnv) {
+		return 0, ErrWriteGateClosed
+	}
+	if kb.VectorIndex != nil {
+		return kb.VectorIndex.Rebuild()
 	}
 	return 0, ErrVectorReindexNotMigrated
 }

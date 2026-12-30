@@ -638,6 +638,15 @@
   .notice { color: var(--dim); font-size: 13px; padding: 2px 0 2px 42px; }
   .notice.warn { color: var(--warn); } .notice.err { color: var(--err); }
   .notice.ok { color: var(--ok); }        /* v0.56.52：给"已不成立/已恢复"这类更正用的绿字 */
+  .agent-phase { display: flex; align-items: flex-start; gap: 8px; padding: 2px 0 2px 42px;
+                 font-size: 12px; line-height: 1.5; color: var(--dim); }
+  .agent-phase .dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 5px;
+                      flex: 0 0 7px; background: var(--faint); }
+  .agent-phase.running .dot { background: var(--accent); }
+  .agent-phase.ok .dot { background: var(--ok); }
+  .agent-phase.failed .dot { background: var(--bad); }
+  .agent-phase b { color: var(--text); font-weight: 600; }
+  .agent-phase .txt { min-width: 0; word-break: break-word; }
 
   /* ── 输入区 ───────────────────────────────────────────── */
   .composer { border-top: 1px solid var(--border-soft); background: var(--bg);
@@ -665,6 +674,13 @@
   .inspector { border-left: 1px solid var(--border-soft); background: var(--bg-soft);
                padding: 16px 14px; display: flex; flex-direction: column; gap: 14px;
                overflow-y: auto; min-height: 0; }
+  .inspector > div { flex: none; }
+  .inspector > .inspector-timeline { flex: 1 1 0; min-height: 72px;
+                                     display: flex; flex-direction: column; }
+  .inspector-timeline .timeline { flex: 1 1 auto; min-height: 0; overflow-y: auto;
+                                  padding-right: 3px; }
+  .inspector-jiuwen { flex: none; padding-top: 12px;
+                      border-top: 1px solid var(--border-soft); }
   .panel-title { color: var(--faint); font-size: 12px; letter-spacing: 1.2px;
                  text-transform: uppercase; margin-bottom: 8px; }
   .kv { display: grid; grid-template-columns: 74px 1fr; gap: 5px 10px; font-size: 13px; }
@@ -685,11 +701,12 @@
   .jiuwen-agent.ok .index { border-color: var(--ok); color: var(--ok); }
   .jiuwen-agent.failed .index { border-color: var(--bad); color: var(--bad); }
   .jiuwen-agent b { display: block; color: var(--text); font-size: 12px; font-weight: 600; }
-  .jiuwen-agent span { display: block; margin-top: 2px; word-break: break-word; }
+  .jiuwen-agent span { display: block; margin-top: 2px; word-break: break-word; line-height: 1.35; }
+  .jiuwen-agent.running span { color: var(--accent-text); }
+  .jiuwen-agent.failed span { color: var(--bad); }
   .jiuwen-feature { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px;
                     align-items: center; font-size: 13px; }
   .jiuwen-feature .state { font-size: 12px; color: var(--faint); }
-  .jiuwen-feature .detail { grid-column: 1 / -1; color: var(--faint); font-size: 12px; }
   .jiuwen-toolbar { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
   /* v0.56.196：`state_warning` 挪进时间线之后要有一个"提示"档（原来是 tool 的橙色）。 */
   .tline.warn .dot { background: var(--warn); }
@@ -1428,11 +1445,11 @@
       <ol id="planSteps"></ol>
       <div class="planstate" id="planState"></div>
     </div>
-    <div>
+    <div class="inspector-timeline">
       <div class="panel-title">事件时间线</div>
       <div class="timeline" id="timeline"></div>
     </div>
-    <div id="jiuwenInspector">
+    <div class="inspector-jiuwen" id="jiuwenInspector">
       <div class="panel-title">openJiuwen 工作流</div>
       <div class="kv">
         <div class="k">运行模式</div><div id="jiuwenMode">未检测</div>
@@ -1489,6 +1506,8 @@ const S = {
   runningTools: [], stick: true, lastIntent: "",
   templateParams: null,     // v0.49.0：模板库填好的参数（{template, params}），随请求提交
   askTemplate: null,        // v0.49.0：最近一次 ask 用的模板参数（确认部署时要再带一次）
+  askLocation: "",          // 确认卡上用户看到的来源（仓库 URL / 本地项目），确认时原样提交
+  askTargetDir: "",         // 首次请求里明确的克隆目标；确认卡和二次提交共用
   setEditors: {},           // v0.50.0：设置页"渲染即登记"的取值方法（path → collect()）
   transient: null,           // 临时会话（自检）上下文：{kind, title}
   // v0.56.30：部署成功卡片要用的"事实"（来自 project_ready / ask 的真实事件，缺就不显示）
@@ -1501,8 +1520,16 @@ const S = {
   jiuwen: null,              // 最近一次状态载荷
   jiuwenEvents: null,        // 独立于部署会话的 Agent 事件流
   jiuwenSeq: 0,
-  jiuwenAgents: {},          // Agent 名 → {state,status,summary}
+  jiuwenEventSession: "",
+  jiuwenRunId: "",
+  jiuwenSessionGeneration: 0,
+  jiuwenBeginSession: "",
+  jiuwenBeginSeq: 0,
+  jiuwenExpectedRoot: "",
+  jiuwenAgents: {},          // Agent 名 → {state,status,summary,activity}
+  jiuwenTools: {},           // call_id → {card,agent,tool}（主对话区实时工具卡）
   jiuwenProbePending: null,
+  jiuwenPendingTimer: null,
   editingRemote: "",         // v0.56.43：非空 = 正在编辑这条连接（保存走 PATCH）
   browse: false,             // 只读浏览历史会话
   view: "chat",              // 当前视图（v0.44.1：只由 showView 改）
@@ -1557,6 +1584,9 @@ const thread = $("thread"), threadInner = $("threadInner");
 function esc(s) {
   return String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function escAttr(s) {
+  return esc(s).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 let _confirmPop = null;
@@ -1639,11 +1669,15 @@ function showHealthPop(anchor) {
   closeConfirmPop();
   if (!anchor || !anchor.isConnected) return;
   const env = (typeof containerEnvWarning === "function") ? containerEnvWarning() : null;
+  const jiuwen = S.jiuwen || {};
   const issues = [];
-  if (!_llmConfigured) {
+  if (_llmVerified === false || _llmConfigured === false) {
     issues.push({
-      title: "配置模型",
-      detail: "填写模型供应商和 API key，Agent 才能开始工作。",
+      title: _llmVerified === false ? "模型认证失败" : "配置模型",
+      detail: _llmVerified === false
+        ? (jiuwen.model_verify_detail || _llmVerifyDetail ||
+           "当前模型或密钥未被服务端接受，请检查后重新保存。")
+        : "填写模型供应商和 API key，Agent 才能开始工作。",
       icon: "#i-sparkles",
       go: () => openLlmConfig(),
     });
@@ -1861,10 +1895,15 @@ function resetInspector() {
   $("timeline").innerHTML = "";
   renderJiuwenAgents([]);
   $("jiuwenMode").textContent = "未检测";
-  $("jiuwenWorkflow").textContent = "未运行";
+  $("jiuwenWorkflow").textContent = "等待接入项目";
   $("jiuwenVerdict").textContent = "未验证";
   setPlan(null, "");            // v0.56.67：换会话/回首页时把常驻的部署计划一起收掉
 }
+
+// The initial status placeholder is populated by the first /status reply.
+// Until then, treat it as "not fetched" rather than probing and replacing a
+// completed workflow snapshot on refresh.
+let _jiuwenStatusSettled = false;
 
 const JIUWEN_AGENTS = [
   ["INTAKE", "IntakeScout", "项目接入"],
@@ -1887,63 +1926,400 @@ function jiuwenVerdictText(verdict) {
   }[verdict] || (verdict || "未验证");
 }
 
+function showJiuwenRestoring() {
+  S.jiuwen = null;
+  S.jiuwenAgents = JIUWEN_AGENTS.reduce((rows, [, name]) => {
+    rows[name] = { agent: name, status: "pending" };
+    return rows;
+  }, {});
+  $("jiuwenMode").textContent = "未检测";
+  $("jiuwenWorkflow").textContent = "等待接入项目";
+  $("jiuwenVerdict").textContent = "未验证";
+  renderJiuwenAgents(Object.values(S.jiuwenAgents));
+}
+
+function jiuwenBrief(text, limit) {
+  const raw = String(text == null ? "" : text).replace(/\r/g, "").trim();
+  if (!raw) return "";
+  const first = raw.split("\n").map(line => line.trim()).find(Boolean) || "";
+  const chars = Array.from(first);
+  const max = Math.max(1, Number(limit) || 72);
+  return chars.length > max ? chars.slice(0, max - 1).join("") + "…" : first;
+}
+
+function jiuwenAgentLabel(name) {
+  const hit = JIUWEN_AGENTS.find(item => item[1] === name);
+  if (hit) return hit[2];
+  return name === "ProjectDeployer" ? "部署执行" : "";
+}
+
+function jiuwenAgentTitle(name) {
+  const label = jiuwenAgentLabel(name);
+  return label ? name + " · " + label : String(name || "");
+}
+
 function renderJiuwenAgents(rows) {
   const box = $("jiuwenAgentList");
   if (!box) return;
   const byName = {};
   for (const row of rows || []) byName[row.agent] = row;
+  const inFlight = S.jiuwen && S.jiuwen.status === "running";
+  const workflowRunning = inFlight;
+  const projectRoot = currentJiuwenProject();
   box.innerHTML = JIUWEN_AGENTS.map(([, name, label], index) => {
     const row = byName[name] || {};
-    const status = row.status || "pending";
+    let status = row.status || (inFlight ? "pending" : "idle");
+    if (status === "failed" && S.jiuwen && S.jiuwen.status === "completed" &&
+        !S.jiuwen.workflow_completed && index > 0) {
+      status = "skipped";
+    }
     const icon = status === "ok" ? "✓" : status === "failed" ? "×" :
+                 status === "skipped" ? "–" :
                  status === "running" ? "•" : String(index + 1);
-    const detail = row.summary || (status === "running" ? "正在执行" :
-                   status === "pending" ? "等待上一阶段" :
-                   status === "failed" ? "未完成" : "");
-    return `<div class="jiuwen-agent ${esc(status)}">
+    let full = "";
+    let detail = "";
+    if (status === "running") {
+      full = row.activity || row.summary || "正在执行";
+      detail = jiuwenBrief(full, 72) || "正在执行";
+    } else if (status === "ok") {
+      full = row.summary || "已完成";
+      detail = jiuwenBrief(full, 72) || "已完成";
+    } else if (status === "failed") {
+      full = row.summary || "未完成";
+      detail = jiuwenBrief(full, 72) || "未完成";
+    } else if (status === "skipped") {
+      full = row.summary || "本次跳过";
+      detail = jiuwenBrief(full, 72) || "本次跳过";
+    } else if (status === "pending") {
+      full = workflowRunning ? "等待上一阶段" : "待运行";
+      detail = full;
+    } else if (status === "idle") {
+      full = projectRoot ? "自动运行待触发" : "等待项目接入";
+      detail = full;
+    }
+    const title = full ? ` title="${escAttr(full)}"` : "";
+    return `<div class="jiuwen-agent ${esc(status)}"${title}>
       <span class="index">${icon}</span>
       <div><b>${esc(label)} · ${esc(name)}</b><span>${esc(detail)}</span></div>
     </div>`;
   }).join("");
 }
 
+function jiuwenActiveSummary() {
+  const running = Object.values(S.jiuwenAgents || {}).find(
+    row => row && row.status === "running");
+  if (!running) return "";
+  const action = jiuwenBrief(running.activity || running.summary, 44) || "正在执行";
+  if (String(action).startsWith(String(running.agent))) return action;
+  return running.agent + " · " + action;
+}
+
 function jiuwenStatusFromPayload(data) {
   const agents = data && data.agents || {};
+  const checking = !data || data.status === "unknown";
   $("jiuwenMode").textContent = jiuwenModeText(agents.mode);
+  const active = data && data.status === "running" ? jiuwenActiveSummary() : "";
   $("jiuwenWorkflow").textContent =
-    data.status === "running" ? "四 Agent 执行中" :
+    checking ? "正在检测运行环境" :
+    data.status === "running" ? (active || "四 Agent 执行中") :
     data.workflow_completed ? "四 Agent 已完成" :
+    data.status === "completed" ? "验证未通过" :
     data.status === "failed" ? "执行失败" :
     data.status === "needs_configuration" ? "等待模型配置" :
     data.status === "unavailable" ? "运行环境不可用" :
-    data.status === "ready" ? "就绪，尚未运行" : "未运行";
+    data.status === "ready" ? "就绪，接入项目后自动运行" :
+    currentJiuwenProject() ? "自动运行待触发" : "等待项目接入";
   $("jiuwenVerdict").textContent = jiuwenVerdictText(data.project_verdict);
 }
 
 function applyJiuwenStatus(data) {
+  const expected = String(data && (data.expected_root || data.project) || "");
+  const current = String(S.sourceRoot || "") ||
+    currentJiuwenProject() || String(S.project && S.project.project_root || "");
+  const belongsToCurrent = !expected || !current ||
+    expected.toLowerCase() === current.toLowerCase();
   S.jiuwen = data || {};
+  _jiuwenStatusSettled = !!(S.jiuwen && S.jiuwen.seq);
+  const beginSeq = Number(S.jiuwenBeginSeq || 0);
+  const statusSeq = Number(S.jiuwen.seq || 0);
+  const staleBegin = S.jiuwenBeginSession === String(S.session || "") &&
+    statusSeq > 0 && beginSeq > 0 && statusSeq < beginSeq;
+  const progress = belongsToCurrent && Array.isArray(S.jiuwen.agent_progress)
+    ? S.jiuwen.agent_progress : [];
+  if (progress.length && belongsToCurrent &&
+      !staleBegin && statusSeq >= beginSeq) {
+    const nextAgents = {};
+    for (const row of progress) {
+      if (!row || !row.name) continue;
+      const current = S.jiuwenAgents[row.name] || {};
+      nextAgents[row.name] = Object.assign({}, current, {
+        agent: row.name,
+        status: row.status === "ready" ? "pending" :
+                row.status === "completed" ? "ok" : row.status,
+        summary: row.summary || current.summary || "",
+      });
+    }
+    S.jiuwenAgents = nextAgents;
+    if (S.jiuwen.status === "running" && S.jiuwen.detail) {
+      const running = progress.find(row => row && row.status === "running");
+      if (running && running.name) {
+        const existing = S.jiuwenAgents[running.name] ||
+          { agent: running.name };
+        if (!existing.activity) {
+          S.jiuwenAgents[running.name] = Object.assign({}, existing,
+            { activity: data.detail });
+        }
+      }
+    }
+  }
+  const hasAgentProgress = belongsToCurrent && Object.values(S.jiuwenAgents || {}).some(
+    row => row && (row.status === "running" || row.status === "ok" ||
+      row.status === "failed"));
+  if (hasAgentProgress && !staleBegin && statusSeq >= beginSeq) {
+    if (!S.jiuwen.status || S.jiuwen.status === "ready") S.jiuwen.status = "running";
+    if (!S.jiuwen.agents || S.jiuwen.agents.status !== "completed") {
+      S.jiuwen.agents = Object.assign({}, S.jiuwen.agents || {}, {
+        enabled: true, invoked: true, status: "running",
+      });
+    }
+  }
+  if (S.jiuwen.status === "running" || S.jiuwen.status === "completed" ||
+      S.jiuwen.status === "failed") {
+    connectJiuwenEvents();
+  }
+  if (S.jiuwen.status === "running") startJiuwenPendingWatch();
+  else if (S.jiuwen.status === "completed" || S.jiuwen.status === "failed") {
+    stopJiuwenPendingWatch();
+  }
+  if (S.jiuwen.status && S.jiuwen.status !== "unknown") {
+    if (S.jiuwen.model_verified === true) {
+      _llmConfigured = true;
+      _llmVerified = true;
+    } else if (S.jiuwen.model_configured) {
+      _llmConfigured = true;
+      // Only a probe that actually reached the provider leaves a detail.
+      // Configured-but-unverified must stay 未验证 instead of turning into
+      // a false "认证失败".
+      _llmVerified = S.jiuwen.model_verify_detail ? false : null;
+    }
+  }
   jiuwenStatusFromPayload(S.jiuwen);
+  renderJiuwenAgents(Object.values(S.jiuwenAgents || {}));
+  if (!belongsToCurrent && current) {
+    S.jiuwenAgents = {};
+    $("jiuwenWorkflow").textContent = "等待本次项目接入";
+    $("jiuwenVerdict").textContent = "未验证";
+    renderJiuwenAgents(JIUWEN_AGENTS.map(([, name]) => ({
+      agent: name, status: "pending",
+    })));
+  }
+  if (staleBegin) {
+    $("jiuwenWorkflow").textContent = "四 Agent 执行中";
+    $("jiuwenVerdict").textContent = "未验证";
+  }
+  renderHealthButton();
+  if (S.jiuwen.status && S.jiuwen.status !== "unknown") {
+    checkLlmFirstRun().then(() => {
+      if (_llmVerified === null) return verifyLlmConfiguration();
+    });
+  }
+}
+
+function jiuwenOwnsExpectedRoot(payload) {
+  const expected = String(payload && (payload.expected_root || payload.project) || "");
+  if (!expected) return true;
+  const runExpected = String(S.jiuwenExpectedRoot || "");
+  if (runExpected && expected.toLowerCase() === runExpected.toLowerCase()) {
+    return true;
+  }
+  const current = String(S.sourceRoot || "") ||
+    currentJiuwenProject() || String(S.project && S.project.project_root || "");
+  return !current || expected.toLowerCase() === current.toLowerCase();
+}
+
+function jiuwenOwnsRun(payload) {
+  const expected = String(payload && payload.run_id || "");
+  return !expected || expected === String(S.jiuwenRunId || "");
+}
+
+function resetJiuwenProjectState() {
+  stopJiuwenPendingWatch();
+  if (S.jiuwenEvents) S.jiuwenEvents.close();
+  S.jiuwenEvents = null;
+  S.jiuwen = null;
+  S.jiuwenAgents = {};
+  S.jiuwenTools = {};
+  S.jiuwenSeq = 0;
+  S.jiuwenRunId = "";
+  S.jiuwenEventSession = "";
+  S.jiuwenBeginSession = "";
+  S.jiuwenBeginSeq = 0;
+  S.jiuwenExpectedRoot = "";
+  S.jiuwenSessionGeneration += 1;
+}
+
+function jiuwenResetProjectSnapshot() { resetJiuwenProjectState(); }
+
+function rememberJiuwenExpectedRoot(payload) {
+  const expected = String(payload && (payload.expected_root || payload.project_root) || "");
+  if (expected) S.jiuwenExpectedRoot = expected;
+}
+
+function clearJiuwenProjectState() {
+  jiuwenResetProjectSnapshot();
+}
+
+function resetJiuwenForNewSession() {
+  resetJiuwenProjectState();
+  S.jiuwenAgents = JIUWEN_AGENTS.reduce((rows, [, name]) => {
+    rows[name] = { agent: name, status: "pending" };
+    return rows;
+  }, {});
 }
 
 function upsertJiuwenAgent(event) {
-  if (!event.agent || event.agent === "Workflow") return;
+  if (!event.agent || event.agent === "Workflow") return false;
+  if (event.type === "agent_completed" && !S.jiuwenAgents[event.agent]) return false;
   const current = S.jiuwenAgents[event.agent] || { agent: event.agent };
-  if (event.type === "agent_started") current.status = "running";
+  if (S.jiuwen && S.jiuwen.status !== "running" && S.jiuwen.status !== "completed" &&
+      S.jiuwen.status !== "failed") {
+    S.jiuwen.status = "running";
+  }
+  if (event.type === "agent_started") {
+    S.jiuwenBeginSession = String(S.session || "");
+    S.jiuwenBeginSeq = Number(S.jiuwenSeq || 0);
+    current.status = "running";
+    current.summary = "";
+    current.activity = "正在执行";
+  }
   if (event.type === "agent_completed") {
+    // Repeated completion frames must not undo a later transition of the
+    // same agent in this run.
+    if (current.status !== "running") return;
     current.status = event.ok === false ? "failed" : "ok";
-    current.summary = event.summary || "";
+    current.summary = event.summary || current.summary || "";
+    current.activity = "";
+  }
+  if (event.type === "agent_skipped") {
+    current.status = "skipped";
+    current.summary = event.reason || "本次流程不需要此阶段";
+    current.activity = "";
   }
   S.jiuwenAgents[event.agent] = current;
+  jiuwenStatusFromPayload(S.jiuwen || {});
   renderJiuwenAgents(Object.values(S.jiuwenAgents));
+  return true;
+}
+
+function addJiuwenPhaseLine(agent, text, status) {
+  hideWelcome();
+  const row = document.createElement("div");
+  row.className = "agent-phase " + (status || "");
+  row.innerHTML = `<span class="dot"></span><span class="txt"><b>${esc(jiuwenAgentTitle(agent))}</b> ${esc(text)}</span>`;
+  threadInner.appendChild(row);
+  scrollBottom();
+}
+
+function addJiuwenPhaseFromEvent(type, payload) {
+  if (!payload.agent) return;
+  if (type === "agent_started") {
+    addJiuwenPhaseLine(payload.agent, "开始执行", "running");
+    return;
+  }
+  if (type === "agent_completed") {
+    const ok = payload.ok !== false;
+    const brief = jiuwenBrief(payload.summary, 220);
+    addJiuwenPhaseLine(payload.agent,
+      (ok ? "完成" : "未完成") + (brief ? "：" + brief : ""),
+      ok ? "ok" : "failed");
+    return;
+  }
+  if (type === "agent_skipped") {
+    const brief = jiuwenBrief(payload.reason || "本次流程不需要此阶段", 180);
+    addJiuwenPhaseLine(payload.agent, "本次跳过" + (brief ? "：" + brief : ""), "skipped");
+  }
+}
+
+function handleJiuwenToolEvent(type, payload, seq) {
+  if (!S.jiuwenTools) S.jiuwenTools = {};
+  const agent = String(payload.agent || "Agent");
+  const tool = String(payload.tool || "tool");
+  const started = type === "agent_tool_started";
+  const ok = payload.ok !== false;
+  const callID = String(payload.call_id || `${agent}:${tool}:${seq || 0}`);
+  let entry = S.jiuwenTools[callID];
+  if (started) {
+    if (!entry) {
+      const card = toolCard({
+        name: agent + " · " + tool,
+        running: true,
+        args_text: payload.args || "",
+      });
+      if (payload.args) card.appendLog(payload.args);
+      entry = { card, agent, tool };
+      S.jiuwenTools[callID] = entry;
+      S.tools++;
+      $("toolCount").textContent = S.tools;
+    }
+  } else if (entry) {
+    entry.card.finish({
+      ok,
+      output_tail: payload.output || (ok ? "完成" : "失败"),
+    });
+    delete S.jiuwenTools[callID];
+  } else {
+    // Reconnect may deliver only the terminal half of a tool call.
+    toolCard({
+      name: agent + " · " + tool,
+      ok,
+      args_text: payload.args || "",
+      output_tail: payload.output || (ok ? "完成" : "失败"),
+    });
+    S.tools++;
+    $("toolCount").textContent = S.tools;
+  }
+  noteEvent();
+  if (!S.jiuwen) S.jiuwen = {};
+  if (!S.jiuwen.status || S.jiuwen.status === "ready") S.jiuwen.status = "running";
+  const current = S.jiuwenAgents[agent] || { agent };
+  if (current.status !== "ok" && current.status !== "skipped") {
+    if (current.status !== "failed") current.status = "running";
+    if (started) {
+      const preview = jiuwenBrief(payload.args, 44);
+      current.activity = "正在调用 " + tool + (preview ? " · " + preview : "");
+    } else {
+      const ms = Number(payload.duration_ms || 0);
+      current.activity = (ok ? "已完成 " : "调用失败 ") + tool +
+        (ms >= 1000 ? `（${(ms / 1000).toFixed(1)}s）` : "");
+    }
+    S.jiuwenAgents[agent] = current;
+  }
+  renderJiuwenAgents(Object.values(S.jiuwenAgents));
+  jiuwenStatusFromPayload(S.jiuwen || {});
 }
 
 function handleJiuwenEvent(item) {
   const type = item.type || "";
   const payload = item.payload || {};
+  if (type === "_hb") {
+    refreshPendingCards(true);
+    return;
+  }
+  if (!jiuwenOwnsRun(payload)) return;
+  if (!jiuwenOwnsExpectedRoot(payload)) return;
   if (item.seq && item.seq <= S.jiuwenSeq) return;
   if (item.seq) S.jiuwenSeq = item.seq;
   if (type === "runtime_started") {
+    S.jiuwenBeginSession = String(S.session || "");
+    S.jiuwenBeginSeq = Number(item.seq || 0);
+    if (!S.jiuwen) S.jiuwen = {};
+    S.jiuwen.status = "running";
+    S.jiuwen.agents = Object.assign({}, S.jiuwen.agents || {}, {
+      enabled: true, invoked: true, status: "running",
+    });
+    jiuwenStatusFromPayload(S.jiuwen);
     S.jiuwenAgents = {};
+    S.jiuwenTools = {};
     renderJiuwenAgents(JIUWEN_AGENTS.map(([, name]) => ({
       agent: name, status: "pending",
     })));
@@ -1951,51 +2327,197 @@ function handleJiuwenEvent(item) {
     $("jiuwenVerdict").textContent = "未验证";
     return;
   }
-  if (type === "agent_started" || type === "agent_completed") {
-    upsertJiuwenAgent(Object.assign({ type }, payload));
+  if (type === "agent_tool_started" || type === "agent_tool_finished") {
+    handleJiuwenToolEvent(type, payload, item.seq);
+    return;
+  }
+  if (type === "agent_started" || type === "agent_completed" ||
+      type === "agent_skipped") {
+    const accepted = upsertJiuwenAgent(Object.assign({ type }, payload));
+    if (accepted) addJiuwenPhaseFromEvent(type, payload);
+    return;
+  }
+  if (type === "agent_waiting" && payload.agent) {
+    const current = S.jiuwenAgents[payload.agent];
+    if (current && current.status === "running") {
+      current.activity = "等待模型响应（" + Number(payload.elapsed_s || 0) + "s）";
+      S.jiuwenAgents[payload.agent] = current;
+      renderJiuwenAgents(Object.values(S.jiuwenAgents));
+      jiuwenStatusFromPayload(S.jiuwen || {});
+    }
+    return;
+  }
+  if (type === "agent_step" && payload.agent) {
+    const current = S.jiuwenAgents[payload.agent] || { agent: payload.agent };
+    // Replayed reconciliation steps must not reopen an Agent that already
+    // reached a terminal state in this run.
+    if (current.status === "ok" || current.status === "skipped") return;
+    current.status = payload.ok === false ? "failed" :
+      (payload.state === "VERIFY" && payload.ok === true ? "ok" : "running");
+    current.summary = payload.reason || payload.action || current.summary || "";
+    current.activity = current.status === "running" ?
+      (payload.action || current.activity || "正在执行") : "";
+    S.jiuwenAgents[payload.agent] = current;
+    renderJiuwenAgents(Object.values(S.jiuwenAgents));
+    jiuwenStatusFromPayload(S.jiuwen || {});
     return;
   }
   if (type === "workflow_completed") {
+    if (S.jiuwen) {
+      S.jiuwen.status = payload.workflow_completed ? "completed" : "failed";
+      S.jiuwen.workflow_completed = !!payload.workflow_completed;
+      S.jiuwen.project_verdict = payload.project_verdict || "not_verified";
+      S.jiuwen.agents = Object.assign({}, S.jiuwen.agents || {}, {
+        status: payload.workflow_completed ? "completed" : "failed",
+      });
+    }
+    // A failed predecessor stops the conditional graph. Do not leave a later
+    // role spinner active after the workflow itself has ended.
+    let blocked = false;
+    for (const [, name] of JIUWEN_AGENTS) {
+      const row = S.jiuwenAgents[name];
+      if (!row) continue;
+      if (row.status === "failed") blocked = true;
+      else if (row.status === "skipped") continue;
+      else if ((blocked || payload.workflow_completed) &&
+               (row.status === "running" || row.status === "pending")) {
+        row.status = "skipped";
+        row.activity = "";
+        row.summary ||= "前置阶段未完成，本次工作流未触发此阶段";
+      }
+    }
     $("jiuwenWorkflow").textContent = payload.workflow_completed ?
-      "四 Agent 已完成" : "四 Agent 未完整执行";
+      "四 Agent 已完成" :
+      (payload.project_verdict === "not_verified" ? "验证未通过" :
+       "四 Agent 未完整执行");
     $("jiuwenVerdict").textContent = jiuwenVerdictText(payload.project_verdict);
+    renderJiuwenAgents(Object.values(S.jiuwenAgents || {}));
     return;
   }
   if (type === "runtime_failed") {
+    if (!S.jiuwen) S.jiuwen = {};
+    S.jiuwen.status = "failed";
+    S.jiuwen.agents = Object.assign({}, S.jiuwen.agents || {}, { status: "failed" });
+    jiuwenStatusFromPayload(S.jiuwen);
     $("jiuwenWorkflow").textContent = "执行失败";
     $("jiuwenVerdict").textContent = "未验证";
-    if (payload.detail) addNotice("openJiuwen：" + payload.detail, "warn");
+    if (payload.detail) {
+      addNotice("openJiuwen：" + jiuwenBrief(payload.detail, 240), "warn");
+    }
   }
 }
 
 function connectJiuwenEvents() {
+  const session = String(S.session || "");
+  if (S.jiuwenEventSession !== session) {
+    if (S.jiuwenEvents) S.jiuwenEvents.close();
+    S.jiuwenEvents = null;
+    S.jiuwenSeq = 0;
+    S.jiuwenRunId = session;
+    S.jiuwenSessionGeneration += 1;
+    S.jiuwenBeginSession = "";
+    S.jiuwenBeginSeq = 0;
+    S.jiuwenEventSession = session;
+  }
   if (S.jiuwenEvents) return;
+  const sessionGeneration = S.jiuwenSessionGeneration;
+  const runID = String(S.jiuwenRunId || "");
   const source = new EventSource(
-    `/api/v1/jiuwen/events?token=${encodeURIComponent(TOKEN)}`);
+    `/api/v1/jiuwen/runs/${encodeURIComponent(runID)}/events?after=` +
+    `${encodeURIComponent(S.jiuwenSeq || 0)}` +
+    `&token=${encodeURIComponent(TOKEN)}`);
   S.jiuwenEvents = source;
   source.onmessage = (message) => {
+    if (sessionGeneration !== S.jiuwenSessionGeneration) return;
     let item;
     try { item = JSON.parse(message.data); } catch (e) { return; }
+    if (runID !== String(S.jiuwenRunId || "")) return;
     handleJiuwenEvent(item);
   };
   source.onerror = () => {
     source.close();
-    if (S.jiuwenEvents === source) S.jiuwenEvents = null;
+    if (S.jiuwenEvents !== source) return;
+    S.jiuwenEvents = null;
+    const terminal = S.jiuwen && (S.jiuwen.status === "completed" ||
+      S.jiuwen.status === "failed");
+    if (sessionGeneration !== S.jiuwenSessionGeneration || terminal) return;
+    setTimeout(() => {
+      if (sessionGeneration === S.jiuwenSessionGeneration &&
+          !S.jiuwenEvents) connectJiuwenEvents();
+    }, 1200);
   };
 }
 
-async function refreshJiuwenStatus(probe) {
-  const shouldProbe = probe || !S.jiuwen || S.jiuwen.status === "unknown";
+async function refreshJiuwenStatus(probe, statusOnly = false) {
+  if (!S.jiuwenRunId && S.session) {
+    S.jiuwenRunId = String(S.session);
+  }
+  // A settled snapshot only counts for the run it belongs to: a status left
+  // over from an earlier run (or from the home-page environment probe) must
+  // not suppress the probe a freshly attached session needs.
+  const settledRun = String((S.jiuwen && S.jiuwen.run_id) || "");
+  const fetched = !!(_jiuwenStatusSettled && S.jiuwen && S.jiuwen.seq &&
+    settledRun === String(S.jiuwenRunId || ""));
+  const sessionGeneration = S.jiuwenSessionGeneration;
+  if (!S.jiuwenRunId) {
+    renderJiuwenAgents(JIUWEN_AGENTS.map(([, name]) => ({
+      agent: name, status: "pending",
+    })));
+    $("jiuwenWorkflow").textContent = "等待本次项目接入";
+    $("jiuwenVerdict").textContent = "未验证";
+    return refreshJiuwenEnvironment(probe, statusOnly, sessionGeneration);
+  }
+  const shouldProbe = !statusOnly && (probe || !fetched);
+  if (shouldProbe) renderHealthButton();
   if (shouldProbe && S.jiuwenProbePending) return S.jiuwenProbePending;
   const request = (async () => {
+  const requestedSession = String(S.session || "");
+  const requestedRun = String(S.jiuwenRunId || "");
   try {
-    const r = await v1(shouldProbe ? "/jiuwen/probe" : "/jiuwen/status",
+    const r = await v1(shouldProbe ? "/jiuwen/probe" :
+                       `/jiuwen/runs/${encodeURIComponent(requestedRun)}/status`,
                        shouldProbe ? { method: "POST", body: "{}" } : {});
     if (!r.ok) return;
-    applyJiuwenStatus(await r.json());
+    const payload = await r.json();
+    const payloadSeq = Number(payload.seq || 0);
+    if (requestedSession !== String(S.session || "") ||
+        requestedRun !== String(S.jiuwenRunId || "") ||
+        sessionGeneration !== S.jiuwenSessionGeneration) return;
+    const previous = S.jiuwen || {};
+    const localSeq = Number(previous.seq || 0);
+    if (!shouldProbe && payloadSeq > 0 &&
+        localSeq > 0 && payloadSeq < localSeq) return;
+    if (shouldProbe && (S.browse || previous.agents?.invoked)) {
+      // Environment probes are not workflow snapshots. Keep the current
+      // four-Agent progress while updating model, MCP, sandbox and memory.
+      applyJiuwenStatus(Object.assign({}, previous, {
+        installed: payload.installed,
+        model_configured: payload.model_configured,
+        model: payload.model,
+        api_base: payload.api_base,
+        model_verified: payload.model_verified,
+        model_verify_detail: payload.model_verify_detail,
+        mcp_available: payload.mcp_available,
+        mcp_path: payload.mcp_path,
+        sandbox: payload.sandbox,
+        memory: payload.memory,
+      }));
+      return;
+    }
+    if (shouldProbe && !S.session) {
+      applyJiuwenStatus(Object.assign({}, payload, {
+        agents: Object.assign({}, payload.agents || {}, {
+          invoked: false, status: "ready",
+        }),
+        agent_progress: [],
+        workflow_completed: false,
+        project_verdict: "not_run",
+      }));
+      return;
+    }
+    applyJiuwenStatus(payload);
     connectJiuwenEvents();
-    const card = $("jiuwenSettingsStatus");
-    if (card) renderJiuwenSettingsCard(card);
+    renderJiuwenSettingsCard($("jiuwenSettingsStatus"));
   } catch (e) {
     const card = $("jiuwenSettingsStatus");
     if (card) card.innerHTML =
@@ -2011,47 +2533,54 @@ async function refreshJiuwenStatus(probe) {
   return request;
 }
 
+/* 首页（还没接会话）也要拿到环境与模型状态：顶栏「待处理」和设置页卡片都靠它。
+   先读 /jiuwen/status 的最近快照，避免一次探测覆盖掉刚跑完的四 Agent 状态；
+   只有服务端还没有任何快照时才真正探测。 */
+async function refreshJiuwenEnvironment(probe, statusOnly, sessionGeneration) {
+  const applyEnvironment = (payload) => {
+    if (!payload || S.jiuwenRunId ||
+        sessionGeneration !== S.jiuwenSessionGeneration) return;
+    const agents = Object.assign({}, payload.agents || {});
+    let status = payload.status || "";
+    if (status === "running" || status === "completed" || status === "failed") {
+      status = agents.enabled === false ? "unavailable" : "ready";
+    }
+    applyJiuwenStatus(Object.assign({}, payload, {
+      status,
+      detail: status === payload.status ? (payload.detail || "") : "",
+      agents: Object.assign({}, agents, {
+        invoked: false,
+        status: status === "ready" ? "ready" : (agents.status || status),
+      }),
+      agent_progress: [],
+      workflow_completed: false,
+      project_verdict: "not_run",
+    }));
+    const card = $("jiuwenSettingsStatus");
+    if (card) renderJiuwenSettingsCard(card.parentNode);
+  };
+  try {
+    if (!probe) {
+      const r = await v1("/jiuwen/status");
+      if (r.ok) {
+        const payload = await r.json();
+        if (payload && Number(payload.seq || 0) > 0 && payload.status) {
+          applyEnvironment(payload);
+          return;
+        }
+      }
+    }
+    if (statusOnly) return;
+    const r = await v1("/jiuwen/probe", { method: "POST", body: "{}" });
+    if (!r.ok) return;
+    applyEnvironment(await r.json());
+  } catch (e) { /* 环境检查失败不阻断首屏 */ }
+}
+
 function currentJiuwenProject() {
   const project = S.project || {};
   const facts = S.deployFacts || {};
   return String(project.root || project.project_root || facts.root || "");
-}
-
-async function startJiuwenWorkflow() {
-  const project = currentJiuwenProject();
-  if (!project) {
-    addNotice("openJiuwen：请先接入一个项目，再运行四 Agent 检查。", "warn");
-    return;
-  }
-  const button = $("jiuwenStartBtn");
-  if (button) button.disabled = true;
-  try {
-    const r = await v1("/jiuwen/start", {
-      method: "POST",
-      body: JSON.stringify({
-        project,
-        mission: S.mission || "diagnose",
-        deploy_method: (S.project && S.project.deploy_method) || "auto",
-      }),
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error?.message || data.message || `HTTP ${r.status}`);
-    S.jiuwenSeq = 0;
-    S.jiuwenAgents = {};
-    applyJiuwenStatus(data);
-    if (S.jiuwenEvents) {
-      S.jiuwenEvents.close();
-      S.jiuwenEvents = null;
-    }
-    connectJiuwenEvents();
-    const card = $("jiuwenSettingsStatus");
-    if (card) renderJiuwenSettingsCard(card);
-  } catch (e) {
-    addNotice("openJiuwen：" + String(e), "warn");
-  } finally {
-    const current = $("jiuwenStartBtn");
-    if (current) current.disabled = false;
-  }
 }
 
 /* ── 部署计划（常驻）（v0.56.67，用户第 5 条） ─────────────────────────────
@@ -2595,17 +3124,12 @@ function renderSettings(data) {
   const body = $("setBody");
   body.innerHTML = "";
   S.setEditors = {};          // 每次重渲染都重置（避免残留旧节点的取值方法）
-  const groups = [...(data.groups || [])];
-  groups.push({ title: "openJiuwen", key: "jiuwen" });
-  for (const group of groups) {
+  for (const group of data.groups || []) {
+    if (group.key === "jiuwen") continue;
     const card = document.createElement("div");
     card.className = "set-group";
     if (group.title === "模型（LLM）") card.id = "setProviders";
     // v0.56.191（去 AI 味）：分组下面那行灰字在复述标题（「模型（LLM）」+「Agent 干活用的模型」），删掉。
-    if (group.key === "jiuwen") {
-      body.appendChild(card);
-      continue;
-    }
     card.innerHTML = `<h3>${esc(group.title)}</h3>`;
     for (const item of group.items) {
       card.appendChild(_setRow(item));
@@ -2622,7 +3146,29 @@ function renderSettings(data) {
   renderJiuwenSettingsCard(body);
   // v0.56.43（用户问的"C 盘都写了什么、能不能改位置"）：存储位置卡片（现算 + 可改 + 可清）
   renderStorageCard(body);
-  refreshJiuwenStatus(false);
+  // A cold page may not have fetched status yet. Render the card only after
+  // that request settles so it never flashes "未启用/待处理" defaults.
+  refreshJiuwenStatus(!S.jiuwen || !S.jiuwen.status || S.jiuwen.status === "unknown");
+  const jiuwenGroup = (data.groups || []).find(group => group.key === "jiuwen");
+  if (jiuwenGroup) renderJiuwenConfigCard(jiuwenGroup);
+}
+
+function renderJiuwenConfigCard(group) {
+  const card = document.createElement("div");
+  card.className = "set-group";
+  card.id = "jiuwenSettingsConfig";
+  card.innerHTML = `<h3>${esc(group.title)}配置</h3>`;
+  for (const item of group.items || []) card.appendChild(_setRow(item));
+  const note = document.createElement("div");
+  note.className = "side-foot";
+  note.textContent = "保存后需完全退出并重新打开妙手，配置才会生效。";
+  card.appendChild(note);
+  const status = $("jiuwenSettingsStatus");
+  if (status && status.parentNode === $("setBody")) {
+    $("setBody").insertBefore(card, status.nextSibling);
+  } else {
+    $("setBody").appendChild(card);
+  }
 }
 
 function renderJiuwenSettingsCard(body) {
@@ -2632,44 +3178,49 @@ function renderJiuwenSettingsCard(body) {
   card.id = "jiuwenSettingsStatus";
   if (!old) body.appendChild(card);
   const data = S.jiuwen || {};
+  if (data.status === "unknown" || !data.status) {
+    card.innerHTML = '<h3>openJiuwen</h3><div class="side-foot">正在检查运行环境…</div>';
+    return;
+  }
   const agents = data.agents || {};
-  const model = data.model_configured ?
-    `${data.model || "已配置"}${data.api_base ? ` · ${data.api_base}` : ""}` :
-    "未配置";
-  const feature = (label, value) => `
-    <div class="jiuwen-feature"><b>${esc(label)}</b>
-      <span class="state">${esc(value.available ? "可用" :
-        value.enabled ? "已启用·不可用" : "未启用")}</span>
-      <span class="detail">${esc(value.detail || (value.enabled ? "已启用" : "未启用"))}</span>
-    </div>`;
-  const projectRoot = currentJiuwenProject();
+  const model = data.status === "unknown" ? "检测中" :
+    data.model_verified === true ? "已验证" :
+    data.model_configured && data.model_verify_detail ? "认证失败" :
+    data.model_configured ? "已配置，未验证" : "待处理";
+  const featureState = (value, fallback) => {
+    if (value && value.available) return "可用";
+    if (!value || !value.enabled) return "未启用";
+    return fallback;
+  };
   const running = data.status === "running";
+  const sandboxState = featureState(data.sandbox, "未连接");
+  const memoryState = featureState(data.memory, "本地降级");
+  const sandboxDetail = (data.sandbox && data.sandbox.detail) || "";
+  const memoryDetail = (data.memory && data.memory.detail) || "";
+  const mcpState = data.mcp_available ? "可用" : "不可用";
+  const agentState = !agents.enabled ? "未启用" :
+    data.status === "running" ? "运行中" :
+    agents.invoked ? "已运行" :
+    agents.enabled ? "接入项目后自动运行" : "未启用";
+  const overallState = data.model_verified === true ? "模型已认证" :
+    data.model_configured && data.model_verify_detail ? "已配置，未认证" :
+    data.model_configured ? "已配置，未验证" : "待处理";
   card.innerHTML = `<h3>openJiuwen</h3>
     <div class="kv">
-      <div class="k">状态</div><div>${esc(data.detail ||
-        (data.status === "ready" ? "运行环境就绪" :
-         data.status === "running" ? "四 Agent 执行中" :
-         data.status === "completed" ? "最近一次工作流已完成" :
-         data.status === "needs_configuration" ? "需要配置模型" :
-         data.status === "unavailable" ? "运行环境不可用" : "尚未检测"))}</div>
+      <div class="k">状态</div><div>${esc(overallState)}</div>
       <div class="k">模型</div><div style="word-break:break-all">${esc(model)}</div>
-      <div class="k">MCP</div><div>${data.mcp_available ? "可用" : "不可用"}</div>
-      <div class="k">Agent</div><div>${agents.enabled ? "已启用" : "未启用"} ·
-        ${esc(jiuwenModeText(agents.mode))}</div>
+      <div class="k">MCP</div><div>${esc(mcpState)}</div>
+      <div class="k">Agent</div><div>${esc(agentState)}</div>
     </div>
-    <div style="margin-top:10px">${feature("沙箱", data.sandbox || {})}
-      ${feature("记忆", data.memory || {})}</div>
+    <div style="margin-top:10px">
+      <div class="jiuwen-feature"><b>沙箱</b><span class="state" title="${esc(sandboxDetail)}">${esc(sandboxState)}</span></div>
+      <div class="jiuwen-feature"><b>记忆</b><span class="state" title="${esc(memoryDetail)}">${esc(memoryState)}</span></div>
+    </div>
     <div class="jiuwen-toolbar">
       <button class="ghost" id="jiuwenProbeBtn">重新检测</button>
-      <button class="ghost" id="jiuwenStartBtn"
-        ${running || !projectRoot ? "disabled" : ""}>运行四 Agent 检查</button>
-    </div>
-    <div class="side-foot">${esc(projectRoot ?
-      `当前项目：${projectRoot}` : "接入项目后可运行四 Agent 检查")}</div>`;
+    </div>`;
   const button = card.querySelector("#jiuwenProbeBtn");
   if (button) button.onclick = () => refreshJiuwenStatus(true);
-  const start = card.querySelector("#jiuwenStartBtn");
-  if (start) start.onclick = startJiuwenWorkflow;
 }
 
 /* 存储位置（v0.56.43）：把"落在哪、占多大、谁写的"摆在明面上，并给"改 / 搬 / 清"三个开关。 */
@@ -2800,7 +3351,8 @@ function _setRow(item) {
   // 页面上没人读它 —— 删掉；改动状态由行底色表示（.dirty），不再挂「默认值」这种恒为真的药丸。
   // 生效范围也不再人人挂一枚：37 项里 35 项都是默认的「新会话生效」，值得说的是例外 ——
   // 只有不是默认范围的那些才在下面补一句（现在只有「客户端窗口」那一项）。
-  const scopeNote = item.scope && item.scope !== "session" ? (item.scope_text || "") : "";
+  const scopeNote = item.scope && item.scope !== "session" && item.scope !== "restart"
+    ? (item.scope_text || "") : "";
   meta.innerHTML = `<div class="lbl">${esc(item.label)}</div>` +
     `${item.hint ? `<div class="hint">${esc(item.hint)}</div>` : ""}` +
     `${scopeNote ? `<div class="hint">${esc(scopeNote)}</div>` : ""}`;
@@ -2847,10 +3399,17 @@ function _setRow(item) {
     return row;
   } else {
     const box = document.createElement("input");
-    box.type = (item.kind === "int" || item.kind === "float") ? "number" : "text";
+    box.type = item.kind === "secret" ? "password" :
+      ((item.kind === "int" || item.kind === "float") ? "number" : "text");
     box.id = _ctlId(item.path);
     box.dataset.path = item.path;
     box.value = item.value == null ? "" : item.value;
+    if (item.kind === "secret") {
+      box.autocomplete = "off";
+      box.placeholder = item.has_value
+        ? `已配置 ${item.value_hint || ""}（留空 = 不改动）`
+        : "粘贴 API Key（留空 = 沿用主模型）";
+    }
     if (item.minimum != null) box.min = item.minimum;
     if (item.maximum != null) box.max = item.maximum;
     box.oninput = mark;
@@ -3254,11 +3813,23 @@ async function saveSettings() {
     return;
   }
   const changed = (data.result || {}).changed || [];
+  const scopes = (data.result || {}).scopes || {};
+  const needsRestart = Object.prototype.hasOwnProperty.call(
+    scopes, "保存后重启妙手生效");
   _setState = data;
   renderSettings(data);
+  await checkLlmFirstRun();
+  if (changed.some(item => String(item).startsWith("llm."))) {
+    await verifyLlmConfiguration();
+    // A new key is only proven by a real request: refresh openJiuwen's
+    // readiness snapshot too, so the settings card and badge agree.
+    if (!S.jiuwen || S.jiuwen.status !== "running") refreshJiuwenStatus(true);
+  }
   // v0.56.191（去 AI 味）：这里原来两处说同一件事 —— 吸底条写「✓ 已保存 2 项（session：…）」，
   // 同时右上角再弹一条「✓ 设置已保存：a, b」。留吸底条那一句（它就在按钮旁边），弹条删掉。
-  out.textContent = changed.length ? `✓ 已保存 ${changed.length} 项` : "没有变化";
+  out.textContent = changed.length
+    ? `✓ 已保存 ${changed.length} 项${needsRestart ? "，请完全退出并重新打开妙手后生效" : ""}`
+    : "没有变化";
 }
 
 $("setSave").onclick = saveSettings;
@@ -3360,6 +3931,8 @@ async function saveLlmKey() {
   renderLlm(data);
   $("llmResult").textContent = "✓ 已保存（新会话生效）。建议点右上「测试连接」验证一次。";
   addNotice("✓ 已保存 LLM key（只写进本机配置，新会话生效）");
+  await checkLlmFirstRun();
+  await verifyLlmConfiguration();
   await verifyLlm(true);
 }
 
@@ -3387,14 +3960,30 @@ async function verifyLlm(quiet) {
 if ($("llmVerifyBtn")) $("llmVerifyBtn").onclick = () => verifyLlm(false);   // v0.48.0：面板已删
 // v0.56.61：面板重建时（`renderLlm`）会**再挂一次**（上面那行只覆盖"静态存在"的情形）。
 
-let _llmConfigured = false;
+let _llmConfigured = null;
+let _llmVerified = null;
+let _llmVerifyKey = "";
+let _llmVerifyDetail = "";
+let _llmVerifyPending = null;
 
 function renderHealthButton() {
   const button = $("setupHintsBtn");
   if (!button) return;
-  const count = (!_llmConfigured ? 1 : 0) + (containerEnvWarning() ? 1 : 0);
+  const jiuwenReady = !!S.jiuwen && S.jiuwen.status !== "unknown";
+  const llmChecking = !jiuwenReady || _llmConfigured === null ||
+    (_llmConfigured && _llmVerified === null);
+  // Sandbox and long-term memory are optional enhancements. Their state is
+  // shown in settings, but an unavailable optional service must not keep the
+  // top bar on "待处理" after the model itself has been authenticated.
+  const count = (_llmVerified === false || _llmConfigured === false ? 1 : 0) +
+    (containerEnvWarning() ? 1 : 0);
   button.style.display = count ? "inline-flex" : "none";
-  button.title = count ? `查看 ${count} 项待处理的配置与环境问题` : "环境与模型配置正常";
+  // Runtime probing starts after the first frame. Until it reports back, a
+  // freshly saved configuration is not proven broken, so do not flash the
+  // "待处理" badge while the check is in flight.
+  button.title = count
+    ? `查看 ${count} 项待处理的配置与环境问题`
+    : llmChecking ? "正在检查环境与模型配置" : "环境与模型配置正常";
   if (count && _confirmPop && _confirmPop.classList.contains("info-pop")) closeConfirmPop();
 }
 
@@ -3406,8 +3995,38 @@ async function checkLlmFirstRun() {
     if (!r.ok) return;
     const d = await r.json();
     _llmConfigured = !!d.configured;
+    const signature = `${d.provider || ""}\n${d.model || ""}\n${d.key_hint || ""}`;
+    if (signature !== _llmVerifyKey) {
+      _llmVerified = null;
+      _llmVerifyDetail = "";
+      _llmVerifyKey = signature;
+    }
     renderHealthButton();
   } catch (e) { /* 首屏提示失败不影响使用 */ }
+}
+
+async function verifyLlmConfiguration() {
+  if (!_llmConfigured || !TOKEN) return null;
+  if (_llmVerified !== null) return _llmVerified;
+  if (_llmVerifyPending) return _llmVerifyPending;
+  const request = (async () => {
+    try {
+      const r = await v1("/llm/verify", { method: "POST", body: "{}" });
+      const d = await r.json().catch(() => ({}));
+      _llmVerified = r.ok && d.ok === true;
+      _llmVerifyDetail = _llmVerified ? "" : String(d.detail || "");
+    } catch (e) {
+      _llmVerified = false;
+      _llmVerifyDetail = String(e || "");
+    }
+    renderHealthButton();
+    return _llmVerified;
+  })();
+  _llmVerifyPending = request;
+  request.finally(() => {
+    if (_llmVerifyPending === request) _llmVerifyPending = null;
+  });
+  return request;
 }
 
 /* ── 首屏容器环境提示：主页面只留顶栏状态入口，细节进锚定气泡 ───────────── */
@@ -4935,7 +5554,7 @@ function toolCard(payload) {
         // "（这类工具不落盘完整输出…）"**覆盖**它 —— 用户点开看到的是一句假结论，
         // 真正在滚的输出反而被擦掉了。现在：运行中只补一句说明、保留实时内容；
         // 跑完之后 `finish()` 会把 `dataset.loaded` 清空，那时点详情按编号拉全文。
-        if (running) {
+        if (wrap.classList.contains("running")) {
           if (!out.dataset.liveHint) {
             const head = (out.textContent && out.textContent !== "加载中…") ? out.textContent : "";
             out.textContent = head + (head ? "\n" : "") +
@@ -4944,7 +5563,10 @@ function toolCard(payload) {
           }
           out.dataset.loaded = "1";
         } else {
-          out.textContent = payload.output_tail ||
+          const parts = [];
+          if (payload.args_text) parts.push("调用参数：\n" + payload.args_text);
+          if (payload.output_tail) parts.push("返回结果：\n" + payload.output_tail);
+          out.textContent = parts.join("\n\n") ||
             "（这类工具不落盘完整输出，面板只显示事件里的返回摘要）";
           out.dataset.loaded = "1";
         }
@@ -5059,7 +5681,8 @@ function approvalCard(a) {
   // 它不是审批（没有"允许/拒绝"，只有"回答"），所以单独一档。
   const kind = a.kind === "plan" ? "部署计划" : a.kind === "scope" ? "本次要部署哪些？"
     : a.kind === "question" ? "有个问题要问你"
-    : a.kind === "patch" ? "文件修改" : "命令执行";
+    : a.kind === "patch" ? "文件修改"
+    : a.kind === "verify" ? "验证部署" : "命令执行";
   const el = document.createElement("div");
   el.className = `approval t${a.tier}`;
   el.dataset.reqid = a.req_id;
@@ -5935,8 +6558,14 @@ function goHome() {
    为什么拆出来：`clearThread` 与 `goHome` 要做的事一模一样，只差"欢迎块怎么画"与模式复位。 */
 function resetChatState() {
   if (S.es) { S.es.close(); S.es = null; }
-  if (S.jiuwenEvents) { S.jiuwenEvents.close(); S.jiuwenEvents = null; }
+  clearJiuwenProjectState();
   S.session = null; S.done = false; S.seq = 0; S.tools = 0; S.activeAssistant = null;
+  if (new URLSearchParams(location.search).has("session")) {
+    const url = new URL(location.href);
+    url.searchParams.delete("session");
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }
+  try { sessionStorage.removeItem("df.session"); } catch (e) {}
   S.pendingApprovals = {}; S.runningTools = [];
   S.transient = null; S.browse = false;
   S.project = null; S.deployFacts = {};         // v0.56.42：换会话别把上一轮的事实带过来
@@ -5972,8 +6601,19 @@ function paintWelcome() {
    ② 把新目录加进**本会话的 cwd 白名单**（不加的话第二个仓库的每条命令都会被拒）；
    ③ 把组件本身交给正在跑的 agent（它会 clone + 与主项目一起部署 + 把前端 API 指向后端端口）。
    只发一句话做不到 ① ②。 */
-function attachSession(sessionId, mission, location) {  showView("chat");          // v0.44.1：会话输出在对话视图里，别让它跑在别的页面后面
+function attachSession(sessionId, mission, locationHint) {  showView("chat");          // v0.44.1：会话输出在对话视图里，别让它跑在别的页面后面
+  if (S.session !== sessionId) {
+    clearJiuwenProjectState();
+  }
   S.session = sessionId; S.done = false; S.seq = 0; S.tools = 0;
+  try { sessionStorage.setItem("df.session", sessionId); } catch (e) {}
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set("session", sessionId);
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+  } catch (e) { /* 地址同步失败不影响会话本身 */ }
+  resetJiuwenForNewSession();
+  S.jiuwenRunId = String(sessionId || "");
   // v0.56.71（治 B9）：记下这条会话的使命 —— 终局标题要按它区分「部署成功」/「排查完成」。
   S.mission = mission || "";
   // v0.56.73（用户要的「点回来一模一样」）：有快照 ⇒ 游标/计时/事实都从快照接上，
@@ -6012,16 +6652,17 @@ function attachSession(sessionId, mission, location) {  showView("chat");       
   // 贴回之后 `S.pendingApprovals` 是空的，`refreshPendingCards` 会按 req_id 去重（见那里）。
   if (viewSnap) restoreView(sessionId);
   refreshPendingCards();
+  refreshJiuwenStatus(false);
   // v0.56.57：新会话要**立刻**出现在侧栏「进行中」里（以前只在 boot / 会话结束 / 删除后刷）
   // v0.56.68（用户第 1 条）：还要**本地先钉一行** —— 引擎落库可能要几十秒（自检/依赖编排在前），
   // 这段时间服务端列表里根本没有这条会话；再挂上轻节拍兜底（就绪即停）。
-  markLocalSession(sessionId, location);
+  markLocalSession(sessionId, locationHint);
   startSessionListWatch();
   loadHistory();
 }
 
 /* 拉取未决询问并重建卡片（幂等：已有的 req_id 不重复建） */
-async function refreshPendingCards() {
+async function refreshPendingCards(quiet = false) {
   if (!S.session || S.browse) return;
   try {
     const r = await fetch(`/api/sessions/${S.session}/pending`);
@@ -6037,8 +6678,37 @@ async function refreshPendingCards() {
     }
     const hiddenBudgets = isBringupSession() ? (d.budgets || []).length : 0;
     const visibleCount = Math.max(0, Number(d.count || 0) - hiddenBudgets);
-    if (visibleCount) addNotice(`有 ${visibleCount} 项在等你确认（卡片已放在对话区）`, "warn");
+    if (visibleCount && !quiet) {
+      addNotice(`有 ${visibleCount} 项在等你确认（卡片已放在对话区）`, "warn");
+    }
   } catch (e) { /* 拿不到不阻塞（SSE 重放也会补） */ }
+}
+
+/* Jiuwen may outlive the regular deployment session and then ask for a
+   patch/command approval. Keep the existing pending-card endpoint in sync
+   while the four-Agent workflow is still running. */
+function startJiuwenPendingWatch() {
+  if (S.jiuwenPendingTimer) return;
+  S.jiuwenPendingTimer = setInterval(() => {
+    if (!S.session || S.browse) {
+      stopJiuwenPendingWatch();
+      return;
+    }
+    const status = String((S.jiuwen && S.jiuwen.status) || "");
+    if (status && status !== "running" && status !== "ready" &&
+        status !== "unknown") {
+      refreshPendingCards(true);
+      stopJiuwenPendingWatch();
+      return;
+    }
+    if (status === "running") refreshPendingCards(true);
+  }, 800);
+}
+
+function stopJiuwenPendingWatch() {
+  if (!S.jiuwenPendingTimer) return;
+  clearInterval(S.jiuwenPendingTimer);
+  S.jiuwenPendingTimer = null;
 }
 
 function onEvent(msg) {
@@ -6090,6 +6760,12 @@ function handleEvent(type, p) {
     case "project_ready":
       S.mission = p.mission || "";
       S.project = p;                     // v0.56.30：成功卡片的关键事实表要用
+      if (p.run_id && S.jiuwenRunId !== String(p.run_id)) {
+        resetJiuwenForNewSession();
+      }
+      if (p.run_id) S.jiuwenRunId = String(p.run_id);
+      rememberJiuwenExpectedRoot(p);
+      S.sourceRoot = p.project_root || "";
       $("inspProject").textContent = p.project_root || "—";
       $("inspMethod").textContent = p.deploy_method || "—";
       $("inspStack").textContent = (p.stack || "—") + (p.local_hint ? `（${p.local_hint}）` : "");
@@ -6100,6 +6776,10 @@ function handleEvent(type, p) {
       addTimeline(`项目接入 ${p.deploy_method || ""}`, "state");
       if ((p.warnings || []).length)
         for (const w of p.warnings) addFactsNotice(w);
+      if (S.jiuwenAgents && Object.keys(S.jiuwenAgents).length) {
+        renderJiuwenAgents(Object.values(S.jiuwenAgents));
+      }
+      refreshJiuwenStatus(false);
       return;
     case "project_facts": {
       // v0.56.42：项目就位后服务端重新探测的形态/技术栈 —— 用它覆盖接入时的 unknown
@@ -6110,6 +6790,7 @@ function handleEvent(type, p) {
       const merged = Object.assign({}, S.project || {}, p);
       merged.project_root = merged.root || merged.project_root || "";
       S.project = merged;
+      S.sourceRoot = merged.project_root || "";
       $("inspProject").textContent = merged.project_root || "—";
       $("inspMethod").textContent = merged.deploy_method || "—";
       $("inspStack").textContent = (merged.stack || "—")
@@ -6495,6 +7176,10 @@ async function submitAsk(text, extra) {
 }
 
 function renderAsk(data, text) {
+  S.askLocation = String((data && data.location) || "");
+  const askedTarget = String(
+    data && data.deploy_options && data.deploy_options.deploy_dir || "");
+  if (askedTarget) S.askTargetDir = askedTarget;
   if (data.template_params) S.askTemplate = data.template_params;   // v0.49.0：确认时复用
   $("inspIntent").textContent = data.label || "—";
   addTimeline(`意图判定：${data.label}（${data.confidence}）`, "state");
@@ -6542,7 +7227,8 @@ function renderAsk(data, text) {
   }
   if (data.needs_input) {
     // 不落盘、不起会话：把问题（路径/端口，或澄清）摆给用户
-    confirmCard(data, text);
+    const pickedDir = (new URLSearchParams(location.search).get("deploy_dir") || "").trim();
+    confirmCard(data, text, pickedDir);
     return;
   }
   if (data.session_id) {
@@ -6603,7 +7289,7 @@ async function pickFolder(initial, remote, btn) {
 }
 
 /* 确认卡：部署前问「部署到哪个目录 / 哪个端口」；闲聊/没说清时只问一句要干什么 */
-function confirmCard(data, text) {
+function confirmCard(data, text, preferredDir = "") {
   hideWelcome();
   const clarify = data.kind === "clarify";
   const el = document.createElement("div");
@@ -6670,6 +7356,8 @@ function confirmCard(data, text) {
   el.innerHTML = `${head}${subject}${envWarn}
     ${data.port_owner ? `<div class="env-warn"><div class="fix">⚠ ${esc(data.port_owner.message)}</div></div>` : ""}${fields}
     <div class="actions"></div>`;
+  const targetInput = el.querySelector('input[data-qid="deploy_dir"]');
+  if (targetInput && preferredDir) targetInput.value = preferredDir;
   const actions = el.querySelector(".actions");
   const go = document.createElement("button");
   go.className = "primary";
@@ -6692,6 +7380,7 @@ function confirmCard(data, text) {
     // v0.56.58（第 4 条）：填了"子文件夹名"就把 deploy_dir 合成 `<父目录>/<名字>`。
     // 合成只在这一层做 ⇒ HTTP 与后端的字段面零改动（`deploy_dir` 还是那个语义）。
     let deployDir = answers.deploy_dir || "";
+    if (!deployDir && preferredDir) deployDir = preferredDir;
     const subBox = el.querySelector("input[data-subof]");
     const subName = subBox ? (subBox.value || "").trim().replace(/^[\\/]+|[\\/]+$/g, "") : "";
     if (deployDir && subName) {
@@ -6700,6 +7389,8 @@ function confirmCard(data, text) {
     }
     const res = await submitAsk(text, {
       confirm: true, deploy_dir: deployDir,
+      ...(S.askLocation ? { project: S.askLocation } : {}),
+      ...(S.askTargetDir ? { target_dir: S.askTargetDir } : {}),
       // v0.49.0：脚手架真正发生在这一次，模板参数必须继续带上
       ...((S.askTemplate && S.askTemplate.template) ? S.askTemplate : {}),
     });
@@ -7322,12 +8013,29 @@ async function loadHistory() {
   try {
     const rows = await (await fetch("/api/sessions")).json();
     renderSessionLists(rows);
+    return rows;
   } catch (e) {
     // v0.56.195：原来这里是**空** catch —— `RING_SVG is not defined` 那次就是这样被吞掉的，
     // 页面上什么都不显示、也没有任何线索。渲染失败本身不该炸整页（侧栏是旁路），
     // 但**必须留下可诊断的痕迹**：至少让控制台说得出是哪一行。
     console.warn("侧栏会话列表渲染失败（其余界面不受影响）：", e);
+    return null;
   }
+}
+
+async function openSessionDeepLink(sessionId) {
+  const rows = await loadHistory();
+  if (!Array.isArray(rows)) {
+    addNotice("无法读取会话列表，页面地址里的会话没有打开", "err");
+    return false;
+  }
+  const row = rows.find(candidate => candidate.id === sessionId);
+  if (!row) {
+    addNotice(`找不到页面地址里的会话 ${sessionId}`, "err");
+    return false;
+  }
+  if (row.running) resumeLive(row); else openHistory(row);
+  return true;
 }
 
 function renderSessionLists(rows) {
@@ -7521,6 +8229,12 @@ async function openHistory(row) {
     + (S.project.local_hint ? `（${S.project.local_hint}）` : "");
   $("inspHealth").textContent = (S.project.health_targets || []).join(", ") || "—";
 
+  // The deployment transcript has no openJiuwen frames. Load the
+  // authoritative workflow snapshot so reopening a finished session never
+  // resets the four-Agent sidebar to idle.
+  showJiuwenRestoring();
+  await refreshJiuwenStatus(false, true);
+
   /* v0.56.184（用户第 3 条）：保留期内的历史会话**先摊开完整对话**，再挂摘要卡；
      过了保留期（`row.detail === false`）才是原来那种「摘要 + ▶ 回放轨迹」的压缩形态。
      判据来自服务端（`GET /api/sessions` 的 `detail` / `detail_days`），前端不自己算天数 ——
@@ -7600,6 +8314,7 @@ async function openHistory(row) {
 
 /* ── 初始化 ───────────────────────────────────────────── */
 async function boot() {
+  let deepLinkSession = "";
   try {
     S.meta = await (await fetch("/api/meta")).json();
     $("verText").textContent = S.meta.version || "—";
@@ -7630,7 +8345,12 @@ async function boot() {
       if (document.visibilityState === "visible") refreshContainerEnv();
     });
     window.addEventListener("focus", () => refreshContainerEnv());
-    applyHashView();                       // v0.43.0：深链（#settings / #templates …）
+    if (applyHashView()) return;           // v0.43.0：深链（#settings / #templates …）
+    deepLinkSession = (new URLSearchParams(location.search).get("session") || "").trim();
+    if (!deepLinkSession) {
+      try { deepLinkSession = (sessionStorage.getItem("df.session") || "").trim(); }
+      catch (e) {}
+    }
   } catch (e) {
     addNotice("初始化失败：" + e, "err");
   }
@@ -7650,7 +8370,11 @@ async function boot() {
     clone.style.display = "";
     S.welcomeHTML = clone.outerHTML;
   }
-  loadHistory();
+  if (deepLinkSession) {
+    await openSessionDeepLink(deepLinkSession);
+  } else {
+    await loadHistory();
+  }
 }
 
 /* 深链（v0.43.0）：`?token=…#settings` 直接打开对应视图。

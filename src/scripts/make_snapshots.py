@@ -92,7 +92,7 @@ def main() -> int:
         text = json.dumps(want, ensure_ascii=False, indent=1, sort_keys=False) + "\n"
         old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
         if old != text:
-            with open(path, "w", encoding="utf-8") as fh:
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(text)
             written += 1
 

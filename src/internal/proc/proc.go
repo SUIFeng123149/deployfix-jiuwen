@@ -271,6 +271,24 @@ func RunText(args []string, opts Options) (*Result, error) {
 	return result, nil
 }
 
+// CommandContext 构造一个带有本包统一平台设置的 *exec.Cmd。
+//
+// 需要自己接管 stdout/stderr、Cancel 或 WaitDelay 的调用方（例如长期运行的
+// openJiuwen 桥与交互式客户端重入）仍应经过本包：目录、环境和隐藏控制台窗口
+// 只在这里设置一次，避免各调用点各写一套。
+func CommandContext(ctx context.Context, args []string, opts Options) (*exec.Cmd, error) {
+	if len(args) == 0 {
+		return nil, errors.New("CommandContext: args 不能为空")
+	}
+	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+	cmd.Dir = opts.Dir
+	if opts.Env != nil {
+		cmd.Env = opts.Env
+	}
+	applyHiddenWindow(cmd, !opts.ShowWindow)
+	return cmd, nil
+}
+
 // RunTextSimple 是最常用的形态（无超时、继承环境、不 check）。
 func RunTextSimple(args ...string) (*Result, error) {
 	return RunText(args, Options{})

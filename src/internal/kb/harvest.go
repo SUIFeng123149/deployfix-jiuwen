@@ -418,9 +418,7 @@ func maskCase(c *FixCase) *FixCase {
 // ② 案例正文的拼法与 **500/50 分块**（`ChunkText` 的唯一一份实现）；③ 每个分块
 // 三条写语句（`DELETE` → `kb_chunks` → `kb_fts`）的 **SQL + 参数 + 次序**。
 //
-// 向量那一半（`index_docs` 里 `if self.vector is not None`）在本层**永远走不到**：
-// 生产 `NewVectorStore` 永远回 `VectorDepsMissing`（照抄参考实现的降级分支，见 `kb.go`
-// 文件头），所以没有可写的向量库 —— 与 `kb` 域里"缺依赖降级 BM25"是**同一条登记**。
+// 启用 API embedding 时向量那一半也会写入；未配置或缺 key 时保持 BM25-only。
 func HarvestIndexCase(deps HarvestDeps, config map[string]any, c *FixCase) (int, error) {
 	deps = deps.Require()
 	if !indexOnHarvest(config) {
@@ -443,6 +441,32 @@ func HarvestIndexCase(deps HarvestDeps, config map[string]any, c *FixCase) (int,
 		if err := addDoc(conn, doc); err != nil {
 			return 0, err
 		}
+	}
+	if !truthy(asTable(config["kb"])["vector"]) {
+		return len(docs), nil
+	}
+	vector, err := NewVectorStore(pytext.PosixPathJoin(RootOf(deps.Deps, config), ChromaDirName),
+		NewEmbedder(asTable(config["embedding"])))
+	if err != nil {
+		var missing VectorDepsMissing
+		if !errors.As(err, &missing) {
+			return 0, err
+		}
+		return len(docs), nil
+	}
+	vectorStore, ok := vector.(*SQLiteVectorStore)
+	if !ok {
+		return 0, ErrVectorReindexNotMigrated
+	}
+	execer, ok := conn.(SQLiteExecer)
+	if !ok {
+		return 0, errors.New("kb: 写连接不支持同连接向量写入")
+	}
+	if _, err := execer.Exec(VectorTableScript); err != nil {
+		return 0, err
+	}
+	if err := UpsertVectors(execer, vectorStore.Embed, vectorStore.Model, docs); err != nil {
+		return 0, err
 	}
 	return len(docs), nil
 }

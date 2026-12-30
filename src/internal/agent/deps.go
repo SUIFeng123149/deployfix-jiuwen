@@ -305,6 +305,28 @@ type Context struct {
 	//
 	// 空 = 老行为：`contextObject` 里那一格是空数组 ⇒ 首条用户消息逐字节不变。
 	RequiredServices []any
+	// ServiceUnits **同一个仓库里挂着的多个交付单元**（v0.56.197，用户 m00535 第 0 条）。
+	//
+	// 与上面三格都不同：这是**本仓库内部**、根目录之下、各自带部署形态的子目录
+	// （真实现见 `intake.Deps.FindServiceUnits`）。
+	//
+	//	Components       用户**已经接入**的仓库（在根目录之外）
+	//	SiblingRepos     **探测到、还没接入**的兄弟仓库（在根目录之外）
+	//	RequiredServices 本工程依赖的外部服务（数据库/缓存）
+	//	这一格           本仓库**自己**根下并列的多个可部署单元
+	//
+	// 为什么要有它（真机仓库 `gitee.com/YuYangIos/docker-deployment`）：根目录下没有
+	// compose、没有 Dockerfile、没有标准名脚本，而 `services/` 下并列着 10 个互不相干的
+	// compose 工程。`FindCompose` 只看根 + 7 个白名单目录名 ⇒ 看不见 `services/*`；
+	// `FindScript` 的候选表里没有 `start-jmx.sh`；`nestedProjectRoot` 只在**恰好一个**
+	// 子目录时下移 ⇒ 三条全不命中 ⇒ 落 `local`/`unknown` ⇒ 登记成 `form=local` +
+	// `entry=start-jmx.sh` ⇒ 界面上「一键启动」**点下去什么都起不来**。
+	//
+	// 这一格就是那本台账：让模型知道"这个仓库不是一个工程，是 N 个"，并逐个登记。
+	// 每条形状：`{root, name, method, compose_file?}`。
+	//
+	// 空 = 老行为：`contextObject` 里那一格是空数组 ⇒ 首条用户消息逐字节不变。
+	ServiceUnits []any
 	// ExtraMessages 会话**进行中**追加的用户消息（同一批：`POST /api/sessions/{id}/attach`）。
 	// 每轮开工前抽干一次；**nil = 没这条通道**（CLI / 金标 / 单测）⇒ 一次都不调用，
 	// 既有行为逐字不变。

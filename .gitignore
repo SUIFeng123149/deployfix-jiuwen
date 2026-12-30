@@ -80,3 +80,4 @@ coverage.txt
 /dist/gobuild/
 # Inno 的默认输出目录（构建产物不进版本控制）
 /src/packaging/inno/Output/
+/.deployfix-quick/

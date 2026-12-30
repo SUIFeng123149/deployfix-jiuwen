@@ -239,7 +239,13 @@ func countingDeps(touched *[]string) cli.Deps {
 			note("KBIndexDocs")
 			return 0, nil
 		},
-		KBGithubToken: func(map[string]any) string { note("KBGithubToken"); return "" }, SelfcheckRun: func(selfcheck.Options) *selfcheck.Report {
+		KBGithubToken: func(map[string]any) string { note("KBGithubToken"); return "" },
+		KBBackfillComments: func(map[string]any, kb.IssueBackfillRequest, string,
+			bool) (*kb.IssueBackfillReport, error) {
+			note("KBBackfillComments")
+			return &kb.IssueBackfillReport{DryRun: true}, nil
+		},
+		SelfcheckRun: func(selfcheck.Options) *selfcheck.Report {
 			note("SelfcheckRun")
 			return &selfcheck.Report{}
 		},

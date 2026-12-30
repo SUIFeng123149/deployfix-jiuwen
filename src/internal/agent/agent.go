@@ -29,14 +29,6 @@ import (
 // `config/default_config.toml`），改一位就改用户可感知行为 —— 金标 `constants`
 // 与各场景用例逐格钉住。
 
-// defaultMaxIterations 是 `[agent].max_iterations` **缺席**时的兜底。
-//
-// 它必须等于 `config.Defaults()` 里那一格（`default_config.toml` 的 30）—— 2026-10-23 之前
-// 这里写的是 8，而配置默认值是 30：走"没有默认值的配置表"（单测 / 验收 / 老调用方自己拼的表）
-// 建出来的 Agent 只有 8 轮，生产装配建出来的有 30 轮，**同一句话两种行为**。
-// 两处相等由 `defaults_internal_test.go` 钉住（改配置默认值忘了改这里 ⇒ 红）。
-const defaultMaxIterations = 30
-
 // Options 是建 Agent 时的两个可选覆盖（其余全走 `ctx.Config`）。
 type Options struct {
 	// StreamLLM `stream_llm`：显式参数优先，其次 `[agent].stream_llm`，默认 false。
@@ -95,7 +87,6 @@ type Agent struct {
 	systemPrompt string
 	flow         *StateFlow
 
-	maxIterations   int
 	toolOutputChars int
 
 	stallWarn    int
@@ -108,6 +99,16 @@ type Agent struct {
 	exploreStreak int
 	exploreWarned bool
 
+	// v0.56.196（用户 m02385 第 1 条）：只读 exec_command 的**去重台账**。
+	//
+	// 为什么需要它：旧判据把成功的只读 exec_command 一律算「没推进」，而真实部署里
+	// docker ps / docker logs / curl 就是**主要取证手段**（纯 compose 工程甚至只有它）。
+	// 实测一次正常会话（s9f05720ef3）连续 11 轮被判空转，其中 9 轮是 exec_command。
+	//
+	// 但也不能一律算推进 —— 那会让历史金标里四个「空转」用例（同一命令反复跑）整体失效。
+	// 所以按**命令内容**去重：同一 argv 前 exploreReadRepeat 次算推进，之后不算。
+	exploreReadSeen map[string]int
+
 	writeWarn   int
 	writeStreak int
 	writeWarned bool
@@ -118,13 +119,10 @@ type Agent struct {
 	fixAttemptHasWrite bool
 	fixAttemptWarned   bool
 
-	budgetLimit        int
-	budgetWarn         float64
-	budgetAsk          float64
-	closureReserve     float64
-	continuationRounds int
-	maxContinuations   int
-	continuationsUsed  int
+	budgetLimit    int
+	budgetWarn     float64
+	budgetAsk      float64
+	closureReserve float64
 
 	locatedRootCause bool
 	locatedBy        string
@@ -197,17 +195,6 @@ func New(deps Deps, ctx *Context, opts Options) *Agent {
 		}
 	}
 
-	// 缺这一格时的兜底取自 **config 的默认值**（`default_config.toml` 的 30），不再自己写
-	// 一个数（以前这里是 8，与 `config.Defaults()` 的 30 分叉 —— 走"没有默认值的配置表"
-	// 建出来的 Agent 只有 8 轮，走生产装配的有 30 轮，同一句话两种行为）。
-	// 两处相等由 `defaults_internal_test.go` 钉住：改了配置默认值而不改这里会红。
-	maxIterations := cfgInt(agentCfg, "max_iterations", defaultMaxIterations)
-	// 部署托底（bringup）合法工作量远大于排障（建集群/apply/等待/滚动迭代）：
-	// 预算下限 90 次工具调用，防"大项目 30 轮打不通"。
-	if bringup && maxIterations < 90 {
-		maxIterations = 90
-	}
-
 	// `<= 0` 而不是 `== 0`：这一格的值直接进 `pytext.TruncateRunes(output, n)`，
 	// 而负数在那里是"不截"（2026-11-03 收敛后不会 panic，但会把**整段**工具输出塞进上下文，
 	// 预算当场爆掉）。配置写错时按"没配"处理，比按字面执行安全。
@@ -223,34 +210,25 @@ func New(deps Deps, ctx *Context, opts Options) *Agent {
 	ctx.ToolOutputChars = toolOutputChars
 
 	a := &Agent{
-		deps:               deps,
-		ctx:                ctx,
-		streamLLM:          stream,
-		systemPrompt:       systemPrompt,
-		maxIterations:      maxIterations,
-		toolOutputChars:    toolOutputChars,
-		stallWarn:          cfgInt(agentCfg, "stall_warn_rounds", 3),
-		stallStop:          cfgInt(agentCfg, "stall_stop_rounds", 6),
-		exploreWarn:        cfgInt(agentCfg, "explore_warn_rounds", 6),
-		exploreStop:        cfgInt(agentCfg, "explore_stop_rounds", 10),
-		writeWarn:          cfgInt(agentCfg, "write_warn_rounds", 6),
-		fixAttemptLimit:    cfgInt(agentCfg, "fix_attempts_limit", 3),
-		budgetLimit:        pyIntOr(cfgValue(agentCfg, "budget_tokens", 0), 0),
-		budgetWarn:         cfgFloatOr(agentCfg, "budget_warn_pct", 60),
-		budgetAsk:          cfgFloatOr(agentCfg, "budget_ask_pct", 85),
-		closureReserve:     cfgFloatOr(agentCfg, "closure_reserve_pct", 20),
-		continuationRounds: cfgIntOr(agentCfg, "continuation_rounds", 30),
-		maxContinuations:   cfgIntOr(agentCfg, "max_continuations", 3),
-		verdictEnabled:     cfgBool(agentCfg, "verdict_on_escalate", true),
-		usage:              map[string]int{"prompt_tokens": 0, "completion_tokens": 0},
+		deps:            deps,
+		ctx:             ctx,
+		streamLLM:       stream,
+		systemPrompt:    systemPrompt,
+		toolOutputChars: toolOutputChars,
+		stallWarn:       cfgInt(agentCfg, "stall_warn_rounds", 3),
+		stallStop:       cfgInt(agentCfg, "stall_stop_rounds", 6),
+		exploreWarn:     cfgInt(agentCfg, "explore_warn_rounds", 6),
+		exploreStop:     cfgInt(agentCfg, "explore_stop_rounds", 10),
+		writeWarn:       cfgInt(agentCfg, "write_warn_rounds", 6),
+		fixAttemptLimit: cfgInt(agentCfg, "fix_attempts_limit", 3),
+		budgetLimit:     pyIntOr(cfgValue(agentCfg, "budget_tokens", 0), 0),
+		budgetWarn:      cfgFloatOr(agentCfg, "budget_warn_pct", 60),
+		budgetAsk:       cfgFloatOr(agentCfg, "budget_ask_pct", 85),
+		closureReserve:  cfgFloatOr(agentCfg, "closure_reserve_pct", 20),
+		verdictEnabled:  cfgBool(agentCfg, "verdict_on_escalate", true),
+		usage:           map[string]int{"prompt_tokens": 0, "completion_tokens": 0},
+		exploreReadSeen: map[string]int{},
 	}
-	if a.continuationRounds < 0 {
-		a.continuationRounds = 0
-	}
-	if a.maxContinuations < 0 {
-		a.maxContinuations = 0
-	}
-
 	// 成本二期：压缩触发分任务默认 —— 部署托底更激进（40k 字符 / 保留 8 条）；
 	// 用户显式配置（≠默认模板值）优先。
 	defaultsSection, _ := config.Defaults()["agent"].(map[string]any)
@@ -273,13 +251,7 @@ func New(deps Deps, ctx *Context, opts Options) *Agent {
 		a.contextKeep = dfKeep
 	}
 
-	// 护栏/预算一致性（协同死角修复）：护栏阈值必须 ≤ 预算 —— 否则"预算先到，
-	// 护栏整体失效"（如 max_iterations=5 + explore_stop=10 时探索护栏永不触发）。
-	// 相等时护栏仍先于底部预算检查触发（循环时序保证），故钳制到预算即恢复有效。
-	//
-	// v0.56.110（架构审查 P0-④）：**三条 warn 阈值也一起钳**。改前只钳 stop，
-	// 于是配 `max_iterations=5` 时 `explore_stop` 被钳到 5、`explore_warn` 仍 6 ⇒
-	// 告警永远发不出来就被终止（而告警的全部作用就是"在被终止前提醒模型收敛"）。
+	// 告警必须发生在终止之前；轮次/续期上限已移除，不再参与阈值钳制。
 	a.clampGuards()
 
 	// v0.56.109（架构审查 §2.2）：起点从 DIAGNOSE 改成 INTAKE —— `Run` 一进门就补记
@@ -289,27 +261,9 @@ func New(deps Deps, ctx *Context, opts Options) *Agent {
 	return a
 }
 
-// clampGuards 把"护栏 / 预算"阈值钳到同一条预算里（v0.56.110，架构审查 P0-④）。
-//
-// 两条不变式（顺序有讲究 —— 先钳 stop 到预算，再把 warn 钳到 stop）：
-//
-//	① stop ≤ max_iterations：预算先到、护栏整体失效是协同死角；
-//	② warn ≤ 对应的 stop  ：告警必须发生在终止**之前**，否则它永远发不出来。
-//
-// **只降不升**：配置一个更小的 warn（或 0 = 关掉）是一件有意义的事，
-// 这里不许把它抬回去；默认配置下（30 / 3 / 6 / 6 / 10）一次都不会触发。
-//
-// ⚠ `writeWarn` **不参与**这条钳制（有意）：它没有对应的 `stop`（写偏航只提示不终止），
-// 所以"告警排在终止之后"这个病灶它根本没有；而把它钳到一个小预算（如 2）会让**第二轮
-// 写操作**就弹一条"你连续写了好几轮"的提醒 —— 那是噪音，不是收敛提示。历史教训同族：
-// 告警的意义是"在被终止前提醒"，不是"越早越好"。
+// clampGuards 只保证 warn ≤ 对应的 stop：告警必须在终止之前。
+// `writeWarn` 没有对应的 `stop`（写偏航只提示不终止），不参与钳制。
 func (a *Agent) clampGuards() {
-	if a.stallStop > a.maxIterations {
-		a.stallStop = a.maxIterations
-	}
-	if a.exploreStop > a.maxIterations {
-		a.exploreStop = a.maxIterations
-	}
 	if a.stallWarn > a.stallStop {
 		a.stallWarn = a.stallStop
 	}
@@ -328,6 +282,9 @@ func (a *Agent) clampGuards() {
 func (a *Agent) Run(sessionID string) (Report, error) {
 	if err := a.deps.requireGates("Agent 会话", EnvAllowNetwork, EnvAllowWrite); err != nil {
 		return Report{}, err
+	}
+	if closer, ok := a.deps.Store.(interface{ Close() error }); ok {
+		defer func() { _ = closer.Close() }()
 	}
 	if sessionID == "" {
 		sessionID = "s" + pytext.TruncateRunes(a.deps.UUID(), 10)
@@ -404,10 +361,8 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 			progress := pyjson.NewObjectFrom(
 				pyjson.F("stage", "closure"),
 				pyjson.F("iteration", iteration),
-				pyjson.F("max_iterations", a.maxIterations),
 				pyjson.F("located_by", a.locatedBy),
-				pyjson.F("message", "收口段 · 第 "+itoa(iteration)+" 轮（上限 "+
-					itoa(a.maxIterations)+"）"),
+				pyjson.F("message", "收口段 · 第 "+itoa(iteration)+" 轮"),
 			)
 			appendFields(progress, a.BudgetState())
 			a.deps.Emit("stage_progress", progress)
@@ -577,7 +532,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 		messages = orderToolResultsFirst(messages, turnBase)
 
 		// ── 探索护栏：连续多轮"无推进"＝探索空转 ──
-		// 注：max_iterations 按"工具调用数"计费，护栏必须先于上限检查。
 		// v0.47.0：进入收口段后**只警告不终止** —— 真机教训：稳扎稳打的取证被判空转、
 		// 以及在收敛瞬间被砍掉修复。
 		progressed := a.turnProgress || stateBefore != a.flow.State
@@ -589,8 +543,18 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 		}
 		if exploreN >= a.exploreWarn && !a.exploreWarned {
 			a.exploreWarned = true
+			// v0.56.196（用户 m02385 第 1 条）：**这句是给用户看的，不是给模型的**。
+			//
+			// 旧文案「连续 6 轮探索未推进，已提醒模型收敛」有两个问题：
+			//  ① 它描述的是**实现细节**（"我提醒了模型"）—— 用户既不能操作，也不该负责；
+			//  ② 「未推进」在用户眼里等于"卡住了"，可实际常常是正常取证（见 actions.go 的
+			//     v0.56.196 说明：一次完全成功的部署被判了 11 轮空转）。
+			//
+			// 现在改成**说人话的三段**：正在做什么 / 我打算怎么办 / 用户可以不管。
+			// 真正驱动模型收敛的那句话仍然是下面那条 user 消息（一字未改），两件事分开。
 			a.deps.Emit("state_warning", pyjson.NewObjectFrom(pyjson.F("message",
-				"连续 "+itoa(exploreN)+" 轮探索未推进，已提醒模型收敛")))
+				"正在核对现场证据（已 "+itoa(exploreN)+" 轮），"+
+					"接下来我会给出判断和还缺什么")))
 			messages = append(messages, msg("user",
 				"（系统）检测到连续多轮探索未推进决策（只读操作/无状态变化）。"+
 					"请立即收敛：① 基于已有证据给出根因假设；"+
@@ -642,7 +606,7 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 					"或调用 mark_stuck 说明卡点与缺失证据。"))
 		}
 
-		// 预算闸门（轮次续期 / token 阈值 / 强制收口）—— 每轮结束再判一次。
+		// 预算闸门（token 阈值 / 强制收口）—— 每轮结束再判一次。
 		a.iterationNow = iteration
 		if stop := a.budgetGate(&report, &messages, iteration); stop != nil {
 			return *stop, nil
@@ -712,6 +676,10 @@ func (a *Agent) contextObject() *pyjson.Object {
 	// **空就是空数组**，于是老会话与全部既有金标的首条用户消息逐字节不变。
 	required := make([]any, 0, len(a.ctx.RequiredServices))
 	required = append(required, a.ctx.RequiredServices...)
+	// v0.56.197：同一仓库里并列的多个交付单元（**空就是空数组**，老会话与既有金标
+	// 的首条用户消息因此逐字节不变）。
+	serviceUnits := make([]any, 0, len(a.ctx.ServiceUnits))
+	serviceUnits = append(serviceUnits, a.ctx.ServiceUnits...)
 	return pyjson.NewObjectFrom(
 		pyjson.F("project_root", project.Root),
 		pyjson.F("deploy_method", project.DeployMethod),
@@ -732,6 +700,7 @@ func (a *Agent) contextObject() *pyjson.Object {
 		pyjson.F("components", components),
 		pyjson.F("sibling_repos", siblings),
 		pyjson.F("required_services", required),
+		pyjson.F("service_units", serviceUnits),
 		pyjson.F("env", a.ctx.envObject()),
 		// ⚠ v0.56.110（架构审查 P1-⑤）：这里**曾经**有一格 `pyjson.F("evidence", []any{})`。
 		//

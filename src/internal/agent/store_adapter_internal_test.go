@@ -40,6 +40,7 @@ func TestStoreAdapterCreateIsIdempotent(t *testing.T) {
 	if db == nil {
 		t.Fatal("适配器没拿到库句柄")
 	}
+	defer func() { _ = db.Close() }()
 	row, err := db.Get("s1")
 	if err != nil {
 		t.Fatalf("读库失败: %v", err)

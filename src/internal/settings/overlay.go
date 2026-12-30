@@ -58,7 +58,7 @@ func extraGroups() []Group {
 			// 这里只负责"界面上显示什么"，真正的裁决在关窗那一刻（那边会现场重读配置）。
 			goDefault: "tray",
 		}},
-	}}
+	}, jiuwenGroup()}
 }
 
 // overlayScopes 是 Go-only 组用到的**生效范围文案**。
@@ -69,6 +69,7 @@ func extraGroups() []Group {
 // 生效）」—— 前半句与本项的 hint 说的是同一件事（同屏两行灰字），压成"什么时候生效"。
 var overlayScopes = map[string]string{
 	"history": "到期变压缩回放，立即生效",
+	"restart": "保存后重启妙手生效",
 }
 
 // HistoryScope 是「历史会话详情保留期」这一格的生效范围词（`Item.Scope`）。
@@ -149,3 +150,71 @@ func IsGoOnlyGroup(key string) bool {
 	}
 	return false
 }
+
+// JiuwenScope 是 openJiuwen 运行时配置的生效范围词。
+const JiuwenScope = "restart"
+
+// jiuwenGroup 是 openJiuwen 的沙箱与记忆配置。
+//
+// 这些值由 Go 桥在每次启动 Python 子进程时读取，并映射为上游使用的
+// DEPLOYFIX_JIUWEN_* 环境变量。保存后提示重启，是为了让界面状态、
+// 正在运行的桥接进程和新启动的工作流使用同一份运行时快照。
+func jiuwenGroup() Group {
+	return Group{
+		Key:   "jiuwen",
+		Title: "openJiuwen",
+		Hint:  "沙箱执行与长期记忆；服务本身需要单独部署",
+		Items: []Item{
+			{
+				Path: "jiuwen.sandbox.enabled", Label: "启用沙箱执行",
+				Kind: "bool", Hint: "启用后，二级及以上的命令可下沉到沙箱服务执行",
+				Scope: JiuwenScope, groupKey: "jiuwen", goDefault: true,
+			},
+			{
+				Path: "jiuwen.sandbox.base_url", Label: "沙箱服务地址",
+				Kind: "str", Hint: "AIO 默认地址为 http://127.0.0.1:8080",
+				Scope: JiuwenScope, groupKey: "jiuwen", goDefault: "http://127.0.0.1:8080",
+			},
+			{
+				Path: "jiuwen.sandbox.type", Label: "沙箱类型",
+				Kind: "choice", Hint: "需与已部署的沙箱服务类型一致",
+				Scope: JiuwenScope, Choices: []string{"aio", "jiuwenbox", "yuanrong"},
+				groupKey: "jiuwen", goDefault: "aio",
+			},
+			{
+				Path: "jiuwen.sandbox.timeout_s", Label: "沙箱命令超时（秒）",
+				Kind: "int", Hint: "", Scope: JiuwenScope,
+				Minimum: floatPtr(10), Maximum: floatPtr(3600),
+				groupKey: "jiuwen", goDefault: 60,
+			},
+			{
+				Path: "jiuwen.memory.enabled", Label: "启用长期记忆",
+				Kind: "bool", Hint: "无可用 embedding 服务时，自动保留本地 SQLite 降级",
+				Scope: JiuwenScope, groupKey: "jiuwen", goDefault: true,
+			},
+			{
+				Path: "jiuwen.memory.embed_base", Label: "Embedding 服务地址",
+				Kind: "str", Hint: "填写完整端点，例如 https://api.example.com/v1/embeddings",
+				Scope: JiuwenScope, groupKey: "jiuwen", goDefault: "",
+			},
+			{
+				Path: "jiuwen.memory.embed_model", Label: "Embedding 模型",
+				Kind: "str", Hint: "例如 text-embedding-3-small 或 mistral-embed",
+				Scope: JiuwenScope, groupKey: "jiuwen", goDefault: "",
+			},
+			{
+				Path: "jiuwen.memory.embed_api_key", Label: "Embedding API Key",
+				Kind: "secret", Hint: "留空时沿用主模型的 API Key",
+				Scope: JiuwenScope, groupKey: "jiuwen", goDefault: "",
+			},
+			{
+				Path: "jiuwen.memory.recall_timeout_s", Label: "记忆召回超时（秒）",
+				Kind: "float", Hint: "超时后降级到本地记忆，不阻塞诊断",
+				Scope: JiuwenScope, Minimum: floatPtr(0.1), Maximum: floatPtr(30),
+				groupKey: "jiuwen", goDefault: 1.5,
+			},
+		},
+	}
+}
+
+func floatPtr(value float64) *float64 { return &value }

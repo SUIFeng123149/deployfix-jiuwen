@@ -285,7 +285,7 @@ func runDiagnose(deps Deps, req runDiagnoseRequest) int {
 	// 而承诺要给用户守着的是**磁盘上那个目录**。形态 unknown 的项目没有可探的东西，
 	// 硬跑只会把「无自动探针，请人工补充」判成失败 —— 那是拿我们的占位符当用户的错。
 	if code == ExitOK && req.Mission == "bringup" && profile.DeployMethod != "unknown" {
-		code = postDeployCheck(deps, profile.Root)
+		code = postDeployCheck(deps, profile.Root, deployPort(deployOptions))
 	}
 	return code
 }

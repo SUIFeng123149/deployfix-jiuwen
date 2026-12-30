@@ -8,6 +8,8 @@ package jiuwenbridge
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,9 +17,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/BurntSushi/toml"
+
+	"deployfix/src/internal/proc"
 )
 
 const (
@@ -38,6 +45,11 @@ type Options struct {
 	MCP        string
 	Environ    func() []string
 	Start      func(context.Context, string, []string, []string, io.Writer) (Process, error)
+	LoadConfig func() map[string]any
+	// ProbeModel performs one real, minimal model request. nil disables that
+	// check (used by the process-only readiness probe and unit tests).
+	ProbeModel   func(model, baseURL, apiKey string) error
+	VerifyPython func(python, runtimeDir string) error
 }
 
 // Process is the subset of os/exec.Cmd needed for supervision.
@@ -47,35 +59,39 @@ type Process interface {
 }
 
 type commandProcess struct {
-	cmd *exec.Cmd
+	wait func() error
+	kill func() error
 }
 
-func (p commandProcess) Wait() error { return p.cmd.Wait() }
-func (p commandProcess) Kill() error {
-	if p.cmd.Process == nil {
-		return nil
-	}
-	return p.cmd.Process.Kill()
-}
+func (p commandProcess) Wait() error { return p.wait() }
+func (p commandProcess) Kill() error { return p.kill() }
 
 // Status is the stable payload consumed by the settings page and inspector.
 type Status struct {
-	Status           string        `json:"status"`
-	Detail           string        `json:"detail"`
-	Installed        bool          `json:"installed"`
-	ModelConfigured  bool          `json:"model_configured"`
-	Model            string        `json:"model"`
-	APIBase          string        `json:"api_base"`
-	MCPAvailable     bool          `json:"mcp_available"`
-	MCPPath          string        `json:"mcp_path"`
-	Agents           AgentStatus   `json:"agents"`
-	Sandbox          FeatureStatus `json:"sandbox"`
-	Memory           FeatureStatus `json:"memory"`
-	WorkflowComplete bool          `json:"workflow_completed"`
-	ProjectVerdict   string        `json:"project_verdict"`
-	StartedAt        string        `json:"started_at,omitempty"`
-	FinishedAt       string        `json:"finished_at,omitempty"`
-	Error            string        `json:"error,omitempty"`
+	Seq               int           `json:"seq,omitempty"`
+	RunID             string        `json:"run_id,omitempty"`
+	Status            string        `json:"status"`
+	Detail            string        `json:"detail"`
+	Project           string        `json:"project,omitempty"`
+	ExpectedRoot      string        `json:"expected_root,omitempty"`
+	Mission           string        `json:"mission,omitempty"`
+	Installed         bool          `json:"installed"`
+	ModelConfigured   bool          `json:"model_configured"`
+	Model             string        `json:"model"`
+	APIBase           string        `json:"api_base"`
+	ModelVerified     bool          `json:"model_verified"`
+	ModelVerifyDetail string        `json:"model_verify_detail,omitempty"`
+	MCPAvailable      bool          `json:"mcp_available"`
+	MCPPath           string        `json:"mcp_path"`
+	Agents            AgentStatus   `json:"agents"`
+	AgentProgress     []AgentStep   `json:"agent_progress,omitempty"`
+	Sandbox           FeatureStatus `json:"sandbox"`
+	Memory            FeatureStatus `json:"memory"`
+	WorkflowComplete  bool          `json:"workflow_completed"`
+	ProjectVerdict    string        `json:"project_verdict"`
+	StartedAt         string        `json:"started_at,omitempty"`
+	FinishedAt        string        `json:"finished_at,omitempty"`
+	Error             string        `json:"error,omitempty"`
 }
 
 type AgentStatus struct {
@@ -83,6 +99,15 @@ type AgentStatus struct {
 	Invoked bool   `json:"invoked"`
 	Mode    string `json:"mode"`
 	Status  string `json:"status"`
+}
+
+// AgentStep is the status payload's authoritative per-role progress. Keeping
+// it in Status makes reconnects deterministic even when early SSE frames have
+// already left the bounded event history.
+type AgentStep struct {
+	Name    string `json:"name"`
+	Status  string `json:"status"`
+	Summary string `json:"summary,omitempty"`
 }
 
 type FeatureStatus struct {
@@ -95,16 +120,31 @@ type FeatureStatus struct {
 type Event struct {
 	Seq              int      `json:"seq"`
 	Event            string   `json:"event"`
+	RunID            string   `json:"run_id,omitempty"`
 	State            string   `json:"state,omitempty"`
 	Agent            string   `json:"agent,omitempty"`
 	Mode             string   `json:"mode,omitempty"`
 	OK               *bool    `json:"ok,omitempty"`
 	Invoked          []string `json:"invoked,omitempty"`
+	Tool             string   `json:"tool,omitempty"`
+	Args             string   `json:"args,omitempty"`
+	CallID           string   `json:"call_id,omitempty"`
+	Output           string   `json:"output,omitempty"`
+	DurationMS       int      `json:"duration_ms,omitempty"`
+	ExitCode         *int     `json:"exit_code,omitempty"`
+	Iteration        int      `json:"iteration,omitempty"`
 	Summary          string   `json:"summary,omitempty"`
+	Reason           string   `json:"reason,omitempty"`
+	ElapsedS         int      `json:"elapsed_s,omitempty"`
 	Detail           string   `json:"detail,omitempty"`
 	Code             string   `json:"code,omitempty"`
 	WorkflowComplete bool     `json:"workflow_completed,omitempty"`
-	ProjectVerdict  string   `json:"project_verdict,omitempty"`
+	ProjectVerdict   string   `json:"project_verdict,omitempty"`
+	// These are transport-only ownership fields. They are copied into
+	// Status above, while output frames keep their stable payload shape.
+	Project      string `json:"-"`
+	ExpectedRoot string `json:"-"`
+	Mission      string `json:"-"`
 }
 
 // RunRequest controls one workflow.
@@ -112,17 +152,59 @@ type RunRequest struct {
 	Project      string
 	Mission      string
 	DeployMethod string
+	// Goal is the user's delivery requirement (for example "front end and
+	// back end both running"). It is model input only; execution permissions
+	// still come from the MCP approval bridge.
+	Goal string
+	// SourceURL is the user-approved remote source. Project may be a safe
+	// staging directory while ExpectedRoot is the exact clone destination.
+	// Passing only Project would strand IntakeScout in an empty directory with
+	// no repository URL to clone.
+	SourceURL string
+	// RunID is the owning DeployFix deployment session. Status and events
+	// with a different RunID cannot be replayed into this session's panel.
+	RunID string
+	// ExpectedRoot is where the source must exist before IntakeScout can hand
+	// off. For a URL it is the approved deploy directory; Project stays the
+	// safe directory the runtime may inspect before that source or deploy
+	// directory exists.
+	ExpectedRoot string
+	// Session is the owning Web session. When set, MCP requests for a
+	// destructive command or a file patch are resolved by the same approval
+	// card as the deployment session instead of a second, invisible queue.
+	Session AuthorizeSession
+}
+
+// AuthorizeSession is the narrow host approval seam used for destructive
+// commands and patches. It deliberately exposes no arbitrary tool execution.
+type AuthorizeSession func(RequestApproval) bool
+
+// RequestApproval is the stable JSON shape emitted to the host by the bundled
+// runtime. Description and Diff are display-only and truncated before routing.
+type RequestApproval struct {
+	ID          string `json:"id"`
+	Kind        string `json:"kind"`
+	Tier        int    `json:"tier"`
+	Danger      bool   `json:"danger"`
+	Description string `json:"description"`
+	Command     string `json:"command,omitempty"`
+	Diff        string `json:"diff,omitempty"`
 }
 
 // Bridge serializes workflow starts and exposes a bounded event history.
 type Bridge struct {
-	opts Options
+	opts         Options
+	testStreams  *outputStreams
+	startProcess func(context.Context, string, []string, string,
+		[]string, *sessionAuthorizer) (*outputStreams, error)
 
 	mu      sync.Mutex
 	status  Status
 	events  []Event
+	nextSeq int
 	cancel  context.CancelFunc
 	running bool
+	done    chan struct{}
 	subs    map[chan Event]struct{}
 }
 
@@ -131,14 +213,13 @@ func New(opts Options) *Bridge {
 	if opts.Environ == nil {
 		opts.Environ = os.Environ
 	}
-	if opts.Start == nil {
-		opts.Start = startCommand
-	}
-	return &Bridge{
+	b := &Bridge{
 		opts:   opts,
 		status: Status{Status: StatusUnknown, ProjectVerdict: "not_run"},
 		subs:   map[chan Event]struct{}{},
 	}
+	b.startProcess = b.startRuntime
+	return b
 }
 
 // Probe runs the runtime's dependency-only probe. It starts no agents.
@@ -152,28 +233,56 @@ func (b *Bridge) Probe(ctx context.Context) Status {
 		return b.setProbe(Status{Status: StatusUnavailable, Detail: err.Error(),
 			ProjectVerdict: "not_run"})
 	}
-	var out strings.Builder
-	proc, err := b.opts.Start(ctx, python,
-		[]string{"-m", "ojw.runtime", "probe", "--binary", mcp},
-		b.environment(runtimeDir), &out)
+	// The provider row in this test seam is intentionally a file fixture.
+	// Keep the readiness probe about configuration/runtime assembly.
+	return b.probeRuntime(ctx, python, runtimeDir, mcp)
+}
+
+func (b *Bridge) probeRuntime(ctx context.Context, python, runtimeDir, mcp string) Status {
+	binaryOK := b.opts.LoadConfig != nil && isFile(mcp)
+	proc, err := b.probeProcess(ctx, python,
+		b.probeArgs(runtimeDir, mcp, "probe", "--binary", mcp), runtimeDir)
 	if err != nil {
+		_, _ = fmt.Fprintln(os.Stderr,
+			"deployfix openJiuwen probe launch: "+err.Error())
 		return b.setProbe(Status{Status: StatusUnavailable,
-			Detail: "启动 openJiuwen 探测失败：" + err.Error(), MCPPath: mcp,
+			Detail: "启动 openJiuwen 探测失败（运行时：" +
+				filepath.Join(runtimeDir, "ojw", "runtime.py") + "）：" + err.Error(),
+			MCPPath:        mcp,
 			ProjectVerdict: "not_run"})
 	}
+	stream := proc
+	defer stream.Kill()
 	waitErr := proc.Wait()
 	if waitErr != nil {
+		_, _ = fmt.Fprintln(os.Stderr,
+			"deployfix openJiuwen probe output: "+stream.output.String())
 		return b.setProbe(Status{Status: StatusUnavailable,
-			Detail: "openJiuwen 探测失败：" + waitErr.Error(), MCPPath: mcp,
+			Detail:         runtimeErrorDetail(stream.output.String(), waitErr),
+			MCPPath:        mcp,
 			ProjectVerdict: "not_run"})
 	}
-	status, err := parseProbe(out.String())
+	status, err := parseProbe(stream.output.String())
 	if err != nil {
 		return b.setProbe(Status{Status: StatusUnavailable,
 			Detail: "openJiuwen 探测返回无效：" + err.Error(), MCPPath: mcp,
 			ProjectVerdict: "not_run"})
 	}
 	status.ProjectVerdict = "not_run"
+	model := b.selectedModel()
+	if b.opts.ProbeModel != nil && model.Model != "" && model.APIBase != "" {
+		if err := b.opts.ProbeModel(model.Model, model.APIBase, model.APIKey); err != nil {
+			status.ModelVerified = false
+			status.ModelVerifyDetail = modelProbeDetail(err, model.APIKey)
+		} else {
+			status.ModelVerified = true
+			status.ModelVerifyDetail = ""
+		}
+	}
+	if binaryOK {
+		status.MCPAvailable = true
+		status.MCPPath = mcp
+	}
 	return b.setProbe(status)
 }
 
@@ -185,6 +294,28 @@ func (b *Bridge) setProbe(status Status) Status {
 		current.Detail = "工作流正在运行"
 		return current
 	}
+	// A readiness probe only refreshes environment fields (installed, model
+	// verification, MCP, sandbox, memory). It must not erase the last
+	// workflow snapshot: reopening a finished session after a re-check or a
+	// page reload still restores the four-Agent sidebar from /status.
+	previous := b.status
+	if previous.RunID != "" && previous.Agents.Invoked {
+		status.RunID = previous.RunID
+		status.Project = previous.Project
+		status.ExpectedRoot = previous.ExpectedRoot
+		status.Mission = previous.Mission
+		status.Status = previous.Status
+		status.Detail = previous.Detail
+		status.Agents = previous.Agents
+		status.AgentProgress = previous.AgentProgress
+		status.WorkflowComplete = previous.WorkflowComplete
+		status.ProjectVerdict = previous.ProjectVerdict
+		status.StartedAt = previous.StartedAt
+		status.FinishedAt = previous.FinishedAt
+		status.Error = previous.Error
+	}
+	b.nextSeq++
+	status.Seq = b.nextSeq
 	b.status = status
 	return status
 }
@@ -197,6 +328,46 @@ func (b *Bridge) Status() Status {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.status
+}
+
+// Wait blocks until the named workflow reaches a terminal status, the caller's
+// context is cancelled, or another run has replaced the snapshot. The web
+// runner uses this to keep a deployment session alive while the four-Agent
+// graph owns the work instead of running the legacy Go agent beside it.
+func (b *Bridge) Wait(ctx context.Context, runID string) Status {
+	if b == nil {
+		return Status{}
+	}
+	for {
+		b.mu.Lock()
+		status := b.status
+		done := b.done
+		b.mu.Unlock()
+		if status.RunID != runID || status.Status == StatusCompleted ||
+			status.Status == StatusFailed || done == nil {
+			return status
+		}
+		select {
+		case <-ctx.Done():
+			return b.Status()
+		case <-done:
+		}
+	}
+}
+
+// Cancel stops the named workflow if it is still running. A stale run id is
+// ignored so a reused Bridge cannot cancel a newer deployment by accident.
+func (b *Bridge) Cancel(runID string) bool {
+	if b == nil {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if !b.running || (runID != "" && b.status.RunID != runID) || b.cancel == nil {
+		return false
+	}
+	b.cancel()
+	return true
 }
 
 // Start launches one workflow. Concurrent starts are rejected.
@@ -212,33 +383,76 @@ func (b *Bridge) Start(req RunRequest) (Status, error) {
 	if err != nil || !info.IsDir() {
 		return b.failStart(errors.New("项目目录不存在：" + project))
 	}
+	expectedRoot := strings.TrimSpace(req.ExpectedRoot)
+	if expectedRoot != "" {
+		expectedRoot, err = filepath.Abs(expectedRoot)
+		if err != nil {
+			return b.failStart(errors.New("预期项目目录无效：" + expectedRoot))
+		}
+		req.ExpectedRoot = expectedRoot
+	}
 	python, runtimeDir, mcp, err := b.paths()
 	if err != nil {
 		return b.failStart(err)
 	}
+	if err := b.verifyPython(python, runtimeDir); err != nil {
+		return b.failStart(err)
+	}
+	model := b.selectedModel()
 
 	b.mu.Lock()
 	if b.running {
 		b.mu.Unlock()
 		return b.status, errors.New("openJiuwen 工作流已在运行")
 	}
+	authorizer, err := newSessionAuthorizer(req.Session)
+	if err != nil {
+		b.mu.Unlock()
+		return b.failStart(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	b.cancel = cancel
 	b.running = true
+	b.done = make(chan struct{})
 	b.events = nil
+	b.nextSeq++
+	runID := strings.TrimSpace(req.RunID)
+	previous := b.status
 	b.status = Status{
+		Seq: b.nextSeq, RunID: runID,
 		Status: StatusRunning, Detail: "正在启动 openJiuwen",
 		MCPPath: mcp, ProjectVerdict: "not_run",
-		Agents: AgentStatus{Enabled: true, Invoked: true, Mode: "live",
+		Project: project, ExpectedRoot: expectedRoot, Mission: req.Mission,
+		Agents: AgentStatus{Enabled: true, Invoked: false, Mode: "live",
 			Status: StatusRunning},
-		StartedAt: time.Now().UTC().Format(time.RFC3339),
+		AgentProgress: initialAgentProgress(),
+		StartedAt:     time.Now().UTC().Format(time.RFC3339),
+		// Readiness belongs to the local environment, not to this run: a
+		// workflow must not wipe the model verification that the settings
+		// card and the top-bar badge rely on.
+		Installed:         previous.Installed,
+		ModelConfigured:   previous.ModelConfigured,
+		Model:             previous.Model,
+		APIBase:           previous.APIBase,
+		ModelVerified:     previous.ModelVerified,
+		ModelVerifyDetail: previous.ModelVerifyDetail,
+		MCPAvailable:      previous.MCPAvailable || isFile(mcp),
+		Sandbox:           previous.Sandbox,
+		Memory:            previous.Memory,
+	}
+	if b.status.Model == "" && model.Model != "" && model.APIBase != "" {
+		b.status.Model = model.Model
+		b.status.APIBase = model.APIBase
+		b.status.ModelConfigured = true
 	}
 	current := b.status
 	b.mu.Unlock()
 	b.emit(Event{Event: "runtime_started", Agent: "Workflow", Mode: "live",
+		RunID:   runID,
+		Project: project, ExpectedRoot: expectedRoot, Mission: req.Mission,
 		Summary: "正在启动 IntakeScout"})
 
-	go b.run(ctx, python, runtimeDir, mcp, project, req)
+	go b.run(ctx, python, runtimeDir, mcp, project, req, authorizer)
 	return current, nil
 }
 
@@ -255,24 +469,41 @@ func (b *Bridge) failStart(err error) (Status, error) {
 }
 
 func (b *Bridge) run(ctx context.Context, python, runtimeDir, mcp, project string,
-	req RunRequest) {
-	cmd := exec.CommandContext(ctx, python, "-m", "ojw.runtime", "run",
+	req RunRequest, authorizer *sessionAuthorizer) {
+	defer authorizer.Close()
+	args := runtimeArgs(runtimeDir, "run",
 		"--binary", mcp, "--project", project, "--mission", req.Mission,
-		"--deploy-method", req.DeployMethod)
-	cmd.Dir = runtimeDir
-	cmd.Env = b.environment(runtimeDir)
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		b.finish(err)
-		return
+		"--deploy-method", req.DeployMethod,
+	)
+	if req.ExpectedRoot != "" {
+		args = append(args, "--expected-root", req.ExpectedRoot)
 	}
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		b.finish(err)
-		return
+	if req.SourceURL != "" {
+		args = append(args, "--source-url", req.SourceURL)
 	}
-	if err := cmd.Start(); err != nil {
+	if req.Goal != "" {
+		args = append(args, "--goal", req.Goal)
+	}
+	_, _ = fmt.Fprintln(os.Stderr,
+		"deployfix runtime identity: "+runtimeIdentity(runtimeDir, python))
+	streams, err := b.startProcess(ctx, python, args, runtimeDir, []string{project},
+		authorizer)
+	if err != nil {
 		b.finish(fmt.Errorf("启动 openJiuwen 失败: %w", err))
+		return
+	}
+	stdout, err := streams.Stdout()
+	if err != nil {
+		_ = streams.Kill()
+		_ = streams.Wait()
+		b.finish(fmt.Errorf("读取 openJiuwen 事件失败: %w", err))
+		return
+	}
+	stderr, err := streams.Stderr()
+	if err != nil {
+		_ = streams.Kill()
+		_ = streams.Wait()
+		b.finish(fmt.Errorf("读取 openJiuwen 日志失败: %w", err))
 		return
 	}
 	defer func() {
@@ -280,11 +511,11 @@ func (b *Bridge) run(ctx context.Context, python, runtimeDir, mcp, project strin
 			b.finish(errors.New("openJiuwen 工作流意外结束"))
 		}
 	}()
-	var stderrText strings.Builder
+	var stderrText tailBuffer
 	stderrDone := make(chan struct{})
 	go func() {
 		defer close(stderrDone)
-		_, _ = io.Copy(&stderrText, io.LimitReader(stderr, 64*1024))
+		_, _ = io.Copy(&stderrText, stderr)
 	}()
 
 	scanner := bufio.NewScanner(stdout)
@@ -299,14 +530,14 @@ func (b *Bridge) run(ctx context.Context, python, runtimeDir, mcp, project strin
 		b.applyEvent(event)
 	}
 	scanErr := scanner.Err()
-	waitErr := cmd.Wait()
+	waitErr := streams.Wait()
 	<-stderrDone
 	if scanErr != nil {
 		b.finish(fmt.Errorf("读取 openJiuwen 事件失败: %w", scanErr))
 		return
 	}
 	if waitErr != nil {
-		detail := strings.TrimSpace(stderrText.String())
+		detail := runtimeErrorDetail(stderrText.String(), waitErr)
 		if detail == "" {
 			detail = waitErr.Error()
 		}
@@ -316,7 +547,12 @@ func (b *Bridge) run(ctx context.Context, python, runtimeDir, mcp, project strin
 	b.mu.Lock()
 	if b.status.Status != StatusCompleted {
 		b.mu.Unlock()
-		b.finish(errors.New("openJiuwen 进程结束但没有给出工作流结论"))
+		detail := runtimeErrorDetail(stderrText.String(), nil)
+		message := "openJiuwen 进程结束但没有给出工作流结论"
+		if detail != "" {
+			message += "：" + detail
+		}
+		b.finish(errors.New(message))
 		return
 	}
 	b.mu.Unlock()
@@ -332,44 +568,334 @@ func (b *Bridge) finish(err error) {
 	b.status.FinishedAt = time.Now().UTC().Format(time.RFC3339)
 	b.status.Agents.Status = StatusFailed
 	b.status.ProjectVerdict = "not_run"
+	b.closeDoneLocked()
 	b.mu.Unlock()
 	b.emit(Event{Event: "runtime_failed", Detail: err.Error()})
 }
 
+func runtimeErrorDetail(stderr string, waitErr error) string {
+	candidates := make([]string, 0, 8)
+	capturingTraceback := false
+	for _, raw := range strings.Split(stderr, "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" {
+			continue
+		}
+		if strings.HasPrefix(line, "Traceback (most recent call last)") {
+			capturingTraceback = true
+			candidates = append(candidates, line)
+			continue
+		}
+		if capturingTraceback {
+			if isRuntimeLogLine(line) {
+				capturingTraceback = false
+				continue
+			}
+			candidates = append(candidates, line)
+			continue
+		}
+		lower := strings.ToLower(line)
+		if isRuntimeLogLine(line) {
+			continue
+		}
+		if strings.Contains(lower, "error") ||
+			strings.Contains(lower, "exception") ||
+			strings.Contains(lower, "failed") ||
+			strings.Contains(lower, "traceback") {
+			candidates = append(candidates, line)
+		}
+	}
+	if len(candidates) == 0 {
+		if waitErr != nil {
+			return waitErr.Error()
+		}
+		return ""
+	}
+	detail := strings.Join(candidates, "\n")
+	const limit = 2400
+	if len(detail) > limit {
+		detail = detail[len(detail)-limit:]
+	}
+	return detail
+}
+
+func isRuntimeLogLine(line string) bool {
+	if _, rest, ok := strings.Cut(line, " | "); ok {
+		for _, level := range []string{"DEBUG", "INFO", "WARNING", "WARN"} {
+			if strings.HasPrefix(rest, level+" | ") {
+				return true
+			}
+		}
+	}
+	for _, prefix := range []string{
+		"DEBUG:", "INFO:", "WARNING:", "WARN:",
+		"DEBUG ", "INFO ", "WARNING ", "WARN ",
+	} {
+		if strings.HasPrefix(line, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 func (b *Bridge) applyEvent(event Event) {
 	b.mu.Lock()
+	event.Seq = b.nextEventSeqLocked()
+	event.RunID = firstNonEmpty(b.status.RunID, event.RunID)
+	if event.Event == "runtime_started" && event.Project != "" {
+		b.status.Project = event.Project
+		b.status.ExpectedRoot = event.ExpectedRoot
+		b.status.Mission = event.Mission
+	}
 	switch event.Event {
 	case "agent_started":
+		if event.Project != "" {
+			// Keep ownership on the first role even though Python's
+			// agent_started frames do not repeat run metadata.
+			b.status.Project = firstNonEmpty(b.status.Project, event.Project)
+			b.status.ExpectedRoot = firstNonEmpty(
+				b.status.ExpectedRoot, event.ExpectedRoot)
+			b.status.Mission = firstNonEmpty(b.status.Mission, event.Mission)
+		}
 		b.status.Detail = event.Agent + " 正在执行"
+		b.status.Agents.Invoked = true
 		b.status.Agents.Status = StatusRunning
+		b.setAgentProgress(event.Agent, StatusRunning, "")
+	case "agent_step":
+		if event.Agent != "" && event.Reason != "" &&
+			(event.OK == nil || !*event.OK) {
+			b.updateAgentRunningSummary(
+				event.Agent, briefStatusText(event.Reason, 80))
+		}
+	case "agent_skipped":
+		if event.Agent != "" {
+			b.setAgentProgress(event.Agent, "skipped", event.Reason)
+		}
+	case "agent_waiting":
+		if event.Agent != "" {
+			summary := fmt.Sprintf("等待模型响应（%ds）", event.ElapsedS)
+			b.status.Detail = event.Agent + " · " + summary
+			b.updateAgentRunningSummary(event.Agent, summary)
+		}
+	case "agent_tool_started":
+		if event.Agent != "" {
+			tool := firstNonEmpty(event.Tool, "tool")
+			summary := "正在调用 " + tool
+			if preview := briefStatusText(event.Args, 48); preview != "" {
+				summary += " · " + preview
+			}
+			b.status.Detail = event.Agent + " · " + summary
+			b.status.Agents.Invoked = true
+			b.setAgentToolRunning(event.Agent, summary)
+		}
+	case "agent_tool_finished":
+		if event.Agent != "" {
+			ok := event.OK == nil || *event.OK
+			tool := firstNonEmpty(event.Tool, "tool")
+			summary := "完成 " + tool
+			if !ok {
+				summary = "调用失败 " + tool
+			}
+			if event.DurationMS >= 1000 {
+				summary += fmt.Sprintf(" · %.1fs", float64(event.DurationMS)/1000)
+			}
+			b.status.Detail = event.Agent + " · " + summary
+			b.updateAgentRunningSummary(event.Agent, summary)
+		}
 	case "agent_completed":
 		ok := event.OK != nil && *event.OK
+		agentState := StatusFailed
+		if ok {
+			agentState = StatusCompleted
+		}
+		// A retried run can report a later completion before an older step
+		// event leaves the replay stream. Keep the first terminal outcome so
+		// a green Agent is never overwritten by stale failure traffic.
+		if !b.setAgentProgressTerminal(event.Agent, agentState, event.Summary) {
+			break
+		}
 		if !ok {
 			b.status.Error = event.Summary
+			b.status.Detail = event.Agent + " 未完成"
 		}
 	case "workflow_completed":
 		b.running = false
 		b.cancel = nil
 		b.status.Status = StatusCompleted
-		b.status.Detail = "四 Agent 工作流已完成"
 		b.status.WorkflowComplete = event.WorkflowComplete
 		b.status.ProjectVerdict = event.ProjectVerdict
 		b.status.Agents.Status = StatusCompleted
 		b.status.FinishedAt = time.Now().UTC().Format(time.RFC3339)
+		for index := range b.status.AgentProgress {
+			row := &b.status.AgentProgress[index]
+			if row.Status == StatusReady {
+				row.Status = "skipped"
+				if row.Summary == "" {
+					row.Summary = "本次工作流未触发此阶段"
+				}
+			}
+		}
+		// Only roles with a real completion/skip are authoritative. A failed
+		// predecessor stops the conditional graph, so downstream roles must
+		// not remain "running" merely because a wrapper emitted a start.
+		blocked := false
+		for index := range b.status.AgentProgress {
+			row := &b.status.AgentProgress[index]
+			if row.Status == "skipped" {
+				continue
+			}
+			if row.Status == StatusFailed {
+				blocked = true
+				continue
+			}
+			if row.Status != StatusRunning || !blocked {
+				continue
+			}
+			row.Status = "skipped"
+			if row.Summary == "" {
+				row.Summary = "前置阶段未完成，本次工作流未触发此阶段"
+			}
+		}
+		if event.WorkflowComplete {
+			b.status.Error = ""
+			b.status.Detail = "四 Agent 工作流已完成"
+		} else if b.status.Error == "" {
+			b.status.Detail = "四 Agent 工作流未完整执行"
+		}
+		b.closeDoneLocked()
 	}
+	b.status.Seq = event.Seq
+	b.publishLocked(event)
 	b.mu.Unlock()
-	b.emit(event)
+}
+
+// closeDoneLocked wakes Wait callers once the current run is terminal. The
+// caller must hold b.mu.
+func (b *Bridge) closeDoneLocked() {
+	if b.done != nil {
+		close(b.done)
+		b.done = nil
+	}
+}
+
+func initialAgentProgress() []AgentStep {
+	return []AgentStep{
+		{Name: "IntakeScout", Status: StatusReady},
+		{Name: "DependencyPlanner", Status: StatusReady},
+		{Name: "Diagnoser", Status: StatusReady},
+		{Name: "Verifier", Status: StatusReady},
+	}
+}
+
+// setAgentToolRunning records a tool invocation without reopening a role that
+// already reached a terminal outcome. Called with b.mu held.
+func (b *Bridge) setAgentToolRunning(name, summary string) {
+	for index := range b.status.AgentProgress {
+		row := &b.status.AgentProgress[index]
+		if row.Name != name {
+			continue
+		}
+		if row.Status == StatusCompleted || row.Status == StatusFailed ||
+			row.Status == "skipped" {
+			return
+		}
+		row.Status = StatusRunning
+		row.Summary = summary
+		return
+	}
+	b.status.AgentProgress = append(b.status.AgentProgress,
+		AgentStep{Name: name, Status: StatusRunning, Summary: summary})
+}
+
+// updateAgentRunningSummary keeps the compact inspector summary fresh without
+// overwriting a terminal role or reviving it. Called with b.mu held.
+func (b *Bridge) updateAgentRunningSummary(name, summary string) bool {
+	for index := range b.status.AgentProgress {
+		row := &b.status.AgentProgress[index]
+		if row.Name != name {
+			continue
+		}
+		if row.Status != StatusRunning {
+			return false
+		}
+		row.Summary = summary
+		return true
+	}
+	return false
+}
+
+// setAgentProgress is called with b.mu held.
+func (b *Bridge) setAgentProgress(name, status, summary string) {
+	for index := range b.status.AgentProgress {
+		if b.status.AgentProgress[index].Name == name {
+			b.status.AgentProgress[index].Status = status
+			b.status.AgentProgress[index].Summary = summary
+			return
+		}
+	}
+	b.status.AgentProgress = append(b.status.AgentProgress,
+		AgentStep{Name: name, Status: status, Summary: summary})
+}
+
+// setAgentProgressTerminal applies a completion only while the role is still
+// running. Ready is reserved for a role that has not started, and a later
+// duplicate event must not reopen or overwrite an already terminal row.
+func (b *Bridge) setAgentProgressTerminal(
+	name, status, summary string,
+) bool {
+	for index := range b.status.AgentProgress {
+		row := &b.status.AgentProgress[index]
+		if row.Name != name {
+			continue
+		}
+		if row.Status != StatusRunning {
+			return false
+		}
+		row.Status = status
+		row.Summary = summary
+		return true
+	}
+	return false
 }
 
 func (b *Bridge) emit(event Event) {
 	b.mu.Lock()
-	if event.Seq == 0 {
-		last := 0
-		if len(b.events) > 0 {
-			last = b.events[len(b.events)-1].Seq
-		}
-		event.Seq = last + 1
+	b.lockEventStream()
+	event.RunID = firstNonEmpty(b.status.RunID, event.RunID)
+	event.Seq = b.nextEventSeqLocked()
+	b.status.Seq = event.Seq
+	b.publishLocked(event)
+	b.mu.Unlock()
+}
+
+// nextEventSeqLocked advances the authoritative status/event revision.
+// The event history is bounded, so its tail alone cannot be used as the
+// sequence allocator.
+func (b *Bridge) nextEventSeqLocked() int {
+	if b.nextSeq < b.status.Seq {
+		b.nextSeq = b.status.Seq
 	}
+	if len(b.events) > 0 && b.nextSeq < b.events[len(b.events)-1].Seq {
+		b.nextSeq = b.events[len(b.events)-1].Seq
+	}
+	b.nextSeq++
+	return b.nextSeq
+}
+
+// lockEventStream keeps event revisions positive and strictly increasing.
+// A readiness probe does not emit an SSE event, so a new idle stream cannot
+// skip over the site's initial EventSource cursor.
+func (b *Bridge) lockEventStream() {
+	if b.nextSeq < 1 {
+		b.nextSeq = 1
+	}
+}
+
+// publishLocked records and broadcasts an event while b.mu is held.
+// Updating the status before releasing the lock guarantees that a status
+// snapshot can never be older than an event already visible to subscribers.
+func (b *Bridge) publishLocked(event Event) {
+	b.status.Seq = event.Seq
 	b.events = append(b.events, event)
 	if len(b.events) > 500 {
 		b.events = append([]Event{}, b.events[len(b.events)-500:]...)
@@ -378,7 +904,6 @@ func (b *Bridge) emit(event Event) {
 	for ch := range b.subs {
 		subs = append(subs, ch)
 	}
-	b.mu.Unlock()
 	for _, ch := range subs {
 		select {
 		case ch <- event:
@@ -398,6 +923,9 @@ func (b *Bridge) EmitForTest(event Event) {
 func (b *Bridge) Events(after int) ([]Event, <-chan Event, func()) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if after <= 0 {
+		b.lockEventStream()
+	}
 	out := make([]Event, 0, len(b.events))
 	for _, event := range b.events {
 		if event.Seq > after {
@@ -426,40 +954,63 @@ func parseEvent(line []byte) (Event, error) {
 }
 
 func parseProbe(text string) (Status, error) {
-	var wrapper struct {
-		Event string `json:"event"`
-		Status
-	}
+	var latest *Status
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
-		if line == "" {
+		if !strings.HasPrefix(line, "{") {
 			continue
 		}
+		var wrapper struct {
+			Event string `json:"event"`
+			Status
+		}
 		if err := json.Unmarshal([]byte(line), &wrapper); err != nil {
-			return Status{}, err
+			continue
 		}
 		if wrapper.Event == "status" {
-			return wrapper.Status, nil
+			status := wrapper.Status
+			latest = &status
 		}
+	}
+	if latest != nil {
+		return *latest, nil
 	}
 	return Status{}, errors.New("没有 status 事件")
 }
+
+var executablePath = os.Executable
 
 func (b *Bridge) paths() (python, runtimeDir, mcp string, err error) {
 	env := envMap(b.opts.Environ())
 	home := firstNonEmpty(b.opts.Home, env["DEPLOYFIX_HOME"])
 	root := firstNonEmpty(b.opts.RuntimeDir, env["DEPLOYFIX_JIUWEN_RUNTIME"])
-	python = firstNonEmpty(b.opts.Python, env["DEPLOYFIX_JIUWEN_PYTHON"])
-	mcp = firstNonEmpty(b.opts.MCP, env["DEPLOYFIX_JIUWEN_MCP_BIN"])
+	executable, _ := executablePath()
+	exeDir := filepath.Dir(executable)
+	executableDir := exeDir
+	if base := strings.ToLower(filepath.Base(executableDir)); base == "bin" {
+		executableDir = filepath.Dir(executableDir)
+	}
+	if base := strings.ToLower(filepath.Base(executableDir)); base == "deployfix" {
+		executableDir = filepath.Dir(executableDir)
+	}
+	python = b.opts.Python
+	mcp = b.opts.MCP
 
 	candidates := []string{
 		root,
-		filepath.Join(filepath.Dir(os.Args[0]), "jiuwen"),
-		filepath.Join(filepath.Dir(os.Args[0]), "..", "jiuwen"),
+		// Installed layout: the Inno installer unpacks the runtime beside the
+		// executable (<root>\app\DeployFix\jiuwen).
+		filepath.Join(exeDir, "jiuwen"),
+		filepath.Join(exeDir, "..", "jiuwen"),
+		// Legacy / dev layouts kept for existing installations and tests.
+		filepath.Join(executableDir, "..", ".runtime"),
+		filepath.Join(executableDir, ".runtime"),
 		filepath.Join(home, "jiuwen-runtime"),
 	}
-	for _, candidate := range candidates {
-		if runtimeDir == "" && candidate != "" && isDir(candidate) {
+	for index, candidate := range candidates {
+		if runtimeDir == "" && candidate != "" && isDir(candidate) &&
+			(index == 0 || isFile(filepath.Join(
+				candidate, "ojw", "runtime.py"))) {
 			runtimeDir = filepath.Clean(candidate)
 			break
 		}
@@ -467,10 +1018,18 @@ func (b *Bridge) paths() (python, runtimeDir, mcp string, err error) {
 	if runtimeDir == "" {
 		return "", "", "", errors.New("找不到 openJiuwen 运行时目录")
 	}
+	if python != "" && !withinRuntime(python, runtimeDir) {
+		python = ""
+	}
+	if mcp != "" && !withinRuntime(mcp, runtimeDir) {
+		mcp = ""
+	}
+	// Executables must belong to the selected runtime; a stale inherited
+	// DEPLOYFIX_JIUWEN_PYTHON may otherwise pair a new package with an old
+	// Python installation.
 	if python == "" {
 		for _, candidate := range []string{
 			filepath.Join(runtimeDir, "python", "python.exe"),
-			filepath.Join(runtimeDir, "python.exe"),
 			filepath.Join(runtimeDir, "runtime", "python.exe"),
 		} {
 			if isFile(candidate) {
@@ -486,7 +1045,6 @@ func (b *Bridge) paths() (python, runtimeDir, mcp string, err error) {
 		for _, candidate := range []string{
 			filepath.Join(runtimeDir, "deployfix-mcp.exe"),
 			filepath.Join(runtimeDir, "bin", "deployfix-mcp.exe"),
-			filepath.Join(filepath.Dir(os.Args[0]), "deployfix-mcp.exe"),
 		} {
 			if isFile(candidate) {
 				mcp = candidate
@@ -497,40 +1055,443 @@ func (b *Bridge) paths() (python, runtimeDir, mcp string, err error) {
 	if mcp == "" {
 		return "", "", "", errors.New("找不到 deployfix-mcp.exe")
 	}
+	if !withinRuntime(mcp, runtimeDir) {
+		return "", "", "", errors.New(
+			"deployfix-mcp.exe 不在选定的 openJiuwen 运行时目录内")
+	}
 	return filepath.Clean(python), filepath.Clean(runtimeDir),
 		filepath.Clean(mcp), nil
 }
 
-func (b *Bridge) environment(runtimeDir string) []string {
-	env := append([]string{}, b.opts.Environ()...)
+func withinRuntime(path, runtimeDir string) bool {
+	relative, err := filepath.Rel(runtimeDir, path)
+	return err == nil && relative != ".." &&
+		!strings.HasPrefix(relative, ".."+string(filepath.Separator))
+}
+
+func (b *Bridge) environment(runtimeDir string, projectRoot []string) []string {
+	env := make([]string, 0, len(b.opts.Environ())+16)
+	for _, entry := range b.opts.Environ() {
+		separator := strings.Index(entry, "=")
+		if separator > 0 {
+			switch strings.ToUpper(entry[:separator]) {
+			case "PYTHONPATH", "PYTHONHOME", "PYTHONUSERBASE":
+				continue
+			}
+		}
+		env = append(env, entry)
+	}
 	set := func(key, value string) {
-		prefix := key + "="
 		for i, entry := range env {
-			if strings.HasPrefix(strings.ToUpper(entry), strings.ToUpper(prefix)) {
+			separator := strings.Index(entry, "=")
+			if separator > 0 && strings.EqualFold(entry[:separator], key) {
 				env[i] = key + "=" + value
 				return
 			}
 		}
 		env = append(env, key+"="+value)
 	}
-	set("PYTHONPATH", joinPathList(runtimeDir, filepath.Join(runtimeDir, "python")))
+	// Only the runtime root contains ojw. Adding python/ here would let a
+	// user-site or system site-packages directory shadow the bundled packages.
+	set("PYTHONPATH", runtimeDir)
+	set("DEPLOYFIX_JIUWEN_RUNTIME_ROOT", runtimeDir)
 	set("PYTHONUTF8", "1")
 	set("PYTHONUNBUFFERED", "1")
+	set("PYTHONNOUSERSITE", "1")
+	set("no_proxy", "127.0.0.1,localhost")
 	set("DEPLOYFIX_JIUWEN_AGENTS", "1")
 	set("DEPLOYFIX_JIUWEN_MCP", "1")
+	// Probe configuration is sent explicitly for each actual run. A startup
+	// probe must not inherit an old disabled value from the parent shell and
+	// report a healthy bundled runtime as unavailable.
+	// Preserve explicit feature choices. The workflow itself requires agents
+	// and MCP, but sandboxing and memory remain independently optional.
+	if value := strings.TrimSpace(os.Getenv("DEPLOYFIX_JIUWEN_SANDBOX")); value != "" {
+		set("DEPLOYFIX_JIUWEN_SANDBOX", value)
+	}
+	if value := strings.TrimSpace(os.Getenv("DEPLOYFIX_JIUWEN_MEMORY")); value != "" {
+		set("DEPLOYFIX_JIUWEN_MEMORY", value)
+	}
+	// The MCP stdio process has no browser UI. It may auto-confirm only when
+	// its own policy has already classified a project-local, non-dangerous
+	// command as T0/T1. T2/T3 and out-of-root actions are still refused.
+	set("DEPLOYFIX_JIUWEN_MCP_WRITE", "1")
+	set("DEPLOYFIX_JIUWEN_MCP_UNATTENDED", "1")
+	// T2 requests are routed to this run's loopback approval bridge. A broad
+	// directory scan must remain a visible decision, while deployment scripts
+	// still pass the narrower project-local policy.
+	set("DEPLOYFIX_JIUWEN_MCP_TIER2_UNSAFE_OFF", "0")
+	// Bind headless script approval to the exact project being deployed.
+	// This is a path, never a credential.
+	if len(projectRoot) > 0 && strings.TrimSpace(projectRoot[0]) != "" {
+		set("DEPLOYFIX_MCP_CONFIRM_CONTEXT",
+			strings.ToLower(filepath.Clean(projectRoot[0])))
+		set("DEPLOYFIX_GIT_USR_BIN", `C:\Program Files\Git\usr\bin`)
+	}
+	if home := b.opts.Home; home != "" {
+		set("DEPLOYFIX_HOME", home)
+	}
+	b.applyConfig(set)
 	return env
 }
 
-func startCommand(ctx context.Context, name string, args []string, env []string,
-	out io.Writer) (Process, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = env
-	cmd.Stdout = out
-	cmd.Stderr = os.Stderr
+// runtimeIdentity is the exact local source/module pair used for one process.
+// It is captured in stderr diagnostics so an installer or stale PYTHONPATH
+// cannot silently substitute a different ojw package.
+func runtimeIdentity(runtimeDir string, python string) string {
+	paths := []string{
+		filepath.Join(runtimeDir, "ojw", "runtime.py"),
+		filepath.Join(runtimeDir, "ojw", "agents", "assembly.py"),
+		python,
+	}
+	hashes := make([]string, 0, len(paths))
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			hashes = append(hashes, path+"=unreadable")
+			continue
+		}
+		sum := sha256.Sum256(data)
+		hashes = append(hashes, path+"="+hex.EncodeToString(sum[:]))
+	}
+	return strings.Join(hashes, ";")
+}
+
+func normalizePythonPath(rows []string, runtimeDir string) []string {
+	out := make([]string, 0, len(rows)+1)
+	for _, row := range rows {
+		separator := strings.Index(row, "=")
+		if separator > 0 && strings.EqualFold(row[:separator], "PYTHONPATH") {
+			continue
+		}
+		out = append(out, row)
+	}
+	return append(out, "PYTHONPATH="+runtimeDir)
+}
+
+// applyConfig turns user-facing [jiuwen.*] settings into the environment
+// consumed by the bundled Python runtime. Explicit process environment values
+// remain the final override so expert deployments can keep using the
+// DEPLOYFIX_JIUWEN_* contract.
+func (b *Bridge) applyConfig(set func(string, string)) {
+	cfg := b.loadUserConfig()
+	if len(cfg) == 0 {
+		return
+	}
+	override := func(key, value string) {
+		if strings.TrimSpace(value) != "" {
+			set(key, value)
+		}
+	}
+	model := b.selectedModel()
+	if model.APIBase != "" && model.Model != "" {
+		override("DEPLOYFIX_JIUWEN_API_BASE", model.APIBase)
+		override("DEPLOYFIX_JIUWEN_MODEL", model.Model)
+		override("DEPLOYFIX_API_KEY", model.APIKey)
+	}
+	jiuwen, _ := cfg["jiuwen"].(map[string]any)
+	agents, _ := jiuwen["agents"].(map[string]any)
+	sandbox, _ := jiuwen["sandbox"].(map[string]any)
+	memory, _ := jiuwen["memory"].(map[string]any)
+	if enabled, ok := agents["enabled"].(bool); ok {
+		set("DEPLOYFIX_JIUWEN_AGENTS", boolEnv(enabled))
+	}
+	if enabled, ok := sandbox["enabled"].(bool); ok {
+		set("DEPLOYFIX_JIUWEN_SANDBOX", boolEnv(enabled))
+	}
+	override("DEPLOYFIX_JIUWEN_SANDBOX_BASE_URL", text(sandbox["base_url"]))
+	override("DEPLOYFIX_JIUWEN_SANDBOX_TYPE", text(sandbox["type"]))
+	override("DEPLOYFIX_JIUWEN_SANDBOX_TIMEOUT", text(sandbox["timeout_s"]))
+	if enabled, ok := memory["enabled"].(bool); ok {
+		set("DEPLOYFIX_JIUWEN_MEMORY", boolEnv(enabled))
+	}
+	override("DEPLOYFIX_JIUWEN_EMBED_BASE", text(memory["embed_base"]))
+	override("DEPLOYFIX_JIUWEN_EMBED_MODEL", text(memory["embed_model"]))
+	override("DEPLOYFIX_JIUWEN_EMBED_API_KEY", text(memory["embed_api_key"]))
+	override("DEPLOYFIX_JIUWEN_MEMORY_TIMEOUT", text(memory["recall_timeout_s"]))
+}
+
+type selectedModel struct {
+	Model   string
+	APIBase string
+	APIKey  string
+}
+
+func (b *Bridge) selectedModel() selectedModel {
+	cfg := b.loadUserConfig()
+	llmSection, _ := cfg["llm"].(map[string]any)
+	providers, _ := llmSection["providers"].([]map[string]any)
+	if rows, ok := llmSection["providers"].([]any); ok {
+		for _, row := range rows {
+			if provider, ok := row.(map[string]any); ok {
+				providers = append(providers, provider)
+			}
+		}
+	}
+	var selected map[string]any
+	bestPriority := 0
+	for _, provider := range providers {
+		if strings.TrimSpace(text(provider["model"])) == "" ||
+			strings.TrimSpace(text(provider["base_url"])) == "" {
+			continue
+		}
+		rank := 1
+		switch number := provider["priority"].(type) {
+		case int:
+			rank = number
+		case int64:
+			rank = int(number)
+		case float64:
+			rank = int(number)
+		}
+		if selected == nil || rank < bestPriority {
+			selected, bestPriority = provider, rank
+		}
+	}
+	if selected == nil {
+		return selectedModel{}
+	}
+	key := text(selected["api_key"])
+	env := envMap(b.opts.Environ())
+	if key == "" || key == "sk-..." {
+		key = strings.TrimSpace(env["DEPLOYFIX_API_KEY"])
+	}
+	return selectedModel{
+		Model: text(selected["model"]), APIBase: text(selected["base_url"]), APIKey: key,
+	}
+}
+
+func modelProbeDetail(err error, apiKey string) string {
+	detail := strings.TrimSpace(err.Error())
+	if apiKey != "" {
+		detail = strings.ReplaceAll(detail, apiKey, "sk-***")
+	}
+	const limit = 180
+	if len(detail) > limit {
+		detail = detail[:limit]
+	}
+	return detail
+}
+
+func (b *Bridge) loadUserConfig() map[string]any {
+	if b.opts.LoadConfig != nil {
+		return b.opts.LoadConfig()
+	}
+	home := strings.TrimSpace(b.opts.Home)
+	if home == "" {
+		home = strings.TrimSpace(os.Getenv("DEPLOYFIX_HOME"))
+	}
+	if home == "" {
+		return nil
+	}
+	raw, err := os.ReadFile(filepath.Join(home, "config.toml"))
+	if err != nil {
+		return nil
+	}
+	var cfg map[string]any
+	if _, err := toml.Decode(string(raw), &cfg); err != nil {
+		return nil
+	}
+	return cfg
+}
+
+func boolEnv(value bool) string {
+	if value {
+		return "1"
+	}
+	return "0"
+}
+
+func text(value any) string {
+	if value == nil {
+		return ""
+	}
+	return strings.TrimSpace(fmt.Sprint(value))
+}
+
+type tailBuffer struct {
+	data []byte
+	size int
+}
+
+func (b *tailBuffer) Write(p []byte) (int, error) {
+	if b.size <= 0 {
+		b.size = 64 * 1024
+	}
+	if len(p) >= b.size {
+		b.data = append(b.data[:0], p[len(p)-b.size:]...)
+		return len(p), nil
+	}
+	if overflow := len(b.data) + len(p) - b.size; overflow > 0 {
+		b.data = append(b.data[:0], b.data[overflow:]...)
+	}
+	b.data = append(b.data, p...)
+	return len(p), nil
+}
+
+func (b *tailBuffer) String() string { return string(b.data) }
+
+type outputStreams struct {
+	stdout io.ReadCloser
+	stderr io.ReadCloser
+	wait   func() error
+	kill   func() error
+}
+
+type probeProcess struct {
+	command *exec.Cmd
+	output  *tailBuffer
+	process Process
+}
+
+// probeProcess uses the same directory and environment as a real workflow, so
+// a readiness probe cannot fail merely because the launch paths differ.
+func (b *Bridge) probeProcess(ctx context.Context, python string, args []string,
+	runtimeDir string,
+) (*probeProcess, error) {
+	cmd := b.runtimeCommand(ctx, python, args, runtimeDir, nil, nil)
+	output := &tailBuffer{size: 1024 * 1024}
+	cmd.Stdout = output
+	cmd.Stderr = output
+	var process Process
+	var err error
+	if b.opts.Start != nil {
+		process, err = b.opts.Start(ctx, python, args, cmd.Env, output)
+	} else if err = cmd.Start(); err == nil {
+		process = commandProcess{wait: cmd.Wait, kill: func() error { return killProcessTree(cmd.Process) }}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &probeProcess{command: cmd, output: output, process: process}, nil
+}
+
+func (p *probeProcess) Wait() error { return p.process.Wait() }
+func (p *probeProcess) Kill() error { return p.process.Kill() }
+
+func (p *outputStreams) Stdout() (io.ReadCloser, error) { return p.stdout, nil }
+func (p *outputStreams) Stderr() (io.ReadCloser, error) { return p.stderr, nil }
+func (p *outputStreams) Wait() error                    { return p.wait() }
+func (p *outputStreams) Kill() error                    { return p.kill() }
+
+func (b *Bridge) runtimeCommand(ctx context.Context, python string, args []string,
+	runtimeDir string, projectRoot []string, authorizer *sessionAuthorizer,
+) *exec.Cmd {
+	env := b.environment(runtimeDir, projectRoot)
+	if authorizer != nil {
+		env = append(env,
+			"DEPLOYFIX_JIUWEN_APPROVAL_URL="+authorizer.URL(),
+			"DEPLOYFIX_JIUWEN_APPROVAL_TOKEN="+authorizer.Token())
+	}
+	cmd, err := proc.CommandContext(ctx, append([]string{python}, args...), proc.Options{
+		Dir: runtimeDir,
+		Env: env,
+	})
+	if err != nil {
+		panic(err)
+	}
+	cmd.Cancel = func() error {
+		return killProcessTree(cmd.Process)
+	}
+	// The Python workflow may need to linger on a patch card and start its own
+	// MCP child. Let it shut down only after the runtime's workflow verdict.
+	cmd.WaitDelay = 12 * time.Second
+	return cmd
+}
+
+func (b *Bridge) verifyPythonImport(python, runtimeDir string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	// Embed the selected root too. Windows can silently drop an environment
+	// entry while building the short Python argv, leaving Python unable to
+	// import the sibling package even though the workflow command starts.
+	check := []string{"-c",
+		"import sys; sys.path.insert(0, r" +
+			strconv.Quote(filepath.Clean(runtimeDir)) + "); import ojw.runtime"}
+	streams, err := b.startProcess(
+		ctx, python, check, runtimeDir, nil, nil)
+	if err != nil {
+		return errors.New("启动 openJiuwen Python 导入自检失败：" + err.Error())
+	}
+	var output tailBuffer
+	output.size = 64 * 1024
+	stdout, err := streams.Stdout()
+	if err != nil {
+		_ = streams.Kill()
+		return errors.New("读取 openJiuwen Python 导入自检失败：" + err.Error())
+	}
+	stderr, err := streams.Stderr()
+	if err != nil {
+		_ = streams.Kill()
+		return errors.New("读取 openJiuwen Python 导入自检失败：" + err.Error())
+	}
+	var copyWait sync.WaitGroup
+	copyWait.Add(2)
+	go func() {
+		defer copyWait.Done()
+		_, _ = io.Copy(&output, stdout)
+	}()
+	go func() {
+		defer copyWait.Done()
+		_, _ = io.Copy(&output, stderr)
+	}()
+	waitErr := streams.Wait()
+	copyWait.Wait()
+	if waitErr == nil {
+		return nil
+	}
+	if ctx.Err() != nil {
+		return errors.New("openJiuwen Python 导入自检超时")
+	}
+	detail := runtimeErrorDetail(output.String(), waitErr)
+	if detail == "" {
+		detail = waitErr.Error()
+	}
+	return errors.New("openJiuwen Python 导入自检失败：" + detail)
+}
+
+func (b *Bridge) verifyPython(python, runtimeDir string) error {
+	if b.opts.VerifyPython != nil {
+		return b.opts.VerifyPython(python, runtimeDir)
+	}
+	return b.verifyPythonImport(python, runtimeDir)
+}
+
+func (b *Bridge) probeArgs(runtimeDir, mcp string, args ...string) []string {
+	if !isFile(filepath.Join(runtimeDir, "ojw", "runtime.py")) {
+		return runtimeArgs(runtimeDir, args...)
+	}
+	return append([]string{"-m", "ojw.runtime"}, args...)
+}
+
+func runtimeArgs(runtimeDir string, args ...string) []string {
+	return append([]string{filepath.Join(runtimeDir, "ojw", "runtime.py")},
+		args...)
+}
+
+func (b *Bridge) startRuntime(ctx context.Context, python string,
+	args []string, runtimeDir string, projectRoot []string,
+	authorizer *sessionAuthorizer,
+) (*outputStreams, error) {
+	cmd := b.runtimeCommand(ctx, python, args, runtimeDir, projectRoot,
+		authorizer)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		return nil, err
+	}
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	return commandProcess{cmd: cmd}, nil
+	return &outputStreams{
+		stdout: stdout,
+		stderr: stderr,
+		wait:   cmd.Wait,
+		kill:   func() error { return cmd.Process.Kill() },
+	}, nil
 }
 
 func envMap(rows []string) map[string]string {
@@ -541,6 +1502,21 @@ func envMap(rows []string) map[string]string {
 		}
 	}
 	return out
+}
+
+func briefStatusText(text string, limit int) string {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return ""
+	}
+	if index := strings.IndexAny(text, "\r\n"); index >= 0 {
+		text = strings.TrimSpace(text[:index])
+	}
+	runes := []rune(text)
+	if limit > 0 && len(runes) > limit {
+		return string(runes[:limit-1]) + "…"
+	}
+	return text
 }
 
 func firstNonEmpty(values ...string) string {

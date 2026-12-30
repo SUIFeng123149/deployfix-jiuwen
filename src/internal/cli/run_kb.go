@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"encoding/json"
+	"strconv"
 	"strings"
 
 	"deployfix/src/internal/kb"
@@ -58,9 +60,17 @@ func commandKBSearch(deps Deps, values map[string][]string) int {
 		writeLines(deps.Stdout, renderWrappedPanel(panel, deps.width()))
 	}
 
+	if kb.ShouldWithholdHits(result) {
+		writeConsole(deps, "知识库证据不足：只找到低覆盖的 OR 兜底候选，不能作为答案依据\n")
+		writeConsole(deps, "继续依据现场日志、配置与验证结果推理；不要引用本次知识库命中作为结论\n")
+		return ExitOK
+	}
 	if len(result.Hits) == 0 {
 		writeConsole(deps, "无命中：可 deployfix kb sync 补充，或直接让 Agent 凭现场证据推理\n")
 		return ExitOK
+	}
+	if result.MatchMode == kb.SearchMatchAnyTerms {
+		writeConsole(deps, "检索说明: 全部关键词没有同时命中，以下为任一词命中的弱相关结果，需结合现场证据核验\n")
 	}
 	table := RichTable{
 		Title:      "参考来源（混合检索）",
@@ -202,14 +212,13 @@ func commandKBDrop(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// commandKBReindex `cli/main.py::kb_reindex`（1135–1158）：**三分支**（降级那一支是常态）。
+// commandKBReindex `cli/main.py::kb_reindex`（1135–1158）。
 //
 //	`kb.vector is None` → 两句常量 + `vector_error`（有才打）→ **退出码 0**
 //	否则               → `count = kb.reindex()` → `✓ 已重建向量索引：N 条文档块，模型 <model>`
 //
-// ⚠ 生产装配下 `Vector` **永远是 nil**（Go 侧没有 chromadb/fastembed —— G 轨的决定，
-// 见 `internal/kb/reindex.go`）；真有向量库那一支回的是 `kb.ErrVectorReindexNotMigrated`
-// ⇒ 本层**响亮**报错 + 非 0（**绝不**静默回"重建成功 0 条"）。
+// API embedding 配置完整时走真实重建；未配置时仍是纯 BM25 降级分支。未知向量后端
+// 回 `kb.ErrVectorReindexNotMigrated`，本层响亮报错 + 非 0。
 func commandKBReindex(deps Deps, values map[string][]string) int {
 	appConfig, err := deps.LoadConfig()
 	if err != nil {
@@ -241,8 +250,9 @@ func commandKBReindex(deps Deps, values map[string][]string) int {
 
 // commandKBSync `cli/main.py::kb_sync`（1078–1119）：增量同步 GitHub Issues → 知识库。
 //
-// 顺序即契约：① 白名单（`--repos` 覆盖配置）→ 空则黄字 + **退出码 1**；
-// ② token（配置优先，其次环境）→ 有则打前 7 位的提示（参考实现原样），没有则打那句警告；
+// 顺序即契约：① 来源清单（`--repos` 覆盖配置，`--source` 从分层配置中筛选）
+// → 解析失败或空则红字 + **退出码 1**；
+// ② token（配置优先，其次环境）→ 有则只提示“已配置且值隐藏”，没有则打那句警告；
 // ③ 摄取（**出网闸门关着时这一步就停**）；④ 逐条同步失败（按 401 / 422 给不同的下一步）；
 // ⑤ 没有新增 → 黄字后 return；⑥ 有新增 → 建索引 + 绿字。
 func commandKBSync(deps Deps, values map[string][]string) int {
@@ -256,26 +266,66 @@ func commandKBSync(deps Deps, values map[string][]string) int {
 		kbConfig = map[string]any{}
 	}
 
-	whitelist := []string{}
-	raw := firstValue(values, "repos")
-	if raw == "" {
-		for _, item := range asList(kbConfig["github_repos"]) {
-			raw += pyStr(item) + ","
+	var sources []kb.CorpusSource
+	var selectedSources []kb.CorpusSource
+	if rawValues, present := values["repos"]; present {
+		raw := ""
+		if len(rawValues) > 0 {
+			raw = rawValues[0]
+		}
+		parts := strings.Split(raw, ",")
+		repos := make([]string, 0, len(parts))
+		for _, item := range parts {
+			repos = append(repos, strings.TrimSpace(item))
+		}
+		sources, err = kb.CorpusSourcesFromConfig(repos)
+		if err != nil {
+			writeConsole(deps, "--repos 解析失败: "+err.Error()+"\n")
+			return ExitBusiness
+		}
+		selectedSources = sources
+	} else {
+		value, present := kbConfig["github_repos"]
+		if !present || value == nil {
+			writeConsole(deps, "无仓库白名单（配置 kb.github_repos 或 --repos 指定）\n")
+			return ExitBusiness
+		}
+		sources, err = kb.CorpusSourcesFromConfig(value)
+		if err != nil {
+			writeConsole(deps, "kb.github_repos 解析失败: "+err.Error()+"\n")
+			return ExitBusiness
+		}
+		selectedSources = sources
+		if rawValues, present := values["source-extension"]; present {
+			raw := ""
+			if len(rawValues) > 0 {
+				raw = rawValues[0]
+			}
+			parts := strings.Split(raw, ",")
+			repos := make([]string, 0, len(parts))
+			for _, item := range parts {
+				if repo := strings.TrimSpace(item); repo != "" {
+					repos = append(repos, repo)
+				}
+			}
+			selectedSources, err = kb.FilterCorpusSourcesByRepo(sources, repos)
+			if err != nil {
+				writeConsole(deps, "--source 解析失败: "+err.Error()+"\n")
+				return ExitBusiness
+			}
 		}
 	}
-	for _, item := range strings.Split(raw, ",") {
-		if trimmed := strings.TrimSpace(item); trimmed != "" {
-			whitelist = append(whitelist, trimmed)
-		}
-	}
+
+	writeConsole(deps, kb.CorpusLayerSummary(sources)+"\n")
+	whitelist := kb.EnabledCorpusRepos(selectedSources)
 	if len(whitelist) == 0 {
-		writeConsole(deps, "无仓库白名单（配置 kb.github_repos 或 --repos 指定）\n")
+		writeConsole(deps, "no enabled corpus sources in kb.github_repos\n")
 		return ExitBusiness
 	}
 
 	token := deps.KBGithubToken(appConfig)
 	if token != "" {
-		writeConsole(deps, "✓ 已读取 GITHUB_TOKEN（"+pytext.TruncateRunes(token, 7)+"...）\n")
+		writeConsole(deps, "✓ 已读取 GITHUB_TOKEN（值已隐藏）\n")
 	} else {
 		writeConsole(deps, "⚠ 未读取到 GITHUB_TOKEN：请 export 到 ~/.bashrc 并新开终端\n")
 	}
@@ -291,14 +341,21 @@ func commandKBSync(deps Deps, values map[string][]string) int {
 		return ExitBusiness
 	}
 	for _, item := range failed {
-		hint := "（HTTP 422/403 = 未认证或限额，需有效 token）"
-		if strings.Contains(item, "HTTP 401") {
+		hint := ""
+		switch {
+		case strings.Contains(item, "HTTP 401"):
 			hint = "（HTTP 401 = token 无效，请重新生成）"
+		case strings.Contains(item, "HTTP 422"), strings.Contains(item, "HTTP 403"):
+			hint = "（HTTP 422/403 = 未认证或限额，需有效 token）"
 		}
-		writeConsole(deps, "⚠ 同步失败: "+item+" "+hint+"\n")
+		writeConsole(deps, "⚠ 同步失败: "+item+hint+"\n")
 	}
 	if len(docs) == 0 {
-		writeConsole(deps, "本次无新增文档（API 限额或已全部同步）\n")
+		if len(failed) == 0 {
+			writeConsole(deps, "本次无新增文档（已全部同步）\n")
+		} else {
+			writeConsole(deps, "本次无新增文档（同步失败，详见上方原因）\n")
+		}
 		return ExitOK
 	}
 	indexed, err := deps.KBIndexDocs(appConfig, docs)
@@ -308,11 +365,119 @@ func commandKBSync(deps Deps, values map[string][]string) int {
 	}
 	writeConsole(deps, "✓ 已入库 "+pyStr(int64(indexed))+" 条文档块（模型 "+
 		embeddingModel(appConfig)+"）\n")
-	// v0.56.155：README 语料单独报一句 —— 用户要知道"这次到底收了什么"，
-	// 而不是只有一句总数（issue 与 README 混在一起看不出差别）。
+	if issueChunks, issueFiles := issuesCorpusCount(docs); issueChunks > 0 {
+		writeConsole(deps, "  —— 其中 Issue 语料 "+pyStr(int64(issueChunks))+
+			" 条（"+pyStr(int64(issueFiles))+" 个 Issue）\n")
+	}
+	// README 语料同样单独报 —— 用户要知道"这次到底收了什么"。
 	if readmeChunks, readmeFiles := docsCorpusCount(docs); readmeChunks > 0 {
 		writeConsole(deps, "  —— 其中 README 语料 "+pyStr(int64(readmeChunks))+
 			" 条（"+pyStr(int64(readmeFiles))+" 份文档）\n")
+	}
+	return ExitOK
+}
+
+// commandKBBackfillComments refreshes comments for already-indexed Issues.
+// Selection is read-only by default; network and writes require --apply.
+func commandKBBackfillComments(deps Deps, values map[string][]string) int {
+	limit := kb.IssueBackfillDefaultLimit
+	if raw := firstValue(values, "limit"); raw != "" {
+		parsed, err := strconv.Atoi(strings.TrimSpace(raw))
+		if err != nil || parsed < 1 || parsed > kb.IssueBackfillMaxLimit {
+			writeConsole(deps, "--limit 必须是 1.."+strconv.Itoa(kb.IssueBackfillMaxLimit)+
+				" 之间的整数\n")
+			return ExitUsage
+		}
+		limit = parsed
+	}
+	appConfig, err := deps.LoadConfig()
+	if err != nil {
+		writeConsole(deps, err.Error()+"\n")
+		return ExitBusiness
+	}
+	req := kb.IssueBackfillRequest{
+		Repo:  strings.TrimSpace(firstValue(values, "repo")),
+		Limit: limit,
+	}
+	if issueURL := strings.TrimSpace(firstValue(values, "issue-url")); issueURL != "" {
+		req.IssueURLs = []string{issueURL}
+	}
+	req.AllowMissing = flagValue(values, "allow-new")
+	if req.AllowMissing {
+		kbConfig, _ := appConfig["kb"].(map[string]any)
+		if kbConfig == nil {
+			writeConsole(deps, "kb.github_repos 未配置\n")
+			return ExitBusiness
+		}
+		whitelist, err := kb.CorpusSourcesFromConfig(kbConfig["github_repos"])
+		if err != nil {
+			writeConsole(deps, "kb.github_repos 解析失败: "+err.Error()+"\n")
+			return ExitBusiness
+		}
+		enabled := kb.EnabledCorpusRepos(whitelist)
+		req.Repo = ""
+		if len(req.IssueURLs) != 1 {
+			writeConsole(deps, "--allow-new 需要且只接受一个 --issue-url\n")
+			return ExitUsage
+		}
+		parts := strings.Split(strings.TrimPrefix(req.IssueURLs[0],
+			"https://github.com/"), "/")
+		if len(parts) != 4 || parts[2] != "issues" || parts[0] == "" || parts[1] == "" {
+			writeConsole(deps, "--issue-url 必须是精确的 GitHub Issue URL\n")
+			return ExitUsage
+		}
+		req.Repo = strings.TrimSpace(parts[0] + "/" + parts[1])
+		allowed := false
+		for _, repo := range enabled {
+			if strings.EqualFold(repo, req.Repo) {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			writeConsole(deps, "定向新增仓库不在已启用来源中: "+req.Repo+"\n")
+			return ExitBusiness
+		}
+	}
+	apply := flagValue(values, "apply")
+	token := ""
+	if apply {
+		token = deps.KBGithubToken(appConfig)
+	}
+	report, err := deps.KBBackfillComments(appConfig, req, token, apply)
+	if err != nil {
+		writeConsole(deps, err.Error()+"\n")
+		return ExitBusiness
+	}
+	if flagValue(values, "json") {
+		payload, err := json.MarshalIndent(report, "", "  ")
+		if err != nil {
+			writeConsole(deps, err.Error()+"\n")
+			return ExitBusiness
+		}
+		writeConsole(deps, string(payload)+"\n")
+	} else if report.DryRun {
+		writeConsole(deps, "dry-run: "+strconv.Itoa(len(report.Targets))+
+			" 个 Issue，最多 "+strconv.Itoa(report.MaxHTTPAttempts)+" 次 HTTP 请求（未出网、未写库）\n")
+		for _, target := range report.Targets {
+			writeConsole(deps, "- "+target.URL+" — "+target.Title+"（"+
+				strconv.Itoa(target.ChunkCount)+" 条片段）\n")
+		}
+	} else {
+		writeConsole(deps, "评论回填完成：applied "+strconv.Itoa(report.Applied)+
+			", failed "+strconv.Itoa(report.Failed)+"\n")
+		for _, result := range report.Results {
+			if result.Status == "applied" || result.Status == "imported" {
+				writeConsole(deps, result.Status+" "+result.URL+" ("+
+					strconv.Itoa(result.OldChunks)+" -> "+strconv.Itoa(result.NewChunks)+
+					" chunks)\n")
+			} else {
+				writeConsole(deps, "failed "+result.URL+": "+result.Details+"\n")
+			}
+		}
+	}
+	if apply && report.Failed > 0 {
+		return ExitBusiness
 	}
 	return ExitOK
 }
@@ -334,11 +499,30 @@ func docsCorpusCount(docs []kb.KBDoc) (int, int) {
 	return chunks, len(files)
 }
 
-// embeddingModel 复刻 `app_cfg.get("embedding", {}).get("model", "")`。
+// issuesCorpusCount 数出"这次入库的块里，有多少来自 GitHub Issue 语料"。
+func issuesCorpusCount(docs []kb.KBDoc) (int, int) {
+	chunks := 0
+	files := map[string]bool{}
+	for _, doc := range docs {
+		if doc.Source != kb.IngestDocSource {
+			continue
+		}
+		chunks++
+		files[doc.URL] = true
+	}
+	return chunks, len(files)
+}
+
+// embeddingModel 返回当前模式实际使用的嵌入模型。
 func embeddingModel(config map[string]any) string {
 	section, _ := config["embedding"].(map[string]any)
 	if section == nil {
 		return ""
+	}
+	if strings.EqualFold(strings.TrimSpace(pyStr(section["mode"])), kb.EmbeddingModeAPI) {
+		if model := strings.TrimSpace(pyStr(section["api_model"])); model != "" {
+			return model
+		}
 	}
 	return pyStr(section["model"])
 }
@@ -420,6 +604,8 @@ func systemKB(deps *Deps, ctx systemFacts) {
 		// `raw_dir` / `state_path` 与检索面**同一处**解析（`RootOf` 的唯一一份口径）。
 		root := kb.RootOf(kbDeps, config)
 		statePath := hostJoin(root, "fetch_state.db")
+		ingestDeps.DeferSeen = true
+		ingestDeps.EnableComments = true
 		docs, failed, err := kb.IngestGithub(ingestDeps, repos, root, statePath,
 			token, maxIssues, nil, "")
 		if err != nil {
@@ -442,7 +628,15 @@ func systemKB(deps *Deps, ctx systemFacts) {
 		return append(docs, chunks...), append(failed, readmeFailed...), nil
 	}
 	deps.KBIndexDocs = func(config map[string]any, docs []kb.KBDoc) (int, error) {
-		return kb.IndexDocs(harvestDeps, config, docs)
+		indexed, err := kb.IndexDocs(harvestDeps, config, docs)
+		if err != nil {
+			return 0, err
+		}
+		root := kb.RootOf(kbDeps, config)
+		if err := kb.CommitSeen(ingestDeps, hostJoin(root, "fetch_state.db"), docs, ""); err != nil {
+			return 0, err
+		}
+		return indexed, nil
 	}
 	deps.KBGithubToken = func(config map[string]any) string {
 		kbConfig, _ := config["kb"].(map[string]any)
@@ -452,5 +646,12 @@ func systemKB(deps *Deps, ctx systemFacts) {
 			}
 		}
 		return ctx.Environ("GITHUB_TOKEN")
+	}
+	deps.KBBackfillComments = func(config map[string]any, req kb.IssueBackfillRequest,
+		token string, apply bool) (*kb.IssueBackfillReport, error) {
+		root := kb.RootOf(kbDeps, config)
+		req.DBPath = hostJoin(root, kb.DBFileName)
+		req.StatePath = hostJoin(root, "fetch_state.db")
+		return kb.BackfillIssueComments(ingestDeps, req, token, apply)
 	}
 }

@@ -15,8 +15,15 @@ type ApprovalRequest struct {
 	Danger      bool
 	Description string
 	Command     string
-	Diff        string
-	PlanSteps   []string
+	// OriginCommand is the reviewed argv before host path resolution.
+	OriginCommand string `json:"-"`
+	// OriginArgv preserves the pre-resolution argv boundaries so unattended
+	// policy can distinguish shorthand such as sh from a literal path.
+	OriginArgv []string `json:"-"`
+	// ResolvedArgv keeps array boundaries for the host-resolved command.
+	ResolvedArgv []string `json:"-"`
+	Diff         string
+	PlanSteps    []string
 	// PlanVerification 是 `submit_plan` 的「怎么验证 / 预期看到什么」（v0.56.108 P1-⑩）。
 	//
 	// 空串 = 模型没给（旧会话与旧金标全都走这一支，行为逐字节不变）。不设成必填：
@@ -173,8 +180,31 @@ type ToolContext struct {
 	// SandboxRunner is an optional post-approval execution sink. When set, an
 	// approved T2 command is executed here instead of Deps.Runner. It must not
 	// weaken approval: ExecCommand calls it only after the existing policy and
-	// user-approval path has completed. A nil sink means the legacy host path.
-	SandboxRunner SandboxRunner
+	// user-approval path has completed. Legacy runners and golden replays may
+	// leave it nil; MCP declares that its sandbox boundary is mandatory.
+	SandboxRunner            SandboxRunner
+	sandboxExecutionOptional bool
+	// ScriptEvidence records the reviewed project deploy.sh outcome for VerifyProbe.
+	ScriptEvidence *ScriptEvidence
+}
+
+// AllowHostSandboxFallback is reserved for golden replay runners which execute
+// pre-recorded commands without touching the host. New product callers do not
+// call it, so T3 remains fail-closed when no sandbox sink is installed.
+func (c *ToolContext) AllowHostSandboxFallback(allowed bool) {
+	if c != nil {
+		c.sandboxExecutionOptional = allowed
+	}
+}
+
+// ScriptEvidence records the exact reviewed project script outcome.
+type ScriptEvidence struct {
+	Path       string
+	Stdout     string
+	ExitCode   int
+	NotFound   bool // failed, timed out, or could not be executed
+	RecordedAt int64
+	Sequence   uint64
 }
 
 // SandboxCommand is the minimal command shape handed to a sandbox sink.

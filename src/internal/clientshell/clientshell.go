@@ -51,6 +51,7 @@ import (
 	"strconv"
 	"sync"
 
+	"deployfix/src/internal/engine"
 	"deployfix/src/internal/nativewindow"
 	"deployfix/src/internal/pyjson"
 	"deployfix/src/internal/tray"
@@ -858,7 +859,7 @@ func (s *Shell) runSplashWindowed(opts RunOptions) (*Session, error) {
 		if message == "" {
 			message = "引擎启动超时（90s）"
 		}
-		host.Failed("原因：" + message)
+		host.FailedAtPort("原因："+message, engine.PendingPort(s.config))
 		host.Wait(3.0) // 让页面把那一块画出来
 		host.Close()
 		// 与 `runWindowed` 同一条口径：**不回**一个"看着成功"的空会话。

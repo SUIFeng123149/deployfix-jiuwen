@@ -153,6 +153,9 @@ func gatedRun(getenv func(string) string) RunFunc {
 		if len(argv) == 0 {
 			return nil, errors.New("verify: 空 argv")
 		}
+		if err := checkRunCWD(cwd); err != nil {
+			return nil, err
+		}
 		externalCalls.Add(1)
 		options := proc.Options{Dir: cwd}
 		if timeoutSeconds > 0 {
@@ -187,6 +190,9 @@ func gatedRunWithEnv(getenv func(string) string) RunWithEnvFunc {
 		if len(argv) == 0 {
 			return nil, errors.New("verify: 空 argv")
 		}
+		if err := checkRunCWD(cwd); err != nil {
+			return nil, err
+		}
 		externalCalls.Add(1)
 		options := proc.Options{Dir: cwd, Env: environPairs(env)}
 		if timeoutSeconds > 0 {
@@ -205,6 +211,24 @@ func gatedRunWithEnv(getenv func(string) string) RunWithEnvFunc {
 		return &RunResult{Code: result.ReturnCode, Stdout: result.Stdout,
 			Stderr: result.Stderr}, nil
 	}
+}
+
+// checkRunCWD distinguishes a missing/invalid working directory from a
+// missing executable. Without this preflight, Windows can report the former as
+// exec.ErrNotFound when the command itself is also absent, which makes callers
+// tell users to install a program that may already be installed.
+func checkRunCWD(cwd string) error {
+	if cwd == "" {
+		return nil
+	}
+	info, err := os.Stat(cwd)
+	if err != nil {
+		return &os.PathError{Op: "chdir", Path: cwd, Err: err}
+	}
+	if !info.IsDir() {
+		return &os.PathError{Op: "chdir", Path: cwd, Err: errors.New("不是目录")}
+	}
+	return nil
 }
 
 // environPairs 把 env 表摊成 `KEY=VALUE` 列表（`proc.Options.Env` 的形状）。

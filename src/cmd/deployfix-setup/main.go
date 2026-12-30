@@ -44,6 +44,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -257,7 +258,10 @@ func runUnattended(opts options, stdout, stderr io.Writer, winDeps win.Deps) int
 		return fail("✗ 这个 Setup.exe 里**没有内嵌安装包**（构建方式不对）：" +
 			"把客户端产物 zip 放进 `cmd/deployfix-setup/payload/` 再编一次。")
 	}
-	dir, err := os.MkdirTemp("", "deployfix-setup-")
+	// Inno may run this payload while C: is nearly full. Stage its embedded
+	// client ZIP beside --root when supplied, then fall back to the system temp.
+	stagingBase := payloadStagingBase(opts.root, os.Environ())
+	dir, err := os.MkdirTemp(stagingBase, "deployfix-setup-")
 	if err != nil {
 		return fail("✗ 建临时目录失败：" + err.Error())
 	}
@@ -302,6 +306,35 @@ func runUnattended(opts options, stdout, stderr io.Writer, winDeps win.Deps) int
 	_, _ = fmt.Fprintln(stdout, "SETUP_UNATTENDED=OK")
 	_, _ = fmt.Fprintln(stdout, "✓ 静默安装完成")
 	return 0
+}
+
+// payloadStagingBase separates the setup payload from the final install
+// directory while keeping it on the same drive as --root. The client
+// installer later extracts another ZIP, so staging beside root would make
+// the installer clean up its own currently running payload.
+func payloadStagingBase(root string, environ []string) string {
+	if strings.TrimSpace(root) != "" {
+		if drive := filepath.VolumeName(filepath.Clean(root)); drive != "" {
+			return drive + string(filepath.Separator)
+		}
+	}
+	values := make(map[string]string, len(environ))
+	for _, item := range environ {
+		name, value, found := strings.Cut(item, "=")
+		if found {
+			values[strings.ToUpper(name)] = value
+		}
+	}
+	for _, name := range []string{"DEPLOYFIX_SETUP_STAGE_ROOT", "DEPLOYFIX_HOME"} {
+		value := strings.TrimSpace(values[name])
+		if value == "" {
+			continue
+		}
+		if drive := filepath.VolumeName(filepath.Clean(value)); drive != "" {
+			return drive + string(filepath.Separator)
+		}
+	}
+	return ""
 }
 
 // productionActions 是产品那份装配（`win.System` 的产物 + 内嵌载荷 + 真停进程原语）。

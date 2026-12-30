@@ -201,6 +201,10 @@ func Ask(deps AskDeps, body *pyjson.Object) (*pyjson.Object, error) {
 	projectValue, _ := body.Get("project")
 	portValue, _ := body.Get("port")
 	deployDirValue, _ := body.Get("deploy_dir")
+	candidateDir, _ := body.Get("target_dir")
+	if targetDir, ok := candidateDir.(string); ok && strings.TrimSpace(targetDir) != "" {
+		deployDirValue = targetDir
+	}
 	answered, err := deps.NormalizeOptions(pyjson.NewObjectFrom(
 		pyjson.F("deploy_dir", deployDirValue), pyjson.F("port", portValue)), deps.Cwd())
 	if err != nil {
@@ -585,12 +589,23 @@ func Ask(deps AskDeps, body *pyjson.Object) (*pyjson.Object, error) {
 
 	// ── 10. 部署前先问：部署到哪个目录（v0.41.0；v0.56.190 起只问目录）──
 	defaultDir := pyStrOr(answeredDir)
+	if defaultDir == "" && intake.IsURLSource(location) {
+		// A labelled target in the request is distinct from its git source.
+		// Keep it provisional until the confirmation request, so no existing
+		// checkout is reused before the user approves this target.
+		defaultDir = intake.ExtractCloneTarget(text)
+	}
 	if defaultDir == "" {
 		if target != nil {
 			defaultDir = target.Text()
-		} else if !intake.IsRemote(location) {
+		} else if location != nil && !intake.IsURLSource(location) &&
+			!intake.IsRemote(location) {
 			defaultDir = askDeref(location)
 		}
+	}
+	if defaultDir == "" && intake.IsURLSource(location) {
+		defaultDir = deps.DefaultWorkspace(appCfg).
+			Join(componentSlug(askDeref(location))).ExpandUser(deps.Home).Text()
 	}
 	// v0.56.193（用户 m04312：git 地址才问「克隆到哪」，而且**要预填默认目录**）：
 	// 改前仓库地址这一档的输入框是**空的** —— 用户必须自己拼一个本机路径出来，而「克隆到
@@ -600,10 +615,6 @@ func Ask(deps AskDeps, body *pyjson.Object) (*pyjson.Object, error) {
 	// + 仓库名（componentSlug，与 attach.go 同一套取法：去 .git、只留安全字符）。
 	// **只有 location 是 URL 且没人指定过目录时**才走这里 —— 本地项目那条路默认值就是用户
 	// 给的那个目录，不需要算。
-	if defaultDir == "" && intake.IsURLSource(location) {
-		defaultDir = deps.DefaultWorkspace(appCfg).
-			Join(componentSlug(askDeref(location))).ExpandUser(deps.Home).Text()
-	}
 	// v0.56.190：`defaultPort` 只是**模板部署的推荐端口**（`plan.port` 那一格要它，
 	// 模板与端口强绑定：redis 就是 6379）。确认卡不再问端口 ⇒ 这里不再为"默认值"
 	// 去探项目端口（`DetectPort` 那一路只为填输入框存在）。

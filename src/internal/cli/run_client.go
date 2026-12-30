@@ -270,6 +270,23 @@ func systemClient(depsOut *Deps, ctx systemFacts) {
 			// 的默认档（与 `engine start` 命令体的 `127.0.0.1` / `0` 是同一份默认）。
 			info, err := depsOut.EngineStart(config, "", 0, engine.DefaultWaitS)
 			if err != nil {
+				writeConsole(*depsOut, "引擎自动启动失败："+err.Error()+"\n")
+				// 自动端口被 Windows 排除段覆盖时，换到段外重试一次。显式
+				// [engine] port 和命令行 engine start 不走这条客户端兜底。
+				if !clientEngineAutoPortAllowed(config) {
+					return nil, err
+				}
+				if engine.GateClosedNetwork(ctx.Environ) {
+					return nil, err
+				}
+				if candidate, retryErr := clientStartOutsideExclusions(ctx, config,
+					clientEngineRetryStart(ctx, depsOut)); retryErr == nil {
+					info, err = candidate, nil
+				} else {
+					writeConsole(*depsOut, "引擎自动端口回退失败："+retryErr.Error()+"\n")
+				}
+			}
+			if err != nil {
 				return nil, err
 			}
 			if info == nil {
@@ -318,6 +335,65 @@ func systemClient(depsOut *Deps, ctx systemFacts) {
 		})
 		return session, err
 	}
+}
+
+func clientStartOutsideExclusions(ctx systemFacts, config map[string]any,
+	start func(map[string]any, string, int, float64) (*engine.Info, error),
+) (*engine.Info, error) {
+	text, err := engine.ReadPortExclusions()
+	if err == nil {
+		port, ok := engine.SuggestPortWithExclusions(text)
+		if ok {
+			return start(config, "127.0.0.1", port, engine.DefaultWaitS)
+		}
+	}
+	ranges := engine.ParseExcludedRanges(text)
+	port, ok := engine.FreePortOutsideExclusions(func() ([]engine.PortRange, error) {
+		return ranges, nil
+	})
+	if !ok {
+		return nil, errNoClientAutoPort
+	}
+	return start(config, "127.0.0.1", port, engine.DefaultWaitS)
+}
+
+func clientStartWithPorts(config map[string]any,
+	start func(map[string]any, string, int, float64) (*engine.Info, error),
+	portRanges func() ([]engine.PortRange, error),
+	freePort func(func() ([]engine.PortRange, error)) (int, bool),
+) (*engine.Info, error) {
+	ranges, err := portRanges()
+	if err != nil {
+		return nil, err
+	}
+	port, ok := freePort(func() ([]engine.PortRange, error) { return ranges, nil })
+	if !ok {
+		return nil, errNoClientAutoPort
+	}
+	return start(config, "127.0.0.1", port, engine.DefaultWaitS)
+}
+
+func clientEngineRetryStart(_ systemFacts, deps *Deps) func(map[string]any, string, int, float64) (*engine.Info, error) {
+	return deps.EngineStart
+}
+
+var errNoClientAutoPort = errors.New("默认端口段不可用，且找不到段外空闲端口")
+
+// clientEngineAutoPortAllowed 只接管客户端自动选端口；用户显式写的端口保持原样。
+func clientEngineAutoPortAllowed(config map[string]any) bool {
+	raw, present := config["engine"]
+	if !present {
+		return true
+	}
+	engineCfg, ok := raw.(map[string]any)
+	if !ok {
+		return true
+	}
+	port, present := engineCfg["port"]
+	if !present || port == nil || port == "" {
+		return true
+	}
+	return false
 }
 
 // errNoEngineInfo 是"引擎启动没报错但也没给连接信息"那一档（**响亮**，不静默折成空 URL）。

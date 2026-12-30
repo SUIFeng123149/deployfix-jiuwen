@@ -17,23 +17,23 @@ def fake_tools(results: dict[str, bool]):
 def test_states_visit_in_order():
     call, calls = fake_tools({})
     result = orchestrator.run("/tmp/project", call_tool=call)
-    assert result.states == ["INTAKE", "PLAN", "DIAGNOSE", "VERIFY"]
+    assert result.states == ["INTAKE", "PLAN", "VERIFY"]
     assert [c[1]["agent"] for c in calls] == [
-        "IntakeScout", "DependencyPlanner", "Diagnoser", "Verifier"]
+        "IntakeScout", "DependencyPlanner", "Verifier"]
 
 
 def test_every_handoff_has_a_reason():
     call, _ = fake_tools({})
     result = orchestrator.run("/tmp/project", call_tool=call)
     assert all(step.reason for step in result.steps)
-    assert [step.handoff_to for step in result.steps] == ["PLAN", "DIAGNOSE", "VERIFY", None]
+    assert [step.handoff_to for step in result.steps] == ["PLAN", "VERIFY", None]
 
 
 def test_failed_verify_loops_back_once():
-    """VERIFY 不过回 DIAGNOSE —— 而且**只回一次**（不无限重试）。"""
+    """A failed deployment reaches Diagnoser, then verifies once more."""
     call, _ = fake_tools({"VERIFY": False})
     result = orchestrator.run("/tmp/project", call_tool=call, max_loops=1)
-    assert result.states == ["INTAKE", "PLAN", "DIAGNOSE", "VERIFY", "DIAGNOSE", "VERIFY"]
+    assert result.states == ["INTAKE", "PLAN", "VERIFY", "DIAGNOSE", "VERIFY"]
     assert result.usage["loops"] == 2
     assert not result.ok
 
@@ -43,6 +43,15 @@ def test_successful_run_reports_ok():
     result = orchestrator.run("/tmp/project", call_tool=call)
     assert result.ok, "四步全过时 ok 必须为真"
     assert result.steps[-1].state == "VERIFY"
+
+
+def test_effective_phases_follow_observed_outcome():
+    assert orchestrator.effective_states("bringup") == (
+        "INTAKE", "PLAN", "VERIFY")
+    assert orchestrator.effective_states("bringup", repaired=True) == (
+        "INTAKE", "PLAN", "DIAGNOSE", "VERIFY")
+    assert orchestrator.effective_states("diagnose", repaired=True) == (
+        "INTAKE", "DIAGNOSE", "VERIFY")
 
 
 def test_each_step_uses_a_tool_from_its_allowlist():

@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -28,6 +29,47 @@ import (
 func buildTestSystem(t *testing.T, gateEnv func(string) string) *web.System {
 	t.Helper()
 	return buildTestSystemAt(t, t.TempDir(), gateEnv)
+}
+
+func TestBuildResolvesJiuwenFromTheConfiguredEnvironment(t *testing.T) {
+	runtimeDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(runtimeDir, "ojw"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(runtimeDir, "python"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{
+		filepath.Join("python", "python.exe"),
+		"deployfix-mcp.exe",
+	} {
+		if err := os.WriteFile(filepath.Join(runtimeDir, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	home := t.TempDir()
+	store, err := web.OpenSessions(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	system := web.Build(web.SystemOptions{
+		Version:    "0.0.0-test",
+		Home:       home,
+		ConfigFile: filepath.Join(home, "config.toml"),
+		Token:      func() string { return "tok" },
+		GateEnv: func(key string) string {
+			if key == "DEPLOYFIX_JIUWEN_RUNTIME" {
+				return runtimeDir
+			}
+			return ""
+		},
+		Sessions: store,
+	})
+	status := system.Deps.Jiuwen.Probe()
+	if !strings.Contains(status.Detail, filepath.Join(runtimeDir, "ojw", "runtime.py")) {
+		t.Fatalf("configured runtime was not selected: %+v", status)
+	}
 }
 
 // buildTestSystemAt 同上，但 home 由调用方给 —— 判据要在 home 里**预置文件**
@@ -95,6 +137,23 @@ func TestEveryHookIsWiredOrNamed(t *testing.T) {
 	// 三处 P3 第一块留下的"没填 → 不注册"的钩子必须真的接上了（这是本轮的要点）。
 	if deps.SelfcheckWork == nil || deps.LiveSession == nil || deps.SessionEvents == nil {
 		t.Fatalf("SelfcheckWork / LiveSession / SessionEvents 必须接上（P3 第六块）")
+	}
+}
+
+// TestBuiltWebSystemCarriesJiuwenAutostart catches initialization-order bugs:
+// the source can call AutoStartJiuwen while the shipped Runner still receives
+// nil because the bridge is constructed later.
+func TestBuiltWebSystemCarriesJiuwenAutostart(t *testing.T) {
+	system := buildTestSystem(t, nil)
+	if system.RunnerOptions.AutoStartJiuwen == nil {
+		t.Fatal("Web Runner was assembled without the Jiuwen autostart hook")
+	}
+	if system.RunnerOptions.JiuwenSession == nil {
+		t.Fatal("Web Runner was assembled without the Jiuwen approval bridge")
+	}
+	if system.RunnerOptions.WaitJiuwen == nil ||
+		system.RunnerOptions.CancelJiuwen == nil {
+		t.Fatal("Web Runner was assembled without the Jiuwen ownership hooks")
 	}
 }
 

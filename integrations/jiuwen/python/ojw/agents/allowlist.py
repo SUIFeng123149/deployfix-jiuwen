@@ -1,4 +1,4 @@
-"""四个专职 Agent 的工具白名单（N1 的判据之一：可导出核对）。
+"""四个专职 Agent 的工具白名单与阶段交接证据。
 
 ## 为什么白名单是本子系统的一部分，而不是 internal/tools 的一部分
 
@@ -7,7 +7,9 @@
 
 ## 边界（写死，判据钉着）
 
-- 侦察阶段**不许** exec_command / fs_patch —— 只看，不动；
+- 接入阶段只用 exec_command 获取或更新源码，不安装依赖、部署或补丁；
+- 依赖规划阶段**拥有**依赖安装和实际部署的执行入口；
+- 故障诊断阶段**拥有**补丁与复现执行入口；
 - 验证阶段**不许** exec_command —— 验证只认探针，不认「我跑一下看看」；
 - 四张表**合起来必须等于**全部工具（少了说明有工具没人用，多了说明越权）。
 """
@@ -37,18 +39,39 @@ TOOL_NAMES: tuple[str, ...] = (
 )
 
 ALLOWLISTS: dict[str, frozenset[str]] = {
-    "IntakeScout": frozenset({"read_file", "list_dir", "search", "env_info", "env_plan"}),
+    "IntakeScout": frozenset(
+        {"read_file", "list_dir", "search", "env_info", "env_plan",
+         "exec_command"}),
     "DependencyPlanner": frozenset(
-        {"env_plan", "wait_service_ready", "service_events", "logs_fetch"}),
+        {"read_file", "list_dir", "search", "env_info", "env_plan",
+         "exec_command", "logs_fetch", "wait_service_ready",
+         "service_events", "http_probe"}),
     "Diagnoser": frozenset(
         {"logs_fetch", "exec_command", "fs_patch", "kb_search", "known_issue_lookup", "http_probe"}),
     "Verifier": frozenset({"verify_probe", "wait_service_ready", "service_events", "http_probe"}),
+}
+
+#: Each phase completes only after its owning evidence-producing tool ran.
+#: This is deliberately independent of whether an Agent's prose sounds done.
+HANDOFF_TOOLS: dict[str, str] = {
+    "INTAKE": "list_dir",
+    "PLAN": "exec_command",
+    "DIAGNOSE": "fs_patch",
+    "VERIFY": "verify_probe",
 }
 
 
 def mcp_tool_names() -> Iterable[str]:
     """全部工具名（顺序与注册表一致）。"""
     return TOOL_NAMES
+
+
+def runtime_name(tool_name: str) -> str:
+    """Normalize openJiuwen's qualified MCP name to the registry name."""
+    name = str(tool_name).strip()
+    if name.startswith("mcp_deployfix_"):
+        return name[len("mcp_deployfix_"):]
+    return name
 
 
 def tools_for(agent: str) -> list[str]:

@@ -68,7 +68,9 @@ func ControlToolSchemas() []any {
 			pyjson.F("type", "function"),
 			pyjson.F("function", pyjson.NewObjectFrom(
 				pyjson.F("name", "mark_done"),
-				pyjson.F("description", "修复已验证成功时汇报总结（仅限 verify_probe 通过后）"),
+				pyjson.F("description", "修复已验证成功时汇报总结（仅限 verify_probe 通过后）。"+
+					"客户端实际访问地址必须已探测成功；服务配置下发这个地址时，url 必须填它，"+
+					"不能只验 localhost。"),
 				pyjson.F("parameters", pyjson.NewObjectFrom(
 					pyjson.F("type", "object"),
 					pyjson.F("properties", pyjson.NewObjectFrom(
@@ -76,7 +78,8 @@ func ControlToolSchemas() []any {
 							pyjson.F("type", "string"),
 							pyjson.F("description", "给用户看的收工说明：改了什么、验证到哪一步、"+
 								"服务从哪个地址/端口能访问到；**不要**在这里写\"另需手工做 X\"这类"+
-								"没做完的事——没做完就不该收工"))),
+								"没做完的事——没做完就不该收工。若服务配置了 server.ip / PUBLIC_URL / "+
+								"回调地址，这里写客户端实际使用的地址，不能只写 127.0.0.1"))),
 						// ── v0.56.110（架构审查 P0-②）：**收工验证的目标要能指定** ─────
 						//
 						// 改前 `mark_done` 只有一个 `summary`，而它内部那次
@@ -90,7 +93,8 @@ func ControlToolSchemas() []any {
 						pyjson.F("url", pyjson.NewObjectFrom(
 							pyjson.F("type", "string"),
 							pyjson.F("description", "收工验证要探的地址，写成 "+
-								"http://host:port/path（可选；会按它补一条观测目标，不覆盖已有目标）"))),
+								"http://host:port/path。客户端型服务必须填客户端实际使用的地址；"+
+								"该主机会被原样探测，不能只靠 127.0.0.1 端口通就通过"))),
 						pyjson.F("port", pyjson.NewObjectFrom(
 							pyjson.F("type", "integer"),
 							pyjson.F("description", "收工验证要探的宿主端口（可选，1-65535；"+

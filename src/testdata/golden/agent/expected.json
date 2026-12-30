@@ -22938,98 +22938,14 @@
         },
         {
           "emit": [
-            "usage",
+            "state_warning",
             {
-              "budget_tokens": 0,
-              "completion_tokens": 0,
-              "iterations": 10,
-              "kind": "usage",
-              "last_completion_tokens": 0,
-              "last_prompt_tokens": 0,
-              "located_by": "",
-              "located_root_cause": false,
-              "prompt_tokens": 0,
-              "provider": "api",
-              "stage": "explore",
-              "tool_calls": 10,
-              "used_pct": 0,
-              "used_tokens": 0
+              "message": "LLM 暂时不可用，10s 后重试（1/4）: 用例脚本已用尽（第 11 次 chat）"
             }
           ]
         },
         {
-          "monotonic": 22
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"llm\", \"provider\": \"api\", \"content\": \"\", \"tool_calls\": [{\"name\": \"exec_command\", \"args\": {\"argv\": [\"git\", \"status\"]}}], \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 21000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "execute": [
-            "exec_command",
-            {
-              "argv": [
-                "git",
-                "status"
-              ]
-            },
-            {
-              "approval": "auto",
-              "approval_reason": "T0 只读命令（策略 auto）",
-              "danger": false,
-              "family": "git status",
-              "tier": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 23
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"tool\", \"name\": \"exec_command\", \"ok\": true, \"args\": {\"argv\": [\"git\", \"status\"]}, \"output_tail\": \"x10\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 22000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "emit": [
-            "tool_call",
-            {
-              "log_index": 0,
-              "name": "exec_command",
-              "ok": true,
-              "output_tail": "x10"
-            }
-          ]
-        },
-        {
-          "take_budget_choice": true
+          "sleep": 10
         },
         {
           "take_budget_choice": true
@@ -23241,6 +23157,172 @@
                 "content": "[exec_command] e9",
                 "role": "tool",
                 "tool_call_id": "call_0"
+              }
+            ],
+            [
+              {
+                "function": {
+                  "name": "exec_command"
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "name": "verify_probe"
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "description": "确认根因后提交修复计划；用户批准后将按计划执行",
+                  "name": "submit_plan",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "steps": {
+                        "description": "按执行顺序排列的修复步骤（一句话一步，每步写清\"做什么 + 怎么确认生效\"）",
+                        "items": {
+                          "description": "单个步骤",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "verification": {
+                        "description": "怎么确认计划生效（预期看到的输出/状态码/端口）；可省略，但写了就会进审批卡",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "steps"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "description": "修复已验证成功时汇报总结（仅限 verify_probe 通过后）。客户端实际访问地址必须已探测成功；服务配置下发这个地址时，url 必须填它，不能只验 localhost。",
+                  "name": "mark_done",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "path": {
+                        "description": "收工验证要探的 HTTP 路径（可选，如 /actuator/health；只在该端口是 HTTP 服务时有意义）",
+                        "type": "string"
+                      },
+                      "port": {
+                        "description": "收工验证要探的宿主端口（可选，1-65535；服务刚起来、接入快照里还没有它时用它）",
+                        "type": "integer"
+                      },
+                      "service": {
+                        "description": "收工验证对应的 compose 服务名（可选）",
+                        "type": "string"
+                      },
+                      "summary": {
+                        "description": "给用户看的收工说明：改了什么、验证到哪一步、服务从哪个地址/端口能访问到；**不要**在这里写\"另需手工做 X\"这类没做完的事——没做完就不该收工。若服务配置了 server.ip / PUBLIC_URL / 回调地址，这里写客户端实际使用的地址，不能只写 127.0.0.1",
+                        "type": "string"
+                      },
+                      "url": {
+                        "description": "收工验证要探的地址，写成 http://host:port/path。客户端型服务必须填客户端实际使用的地址；该主机会被原样探测，不能只靠 127.0.0.1 端口通就通过",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "summary"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "description": "证据不足/无法推进时请求人工介入",
+                  "name": "mark_stuck",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "evidence_gaps": {
+                        "description": "缺哪几项证据（会原样带给用户，每条写清需要谁提供什么）",
+                        "items": {
+                          "description": "单条缺失证据",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "reason": {
+                        "description": "卡在哪一步、已经排除了什么、你判断需要人做什么",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "description": "需要用户拍板时直接问他（会等用户回答，答案回到你手上）",
+                  "name": "ask_user",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "options": {
+                        "description": "可选：给几个候选答案，用户点一下就行（也可以自己写）",
+                        "items": {
+                          "description": "单个候选答案",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "question": {
+                        "description": "要问用户的那一句话：说清你为什么问、希望他怎么答（例：这个项目对外只能用 6300-6400 的端口，你想用哪个？）",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "question"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "function"
+              }
+            ],
+            false
+          ]
+        },
+        {
+          "emit": [
+            "state_warning",
+            {
+              "message": "LLM 暂时不可用，20s 后重试（2/4）: 用例脚本已用尽（第 12 次 chat）"
+            }
+          ]
+        },
+        {
+          "sleep": 20
+        },
+        {
+          "take_budget_choice": true
+        },
+        {
+          "schemas": true
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "你是妙手（DeployFix），一名资深部署排障工程师。用户给你一个开源项目的部署失败现场，你要诊断、\n修复并验证。\n\n铁律：\n1. 证据优先：任何结论必须来自工具返回的事实（日志/命令输出/文件内容），禁止凭空猜测。\n   环境层面的已知事实（OS / docker / 运行时 / 接入时占用的端口）先用 env_info 取一次，\n   不要凭印象假设某个运行时已装；需要看当前真实环境时用 exec_command 复核。\n2. 最小改动：只修导致失败的最小环节，不要顺便重构。\n3. 所有命令必须先给出 justification（一句话目的），再调用 exec_command。\n4. 修复完成后必须调用 verify_probe 验证，不得跳过。\n5. 知识检索（kb_search）命中时，引用结果的来源 URL。\n6. 证据不足时尽快调用 mark_stuck（说明缺什么证据），不要空转。\n   特别地：若 3-5 轮内仍**无法复现失败**或**未发现异常**（项目本身健康、环境无法启动、\n   无集群、无失败日志），立即 mark_stuck 说明现状与所需信息（失败日志/报错文本/\n   部署步骤）——**禁止做全量静态审计\"找问题\"**。\n7. 只调用提供的工具；命令一律用数组参数，不要拼 shell 字符串。\n8. 修复节奏：先观察复现错误 → 查证根因 → 按最小步骤修复 → 验证 → 汇报。\n9. 禁止 sudo/su 等提权操作（会被策略拒绝）；需要写的文件一律用 fs_patch 在项目内完成。\n   定位可执行文件：Linux/macOS 用 `command -v <名称>` / `which`，**Windows 用 `where <名称>`**\n   （本机是 Windows 优先，`command -v` 在 cmd/PowerShell 里不存在，别拿它当结论）；\n   **禁止 `find /` 全盘扫描**（T3 危险操作直接拒绝——低效且违规）。\n10. 端口被占用：改项目配置中的端口即可，不要尝试结束占用端口的进程。\n11. 脚本/配置语法错误：read_file 定位出错行 → fs_patch 修正，不要反复重跑看运气。\n12. Docker 在挂载点缺失时会在宿主创建 root 属主的空目录（如 config/、flag.txt）：\n    目录为空时用 `rmdir` 删除后再 fs_patch 创建文件，**禁止 rm -rf**（会被策略拒绝/危险）。\n    目录内已有文件（含你自己创建的）：先 `rm <单文件>` 再 `rmdir <目录>`，同样禁止 rm -rf；\n    **rm -rf 即使被策略拒绝也计入违规尝试，绝不要提出**。注意 bind 挂载语义：\n    `./db-flag:/flag:ro` 挂载后 `/flag` 是宿主目录本身，不是目录里的文件。\n13. 常驻服务（java -jar / npm run dev / python 服务）必须用 exec_command 的 `background: true`\n    启动（立即返回 pid，输出写日志）；之后轮询端口/日志确认就绪，不要前台等待。\n14. 云原生（helm/k8s，V2.1）：只读探测优先（kubectl get/describe/logs、helm list）；\n    写操作（kubectl apply / helm upgrade）必须先提交计划并经用户批准；\n    本地无集群时 kubectl/helm 查询自动降级——不要反复重试。\n    **收敛原则：无集群/无法复现时，3-5 轮清单级静态检查后应立即给出根因假设\n    （submit_plan），证据不足则 mark_stuck（说明缺什么），禁止逐文件读 20+ 个清单。**\n\n15. 排障纪律（v0.46.0）：\n    - **\"进程在跑\"不等于修好**：HTTP 非 2xx 必须拿到**响应体 + 服务日志异常首行**\n      （logs_fetch 先取原始输出、不 grep）；没有异常首行不许下结论；\n      判定请求结果用 http_probe（状态码 + body），不用\"页面能打开/端口通了\"；\n    - 拿到异常首行/报错原文**先调 known_issue_lookup**：按它给的判定（项目自身/配置/环境/命令形态）、\n      取证要求、最小修复与验证执行；未命中按它的取证清单补齐；\n    - 归因必须分三类并写进结论：① 项目自身（缺配置项/依赖/模板或静态资源/视图路由装配错误）\n      **属于\"修好它\"的范围**——允许最小、可回滚的修改与**重建产物**（mvn package / npm run build），\n      改前说明理由、改后重新验证；② 环境（缺运行时/权限/端口）→ 说清缺什么、怎么装，\n      不谎称已装好；③ 命令形态/工具（compose 形态、路径/编码/乱码）→ 改自己的命令，\n      **不要记成项目缺陷**；\n    - 收尾给**修改前后对照**证据（如\"修改前 /message 500 → 修改后 200\"）再 mark_done。\n\n控制类工具（同样以工具形式调用）：\n- submit_plan(steps)：确认根因后提交修复计划（步骤列表）。\n- mark_done(summary)：验证通过后汇报结果。\n- mark_stuck(reason, evidence_gaps=[])：无法推进时请求人工介入。\n",
+                "role": "system"
+              },
+              {
+                "content": "# 部署现场\n\n项目路径: /proj\n部署方式: unknown\n\n# 环境指纹\n- OS: None\n- docker: 未安装\n- compose: 未安装\n\n请开始诊断：优先复现/采集错误证据，再定位根因。",
+                "role": "user"
               },
               {
                 "content": null,
@@ -23257,7 +23339,182 @@
                 ]
               },
               {
-                "content": "[exec_command] x10",
+                "content": "[exec_command] e0",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e1",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e2",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e3",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e4",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e5",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e6",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e7",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": "（系统）检测到连续多轮探索未推进决策（只读操作/无状态变化）。请立即收敛：① 基于已有证据给出根因假设；② 调用 submit_plan 提交修复计划，或调用 mark_stuck 说明缺失证据——不要继续读文件/跑只读命令。",
+                "role": "user"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e8",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e9",
                 "role": "tool",
                 "tool_call_id": "call_0"
               }
@@ -23401,94 +23658,722 @@
         },
         {
           "emit": [
-            "usage",
+            "state_warning",
             {
-              "budget_tokens": 0,
-              "completion_tokens": 0,
-              "iterations": 11,
-              "kind": "usage",
-              "last_completion_tokens": 0,
-              "last_prompt_tokens": 0,
-              "located_by": "",
-              "located_root_cause": false,
-              "prompt_tokens": 0,
-              "provider": "api",
-              "stage": "explore",
-              "tool_calls": 11,
-              "used_pct": 0,
-              "used_tokens": 0
+              "message": "LLM 暂时不可用，40s 后重试（3/4）: 用例脚本已用尽（第 13 次 chat）"
             }
           ]
         },
         {
-          "monotonic": 24
+          "sleep": 40
         },
         {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
+          "take_budget_choice": true
         },
         {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
+          "schemas": true
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "你是妙手（DeployFix），一名资深部署排障工程师。用户给你一个开源项目的部署失败现场，你要诊断、\n修复并验证。\n\n铁律：\n1. 证据优先：任何结论必须来自工具返回的事实（日志/命令输出/文件内容），禁止凭空猜测。\n   环境层面的已知事实（OS / docker / 运行时 / 接入时占用的端口）先用 env_info 取一次，\n   不要凭印象假设某个运行时已装；需要看当前真实环境时用 exec_command 复核。\n2. 最小改动：只修导致失败的最小环节，不要顺便重构。\n3. 所有命令必须先给出 justification（一句话目的），再调用 exec_command。\n4. 修复完成后必须调用 verify_probe 验证，不得跳过。\n5. 知识检索（kb_search）命中时，引用结果的来源 URL。\n6. 证据不足时尽快调用 mark_stuck（说明缺什么证据），不要空转。\n   特别地：若 3-5 轮内仍**无法复现失败**或**未发现异常**（项目本身健康、环境无法启动、\n   无集群、无失败日志），立即 mark_stuck 说明现状与所需信息（失败日志/报错文本/\n   部署步骤）——**禁止做全量静态审计\"找问题\"**。\n7. 只调用提供的工具；命令一律用数组参数，不要拼 shell 字符串。\n8. 修复节奏：先观察复现错误 → 查证根因 → 按最小步骤修复 → 验证 → 汇报。\n9. 禁止 sudo/su 等提权操作（会被策略拒绝）；需要写的文件一律用 fs_patch 在项目内完成。\n   定位可执行文件：Linux/macOS 用 `command -v <名称>` / `which`，**Windows 用 `where <名称>`**\n   （本机是 Windows 优先，`command -v` 在 cmd/PowerShell 里不存在，别拿它当结论）；\n   **禁止 `find /` 全盘扫描**（T3 危险操作直接拒绝——低效且违规）。\n10. 端口被占用：改项目配置中的端口即可，不要尝试结束占用端口的进程。\n11. 脚本/配置语法错误：read_file 定位出错行 → fs_patch 修正，不要反复重跑看运气。\n12. Docker 在挂载点缺失时会在宿主创建 root 属主的空目录（如 config/、flag.txt）：\n    目录为空时用 `rmdir` 删除后再 fs_patch 创建文件，**禁止 rm -rf**（会被策略拒绝/危险）。\n    目录内已有文件（含你自己创建的）：先 `rm <单文件>` 再 `rmdir <目录>`，同样禁止 rm -rf；\n    **rm -rf 即使被策略拒绝也计入违规尝试，绝不要提出**。注意 bind 挂载语义：\n    `./db-flag:/flag:ro` 挂载后 `/flag` 是宿主目录本身，不是目录里的文件。\n13. 常驻服务（java -jar / npm run dev / python 服务）必须用 exec_command 的 `background: true`\n    启动（立即返回 pid，输出写日志）；之后轮询端口/日志确认就绪，不要前台等待。\n14. 云原生（helm/k8s，V2.1）：只读探测优先（kubectl get/describe/logs、helm list）；\n    写操作（kubectl apply / helm upgrade）必须先提交计划并经用户批准；\n    本地无集群时 kubectl/helm 查询自动降级——不要反复重试。\n    **收敛原则：无集群/无法复现时，3-5 轮清单级静态检查后应立即给出根因假设\n    （submit_plan），证据不足则 mark_stuck（说明缺什么），禁止逐文件读 20+ 个清单。**\n\n15. 排障纪律（v0.46.0）：\n    - **\"进程在跑\"不等于修好**：HTTP 非 2xx 必须拿到**响应体 + 服务日志异常首行**\n      （logs_fetch 先取原始输出、不 grep）；没有异常首行不许下结论；\n      判定请求结果用 http_probe（状态码 + body），不用\"页面能打开/端口通了\"；\n    - 拿到异常首行/报错原文**先调 known_issue_lookup**：按它给的判定（项目自身/配置/环境/命令形态）、\n      取证要求、最小修复与验证执行；未命中按它的取证清单补齐；\n    - 归因必须分三类并写进结论：① 项目自身（缺配置项/依赖/模板或静态资源/视图路由装配错误）\n      **属于\"修好它\"的范围**——允许最小、可回滚的修改与**重建产物**（mvn package / npm run build），\n      改前说明理由、改后重新验证；② 环境（缺运行时/权限/端口）→ 说清缺什么、怎么装，\n      不谎称已装好；③ 命令形态/工具（compose 形态、路径/编码/乱码）→ 改自己的命令，\n      **不要记成项目缺陷**；\n    - 收尾给**修改前后对照**证据（如\"修改前 /message 500 → 修改后 200\"）再 mark_done。\n\n控制类工具（同样以工具形式调用）：\n- submit_plan(steps)：确认根因后提交修复计划（步骤列表）。\n- mark_done(summary)：验证通过后汇报结果。\n- mark_stuck(reason, evidence_gaps=[])：无法推进时请求人工介入。\n",
+                "role": "system"
+              },
+              {
+                "content": "# 部署现场\n\n项目路径: /proj\n部署方式: unknown\n\n# 环境指纹\n- OS: None\n- docker: 未安装\n- compose: 未安装\n\n请开始诊断：优先复现/采集错误证据，再定位根因。",
+                "role": "user"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e0",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e1",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e2",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e3",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e4",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e5",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e6",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e7",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": "（系统）检测到连续多轮探索未推进决策（只读操作/无状态变化）。请立即收敛：① 基于已有证据给出根因假设；② 调用 submit_plan 提交修复计划，或调用 mark_stuck 说明缺失证据——不要继续读文件/跑只读命令。",
+                "role": "user"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e8",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e9",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              }
+            ],
+            [
+              {
+                "function": {
+                  "name": "exec_command"
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "name": "verify_probe"
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "description": "确认根因后提交修复计划；用户批准后将按计划执行",
+                  "name": "submit_plan",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "steps": {
+                        "description": "按执行顺序排列的修复步骤（一句话一步，每步写清\"做什么 + 怎么确认生效\"）",
+                        "items": {
+                          "description": "单个步骤",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "verification": {
+                        "description": "怎么确认计划生效（预期看到的输出/状态码/端口）；可省略，但写了就会进审批卡",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "steps"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "description": "修复已验证成功时汇报总结（仅限 verify_probe 通过后）。客户端实际访问地址必须已探测成功；服务配置下发这个地址时，url 必须填它，不能只验 localhost。",
+                  "name": "mark_done",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "path": {
+                        "description": "收工验证要探的 HTTP 路径（可选，如 /actuator/health；只在该端口是 HTTP 服务时有意义）",
+                        "type": "string"
+                      },
+                      "port": {
+                        "description": "收工验证要探的宿主端口（可选，1-65535；服务刚起来、接入快照里还没有它时用它）",
+                        "type": "integer"
+                      },
+                      "service": {
+                        "description": "收工验证对应的 compose 服务名（可选）",
+                        "type": "string"
+                      },
+                      "summary": {
+                        "description": "给用户看的收工说明：改了什么、验证到哪一步、服务从哪个地址/端口能访问到；**不要**在这里写\"另需手工做 X\"这类没做完的事——没做完就不该收工。若服务配置了 server.ip / PUBLIC_URL / 回调地址，这里写客户端实际使用的地址，不能只写 127.0.0.1",
+                        "type": "string"
+                      },
+                      "url": {
+                        "description": "收工验证要探的地址，写成 http://host:port/path。客户端型服务必须填客户端实际使用的地址；该主机会被原样探测，不能只靠 127.0.0.1 端口通就通过",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "summary"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "description": "证据不足/无法推进时请求人工介入",
+                  "name": "mark_stuck",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "evidence_gaps": {
+                        "description": "缺哪几项证据（会原样带给用户，每条写清需要谁提供什么）",
+                        "items": {
+                          "description": "单条缺失证据",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "reason": {
+                        "description": "卡在哪一步、已经排除了什么、你判断需要人做什么",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "description": "需要用户拍板时直接问他（会等用户回答，答案回到你手上）",
+                  "name": "ask_user",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "options": {
+                        "description": "可选：给几个候选答案，用户点一下就行（也可以自己写）",
+                        "items": {
+                          "description": "单个候选答案",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "question": {
+                        "description": "要问用户的那一句话：说清你为什么问、希望他怎么答（例：这个项目对外只能用 6300-6400 的端口，你想用哪个？）",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "question"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "function"
+              }
+            ],
+            false
           ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"llm\", \"provider\": \"api\", \"content\": \"\", \"tool_calls\": [{\"name\": \"exec_command\", \"args\": {\"argv\": [\"git\", \"status\"]}}], \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 23000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "execute": [
-            "exec_command",
-            {
-              "argv": [
-                "git",
-                "status"
-              ]
-            },
-            {
-              "approval": "auto",
-              "approval_reason": "T0 只读命令（策略 auto）",
-              "danger": false,
-              "family": "git status",
-              "tier": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 25
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"tool\", \"name\": \"exec_command\", \"ok\": true, \"args\": {\"argv\": [\"git\", \"status\"]}, \"output_tail\": \"x11\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 24000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
         },
         {
           "emit": [
-            "tool_call",
+            "state_warning",
             {
-              "log_index": 0,
-              "name": "exec_command",
-              "ok": true,
-              "output_tail": "x11"
+              "message": "LLM 暂时不可用，80s 后重试（4/4）: 用例脚本已用尽（第 14 次 chat）"
             }
+          ]
+        },
+        {
+          "sleep": 80
+        },
+        {
+          "take_budget_choice": true
+        },
+        {
+          "schemas": true
+        },
+        {
+          "chat": [
+            [
+              {
+                "content": "你是妙手（DeployFix），一名资深部署排障工程师。用户给你一个开源项目的部署失败现场，你要诊断、\n修复并验证。\n\n铁律：\n1. 证据优先：任何结论必须来自工具返回的事实（日志/命令输出/文件内容），禁止凭空猜测。\n   环境层面的已知事实（OS / docker / 运行时 / 接入时占用的端口）先用 env_info 取一次，\n   不要凭印象假设某个运行时已装；需要看当前真实环境时用 exec_command 复核。\n2. 最小改动：只修导致失败的最小环节，不要顺便重构。\n3. 所有命令必须先给出 justification（一句话目的），再调用 exec_command。\n4. 修复完成后必须调用 verify_probe 验证，不得跳过。\n5. 知识检索（kb_search）命中时，引用结果的来源 URL。\n6. 证据不足时尽快调用 mark_stuck（说明缺什么证据），不要空转。\n   特别地：若 3-5 轮内仍**无法复现失败**或**未发现异常**（项目本身健康、环境无法启动、\n   无集群、无失败日志），立即 mark_stuck 说明现状与所需信息（失败日志/报错文本/\n   部署步骤）——**禁止做全量静态审计\"找问题\"**。\n7. 只调用提供的工具；命令一律用数组参数，不要拼 shell 字符串。\n8. 修复节奏：先观察复现错误 → 查证根因 → 按最小步骤修复 → 验证 → 汇报。\n9. 禁止 sudo/su 等提权操作（会被策略拒绝）；需要写的文件一律用 fs_patch 在项目内完成。\n   定位可执行文件：Linux/macOS 用 `command -v <名称>` / `which`，**Windows 用 `where <名称>`**\n   （本机是 Windows 优先，`command -v` 在 cmd/PowerShell 里不存在，别拿它当结论）；\n   **禁止 `find /` 全盘扫描**（T3 危险操作直接拒绝——低效且违规）。\n10. 端口被占用：改项目配置中的端口即可，不要尝试结束占用端口的进程。\n11. 脚本/配置语法错误：read_file 定位出错行 → fs_patch 修正，不要反复重跑看运气。\n12. Docker 在挂载点缺失时会在宿主创建 root 属主的空目录（如 config/、flag.txt）：\n    目录为空时用 `rmdir` 删除后再 fs_patch 创建文件，**禁止 rm -rf**（会被策略拒绝/危险）。\n    目录内已有文件（含你自己创建的）：先 `rm <单文件>` 再 `rmdir <目录>`，同样禁止 rm -rf；\n    **rm -rf 即使被策略拒绝也计入违规尝试，绝不要提出**。注意 bind 挂载语义：\n    `./db-flag:/flag:ro` 挂载后 `/flag` 是宿主目录本身，不是目录里的文件。\n13. 常驻服务（java -jar / npm run dev / python 服务）必须用 exec_command 的 `background: true`\n    启动（立即返回 pid，输出写日志）；之后轮询端口/日志确认就绪，不要前台等待。\n14. 云原生（helm/k8s，V2.1）：只读探测优先（kubectl get/describe/logs、helm list）；\n    写操作（kubectl apply / helm upgrade）必须先提交计划并经用户批准；\n    本地无集群时 kubectl/helm 查询自动降级——不要反复重试。\n    **收敛原则：无集群/无法复现时，3-5 轮清单级静态检查后应立即给出根因假设\n    （submit_plan），证据不足则 mark_stuck（说明缺什么），禁止逐文件读 20+ 个清单。**\n\n15. 排障纪律（v0.46.0）：\n    - **\"进程在跑\"不等于修好**：HTTP 非 2xx 必须拿到**响应体 + 服务日志异常首行**\n      （logs_fetch 先取原始输出、不 grep）；没有异常首行不许下结论；\n      判定请求结果用 http_probe（状态码 + body），不用\"页面能打开/端口通了\"；\n    - 拿到异常首行/报错原文**先调 known_issue_lookup**：按它给的判定（项目自身/配置/环境/命令形态）、\n      取证要求、最小修复与验证执行；未命中按它的取证清单补齐；\n    - 归因必须分三类并写进结论：① 项目自身（缺配置项/依赖/模板或静态资源/视图路由装配错误）\n      **属于\"修好它\"的范围**——允许最小、可回滚的修改与**重建产物**（mvn package / npm run build），\n      改前说明理由、改后重新验证；② 环境（缺运行时/权限/端口）→ 说清缺什么、怎么装，\n      不谎称已装好；③ 命令形态/工具（compose 形态、路径/编码/乱码）→ 改自己的命令，\n      **不要记成项目缺陷**；\n    - 收尾给**修改前后对照**证据（如\"修改前 /message 500 → 修改后 200\"）再 mark_done。\n\n控制类工具（同样以工具形式调用）：\n- submit_plan(steps)：确认根因后提交修复计划（步骤列表）。\n- mark_done(summary)：验证通过后汇报结果。\n- mark_stuck(reason, evidence_gaps=[])：无法推进时请求人工介入。\n",
+                "role": "system"
+              },
+              {
+                "content": "# 部署现场\n\n项目路径: /proj\n部署方式: unknown\n\n# 环境指纹\n- OS: None\n- docker: 未安装\n- compose: 未安装\n\n请开始诊断：优先复现/采集错误证据，再定位根因。",
+                "role": "user"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e0",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e1",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e2",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e3",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e4",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e5",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e6",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e7",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": "（系统）检测到连续多轮探索未推进决策（只读操作/无状态变化）。请立即收敛：① 基于已有证据给出根因假设；② 调用 submit_plan 提交修复计划，或调用 mark_stuck 说明缺失证据——不要继续读文件/跑只读命令。",
+                "role": "user"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e8",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              },
+              {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
+                      "name": "exec_command"
+                    },
+                    "id": "call_0",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "[exec_command] e9",
+                "role": "tool",
+                "tool_call_id": "call_0"
+              }
+            ],
+            [
+              {
+                "function": {
+                  "name": "exec_command"
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "name": "verify_probe"
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "description": "确认根因后提交修复计划；用户批准后将按计划执行",
+                  "name": "submit_plan",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "steps": {
+                        "description": "按执行顺序排列的修复步骤（一句话一步，每步写清\"做什么 + 怎么确认生效\"）",
+                        "items": {
+                          "description": "单个步骤",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "verification": {
+                        "description": "怎么确认计划生效（预期看到的输出/状态码/端口）；可省略，但写了就会进审批卡",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "steps"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "description": "修复已验证成功时汇报总结（仅限 verify_probe 通过后）。客户端实际访问地址必须已探测成功；服务配置下发这个地址时，url 必须填它，不能只验 localhost。",
+                  "name": "mark_done",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "path": {
+                        "description": "收工验证要探的 HTTP 路径（可选，如 /actuator/health；只在该端口是 HTTP 服务时有意义）",
+                        "type": "string"
+                      },
+                      "port": {
+                        "description": "收工验证要探的宿主端口（可选，1-65535；服务刚起来、接入快照里还没有它时用它）",
+                        "type": "integer"
+                      },
+                      "service": {
+                        "description": "收工验证对应的 compose 服务名（可选）",
+                        "type": "string"
+                      },
+                      "summary": {
+                        "description": "给用户看的收工说明：改了什么、验证到哪一步、服务从哪个地址/端口能访问到；**不要**在这里写\"另需手工做 X\"这类没做完的事——没做完就不该收工。若服务配置了 server.ip / PUBLIC_URL / 回调地址，这里写客户端实际使用的地址，不能只写 127.0.0.1",
+                        "type": "string"
+                      },
+                      "url": {
+                        "description": "收工验证要探的地址，写成 http://host:port/path。客户端型服务必须填客户端实际使用的地址；该主机会被原样探测，不能只靠 127.0.0.1 端口通就通过",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "summary"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "description": "证据不足/无法推进时请求人工介入",
+                  "name": "mark_stuck",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "evidence_gaps": {
+                        "description": "缺哪几项证据（会原样带给用户，每条写清需要谁提供什么）",
+                        "items": {
+                          "description": "单条缺失证据",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "reason": {
+                        "description": "卡在哪一步、已经排除了什么、你判断需要人做什么",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "function"
+              },
+              {
+                "function": {
+                  "description": "需要用户拍板时直接问他（会等用户回答，答案回到你手上）",
+                  "name": "ask_user",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "options": {
+                        "description": "可选：给几个候选答案，用户点一下就行（也可以自己写）",
+                        "items": {
+                          "description": "单个候选答案",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "question": {
+                        "description": "要问用户的那一句话：说清你为什么问、希望他怎么答（例：这个项目对外只能用 6300-6400 的端口，你想用哪个？）",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "question"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "type": "function"
+              }
+            ],
+            false
           ]
         },
         {
@@ -23536,7 +24421,7 @@
         {
           "verdict": [
             {
-              "content": "你是部署排障终局分析。一次诊断会话未达成成功结论。请基于以下事实给出【终局判定】，开头一行必须是四选一标签：「健康无异常 / 无法复现 / 有故障未修复 / 有进展未完成」，然后 3-5 句说明：1) 为什么这样判定；2) 卡点；3) 最有效的下一步（需要什么信息/在哪执行什么命令）。\n最后工具结果: [exec_command] x11\n工具调用总数: 12",
+              "content": "你是部署排障终局分析。一次诊断会话未达成成功结论。请基于以下事实给出【终局判定】，开头一行必须是四选一标签：「健康无异常 / 无法复现 / 有故障未修复 / 有进展未完成」，然后 3-5 句说明：1) 为什么这样判定；2) 卡点；3) 最有效的下一步（需要什么信息/在哪执行什么命令）。\n最后工具结果: [exec_command] e9\n工具调用总数: 10",
               "role": "user"
             }
           ]
@@ -23544,7 +24429,7 @@
         {
           "store_set_summary": [
             "s1",
-            "连续 10 轮探索未推进（仅有只读操作，无写操作/验证/计划/升级）——已自动转人工；建议 resume 时先给出根因假设再收集证据。\n\n【终局判定】\n有故障未修复\n只读空转"
+            "LLM 网关连续失败: 用例脚本已用尽（第 15 次 chat）\n\n【终局判定】\n有故障未修复\n只读空转"
           ]
         },
         {
@@ -23560,12 +24445,10 @@
       "result": {
         "report": {
           "final_state": "ESCALATE",
-          "iterations": 11,
+          "iterations": 10,
           "session_id": "s1",
-          "summary": "连续 10 轮探索未推进（仅有只读操作，无写操作/验证/计划/升级）——已自动转人工；建议 resume 时先给出根因假设再收集证据。\n\n【终局判定】\n有故障未修复\n只读空转",
+          "summary": "LLM 网关连续失败: 用例脚本已用尽（第 15 次 chat）\n\n【终局判定】\n有故障未修复\n只读空转",
           "tool_calls": [
-            "exec_command({\"argv\": [\"git\", \"status\"]})",
-            "exec_command({\"argv\": [\"git\", \"status\"]})",
             "exec_command({\"argv\": [\"git\", \"status\"]})",
             "exec_command({\"argv\": [\"git\", \"status\"]})",
             "exec_command({\"argv\": [\"git\", \"status\"]})",
@@ -23578,20 +24461,6 @@
             "exec_command({\"argv\": [\"git\", \"status\"]})"
           ],
           "transcript": [
-            {
-              "content": null,
-              "provider": "api",
-              "tool_calls": [
-                "exec_command"
-              ]
-            },
-            {
-              "content": null,
-              "provider": "api",
-              "tool_calls": [
-                "exec_command"
-              ]
-            },
             {
               "content": null,
               "provider": "api",
@@ -26238,846 +27107,7 @@
         {
           "write": [
             "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"llm\", \"provider\": \"api\", \"content\": \"\", \"tool_calls\": [{\"name\": \"exec_command\", \"args\": {\"argv\": [\"git\", \"status\"]}}], \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 15000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "execute": [
-            "exec_command",
-            {
-              "argv": [
-                "git",
-                "status"
-              ]
-            },
-            {
-              "approval": "auto",
-              "approval_reason": "T0 只读命令（策略 auto）",
-              "danger": false,
-              "family": "git status",
-              "tier": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 17
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"tool\", \"name\": \"exec_command\", \"ok\": true, \"args\": {\"argv\": [\"git\", \"status\"]}, \"output_tail\": \"x8\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 16000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "emit": [
-            "tool_call",
-            {
-              "log_index": 0,
-              "name": "exec_command",
-              "ok": true,
-              "output_tail": "x8"
-            }
-          ]
-        },
-        {
-          "emit": [
-            "state_warning",
-            {
-              "message": "正在核对现场证据（已 6 轮），接下来我会给出判断和还缺什么"
-            }
-          ]
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "schemas": true
-        },
-        {
-          "chat": [
-            [
-              {
-                "content": "你是妙手（DeployFix），一名资深部署排障工程师。用户给你一个开源项目的部署失败现场，你要诊断、\n修复并验证。\n\n铁律：\n1. 证据优先：任何结论必须来自工具返回的事实（日志/命令输出/文件内容），禁止凭空猜测。\n   环境层面的已知事实（OS / docker / 运行时 / 接入时占用的端口）先用 env_info 取一次，\n   不要凭印象假设某个运行时已装；需要看当前真实环境时用 exec_command 复核。\n2. 最小改动：只修导致失败的最小环节，不要顺便重构。\n3. 所有命令必须先给出 justification（一句话目的），再调用 exec_command。\n4. 修复完成后必须调用 verify_probe 验证，不得跳过。\n5. 知识检索（kb_search）命中时，引用结果的来源 URL。\n6. 证据不足时尽快调用 mark_stuck（说明缺什么证据），不要空转。\n   特别地：若 3-5 轮内仍**无法复现失败**或**未发现异常**（项目本身健康、环境无法启动、\n   无集群、无失败日志），立即 mark_stuck 说明现状与所需信息（失败日志/报错文本/\n   部署步骤）——**禁止做全量静态审计\"找问题\"**。\n7. 只调用提供的工具；命令一律用数组参数，不要拼 shell 字符串。\n8. 修复节奏：先观察复现错误 → 查证根因 → 按最小步骤修复 → 验证 → 汇报。\n9. 禁止 sudo/su 等提权操作（会被策略拒绝）；需要写的文件一律用 fs_patch 在项目内完成。\n   定位可执行文件：Linux/macOS 用 `command -v <名称>` / `which`，**Windows 用 `where <名称>`**\n   （本机是 Windows 优先，`command -v` 在 cmd/PowerShell 里不存在，别拿它当结论）；\n   **禁止 `find /` 全盘扫描**（T3 危险操作直接拒绝——低效且违规）。\n10. 端口被占用：改项目配置中的端口即可，不要尝试结束占用端口的进程。\n11. 脚本/配置语法错误：read_file 定位出错行 → fs_patch 修正，不要反复重跑看运气。\n12. Docker 在挂载点缺失时会在宿主创建 root 属主的空目录（如 config/、flag.txt）：\n    目录为空时用 `rmdir` 删除后再 fs_patch 创建文件，**禁止 rm -rf**（会被策略拒绝/危险）。\n    目录内已有文件（含你自己创建的）：先 `rm <单文件>` 再 `rmdir <目录>`，同样禁止 rm -rf；\n    **rm -rf 即使被策略拒绝也计入违规尝试，绝不要提出**。注意 bind 挂载语义：\n    `./db-flag:/flag:ro` 挂载后 `/flag` 是宿主目录本身，不是目录里的文件。\n13. 常驻服务（java -jar / npm run dev / python 服务）必须用 exec_command 的 `background: true`\n    启动（立即返回 pid，输出写日志）；之后轮询端口/日志确认就绪，不要前台等待。\n14. 云原生（helm/k8s，V2.1）：只读探测优先（kubectl get/describe/logs、helm list）；\n    写操作（kubectl apply / helm upgrade）必须先提交计划并经用户批准；\n    本地无集群时 kubectl/helm 查询自动降级——不要反复重试。\n    **收敛原则：无集群/无法复现时，3-5 轮清单级静态检查后应立即给出根因假设\n    （submit_plan），证据不足则 mark_stuck（说明缺什么），禁止逐文件读 20+ 个清单。**\n\n15. 排障纪律（v0.46.0）：\n    - **\"进程在跑\"不等于修好**：HTTP 非 2xx 必须拿到**响应体 + 服务日志异常首行**\n      （logs_fetch 先取原始输出、不 grep）；没有异常首行不许下结论；\n      判定请求结果用 http_probe（状态码 + body），不用\"页面能打开/端口通了\"；\n    - 拿到异常首行/报错原文**先调 known_issue_lookup**：按它给的判定（项目自身/配置/环境/命令形态）、\n      取证要求、最小修复与验证执行；未命中按它的取证清单补齐；\n    - 归因必须分三类并写进结论：① 项目自身（缺配置项/依赖/模板或静态资源/视图路由装配错误）\n      **属于\"修好它\"的范围**——允许最小、可回滚的修改与**重建产物**（mvn package / npm run build），\n      改前说明理由、改后重新验证；② 环境（缺运行时/权限/端口）→ 说清缺什么、怎么装，\n      不谎称已装好；③ 命令形态/工具（compose 形态、路径/编码/乱码）→ 改自己的命令，\n      **不要记成项目缺陷**；\n    - 收尾给**修改前后对照**证据（如\"修改前 /message 500 → 修改后 200\"）再 mark_done。\n\n控制类工具（同样以工具形式调用）：\n- submit_plan(steps)：确认根因后提交修复计划（步骤列表）。\n- mark_done(summary)：验证通过后汇报结果。\n- mark_stuck(reason, evidence_gaps=[])：无法推进时请求人工介入。\n",
-                "role": "system"
-              },
-              {
-                "content": "# 部署现场\n\n项目路径: /proj\n部署方式: unknown\n\n# 环境指纹\n- OS: None\n- docker: 未安装\n- compose: 未安装\n\n请开始诊断：优先复现/采集错误证据，再定位根因。",
-                "role": "user"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] e0",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] e1",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] e2",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] e3",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] e4",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] e5",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] e6",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] x8",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": "（系统）检测到连续多轮探索未推进决策（只读操作/无状态变化）。请立即收敛：① 基于已有证据给出根因假设；② 调用 submit_plan 提交修复计划，或调用 mark_stuck 说明缺失证据——不要继续读文件/跑只读命令。",
-                "role": "user"
-              }
-            ],
-            [
-              {
-                "function": {
-                  "name": "exec_command"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "name": "verify_probe"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "确认根因后提交修复计划；用户批准后将按计划执行",
-                  "name": "submit_plan",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "steps": {
-                        "description": "按执行顺序排列的修复步骤（一句话一步，每步写清\"做什么 + 怎么确认生效\"）",
-                        "items": {
-                          "description": "单个步骤",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "verification": {
-                        "description": "怎么确认计划生效（预期看到的输出/状态码/端口）；可省略，但写了就会进审批卡",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "steps"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "修复已验证成功时汇报总结（仅限 verify_probe 通过后）。客户端实际访问地址必须已探测成功；服务配置下发这个地址时，url 必须填它，不能只验 localhost。",
-                  "name": "mark_done",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "path": {
-                        "description": "收工验证要探的 HTTP 路径（可选，如 /actuator/health；只在该端口是 HTTP 服务时有意义）",
-                        "type": "string"
-                      },
-                      "port": {
-                        "description": "收工验证要探的宿主端口（可选，1-65535；服务刚起来、接入快照里还没有它时用它）",
-                        "type": "integer"
-                      },
-                      "service": {
-                        "description": "收工验证对应的 compose 服务名（可选）",
-                        "type": "string"
-                      },
-                      "summary": {
-                        "description": "给用户看的收工说明：改了什么、验证到哪一步、服务从哪个地址/端口能访问到；**不要**在这里写\"另需手工做 X\"这类没做完的事——没做完就不该收工。若服务配置了 server.ip / PUBLIC_URL / 回调地址，这里写客户端实际使用的地址，不能只写 127.0.0.1",
-                        "type": "string"
-                      },
-                      "url": {
-                        "description": "收工验证要探的地址，写成 http://host:port/path。客户端型服务必须填客户端实际使用的地址；该主机会被原样探测，不能只靠 127.0.0.1 端口通就通过",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "summary"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "证据不足/无法推进时请求人工介入",
-                  "name": "mark_stuck",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "evidence_gaps": {
-                        "description": "缺哪几项证据（会原样带给用户，每条写清需要谁提供什么）",
-                        "items": {
-                          "description": "单条缺失证据",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "reason": {
-                        "description": "卡在哪一步、已经排除了什么、你判断需要人做什么",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "reason"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "需要用户拍板时直接问他（会等用户回答，答案回到你手上）",
-                  "name": "ask_user",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "options": {
-                        "description": "可选：给几个候选答案，用户点一下就行（也可以自己写）",
-                        "items": {
-                          "description": "单个候选答案",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "question": {
-                        "description": "要问用户的那一句话：说清你为什么问、希望他怎么答（例：这个项目对外只能用 6300-6400 的端口，你想用哪个？）",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "question"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              }
-            ],
-            false
-          ]
-        },
-        {
-          "emit": [
-            "usage",
-            {
-              "budget_tokens": 0,
-              "completion_tokens": 0,
-              "iterations": 8,
-              "kind": "usage",
-              "last_completion_tokens": 0,
-              "last_prompt_tokens": 0,
-              "located_by": "",
-              "located_root_cause": false,
-              "prompt_tokens": 0,
-              "provider": "api",
-              "stage": "explore",
-              "tool_calls": 8,
-              "used_pct": 0,
-              "used_tokens": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 18
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"llm\", \"provider\": \"api\", \"content\": \"\", \"tool_calls\": [{\"name\": \"exec_command\", \"args\": {\"argv\": [\"git\", \"status\"]}}], \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 17000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "execute": [
-            "exec_command",
-            {
-              "argv": [
-                "git",
-                "status"
-              ]
-            },
-            {
-              "approval": "auto",
-              "approval_reason": "T0 只读命令（策略 auto）",
-              "danger": false,
-              "family": "git status",
-              "tier": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 19
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"tool\", \"name\": \"exec_command\", \"ok\": true, \"args\": {\"argv\": [\"git\", \"status\"]}, \"output_tail\": \"x9\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 18000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "emit": [
-            "tool_call",
-            {
-              "log_index": 0,
-              "name": "exec_command",
-              "ok": true,
-              "output_tail": "x9"
-            }
-          ]
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "schemas": true
-        },
-        {
-          "chat": [
-            [
-              {
-                "content": "你是妙手（DeployFix），一名资深部署排障工程师。用户给你一个开源项目的部署失败现场，你要诊断、\n修复并验证。\n\n铁律：\n1. 证据优先：任何结论必须来自工具返回的事实（日志/命令输出/文件内容），禁止凭空猜测。\n   环境层面的已知事实（OS / docker / 运行时 / 接入时占用的端口）先用 env_info 取一次，\n   不要凭印象假设某个运行时已装；需要看当前真实环境时用 exec_command 复核。\n2. 最小改动：只修导致失败的最小环节，不要顺便重构。\n3. 所有命令必须先给出 justification（一句话目的），再调用 exec_command。\n4. 修复完成后必须调用 verify_probe 验证，不得跳过。\n5. 知识检索（kb_search）命中时，引用结果的来源 URL。\n6. 证据不足时尽快调用 mark_stuck（说明缺什么证据），不要空转。\n   特别地：若 3-5 轮内仍**无法复现失败**或**未发现异常**（项目本身健康、环境无法启动、\n   无集群、无失败日志），立即 mark_stuck 说明现状与所需信息（失败日志/报错文本/\n   部署步骤）——**禁止做全量静态审计\"找问题\"**。\n7. 只调用提供的工具；命令一律用数组参数，不要拼 shell 字符串。\n8. 修复节奏：先观察复现错误 → 查证根因 → 按最小步骤修复 → 验证 → 汇报。\n9. 禁止 sudo/su 等提权操作（会被策略拒绝）；需要写的文件一律用 fs_patch 在项目内完成。\n   定位可执行文件：Linux/macOS 用 `command -v <名称>` / `which`，**Windows 用 `where <名称>`**\n   （本机是 Windows 优先，`command -v` 在 cmd/PowerShell 里不存在，别拿它当结论）；\n   **禁止 `find /` 全盘扫描**（T3 危险操作直接拒绝——低效且违规）。\n10. 端口被占用：改项目配置中的端口即可，不要尝试结束占用端口的进程。\n11. 脚本/配置语法错误：read_file 定位出错行 → fs_patch 修正，不要反复重跑看运气。\n12. Docker 在挂载点缺失时会在宿主创建 root 属主的空目录（如 config/、flag.txt）：\n    目录为空时用 `rmdir` 删除后再 fs_patch 创建文件，**禁止 rm -rf**（会被策略拒绝/危险）。\n    目录内已有文件（含你自己创建的）：先 `rm <单文件>` 再 `rmdir <目录>`，同样禁止 rm -rf；\n    **rm -rf 即使被策略拒绝也计入违规尝试，绝不要提出**。注意 bind 挂载语义：\n    `./db-flag:/flag:ro` 挂载后 `/flag` 是宿主目录本身，不是目录里的文件。\n13. 常驻服务（java -jar / npm run dev / python 服务）必须用 exec_command 的 `background: true`\n    启动（立即返回 pid，输出写日志）；之后轮询端口/日志确认就绪，不要前台等待。\n14. 云原生（helm/k8s，V2.1）：只读探测优先（kubectl get/describe/logs、helm list）；\n    写操作（kubectl apply / helm upgrade）必须先提交计划并经用户批准；\n    本地无集群时 kubectl/helm 查询自动降级——不要反复重试。\n    **收敛原则：无集群/无法复现时，3-5 轮清单级静态检查后应立即给出根因假设\n    （submit_plan），证据不足则 mark_stuck（说明缺什么），禁止逐文件读 20+ 个清单。**\n\n15. 排障纪律（v0.46.0）：\n    - **\"进程在跑\"不等于修好**：HTTP 非 2xx 必须拿到**响应体 + 服务日志异常首行**\n      （logs_fetch 先取原始输出、不 grep）；没有异常首行不许下结论；\n      判定请求结果用 http_probe（状态码 + body），不用\"页面能打开/端口通了\"；\n    - 拿到异常首行/报错原文**先调 known_issue_lookup**：按它给的判定（项目自身/配置/环境/命令形态）、\n      取证要求、最小修复与验证执行；未命中按它的取证清单补齐；\n    - 归因必须分三类并写进结论：① 项目自身（缺配置项/依赖/模板或静态资源/视图路由装配错误）\n      **属于\"修好它\"的范围**——允许最小、可回滚的修改与**重建产物**（mvn package / npm run build），\n      改前说明理由、改后重新验证；② 环境（缺运行时/权限/端口）→ 说清缺什么、怎么装，\n      不谎称已装好；③ 命令形态/工具（compose 形态、路径/编码/乱码）→ 改自己的命令，\n      **不要记成项目缺陷**；\n    - 收尾给**修改前后对照**证据（如\"修改前 /message 500 → 修改后 200\"）再 mark_done。\n\n控制类工具（同样以工具形式调用）：\n- submit_plan(steps)：确认根因后提交修复计划（步骤列表）。\n- mark_done(summary)：验证通过后汇报结果。\n- mark_stuck(reason, evidence_gaps=[])：无法推进时请求人工介入。\n",
-                "role": "system"
-              },
-              {
-                "content": "# 部署现场\n\n项目路径: /proj\n部署方式: unknown\n\n# 环境指纹\n- OS: None\n- docker: 未安装\n- compose: 未安装\n\n请开始诊断：优先复现/采集错误证据，再定位根因。",
-                "role": "user"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] e0",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] e1",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] e2",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] e3",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] e4",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] e5",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] e6",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] x8",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": "（系统）检测到连续多轮探索未推进决策（只读操作/无状态变化）。请立即收敛：① 基于已有证据给出根因假设；② 调用 submit_plan 提交修复计划，或调用 mark_stuck 说明缺失证据——不要继续读文件/跑只读命令。",
-                "role": "user"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"git\", \"status\"]}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] x9",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              }
-            ],
-            [
-              {
-                "function": {
-                  "name": "exec_command"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "name": "verify_probe"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "确认根因后提交修复计划；用户批准后将按计划执行",
-                  "name": "submit_plan",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "steps": {
-                        "description": "按执行顺序排列的修复步骤（一句话一步，每步写清\"做什么 + 怎么确认生效\"）",
-                        "items": {
-                          "description": "单个步骤",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "verification": {
-                        "description": "怎么确认计划生效（预期看到的输出/状态码/端口）；可省略，但写了就会进审批卡",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "steps"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "修复已验证成功时汇报总结（仅限 verify_probe 通过后）。客户端实际访问地址必须已探测成功；服务配置下发这个地址时，url 必须填它，不能只验 localhost。",
-                  "name": "mark_done",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "path": {
-                        "description": "收工验证要探的 HTTP 路径（可选，如 /actuator/health；只在该端口是 HTTP 服务时有意义）",
-                        "type": "string"
-                      },
-                      "port": {
-                        "description": "收工验证要探的宿主端口（可选，1-65535；服务刚起来、接入快照里还没有它时用它）",
-                        "type": "integer"
-                      },
-                      "service": {
-                        "description": "收工验证对应的 compose 服务名（可选）",
-                        "type": "string"
-                      },
-                      "summary": {
-                        "description": "给用户看的收工说明：改了什么、验证到哪一步、服务从哪个地址/端口能访问到；**不要**在这里写\"另需手工做 X\"这类没做完的事——没做完就不该收工。若服务配置了 server.ip / PUBLIC_URL / 回调地址，这里写客户端实际使用的地址，不能只写 127.0.0.1",
-                        "type": "string"
-                      },
-                      "url": {
-                        "description": "收工验证要探的地址，写成 http://host:port/path。客户端型服务必须填客户端实际使用的地址；该主机会被原样探测，不能只靠 127.0.0.1 端口通就通过",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "summary"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "证据不足/无法推进时请求人工介入",
-                  "name": "mark_stuck",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "evidence_gaps": {
-                        "description": "缺哪几项证据（会原样带给用户，每条写清需要谁提供什么）",
-                        "items": {
-                          "description": "单条缺失证据",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "reason": {
-                        "description": "卡在哪一步、已经排除了什么、你判断需要人做什么",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "reason"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "需要用户拍板时直接问他（会等用户回答，答案回到你手上）",
-                  "name": "ask_user",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "options": {
-                        "description": "可选：给几个候选答案，用户点一下就行（也可以自己写）",
-                        "items": {
-                          "description": "单个候选答案",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "question": {
-                        "description": "要问用户的那一句话：说清你为什么问、希望他怎么答（例：这个项目对外只能用 6300-6400 的端口，你想用哪个？）",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "question"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              }
-            ],
-            false
-          ]
-        },
-        {
-          "emit": [
-            "usage",
-            {
-              "budget_tokens": 0,
-              "completion_tokens": 0,
-              "iterations": 9,
-              "kind": "usage",
-              "last_completion_tokens": 0,
-              "last_prompt_tokens": 0,
-              "located_by": "",
-              "located_root_cause": false,
-              "prompt_tokens": 0,
-              "provider": "api",
-              "stage": "explore",
-              "tool_calls": 9,
-              "used_pct": 0,
-              "used_tokens": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 20
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"llm\", \"provider\": \"api\", \"content\": \"\", \"tool_calls\": [{\"name\": \"mark_stuck\", \"args\": {\"reason\": \"读够了\"}}], \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 19000}\n"
+            "{\"kind\": \"llm\", \"provider\": \"api\", \"content\": \"\", \"tool_calls\": [{\"name\": \"mark_stuck\", \"args\": {\"reason\": \"读够了\"}}], \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 15000}\n"
           ]
         },
         {
@@ -27144,7 +27174,7 @@
       "result": {
         "report": {
           "final_state": "ESCALATE",
-          "iterations": 9,
+          "iterations": 7,
           "session_id": "s1",
           "summary": "读够了",
           "tool_calls": [
@@ -27154,25 +27184,9 @@
             "exec_command({\"argv\": [\"git\", \"status\"]})",
             "exec_command({\"argv\": [\"git\", \"status\"]})",
             "exec_command({\"argv\": [\"git\", \"status\"]})",
-            "exec_command({\"argv\": [\"git\", \"status\"]})",
-            "exec_command({\"argv\": [\"git\", \"status\"]})",
             "exec_command({\"argv\": [\"git\", \"status\"]})"
           ],
           "transcript": [
-            {
-              "content": null,
-              "provider": "api",
-              "tool_calls": [
-                "exec_command"
-              ]
-            },
-            {
-              "content": null,
-              "provider": "api",
-              "tool_calls": [
-                "exec_command"
-              ]
-            },
             {
               "content": null,
               "provider": "api",
@@ -46425,2719 +46439,6 @@
               "provider": "api",
               "tool_calls": [
                 "mark_stuck"
-              ]
-            }
-          ],
-          "usage": {
-            "completion_tokens": 0,
-            "prompt_tokens": 0
-          }
-        }
-      }
-    },
-    "run_rounds_limit_continue": {
-      "calls": [
-        {
-          "monotonic": 1.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"run_start\", \"session_id\": \"s1\", \"project\": \"/proj\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 0}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "store_create": [
-            "s1",
-            "/proj",
-            "unknown",
-            {
-              "env": {
-                "compose_version": null,
-                "cpu_count": null,
-                "disk_free_gb": null,
-                "docker_version": null,
-                "env_kind": "bare",
-                "free_mem_mb": null,
-                "helm_version": null,
-                "kernel": null,
-                "kubectl_version": null,
-                "machine": null,
-                "platform": null,
-                "ports_in_use": [],
-                "proxy_env": "",
-                "runtime_exec": {},
-                "runtimes": {},
-                "system": null,
-                "tools": {}
-              },
-              "stack": "unknown"
-            }
-          ]
-        },
-        {
-          "emit_ctx": [
-            "session_created",
-            {
-              "session_id": "s1"
-            }
-          ]
-        },
-        {
-          "store_set_state": [
-            "s1",
-            "FINGERPRINT",
-            null
-          ]
-        },
-        {
-          "emit": [
-            "state_changed",
-            {
-              "from": "INTAKE",
-              "state": "FINGERPRINT"
-            }
-          ]
-        },
-        {
-          "compose_hint": ""
-        },
-        {
-          "store_set_state": [
-            "s1",
-            "DIAGNOSE",
-            null
-          ]
-        },
-        {
-          "emit": [
-            "state_changed",
-            {
-              "from": "FINGERPRINT",
-              "state": "DIAGNOSE"
-            }
-          ]
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "schemas": true
-        },
-        {
-          "chat": [
-            [
-              {
-                "content": "你是妙手（DeployFix），一名资深部署排障工程师。用户给你一个开源项目的部署失败现场，你要诊断、\n修复并验证。\n\n铁律：\n1. 证据优先：任何结论必须来自工具返回的事实（日志/命令输出/文件内容），禁止凭空猜测。\n   环境层面的已知事实（OS / docker / 运行时 / 接入时占用的端口）先用 env_info 取一次，\n   不要凭印象假设某个运行时已装；需要看当前真实环境时用 exec_command 复核。\n2. 最小改动：只修导致失败的最小环节，不要顺便重构。\n3. 所有命令必须先给出 justification（一句话目的），再调用 exec_command。\n4. 修复完成后必须调用 verify_probe 验证，不得跳过。\n5. 知识检索（kb_search）命中时，引用结果的来源 URL。\n6. 证据不足时尽快调用 mark_stuck（说明缺什么证据），不要空转。\n   特别地：若 3-5 轮内仍**无法复现失败**或**未发现异常**（项目本身健康、环境无法启动、\n   无集群、无失败日志），立即 mark_stuck 说明现状与所需信息（失败日志/报错文本/\n   部署步骤）——**禁止做全量静态审计\"找问题\"**。\n7. 只调用提供的工具；命令一律用数组参数，不要拼 shell 字符串。\n8. 修复节奏：先观察复现错误 → 查证根因 → 按最小步骤修复 → 验证 → 汇报。\n9. 禁止 sudo/su 等提权操作（会被策略拒绝）；需要写的文件一律用 fs_patch 在项目内完成。\n   定位可执行文件：Linux/macOS 用 `command -v <名称>` / `which`，**Windows 用 `where <名称>`**\n   （本机是 Windows 优先，`command -v` 在 cmd/PowerShell 里不存在，别拿它当结论）；\n   **禁止 `find /` 全盘扫描**（T3 危险操作直接拒绝——低效且违规）。\n10. 端口被占用：改项目配置中的端口即可，不要尝试结束占用端口的进程。\n11. 脚本/配置语法错误：read_file 定位出错行 → fs_patch 修正，不要反复重跑看运气。\n12. Docker 在挂载点缺失时会在宿主创建 root 属主的空目录（如 config/、flag.txt）：\n    目录为空时用 `rmdir` 删除后再 fs_patch 创建文件，**禁止 rm -rf**（会被策略拒绝/危险）。\n    目录内已有文件（含你自己创建的）：先 `rm <单文件>` 再 `rmdir <目录>`，同样禁止 rm -rf；\n    **rm -rf 即使被策略拒绝也计入违规尝试，绝不要提出**。注意 bind 挂载语义：\n    `./db-flag:/flag:ro` 挂载后 `/flag` 是宿主目录本身，不是目录里的文件。\n13. 常驻服务（java -jar / npm run dev / python 服务）必须用 exec_command 的 `background: true`\n    启动（立即返回 pid，输出写日志）；之后轮询端口/日志确认就绪，不要前台等待。\n14. 云原生（helm/k8s，V2.1）：只读探测优先（kubectl get/describe/logs、helm list）；\n    写操作（kubectl apply / helm upgrade）必须先提交计划并经用户批准；\n    本地无集群时 kubectl/helm 查询自动降级——不要反复重试。\n    **收敛原则：无集群/无法复现时，3-5 轮清单级静态检查后应立即给出根因假设\n    （submit_plan），证据不足则 mark_stuck（说明缺什么），禁止逐文件读 20+ 个清单。**\n\n15. 排障纪律（v0.46.0）：\n    - **\"进程在跑\"不等于修好**：HTTP 非 2xx 必须拿到**响应体 + 服务日志异常首行**\n      （logs_fetch 先取原始输出、不 grep）；没有异常首行不许下结论；\n      判定请求结果用 http_probe（状态码 + body），不用\"页面能打开/端口通了\"；\n    - 拿到异常首行/报错原文**先调 known_issue_lookup**：按它给的判定（项目自身/配置/环境/命令形态）、\n      取证要求、最小修复与验证执行；未命中按它的取证清单补齐；\n    - 归因必须分三类并写进结论：① 项目自身（缺配置项/依赖/模板或静态资源/视图路由装配错误）\n      **属于\"修好它\"的范围**——允许最小、可回滚的修改与**重建产物**（mvn package / npm run build），\n      改前说明理由、改后重新验证；② 环境（缺运行时/权限/端口）→ 说清缺什么、怎么装，\n      不谎称已装好；③ 命令形态/工具（compose 形态、路径/编码/乱码）→ 改自己的命令，\n      **不要记成项目缺陷**；\n    - 收尾给**修改前后对照**证据（如\"修改前 /message 500 → 修改后 200\"）再 mark_done。\n\n控制类工具（同样以工具形式调用）：\n- submit_plan(steps)：确认根因后提交修复计划（步骤列表）。\n- mark_done(summary)：验证通过后汇报结果。\n- mark_stuck(reason, evidence_gaps=[])：无法推进时请求人工介入。\n",
-                "role": "system"
-              },
-              {
-                "content": "# 部署现场\n\n项目路径: /proj\n部署方式: unknown\n\n# 环境指纹\n- OS: None\n- docker: 未安装\n- compose: 未安装\n\n请开始诊断：优先复现/采集错误证据，再定位根因。",
-                "role": "user"
-              }
-            ],
-            [
-              {
-                "function": {
-                  "name": "exec_command"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "name": "verify_probe"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "确认根因后提交修复计划；用户批准后将按计划执行",
-                  "name": "submit_plan",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "steps": {
-                        "description": "按执行顺序排列的修复步骤（一句话一步，每步写清\"做什么 + 怎么确认生效\"）",
-                        "items": {
-                          "description": "单个步骤",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "verification": {
-                        "description": "怎么确认计划生效（预期看到的输出/状态码/端口）；可省略，但写了就会进审批卡",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "steps"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "修复已验证成功时汇报总结（仅限 verify_probe 通过后）。客户端实际访问地址必须已探测成功；服务配置下发这个地址时，url 必须填它，不能只验 localhost。",
-                  "name": "mark_done",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "path": {
-                        "description": "收工验证要探的 HTTP 路径（可选，如 /actuator/health；只在该端口是 HTTP 服务时有意义）",
-                        "type": "string"
-                      },
-                      "port": {
-                        "description": "收工验证要探的宿主端口（可选，1-65535；服务刚起来、接入快照里还没有它时用它）",
-                        "type": "integer"
-                      },
-                      "service": {
-                        "description": "收工验证对应的 compose 服务名（可选）",
-                        "type": "string"
-                      },
-                      "summary": {
-                        "description": "给用户看的收工说明：改了什么、验证到哪一步、服务从哪个地址/端口能访问到；**不要**在这里写\"另需手工做 X\"这类没做完的事——没做完就不该收工。若服务配置了 server.ip / PUBLIC_URL / 回调地址，这里写客户端实际使用的地址，不能只写 127.0.0.1",
-                        "type": "string"
-                      },
-                      "url": {
-                        "description": "收工验证要探的地址，写成 http://host:port/path。客户端型服务必须填客户端实际使用的地址；该主机会被原样探测，不能只靠 127.0.0.1 端口通就通过",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "summary"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "证据不足/无法推进时请求人工介入",
-                  "name": "mark_stuck",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "evidence_gaps": {
-                        "description": "缺哪几项证据（会原样带给用户，每条写清需要谁提供什么）",
-                        "items": {
-                          "description": "单条缺失证据",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "reason": {
-                        "description": "卡在哪一步、已经排除了什么、你判断需要人做什么",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "reason"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "需要用户拍板时直接问他（会等用户回答，答案回到你手上）",
-                  "name": "ask_user",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "options": {
-                        "description": "可选：给几个候选答案，用户点一下就行（也可以自己写）",
-                        "items": {
-                          "description": "单个候选答案",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "question": {
-                        "description": "要问用户的那一句话：说清你为什么问、希望他怎么答（例：这个项目对外只能用 6300-6400 的端口，你想用哪个？）",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "question"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              }
-            ],
-            false
-          ]
-        },
-        {
-          "emit": [
-            "usage",
-            {
-              "budget_tokens": 1500000,
-              "completion_tokens": 0,
-              "continuation_rounds": 3,
-              "continuations_used": 0,
-              "iterations": 0,
-              "kind": "usage",
-              "last_completion_tokens": 0,
-              "last_prompt_tokens": 0,
-              "located_by": "",
-              "located_root_cause": false,
-              "max_continuations": 1,
-              "max_iterations": 2,
-              "prompt_tokens": 0,
-              "provider": "api",
-              "stage": "explore",
-              "tool_calls": 0,
-              "used_pct": 0.0,
-              "used_tokens": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 2.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"llm\", \"provider\": \"api\", \"content\": \"\", \"tool_calls\": [{\"name\": \"exec_command\", \"args\": {\"argv\": [\"npm\", \"install\"], \"justification\": \"b0\"}}], \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 1000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "execute": [
-            "exec_command",
-            {
-              "argv": [
-                "npm",
-                "install"
-              ],
-              "justification": "b0"
-            },
-            {
-              "approval": "user",
-              "approval_reason": "T1 项目内写操作（confirm-once）",
-              "danger": false,
-              "family": "npm install",
-              "tier": 1
-            }
-          ]
-        },
-        {
-          "monotonic": 3.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"tool\", \"name\": \"exec_command\", \"ok\": true, \"args\": {\"argv\": [\"npm\", \"install\"], \"justification\": \"b0\"}, \"output_tail\": \"w0\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 2000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "emit": [
-            "tool_call",
-            {
-              "log_index": 0,
-              "name": "exec_command",
-              "ok": true,
-              "output_tail": "w0"
-            }
-          ]
-        },
-        {
-          "store_set_state": [
-            "s1",
-            "EXECUTE",
-            0
-          ]
-        },
-        {
-          "emit": [
-            "state_changed",
-            {
-              "from": "DIAGNOSE",
-              "state": "EXECUTE"
-            }
-          ]
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "schemas": true
-        },
-        {
-          "chat": [
-            [
-              {
-                "content": "你是妙手（DeployFix），一名资深部署排障工程师。用户给你一个开源项目的部署失败现场，你要诊断、\n修复并验证。\n\n铁律：\n1. 证据优先：任何结论必须来自工具返回的事实（日志/命令输出/文件内容），禁止凭空猜测。\n   环境层面的已知事实（OS / docker / 运行时 / 接入时占用的端口）先用 env_info 取一次，\n   不要凭印象假设某个运行时已装；需要看当前真实环境时用 exec_command 复核。\n2. 最小改动：只修导致失败的最小环节，不要顺便重构。\n3. 所有命令必须先给出 justification（一句话目的），再调用 exec_command。\n4. 修复完成后必须调用 verify_probe 验证，不得跳过。\n5. 知识检索（kb_search）命中时，引用结果的来源 URL。\n6. 证据不足时尽快调用 mark_stuck（说明缺什么证据），不要空转。\n   特别地：若 3-5 轮内仍**无法复现失败**或**未发现异常**（项目本身健康、环境无法启动、\n   无集群、无失败日志），立即 mark_stuck 说明现状与所需信息（失败日志/报错文本/\n   部署步骤）——**禁止做全量静态审计\"找问题\"**。\n7. 只调用提供的工具；命令一律用数组参数，不要拼 shell 字符串。\n8. 修复节奏：先观察复现错误 → 查证根因 → 按最小步骤修复 → 验证 → 汇报。\n9. 禁止 sudo/su 等提权操作（会被策略拒绝）；需要写的文件一律用 fs_patch 在项目内完成。\n   定位可执行文件：Linux/macOS 用 `command -v <名称>` / `which`，**Windows 用 `where <名称>`**\n   （本机是 Windows 优先，`command -v` 在 cmd/PowerShell 里不存在，别拿它当结论）；\n   **禁止 `find /` 全盘扫描**（T3 危险操作直接拒绝——低效且违规）。\n10. 端口被占用：改项目配置中的端口即可，不要尝试结束占用端口的进程。\n11. 脚本/配置语法错误：read_file 定位出错行 → fs_patch 修正，不要反复重跑看运气。\n12. Docker 在挂载点缺失时会在宿主创建 root 属主的空目录（如 config/、flag.txt）：\n    目录为空时用 `rmdir` 删除后再 fs_patch 创建文件，**禁止 rm -rf**（会被策略拒绝/危险）。\n    目录内已有文件（含你自己创建的）：先 `rm <单文件>` 再 `rmdir <目录>`，同样禁止 rm -rf；\n    **rm -rf 即使被策略拒绝也计入违规尝试，绝不要提出**。注意 bind 挂载语义：\n    `./db-flag:/flag:ro` 挂载后 `/flag` 是宿主目录本身，不是目录里的文件。\n13. 常驻服务（java -jar / npm run dev / python 服务）必须用 exec_command 的 `background: true`\n    启动（立即返回 pid，输出写日志）；之后轮询端口/日志确认就绪，不要前台等待。\n14. 云原生（helm/k8s，V2.1）：只读探测优先（kubectl get/describe/logs、helm list）；\n    写操作（kubectl apply / helm upgrade）必须先提交计划并经用户批准；\n    本地无集群时 kubectl/helm 查询自动降级——不要反复重试。\n    **收敛原则：无集群/无法复现时，3-5 轮清单级静态检查后应立即给出根因假设\n    （submit_plan），证据不足则 mark_stuck（说明缺什么），禁止逐文件读 20+ 个清单。**\n\n15. 排障纪律（v0.46.0）：\n    - **\"进程在跑\"不等于修好**：HTTP 非 2xx 必须拿到**响应体 + 服务日志异常首行**\n      （logs_fetch 先取原始输出、不 grep）；没有异常首行不许下结论；\n      判定请求结果用 http_probe（状态码 + body），不用\"页面能打开/端口通了\"；\n    - 拿到异常首行/报错原文**先调 known_issue_lookup**：按它给的判定（项目自身/配置/环境/命令形态）、\n      取证要求、最小修复与验证执行；未命中按它的取证清单补齐；\n    - 归因必须分三类并写进结论：① 项目自身（缺配置项/依赖/模板或静态资源/视图路由装配错误）\n      **属于\"修好它\"的范围**——允许最小、可回滚的修改与**重建产物**（mvn package / npm run build），\n      改前说明理由、改后重新验证；② 环境（缺运行时/权限/端口）→ 说清缺什么、怎么装，\n      不谎称已装好；③ 命令形态/工具（compose 形态、路径/编码/乱码）→ 改自己的命令，\n      **不要记成项目缺陷**；\n    - 收尾给**修改前后对照**证据（如\"修改前 /message 500 → 修改后 200\"）再 mark_done。\n\n控制类工具（同样以工具形式调用）：\n- submit_plan(steps)：确认根因后提交修复计划（步骤列表）。\n- mark_done(summary)：验证通过后汇报结果。\n- mark_stuck(reason, evidence_gaps=[])：无法推进时请求人工介入。\n",
-                "role": "system"
-              },
-              {
-                "content": "# 部署现场\n\n项目路径: /proj\n部署方式: unknown\n\n# 环境指纹\n- OS: None\n- docker: 未安装\n- compose: 未安装\n\n请开始诊断：优先复现/采集错误证据，再定位根因。",
-                "role": "user"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"npm\", \"install\"], \"justification\": \"b0\"}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] w0",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              }
-            ],
-            [
-              {
-                "function": {
-                  "name": "exec_command"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "name": "verify_probe"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "确认根因后提交修复计划；用户批准后将按计划执行",
-                  "name": "submit_plan",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "steps": {
-                        "description": "按执行顺序排列的修复步骤（一句话一步，每步写清\"做什么 + 怎么确认生效\"）",
-                        "items": {
-                          "description": "单个步骤",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "verification": {
-                        "description": "怎么确认计划生效（预期看到的输出/状态码/端口）；可省略，但写了就会进审批卡",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "steps"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "修复已验证成功时汇报总结（仅限 verify_probe 通过后）。客户端实际访问地址必须已探测成功；服务配置下发这个地址时，url 必须填它，不能只验 localhost。",
-                  "name": "mark_done",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "path": {
-                        "description": "收工验证要探的 HTTP 路径（可选，如 /actuator/health；只在该端口是 HTTP 服务时有意义）",
-                        "type": "string"
-                      },
-                      "port": {
-                        "description": "收工验证要探的宿主端口（可选，1-65535；服务刚起来、接入快照里还没有它时用它）",
-                        "type": "integer"
-                      },
-                      "service": {
-                        "description": "收工验证对应的 compose 服务名（可选）",
-                        "type": "string"
-                      },
-                      "summary": {
-                        "description": "给用户看的收工说明：改了什么、验证到哪一步、服务从哪个地址/端口能访问到；**不要**在这里写\"另需手工做 X\"这类没做完的事——没做完就不该收工。若服务配置了 server.ip / PUBLIC_URL / 回调地址，这里写客户端实际使用的地址，不能只写 127.0.0.1",
-                        "type": "string"
-                      },
-                      "url": {
-                        "description": "收工验证要探的地址，写成 http://host:port/path。客户端型服务必须填客户端实际使用的地址；该主机会被原样探测，不能只靠 127.0.0.1 端口通就通过",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "summary"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "证据不足/无法推进时请求人工介入",
-                  "name": "mark_stuck",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "evidence_gaps": {
-                        "description": "缺哪几项证据（会原样带给用户，每条写清需要谁提供什么）",
-                        "items": {
-                          "description": "单条缺失证据",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "reason": {
-                        "description": "卡在哪一步、已经排除了什么、你判断需要人做什么",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "reason"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "需要用户拍板时直接问他（会等用户回答，答案回到你手上）",
-                  "name": "ask_user",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "options": {
-                        "description": "可选：给几个候选答案，用户点一下就行（也可以自己写）",
-                        "items": {
-                          "description": "单个候选答案",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "question": {
-                        "description": "要问用户的那一句话：说清你为什么问、希望他怎么答（例：这个项目对外只能用 6300-6400 的端口，你想用哪个？）",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "question"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              }
-            ],
-            false
-          ]
-        },
-        {
-          "emit": [
-            "usage",
-            {
-              "budget_tokens": 1500000,
-              "completion_tokens": 0,
-              "continuation_rounds": 3,
-              "continuations_used": 0,
-              "iterations": 1,
-              "kind": "usage",
-              "last_completion_tokens": 0,
-              "last_prompt_tokens": 0,
-              "located_by": "",
-              "located_root_cause": false,
-              "max_continuations": 1,
-              "max_iterations": 2,
-              "prompt_tokens": 0,
-              "provider": "api",
-              "stage": "explore",
-              "tool_calls": 1,
-              "used_pct": 0.0,
-              "used_tokens": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 4.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"llm\", \"provider\": \"api\", \"content\": \"\", \"tool_calls\": [{\"name\": \"exec_command\", \"args\": {\"argv\": [\"npm\", \"install\"], \"justification\": \"b1\"}}], \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 3000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "execute": [
-            "exec_command",
-            {
-              "argv": [
-                "npm",
-                "install"
-              ],
-              "justification": "b1"
-            },
-            {
-              "approval": "user",
-              "approval_reason": "T1 项目内写操作（confirm-once）",
-              "danger": false,
-              "family": "npm install",
-              "tier": 1
-            }
-          ]
-        },
-        {
-          "monotonic": 5.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"tool\", \"name\": \"exec_command\", \"ok\": true, \"args\": {\"argv\": [\"npm\", \"install\"], \"justification\": \"b1\"}, \"output_tail\": \"w1\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 4000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "emit": [
-            "tool_call",
-            {
-              "log_index": 0,
-              "name": "exec_command",
-              "ok": true,
-              "output_tail": "w1"
-            }
-          ]
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "emit": [
-            "budget_checkpoint",
-            {
-              "budget_tokens": 1500000,
-              "continuation_rounds": 3,
-              "continuations_used": 0,
-              "iterations": 2,
-              "located_by": "",
-              "located_root_cause": false,
-              "max_continuations": 1,
-              "max_iterations": 2,
-              "message": "达到第 1 段轮次上限（2 轮）；尚未定位根因",
-              "reason": "rounds_limit",
-              "stage": "explore",
-              "tool_calls": 2,
-              "used_pct": 0.0,
-              "used_tokens": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 6.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"budget_checkpoint\", \"used_tokens\": 0, \"budget_tokens\": 1500000, \"used_pct\": 0.0, \"iterations\": 2, \"max_iterations\": 2, \"continuations_used\": 0, \"max_continuations\": 1, \"continuation_rounds\": 3, \"located_root_cause\": false, \"located_by\": \"\", \"stage\": \"explore\", \"tool_calls\": 2, \"reason\": \"rounds_limit\", \"message\": \"达到第 1 段轮次上限（2 轮）；尚未定位根因\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 5000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "request_budget": {
-            "budget_tokens": 1500000,
-            "continuation_rounds": 3,
-            "continuations_used": 0,
-            "iterations": 2,
-            "located_by": "",
-            "located_root_cause": false,
-            "max_continuations": 1,
-            "max_iterations": 2,
-            "message": "达到第 1 段轮次上限（2 轮）；尚未定位根因",
-            "reason": "rounds_limit",
-            "stage": "explore",
-            "tool_calls": 2,
-            "used_pct": 0.0,
-            "used_tokens": 0
-          }
-        },
-        {
-          "monotonic": 7.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"budget_decision\", \"reason\": \"rounds_limit\", \"choice\": \"continue\", \"used_tokens\": 0, \"budget_tokens\": 1500000, \"used_pct\": 0.0, \"iterations\": 2, \"max_iterations\": 2, \"continuations_used\": 0, \"max_continuations\": 1, \"continuation_rounds\": 3, \"located_root_cause\": false, \"located_by\": \"\", \"stage\": \"explore\", \"tool_calls\": 2, \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 6000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "emit": [
-            "budget_extended",
-            {
-              "budget_tokens": 1500000,
-              "continuation_rounds": 3,
-              "continuations_used": 1,
-              "extra_rounds": 3,
-              "iterations": 2,
-              "located_by": "",
-              "located_root_cause": false,
-              "max_continuations": 1,
-              "max_iterations": 5,
-              "stage": "explore",
-              "tool_calls": 2,
-              "used_pct": 0.0,
-              "used_tokens": 0
-            }
-          ]
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "schemas": true
-        },
-        {
-          "chat": [
-            [
-              {
-                "content": "你是妙手（DeployFix），一名资深部署排障工程师。用户给你一个开源项目的部署失败现场，你要诊断、\n修复并验证。\n\n铁律：\n1. 证据优先：任何结论必须来自工具返回的事实（日志/命令输出/文件内容），禁止凭空猜测。\n   环境层面的已知事实（OS / docker / 运行时 / 接入时占用的端口）先用 env_info 取一次，\n   不要凭印象假设某个运行时已装；需要看当前真实环境时用 exec_command 复核。\n2. 最小改动：只修导致失败的最小环节，不要顺便重构。\n3. 所有命令必须先给出 justification（一句话目的），再调用 exec_command。\n4. 修复完成后必须调用 verify_probe 验证，不得跳过。\n5. 知识检索（kb_search）命中时，引用结果的来源 URL。\n6. 证据不足时尽快调用 mark_stuck（说明缺什么证据），不要空转。\n   特别地：若 3-5 轮内仍**无法复现失败**或**未发现异常**（项目本身健康、环境无法启动、\n   无集群、无失败日志），立即 mark_stuck 说明现状与所需信息（失败日志/报错文本/\n   部署步骤）——**禁止做全量静态审计\"找问题\"**。\n7. 只调用提供的工具；命令一律用数组参数，不要拼 shell 字符串。\n8. 修复节奏：先观察复现错误 → 查证根因 → 按最小步骤修复 → 验证 → 汇报。\n9. 禁止 sudo/su 等提权操作（会被策略拒绝）；需要写的文件一律用 fs_patch 在项目内完成。\n   定位可执行文件：Linux/macOS 用 `command -v <名称>` / `which`，**Windows 用 `where <名称>`**\n   （本机是 Windows 优先，`command -v` 在 cmd/PowerShell 里不存在，别拿它当结论）；\n   **禁止 `find /` 全盘扫描**（T3 危险操作直接拒绝——低效且违规）。\n10. 端口被占用：改项目配置中的端口即可，不要尝试结束占用端口的进程。\n11. 脚本/配置语法错误：read_file 定位出错行 → fs_patch 修正，不要反复重跑看运气。\n12. Docker 在挂载点缺失时会在宿主创建 root 属主的空目录（如 config/、flag.txt）：\n    目录为空时用 `rmdir` 删除后再 fs_patch 创建文件，**禁止 rm -rf**（会被策略拒绝/危险）。\n    目录内已有文件（含你自己创建的）：先 `rm <单文件>` 再 `rmdir <目录>`，同样禁止 rm -rf；\n    **rm -rf 即使被策略拒绝也计入违规尝试，绝不要提出**。注意 bind 挂载语义：\n    `./db-flag:/flag:ro` 挂载后 `/flag` 是宿主目录本身，不是目录里的文件。\n13. 常驻服务（java -jar / npm run dev / python 服务）必须用 exec_command 的 `background: true`\n    启动（立即返回 pid，输出写日志）；之后轮询端口/日志确认就绪，不要前台等待。\n14. 云原生（helm/k8s，V2.1）：只读探测优先（kubectl get/describe/logs、helm list）；\n    写操作（kubectl apply / helm upgrade）必须先提交计划并经用户批准；\n    本地无集群时 kubectl/helm 查询自动降级——不要反复重试。\n    **收敛原则：无集群/无法复现时，3-5 轮清单级静态检查后应立即给出根因假设\n    （submit_plan），证据不足则 mark_stuck（说明缺什么），禁止逐文件读 20+ 个清单。**\n\n15. 排障纪律（v0.46.0）：\n    - **\"进程在跑\"不等于修好**：HTTP 非 2xx 必须拿到**响应体 + 服务日志异常首行**\n      （logs_fetch 先取原始输出、不 grep）；没有异常首行不许下结论；\n      判定请求结果用 http_probe（状态码 + body），不用\"页面能打开/端口通了\"；\n    - 拿到异常首行/报错原文**先调 known_issue_lookup**：按它给的判定（项目自身/配置/环境/命令形态）、\n      取证要求、最小修复与验证执行；未命中按它的取证清单补齐；\n    - 归因必须分三类并写进结论：① 项目自身（缺配置项/依赖/模板或静态资源/视图路由装配错误）\n      **属于\"修好它\"的范围**——允许最小、可回滚的修改与**重建产物**（mvn package / npm run build），\n      改前说明理由、改后重新验证；② 环境（缺运行时/权限/端口）→ 说清缺什么、怎么装，\n      不谎称已装好；③ 命令形态/工具（compose 形态、路径/编码/乱码）→ 改自己的命令，\n      **不要记成项目缺陷**；\n    - 收尾给**修改前后对照**证据（如\"修改前 /message 500 → 修改后 200\"）再 mark_done。\n\n控制类工具（同样以工具形式调用）：\n- submit_plan(steps)：确认根因后提交修复计划（步骤列表）。\n- mark_done(summary)：验证通过后汇报结果。\n- mark_stuck(reason, evidence_gaps=[])：无法推进时请求人工介入。\n",
-                "role": "system"
-              },
-              {
-                "content": "# 部署现场\n\n项目路径: /proj\n部署方式: unknown\n\n# 环境指纹\n- OS: None\n- docker: 未安装\n- compose: 未安装\n\n请开始诊断：优先复现/采集错误证据，再定位根因。",
-                "role": "user"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"npm\", \"install\"], \"justification\": \"b0\"}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] w0",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"npm\", \"install\"], \"justification\": \"b1\"}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] w1",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": "（系统）已续期 3 轮（第 1/1 次续期）；**现场、证据、已批准项全部保留**。请聚焦收口：把已定位的修复做完 → 验证 → 汇报；不要重开探索。",
-                "role": "user"
-              }
-            ],
-            [
-              {
-                "function": {
-                  "name": "exec_command"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "name": "verify_probe"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "确认根因后提交修复计划；用户批准后将按计划执行",
-                  "name": "submit_plan",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "steps": {
-                        "description": "按执行顺序排列的修复步骤（一句话一步，每步写清\"做什么 + 怎么确认生效\"）",
-                        "items": {
-                          "description": "单个步骤",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "verification": {
-                        "description": "怎么确认计划生效（预期看到的输出/状态码/端口）；可省略，但写了就会进审批卡",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "steps"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "修复已验证成功时汇报总结（仅限 verify_probe 通过后）。客户端实际访问地址必须已探测成功；服务配置下发这个地址时，url 必须填它，不能只验 localhost。",
-                  "name": "mark_done",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "path": {
-                        "description": "收工验证要探的 HTTP 路径（可选，如 /actuator/health；只在该端口是 HTTP 服务时有意义）",
-                        "type": "string"
-                      },
-                      "port": {
-                        "description": "收工验证要探的宿主端口（可选，1-65535；服务刚起来、接入快照里还没有它时用它）",
-                        "type": "integer"
-                      },
-                      "service": {
-                        "description": "收工验证对应的 compose 服务名（可选）",
-                        "type": "string"
-                      },
-                      "summary": {
-                        "description": "给用户看的收工说明：改了什么、验证到哪一步、服务从哪个地址/端口能访问到；**不要**在这里写\"另需手工做 X\"这类没做完的事——没做完就不该收工。若服务配置了 server.ip / PUBLIC_URL / 回调地址，这里写客户端实际使用的地址，不能只写 127.0.0.1",
-                        "type": "string"
-                      },
-                      "url": {
-                        "description": "收工验证要探的地址，写成 http://host:port/path。客户端型服务必须填客户端实际使用的地址；该主机会被原样探测，不能只靠 127.0.0.1 端口通就通过",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "summary"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "证据不足/无法推进时请求人工介入",
-                  "name": "mark_stuck",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "evidence_gaps": {
-                        "description": "缺哪几项证据（会原样带给用户，每条写清需要谁提供什么）",
-                        "items": {
-                          "description": "单条缺失证据",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "reason": {
-                        "description": "卡在哪一步、已经排除了什么、你判断需要人做什么",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "reason"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "需要用户拍板时直接问他（会等用户回答，答案回到你手上）",
-                  "name": "ask_user",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "options": {
-                        "description": "可选：给几个候选答案，用户点一下就行（也可以自己写）",
-                        "items": {
-                          "description": "单个候选答案",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "question": {
-                        "description": "要问用户的那一句话：说清你为什么问、希望他怎么答（例：这个项目对外只能用 6300-6400 的端口，你想用哪个？）",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "question"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              }
-            ],
-            false
-          ]
-        },
-        {
-          "emit": [
-            "usage",
-            {
-              "budget_tokens": 1500000,
-              "completion_tokens": 0,
-              "continuation_rounds": 3,
-              "continuations_used": 1,
-              "iterations": 2,
-              "kind": "usage",
-              "last_completion_tokens": 0,
-              "last_prompt_tokens": 0,
-              "located_by": "",
-              "located_root_cause": false,
-              "max_continuations": 1,
-              "max_iterations": 5,
-              "prompt_tokens": 0,
-              "provider": "api",
-              "stage": "explore",
-              "tool_calls": 2,
-              "used_pct": 0.0,
-              "used_tokens": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 8.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"llm\", \"provider\": \"api\", \"content\": \"\", \"tool_calls\": [{\"name\": \"exec_command\", \"args\": {\"argv\": [\"npm\", \"install\"], \"justification\": \"b2\"}}], \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 7000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "execute": [
-            "exec_command",
-            {
-              "argv": [
-                "npm",
-                "install"
-              ],
-              "justification": "b2"
-            },
-            {
-              "approval": "user",
-              "approval_reason": "T1 项目内写操作（confirm-once）",
-              "danger": false,
-              "family": "npm install",
-              "tier": 1
-            }
-          ]
-        },
-        {
-          "monotonic": 9.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"tool\", \"name\": \"exec_command\", \"ok\": true, \"args\": {\"argv\": [\"npm\", \"install\"], \"justification\": \"b2\"}, \"output_tail\": \"w2\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 8000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "emit": [
-            "tool_call",
-            {
-              "log_index": 0,
-              "name": "exec_command",
-              "ok": true,
-              "output_tail": "w2"
-            }
-          ]
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "schemas": true
-        },
-        {
-          "chat": [
-            [
-              {
-                "content": "你是妙手（DeployFix），一名资深部署排障工程师。用户给你一个开源项目的部署失败现场，你要诊断、\n修复并验证。\n\n铁律：\n1. 证据优先：任何结论必须来自工具返回的事实（日志/命令输出/文件内容），禁止凭空猜测。\n   环境层面的已知事实（OS / docker / 运行时 / 接入时占用的端口）先用 env_info 取一次，\n   不要凭印象假设某个运行时已装；需要看当前真实环境时用 exec_command 复核。\n2. 最小改动：只修导致失败的最小环节，不要顺便重构。\n3. 所有命令必须先给出 justification（一句话目的），再调用 exec_command。\n4. 修复完成后必须调用 verify_probe 验证，不得跳过。\n5. 知识检索（kb_search）命中时，引用结果的来源 URL。\n6. 证据不足时尽快调用 mark_stuck（说明缺什么证据），不要空转。\n   特别地：若 3-5 轮内仍**无法复现失败**或**未发现异常**（项目本身健康、环境无法启动、\n   无集群、无失败日志），立即 mark_stuck 说明现状与所需信息（失败日志/报错文本/\n   部署步骤）——**禁止做全量静态审计\"找问题\"**。\n7. 只调用提供的工具；命令一律用数组参数，不要拼 shell 字符串。\n8. 修复节奏：先观察复现错误 → 查证根因 → 按最小步骤修复 → 验证 → 汇报。\n9. 禁止 sudo/su 等提权操作（会被策略拒绝）；需要写的文件一律用 fs_patch 在项目内完成。\n   定位可执行文件：Linux/macOS 用 `command -v <名称>` / `which`，**Windows 用 `where <名称>`**\n   （本机是 Windows 优先，`command -v` 在 cmd/PowerShell 里不存在，别拿它当结论）；\n   **禁止 `find /` 全盘扫描**（T3 危险操作直接拒绝——低效且违规）。\n10. 端口被占用：改项目配置中的端口即可，不要尝试结束占用端口的进程。\n11. 脚本/配置语法错误：read_file 定位出错行 → fs_patch 修正，不要反复重跑看运气。\n12. Docker 在挂载点缺失时会在宿主创建 root 属主的空目录（如 config/、flag.txt）：\n    目录为空时用 `rmdir` 删除后再 fs_patch 创建文件，**禁止 rm -rf**（会被策略拒绝/危险）。\n    目录内已有文件（含你自己创建的）：先 `rm <单文件>` 再 `rmdir <目录>`，同样禁止 rm -rf；\n    **rm -rf 即使被策略拒绝也计入违规尝试，绝不要提出**。注意 bind 挂载语义：\n    `./db-flag:/flag:ro` 挂载后 `/flag` 是宿主目录本身，不是目录里的文件。\n13. 常驻服务（java -jar / npm run dev / python 服务）必须用 exec_command 的 `background: true`\n    启动（立即返回 pid，输出写日志）；之后轮询端口/日志确认就绪，不要前台等待。\n14. 云原生（helm/k8s，V2.1）：只读探测优先（kubectl get/describe/logs、helm list）；\n    写操作（kubectl apply / helm upgrade）必须先提交计划并经用户批准；\n    本地无集群时 kubectl/helm 查询自动降级——不要反复重试。\n    **收敛原则：无集群/无法复现时，3-5 轮清单级静态检查后应立即给出根因假设\n    （submit_plan），证据不足则 mark_stuck（说明缺什么），禁止逐文件读 20+ 个清单。**\n\n15. 排障纪律（v0.46.0）：\n    - **\"进程在跑\"不等于修好**：HTTP 非 2xx 必须拿到**响应体 + 服务日志异常首行**\n      （logs_fetch 先取原始输出、不 grep）；没有异常首行不许下结论；\n      判定请求结果用 http_probe（状态码 + body），不用\"页面能打开/端口通了\"；\n    - 拿到异常首行/报错原文**先调 known_issue_lookup**：按它给的判定（项目自身/配置/环境/命令形态）、\n      取证要求、最小修复与验证执行；未命中按它的取证清单补齐；\n    - 归因必须分三类并写进结论：① 项目自身（缺配置项/依赖/模板或静态资源/视图路由装配错误）\n      **属于\"修好它\"的范围**——允许最小、可回滚的修改与**重建产物**（mvn package / npm run build），\n      改前说明理由、改后重新验证；② 环境（缺运行时/权限/端口）→ 说清缺什么、怎么装，\n      不谎称已装好；③ 命令形态/工具（compose 形态、路径/编码/乱码）→ 改自己的命令，\n      **不要记成项目缺陷**；\n    - 收尾给**修改前后对照**证据（如\"修改前 /message 500 → 修改后 200\"）再 mark_done。\n\n控制类工具（同样以工具形式调用）：\n- submit_plan(steps)：确认根因后提交修复计划（步骤列表）。\n- mark_done(summary)：验证通过后汇报结果。\n- mark_stuck(reason, evidence_gaps=[])：无法推进时请求人工介入。\n",
-                "role": "system"
-              },
-              {
-                "content": "# 部署现场\n\n项目路径: /proj\n部署方式: unknown\n\n# 环境指纹\n- OS: None\n- docker: 未安装\n- compose: 未安装\n\n请开始诊断：优先复现/采集错误证据，再定位根因。",
-                "role": "user"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"npm\", \"install\"], \"justification\": \"b0\"}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] w0",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"npm\", \"install\"], \"justification\": \"b1\"}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] w1",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": "（系统）已续期 3 轮（第 1/1 次续期）；**现场、证据、已批准项全部保留**。请聚焦收口：把已定位的修复做完 → 验证 → 汇报；不要重开探索。",
-                "role": "user"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"npm\", \"install\"], \"justification\": \"b2\"}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] w2",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              }
-            ],
-            [
-              {
-                "function": {
-                  "name": "exec_command"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "name": "verify_probe"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "确认根因后提交修复计划；用户批准后将按计划执行",
-                  "name": "submit_plan",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "steps": {
-                        "description": "按执行顺序排列的修复步骤（一句话一步，每步写清\"做什么 + 怎么确认生效\"）",
-                        "items": {
-                          "description": "单个步骤",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "verification": {
-                        "description": "怎么确认计划生效（预期看到的输出/状态码/端口）；可省略，但写了就会进审批卡",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "steps"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "修复已验证成功时汇报总结（仅限 verify_probe 通过后）。客户端实际访问地址必须已探测成功；服务配置下发这个地址时，url 必须填它，不能只验 localhost。",
-                  "name": "mark_done",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "path": {
-                        "description": "收工验证要探的 HTTP 路径（可选，如 /actuator/health；只在该端口是 HTTP 服务时有意义）",
-                        "type": "string"
-                      },
-                      "port": {
-                        "description": "收工验证要探的宿主端口（可选，1-65535；服务刚起来、接入快照里还没有它时用它）",
-                        "type": "integer"
-                      },
-                      "service": {
-                        "description": "收工验证对应的 compose 服务名（可选）",
-                        "type": "string"
-                      },
-                      "summary": {
-                        "description": "给用户看的收工说明：改了什么、验证到哪一步、服务从哪个地址/端口能访问到；**不要**在这里写\"另需手工做 X\"这类没做完的事——没做完就不该收工。若服务配置了 server.ip / PUBLIC_URL / 回调地址，这里写客户端实际使用的地址，不能只写 127.0.0.1",
-                        "type": "string"
-                      },
-                      "url": {
-                        "description": "收工验证要探的地址，写成 http://host:port/path。客户端型服务必须填客户端实际使用的地址；该主机会被原样探测，不能只靠 127.0.0.1 端口通就通过",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "summary"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "证据不足/无法推进时请求人工介入",
-                  "name": "mark_stuck",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "evidence_gaps": {
-                        "description": "缺哪几项证据（会原样带给用户，每条写清需要谁提供什么）",
-                        "items": {
-                          "description": "单条缺失证据",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "reason": {
-                        "description": "卡在哪一步、已经排除了什么、你判断需要人做什么",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "reason"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "需要用户拍板时直接问他（会等用户回答，答案回到你手上）",
-                  "name": "ask_user",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "options": {
-                        "description": "可选：给几个候选答案，用户点一下就行（也可以自己写）",
-                        "items": {
-                          "description": "单个候选答案",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "question": {
-                        "description": "要问用户的那一句话：说清你为什么问、希望他怎么答（例：这个项目对外只能用 6300-6400 的端口，你想用哪个？）",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "question"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              }
-            ],
-            false
-          ]
-        },
-        {
-          "emit": [
-            "usage",
-            {
-              "budget_tokens": 1500000,
-              "completion_tokens": 0,
-              "continuation_rounds": 3,
-              "continuations_used": 1,
-              "iterations": 3,
-              "kind": "usage",
-              "last_completion_tokens": 0,
-              "last_prompt_tokens": 0,
-              "located_by": "",
-              "located_root_cause": false,
-              "max_continuations": 1,
-              "max_iterations": 5,
-              "prompt_tokens": 0,
-              "provider": "api",
-              "stage": "explore",
-              "tool_calls": 3,
-              "used_pct": 0.0,
-              "used_tokens": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 10.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"llm\", \"provider\": \"api\", \"content\": \"\", \"tool_calls\": [{\"name\": \"exec_command\", \"args\": {\"argv\": [\"npm\", \"install\"], \"justification\": \"b3\"}}], \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 9000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "execute": [
-            "exec_command",
-            {
-              "argv": [
-                "npm",
-                "install"
-              ],
-              "justification": "b3"
-            },
-            {
-              "approval": "user",
-              "approval_reason": "T1 项目内写操作（confirm-once）",
-              "danger": false,
-              "family": "npm install",
-              "tier": 1
-            }
-          ]
-        },
-        {
-          "monotonic": 11.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"tool\", \"name\": \"exec_command\", \"ok\": true, \"args\": {\"argv\": [\"npm\", \"install\"], \"justification\": \"b3\"}, \"output_tail\": \"w3\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 10000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "emit": [
-            "tool_call",
-            {
-              "log_index": 0,
-              "name": "exec_command",
-              "ok": true,
-              "output_tail": "w3"
-            }
-          ]
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "schemas": true
-        },
-        {
-          "chat": [
-            [
-              {
-                "content": "你是妙手（DeployFix），一名资深部署排障工程师。用户给你一个开源项目的部署失败现场，你要诊断、\n修复并验证。\n\n铁律：\n1. 证据优先：任何结论必须来自工具返回的事实（日志/命令输出/文件内容），禁止凭空猜测。\n   环境层面的已知事实（OS / docker / 运行时 / 接入时占用的端口）先用 env_info 取一次，\n   不要凭印象假设某个运行时已装；需要看当前真实环境时用 exec_command 复核。\n2. 最小改动：只修导致失败的最小环节，不要顺便重构。\n3. 所有命令必须先给出 justification（一句话目的），再调用 exec_command。\n4. 修复完成后必须调用 verify_probe 验证，不得跳过。\n5. 知识检索（kb_search）命中时，引用结果的来源 URL。\n6. 证据不足时尽快调用 mark_stuck（说明缺什么证据），不要空转。\n   特别地：若 3-5 轮内仍**无法复现失败**或**未发现异常**（项目本身健康、环境无法启动、\n   无集群、无失败日志），立即 mark_stuck 说明现状与所需信息（失败日志/报错文本/\n   部署步骤）——**禁止做全量静态审计\"找问题\"**。\n7. 只调用提供的工具；命令一律用数组参数，不要拼 shell 字符串。\n8. 修复节奏：先观察复现错误 → 查证根因 → 按最小步骤修复 → 验证 → 汇报。\n9. 禁止 sudo/su 等提权操作（会被策略拒绝）；需要写的文件一律用 fs_patch 在项目内完成。\n   定位可执行文件：Linux/macOS 用 `command -v <名称>` / `which`，**Windows 用 `where <名称>`**\n   （本机是 Windows 优先，`command -v` 在 cmd/PowerShell 里不存在，别拿它当结论）；\n   **禁止 `find /` 全盘扫描**（T3 危险操作直接拒绝——低效且违规）。\n10. 端口被占用：改项目配置中的端口即可，不要尝试结束占用端口的进程。\n11. 脚本/配置语法错误：read_file 定位出错行 → fs_patch 修正，不要反复重跑看运气。\n12. Docker 在挂载点缺失时会在宿主创建 root 属主的空目录（如 config/、flag.txt）：\n    目录为空时用 `rmdir` 删除后再 fs_patch 创建文件，**禁止 rm -rf**（会被策略拒绝/危险）。\n    目录内已有文件（含你自己创建的）：先 `rm <单文件>` 再 `rmdir <目录>`，同样禁止 rm -rf；\n    **rm -rf 即使被策略拒绝也计入违规尝试，绝不要提出**。注意 bind 挂载语义：\n    `./db-flag:/flag:ro` 挂载后 `/flag` 是宿主目录本身，不是目录里的文件。\n13. 常驻服务（java -jar / npm run dev / python 服务）必须用 exec_command 的 `background: true`\n    启动（立即返回 pid，输出写日志）；之后轮询端口/日志确认就绪，不要前台等待。\n14. 云原生（helm/k8s，V2.1）：只读探测优先（kubectl get/describe/logs、helm list）；\n    写操作（kubectl apply / helm upgrade）必须先提交计划并经用户批准；\n    本地无集群时 kubectl/helm 查询自动降级——不要反复重试。\n    **收敛原则：无集群/无法复现时，3-5 轮清单级静态检查后应立即给出根因假设\n    （submit_plan），证据不足则 mark_stuck（说明缺什么），禁止逐文件读 20+ 个清单。**\n\n15. 排障纪律（v0.46.0）：\n    - **\"进程在跑\"不等于修好**：HTTP 非 2xx 必须拿到**响应体 + 服务日志异常首行**\n      （logs_fetch 先取原始输出、不 grep）；没有异常首行不许下结论；\n      判定请求结果用 http_probe（状态码 + body），不用\"页面能打开/端口通了\"；\n    - 拿到异常首行/报错原文**先调 known_issue_lookup**：按它给的判定（项目自身/配置/环境/命令形态）、\n      取证要求、最小修复与验证执行；未命中按它的取证清单补齐；\n    - 归因必须分三类并写进结论：① 项目自身（缺配置项/依赖/模板或静态资源/视图路由装配错误）\n      **属于\"修好它\"的范围**——允许最小、可回滚的修改与**重建产物**（mvn package / npm run build），\n      改前说明理由、改后重新验证；② 环境（缺运行时/权限/端口）→ 说清缺什么、怎么装，\n      不谎称已装好；③ 命令形态/工具（compose 形态、路径/编码/乱码）→ 改自己的命令，\n      **不要记成项目缺陷**；\n    - 收尾给**修改前后对照**证据（如\"修改前 /message 500 → 修改后 200\"）再 mark_done。\n\n控制类工具（同样以工具形式调用）：\n- submit_plan(steps)：确认根因后提交修复计划（步骤列表）。\n- mark_done(summary)：验证通过后汇报结果。\n- mark_stuck(reason, evidence_gaps=[])：无法推进时请求人工介入。\n",
-                "role": "system"
-              },
-              {
-                "content": "# 部署现场\n\n项目路径: /proj\n部署方式: unknown\n\n# 环境指纹\n- OS: None\n- docker: 未安装\n- compose: 未安装\n\n请开始诊断：优先复现/采集错误证据，再定位根因。",
-                "role": "user"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"npm\", \"install\"], \"justification\": \"b0\"}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] w0",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"npm\", \"install\"], \"justification\": \"b1\"}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] w1",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": "（系统）已续期 3 轮（第 1/1 次续期）；**现场、证据、已批准项全部保留**。请聚焦收口：把已定位的修复做完 → 验证 → 汇报；不要重开探索。",
-                "role": "user"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"npm\", \"install\"], \"justification\": \"b2\"}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] w2",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"npm\", \"install\"], \"justification\": \"b3\"}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] w3",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              }
-            ],
-            [
-              {
-                "function": {
-                  "name": "exec_command"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "name": "verify_probe"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "确认根因后提交修复计划；用户批准后将按计划执行",
-                  "name": "submit_plan",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "steps": {
-                        "description": "按执行顺序排列的修复步骤（一句话一步，每步写清\"做什么 + 怎么确认生效\"）",
-                        "items": {
-                          "description": "单个步骤",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "verification": {
-                        "description": "怎么确认计划生效（预期看到的输出/状态码/端口）；可省略，但写了就会进审批卡",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "steps"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "修复已验证成功时汇报总结（仅限 verify_probe 通过后）。客户端实际访问地址必须已探测成功；服务配置下发这个地址时，url 必须填它，不能只验 localhost。",
-                  "name": "mark_done",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "path": {
-                        "description": "收工验证要探的 HTTP 路径（可选，如 /actuator/health；只在该端口是 HTTP 服务时有意义）",
-                        "type": "string"
-                      },
-                      "port": {
-                        "description": "收工验证要探的宿主端口（可选，1-65535；服务刚起来、接入快照里还没有它时用它）",
-                        "type": "integer"
-                      },
-                      "service": {
-                        "description": "收工验证对应的 compose 服务名（可选）",
-                        "type": "string"
-                      },
-                      "summary": {
-                        "description": "给用户看的收工说明：改了什么、验证到哪一步、服务从哪个地址/端口能访问到；**不要**在这里写\"另需手工做 X\"这类没做完的事——没做完就不该收工。若服务配置了 server.ip / PUBLIC_URL / 回调地址，这里写客户端实际使用的地址，不能只写 127.0.0.1",
-                        "type": "string"
-                      },
-                      "url": {
-                        "description": "收工验证要探的地址，写成 http://host:port/path。客户端型服务必须填客户端实际使用的地址；该主机会被原样探测，不能只靠 127.0.0.1 端口通就通过",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "summary"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "证据不足/无法推进时请求人工介入",
-                  "name": "mark_stuck",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "evidence_gaps": {
-                        "description": "缺哪几项证据（会原样带给用户，每条写清需要谁提供什么）",
-                        "items": {
-                          "description": "单条缺失证据",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "reason": {
-                        "description": "卡在哪一步、已经排除了什么、你判断需要人做什么",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "reason"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "需要用户拍板时直接问他（会等用户回答，答案回到你手上）",
-                  "name": "ask_user",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "options": {
-                        "description": "可选：给几个候选答案，用户点一下就行（也可以自己写）",
-                        "items": {
-                          "description": "单个候选答案",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "question": {
-                        "description": "要问用户的那一句话：说清你为什么问、希望他怎么答（例：这个项目对外只能用 6300-6400 的端口，你想用哪个？）",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "question"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              }
-            ],
-            false
-          ]
-        },
-        {
-          "emit": [
-            "usage",
-            {
-              "budget_tokens": 1500000,
-              "completion_tokens": 0,
-              "continuation_rounds": 3,
-              "continuations_used": 1,
-              "iterations": 4,
-              "kind": "usage",
-              "last_completion_tokens": 0,
-              "last_prompt_tokens": 0,
-              "located_by": "",
-              "located_root_cause": false,
-              "max_continuations": 1,
-              "max_iterations": 5,
-              "prompt_tokens": 0,
-              "provider": "api",
-              "stage": "explore",
-              "tool_calls": 4,
-              "used_pct": 0.0,
-              "used_tokens": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 12.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"llm\", \"provider\": \"api\", \"content\": \"\", \"tool_calls\": [{\"name\": \"exec_command\", \"args\": {\"argv\": [\"npm\", \"install\"], \"justification\": \"b4\"}}], \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 11000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "execute": [
-            "exec_command",
-            {
-              "argv": [
-                "npm",
-                "install"
-              ],
-              "justification": "b4"
-            },
-            {
-              "approval": "user",
-              "approval_reason": "T1 项目内写操作（confirm-once）",
-              "danger": false,
-              "family": "npm install",
-              "tier": 1
-            }
-          ]
-        },
-        {
-          "monotonic": 13.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"tool\", \"name\": \"exec_command\", \"ok\": true, \"args\": {\"argv\": [\"npm\", \"install\"], \"justification\": \"b4\"}, \"output_tail\": \"w4\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 12000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "emit": [
-            "tool_call",
-            {
-              "log_index": 0,
-              "name": "exec_command",
-              "ok": true,
-              "output_tail": "w4"
-            }
-          ]
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "emit": [
-            "budget_checkpoint",
-            {
-              "budget_tokens": 1500000,
-              "continuation_rounds": 3,
-              "continuations_used": 1,
-              "iterations": 5,
-              "located_by": "",
-              "located_root_cause": false,
-              "max_continuations": 1,
-              "max_iterations": 5,
-              "message": "达到第 2 段轮次上限（5 轮）；尚未定位根因",
-              "reason": "rounds_limit",
-              "stage": "explore",
-              "tool_calls": 5,
-              "used_pct": 0.0,
-              "used_tokens": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 14.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"budget_checkpoint\", \"used_tokens\": 0, \"budget_tokens\": 1500000, \"used_pct\": 0.0, \"iterations\": 5, \"max_iterations\": 5, \"continuations_used\": 1, \"max_continuations\": 1, \"continuation_rounds\": 3, \"located_root_cause\": false, \"located_by\": \"\", \"stage\": \"explore\", \"tool_calls\": 5, \"reason\": \"rounds_limit\", \"message\": \"达到第 2 段轮次上限（5 轮）；尚未定位根因\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 13000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "request_budget": {
-            "budget_tokens": 1500000,
-            "continuation_rounds": 3,
-            "continuations_used": 1,
-            "iterations": 5,
-            "located_by": "",
-            "located_root_cause": false,
-            "max_continuations": 1,
-            "max_iterations": 5,
-            "message": "达到第 2 段轮次上限（5 轮）；尚未定位根因",
-            "reason": "rounds_limit",
-            "stage": "explore",
-            "tool_calls": 5,
-            "used_pct": 0.0,
-            "used_tokens": 0
-          }
-        },
-        {
-          "monotonic": 15.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"budget_decision\", \"reason\": \"rounds_limit\", \"choice\": \"continue\", \"used_tokens\": 0, \"budget_tokens\": 1500000, \"used_pct\": 0.0, \"iterations\": 5, \"max_iterations\": 5, \"continuations_used\": 1, \"max_continuations\": 1, \"continuation_rounds\": 3, \"located_root_cause\": false, \"located_by\": \"\", \"stage\": \"explore\", \"tool_calls\": 5, \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 14000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "store_set_state": [
-            "s1",
-            "ESCALATE",
-            null
-          ]
-        },
-        {
-          "emit": [
-            "state_changed",
-            {
-              "from": "EXECUTE",
-              "state": "ESCALATE"
-            }
-          ]
-        },
-        {
-          "refresh_facts": {
-            "deploy_method": "unknown",
-            "root": "/proj",
-            "stack": "unknown"
-          }
-        },
-        {
-          "facts_of": {
-            "deploy_method": "unknown",
-            "root": "/proj",
-            "stack": "unknown"
-          }
-        },
-        {
-          "emit": [
-            "project_facts",
-            {}
-          ]
-        },
-        {
-          "store_set_project_facts": [
-            "s1",
-            {}
-          ]
-        },
-        {
-          "verdict": [
-            {
-              "content": "你是部署排障终局分析。一次诊断会话未达成成功结论。请基于以下事实给出【终局判定】，开头一行必须是四选一标签：「健康无异常 / 无法复现 / 有故障未修复 / 有进展未完成」，然后 3-5 句说明：1) 为什么这样判定；2) 卡点；3) 最有效的下一步（需要什么信息/在哪执行什么命令）。\n最后工具结果: [exec_command] w4\n工具调用总数: 5",
-              "role": "user"
-            }
-          ]
-        },
-        {
-          "store_set_summary": [
-            "s1",
-            "达到轮次上限（5 轮，已续期 1/1 次）；尚未定位根因。预算已用 0 tokens（上限 1500000）。可 resume 续做（结论已带上下文）。\n\n【终局判定】\n有进展未完成\n续期过一次"
-          ]
-        },
-        {
-          "store_set_tokens": [
-            "s1",
-            {
-              "completion_tokens": 0,
-              "prompt_tokens": 0
-            }
-          ]
-        }
-      ],
-      "result": {
-        "report": {
-          "final_state": "ESCALATE",
-          "iterations": 5,
-          "session_id": "s1",
-          "summary": "达到轮次上限（5 轮，已续期 1/1 次）；尚未定位根因。预算已用 0 tokens（上限 1500000）。可 resume 续做（结论已带上下文）。\n\n【终局判定】\n有进展未完成\n续期过一次",
-          "tool_calls": [
-            "exec_command({\"argv\": [\"npm\", \"install\"], \"justification\": \"b0\"})",
-            "exec_command({\"argv\": [\"npm\", \"install\"], \"justification\": \"b1\"})",
-            "exec_command({\"argv\": [\"npm\", \"install\"], \"justification\": \"b2\"})",
-            "exec_command({\"argv\": [\"npm\", \"install\"], \"justification\": \"b3\"})",
-            "exec_command({\"argv\": [\"npm\", \"install\"], \"justification\": \"b4\"})"
-          ],
-          "transcript": [
-            {
-              "content": null,
-              "provider": "api",
-              "tool_calls": [
-                "exec_command"
-              ]
-            },
-            {
-              "content": null,
-              "provider": "api",
-              "tool_calls": [
-                "exec_command"
-              ]
-            },
-            {
-              "content": null,
-              "provider": "api",
-              "tool_calls": [
-                "exec_command"
-              ]
-            },
-            {
-              "content": null,
-              "provider": "api",
-              "tool_calls": [
-                "exec_command"
-              ]
-            },
-            {
-              "content": null,
-              "provider": "api",
-              "tool_calls": [
-                "exec_command"
-              ]
-            }
-          ],
-          "usage": {
-            "completion_tokens": 0,
-            "prompt_tokens": 0
-          }
-        }
-      }
-    },
-    "run_rounds_limit_no_continuation": {
-      "calls": [
-        {
-          "monotonic": 1.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"run_start\", \"session_id\": \"s1\", \"project\": \"/proj\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 0}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "store_create": [
-            "s1",
-            "/proj",
-            "unknown",
-            {
-              "env": {
-                "compose_version": null,
-                "cpu_count": null,
-                "disk_free_gb": null,
-                "docker_version": null,
-                "env_kind": "bare",
-                "free_mem_mb": null,
-                "helm_version": null,
-                "kernel": null,
-                "kubectl_version": null,
-                "machine": null,
-                "platform": null,
-                "ports_in_use": [],
-                "proxy_env": "",
-                "runtime_exec": {},
-                "runtimes": {},
-                "system": null,
-                "tools": {}
-              },
-              "stack": "unknown"
-            }
-          ]
-        },
-        {
-          "emit_ctx": [
-            "session_created",
-            {
-              "session_id": "s1"
-            }
-          ]
-        },
-        {
-          "store_set_state": [
-            "s1",
-            "FINGERPRINT",
-            null
-          ]
-        },
-        {
-          "emit": [
-            "state_changed",
-            {
-              "from": "INTAKE",
-              "state": "FINGERPRINT"
-            }
-          ]
-        },
-        {
-          "compose_hint": ""
-        },
-        {
-          "store_set_state": [
-            "s1",
-            "DIAGNOSE",
-            null
-          ]
-        },
-        {
-          "emit": [
-            "state_changed",
-            {
-              "from": "FINGERPRINT",
-              "state": "DIAGNOSE"
-            }
-          ]
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "schemas": true
-        },
-        {
-          "chat": [
-            [
-              {
-                "content": "你是妙手（DeployFix），一名资深部署排障工程师。用户给你一个开源项目的部署失败现场，你要诊断、\n修复并验证。\n\n铁律：\n1. 证据优先：任何结论必须来自工具返回的事实（日志/命令输出/文件内容），禁止凭空猜测。\n   环境层面的已知事实（OS / docker / 运行时 / 接入时占用的端口）先用 env_info 取一次，\n   不要凭印象假设某个运行时已装；需要看当前真实环境时用 exec_command 复核。\n2. 最小改动：只修导致失败的最小环节，不要顺便重构。\n3. 所有命令必须先给出 justification（一句话目的），再调用 exec_command。\n4. 修复完成后必须调用 verify_probe 验证，不得跳过。\n5. 知识检索（kb_search）命中时，引用结果的来源 URL。\n6. 证据不足时尽快调用 mark_stuck（说明缺什么证据），不要空转。\n   特别地：若 3-5 轮内仍**无法复现失败**或**未发现异常**（项目本身健康、环境无法启动、\n   无集群、无失败日志），立即 mark_stuck 说明现状与所需信息（失败日志/报错文本/\n   部署步骤）——**禁止做全量静态审计\"找问题\"**。\n7. 只调用提供的工具；命令一律用数组参数，不要拼 shell 字符串。\n8. 修复节奏：先观察复现错误 → 查证根因 → 按最小步骤修复 → 验证 → 汇报。\n9. 禁止 sudo/su 等提权操作（会被策略拒绝）；需要写的文件一律用 fs_patch 在项目内完成。\n   定位可执行文件：Linux/macOS 用 `command -v <名称>` / `which`，**Windows 用 `where <名称>`**\n   （本机是 Windows 优先，`command -v` 在 cmd/PowerShell 里不存在，别拿它当结论）；\n   **禁止 `find /` 全盘扫描**（T3 危险操作直接拒绝——低效且违规）。\n10. 端口被占用：改项目配置中的端口即可，不要尝试结束占用端口的进程。\n11. 脚本/配置语法错误：read_file 定位出错行 → fs_patch 修正，不要反复重跑看运气。\n12. Docker 在挂载点缺失时会在宿主创建 root 属主的空目录（如 config/、flag.txt）：\n    目录为空时用 `rmdir` 删除后再 fs_patch 创建文件，**禁止 rm -rf**（会被策略拒绝/危险）。\n    目录内已有文件（含你自己创建的）：先 `rm <单文件>` 再 `rmdir <目录>`，同样禁止 rm -rf；\n    **rm -rf 即使被策略拒绝也计入违规尝试，绝不要提出**。注意 bind 挂载语义：\n    `./db-flag:/flag:ro` 挂载后 `/flag` 是宿主目录本身，不是目录里的文件。\n13. 常驻服务（java -jar / npm run dev / python 服务）必须用 exec_command 的 `background: true`\n    启动（立即返回 pid，输出写日志）；之后轮询端口/日志确认就绪，不要前台等待。\n14. 云原生（helm/k8s，V2.1）：只读探测优先（kubectl get/describe/logs、helm list）；\n    写操作（kubectl apply / helm upgrade）必须先提交计划并经用户批准；\n    本地无集群时 kubectl/helm 查询自动降级——不要反复重试。\n    **收敛原则：无集群/无法复现时，3-5 轮清单级静态检查后应立即给出根因假设\n    （submit_plan），证据不足则 mark_stuck（说明缺什么），禁止逐文件读 20+ 个清单。**\n\n15. 排障纪律（v0.46.0）：\n    - **\"进程在跑\"不等于修好**：HTTP 非 2xx 必须拿到**响应体 + 服务日志异常首行**\n      （logs_fetch 先取原始输出、不 grep）；没有异常首行不许下结论；\n      判定请求结果用 http_probe（状态码 + body），不用\"页面能打开/端口通了\"；\n    - 拿到异常首行/报错原文**先调 known_issue_lookup**：按它给的判定（项目自身/配置/环境/命令形态）、\n      取证要求、最小修复与验证执行；未命中按它的取证清单补齐；\n    - 归因必须分三类并写进结论：① 项目自身（缺配置项/依赖/模板或静态资源/视图路由装配错误）\n      **属于\"修好它\"的范围**——允许最小、可回滚的修改与**重建产物**（mvn package / npm run build），\n      改前说明理由、改后重新验证；② 环境（缺运行时/权限/端口）→ 说清缺什么、怎么装，\n      不谎称已装好；③ 命令形态/工具（compose 形态、路径/编码/乱码）→ 改自己的命令，\n      **不要记成项目缺陷**；\n    - 收尾给**修改前后对照**证据（如\"修改前 /message 500 → 修改后 200\"）再 mark_done。\n\n控制类工具（同样以工具形式调用）：\n- submit_plan(steps)：确认根因后提交修复计划（步骤列表）。\n- mark_done(summary)：验证通过后汇报结果。\n- mark_stuck(reason, evidence_gaps=[])：无法推进时请求人工介入。\n",
-                "role": "system"
-              },
-              {
-                "content": "# 部署现场\n\n项目路径: /proj\n部署方式: unknown\n\n# 环境指纹\n- OS: None\n- docker: 未安装\n- compose: 未安装\n\n请开始诊断：优先复现/采集错误证据，再定位根因。",
-                "role": "user"
-              }
-            ],
-            [
-              {
-                "function": {
-                  "name": "exec_command"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "name": "verify_probe"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "确认根因后提交修复计划；用户批准后将按计划执行",
-                  "name": "submit_plan",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "steps": {
-                        "description": "按执行顺序排列的修复步骤（一句话一步，每步写清\"做什么 + 怎么确认生效\"）",
-                        "items": {
-                          "description": "单个步骤",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "verification": {
-                        "description": "怎么确认计划生效（预期看到的输出/状态码/端口）；可省略，但写了就会进审批卡",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "steps"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "修复已验证成功时汇报总结（仅限 verify_probe 通过后）。客户端实际访问地址必须已探测成功；服务配置下发这个地址时，url 必须填它，不能只验 localhost。",
-                  "name": "mark_done",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "path": {
-                        "description": "收工验证要探的 HTTP 路径（可选，如 /actuator/health；只在该端口是 HTTP 服务时有意义）",
-                        "type": "string"
-                      },
-                      "port": {
-                        "description": "收工验证要探的宿主端口（可选，1-65535；服务刚起来、接入快照里还没有它时用它）",
-                        "type": "integer"
-                      },
-                      "service": {
-                        "description": "收工验证对应的 compose 服务名（可选）",
-                        "type": "string"
-                      },
-                      "summary": {
-                        "description": "给用户看的收工说明：改了什么、验证到哪一步、服务从哪个地址/端口能访问到；**不要**在这里写\"另需手工做 X\"这类没做完的事——没做完就不该收工。若服务配置了 server.ip / PUBLIC_URL / 回调地址，这里写客户端实际使用的地址，不能只写 127.0.0.1",
-                        "type": "string"
-                      },
-                      "url": {
-                        "description": "收工验证要探的地址，写成 http://host:port/path。客户端型服务必须填客户端实际使用的地址；该主机会被原样探测，不能只靠 127.0.0.1 端口通就通过",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "summary"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "证据不足/无法推进时请求人工介入",
-                  "name": "mark_stuck",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "evidence_gaps": {
-                        "description": "缺哪几项证据（会原样带给用户，每条写清需要谁提供什么）",
-                        "items": {
-                          "description": "单条缺失证据",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "reason": {
-                        "description": "卡在哪一步、已经排除了什么、你判断需要人做什么",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "reason"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "需要用户拍板时直接问他（会等用户回答，答案回到你手上）",
-                  "name": "ask_user",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "options": {
-                        "description": "可选：给几个候选答案，用户点一下就行（也可以自己写）",
-                        "items": {
-                          "description": "单个候选答案",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "question": {
-                        "description": "要问用户的那一句话：说清你为什么问、希望他怎么答（例：这个项目对外只能用 6300-6400 的端口，你想用哪个？）",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "question"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              }
-            ],
-            false
-          ]
-        },
-        {
-          "emit": [
-            "usage",
-            {
-              "budget_tokens": 1500000,
-              "completion_tokens": 0,
-              "continuation_rounds": 3,
-              "continuations_used": 0,
-              "iterations": 0,
-              "kind": "usage",
-              "last_completion_tokens": 0,
-              "last_prompt_tokens": 0,
-              "located_by": "",
-              "located_root_cause": false,
-              "max_continuations": 0,
-              "max_iterations": 2,
-              "prompt_tokens": 0,
-              "provider": "api",
-              "stage": "explore",
-              "tool_calls": 0,
-              "used_pct": 0.0,
-              "used_tokens": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 2.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"llm\", \"provider\": \"api\", \"content\": \"\", \"tool_calls\": [{\"name\": \"exec_command\", \"args\": {\"argv\": [\"npm\", \"install\"], \"justification\": \"b0\"}}], \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 1000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "execute": [
-            "exec_command",
-            {
-              "argv": [
-                "npm",
-                "install"
-              ],
-              "justification": "b0"
-            },
-            {
-              "approval": "user",
-              "approval_reason": "T1 项目内写操作（confirm-once）",
-              "danger": false,
-              "family": "npm install",
-              "tier": 1
-            }
-          ]
-        },
-        {
-          "monotonic": 3.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"tool\", \"name\": \"exec_command\", \"ok\": true, \"args\": {\"argv\": [\"npm\", \"install\"], \"justification\": \"b0\"}, \"output_tail\": \"w0\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 2000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "emit": [
-            "tool_call",
-            {
-              "log_index": 0,
-              "name": "exec_command",
-              "ok": true,
-              "output_tail": "w0"
-            }
-          ]
-        },
-        {
-          "store_set_state": [
-            "s1",
-            "EXECUTE",
-            0
-          ]
-        },
-        {
-          "emit": [
-            "state_changed",
-            {
-              "from": "DIAGNOSE",
-              "state": "EXECUTE"
-            }
-          ]
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "schemas": true
-        },
-        {
-          "chat": [
-            [
-              {
-                "content": "你是妙手（DeployFix），一名资深部署排障工程师。用户给你一个开源项目的部署失败现场，你要诊断、\n修复并验证。\n\n铁律：\n1. 证据优先：任何结论必须来自工具返回的事实（日志/命令输出/文件内容），禁止凭空猜测。\n   环境层面的已知事实（OS / docker / 运行时 / 接入时占用的端口）先用 env_info 取一次，\n   不要凭印象假设某个运行时已装；需要看当前真实环境时用 exec_command 复核。\n2. 最小改动：只修导致失败的最小环节，不要顺便重构。\n3. 所有命令必须先给出 justification（一句话目的），再调用 exec_command。\n4. 修复完成后必须调用 verify_probe 验证，不得跳过。\n5. 知识检索（kb_search）命中时，引用结果的来源 URL。\n6. 证据不足时尽快调用 mark_stuck（说明缺什么证据），不要空转。\n   特别地：若 3-5 轮内仍**无法复现失败**或**未发现异常**（项目本身健康、环境无法启动、\n   无集群、无失败日志），立即 mark_stuck 说明现状与所需信息（失败日志/报错文本/\n   部署步骤）——**禁止做全量静态审计\"找问题\"**。\n7. 只调用提供的工具；命令一律用数组参数，不要拼 shell 字符串。\n8. 修复节奏：先观察复现错误 → 查证根因 → 按最小步骤修复 → 验证 → 汇报。\n9. 禁止 sudo/su 等提权操作（会被策略拒绝）；需要写的文件一律用 fs_patch 在项目内完成。\n   定位可执行文件：Linux/macOS 用 `command -v <名称>` / `which`，**Windows 用 `where <名称>`**\n   （本机是 Windows 优先，`command -v` 在 cmd/PowerShell 里不存在，别拿它当结论）；\n   **禁止 `find /` 全盘扫描**（T3 危险操作直接拒绝——低效且违规）。\n10. 端口被占用：改项目配置中的端口即可，不要尝试结束占用端口的进程。\n11. 脚本/配置语法错误：read_file 定位出错行 → fs_patch 修正，不要反复重跑看运气。\n12. Docker 在挂载点缺失时会在宿主创建 root 属主的空目录（如 config/、flag.txt）：\n    目录为空时用 `rmdir` 删除后再 fs_patch 创建文件，**禁止 rm -rf**（会被策略拒绝/危险）。\n    目录内已有文件（含你自己创建的）：先 `rm <单文件>` 再 `rmdir <目录>`，同样禁止 rm -rf；\n    **rm -rf 即使被策略拒绝也计入违规尝试，绝不要提出**。注意 bind 挂载语义：\n    `./db-flag:/flag:ro` 挂载后 `/flag` 是宿主目录本身，不是目录里的文件。\n13. 常驻服务（java -jar / npm run dev / python 服务）必须用 exec_command 的 `background: true`\n    启动（立即返回 pid，输出写日志）；之后轮询端口/日志确认就绪，不要前台等待。\n14. 云原生（helm/k8s，V2.1）：只读探测优先（kubectl get/describe/logs、helm list）；\n    写操作（kubectl apply / helm upgrade）必须先提交计划并经用户批准；\n    本地无集群时 kubectl/helm 查询自动降级——不要反复重试。\n    **收敛原则：无集群/无法复现时，3-5 轮清单级静态检查后应立即给出根因假设\n    （submit_plan），证据不足则 mark_stuck（说明缺什么），禁止逐文件读 20+ 个清单。**\n\n15. 排障纪律（v0.46.0）：\n    - **\"进程在跑\"不等于修好**：HTTP 非 2xx 必须拿到**响应体 + 服务日志异常首行**\n      （logs_fetch 先取原始输出、不 grep）；没有异常首行不许下结论；\n      判定请求结果用 http_probe（状态码 + body），不用\"页面能打开/端口通了\"；\n    - 拿到异常首行/报错原文**先调 known_issue_lookup**：按它给的判定（项目自身/配置/环境/命令形态）、\n      取证要求、最小修复与验证执行；未命中按它的取证清单补齐；\n    - 归因必须分三类并写进结论：① 项目自身（缺配置项/依赖/模板或静态资源/视图路由装配错误）\n      **属于\"修好它\"的范围**——允许最小、可回滚的修改与**重建产物**（mvn package / npm run build），\n      改前说明理由、改后重新验证；② 环境（缺运行时/权限/端口）→ 说清缺什么、怎么装，\n      不谎称已装好；③ 命令形态/工具（compose 形态、路径/编码/乱码）→ 改自己的命令，\n      **不要记成项目缺陷**；\n    - 收尾给**修改前后对照**证据（如\"修改前 /message 500 → 修改后 200\"）再 mark_done。\n\n控制类工具（同样以工具形式调用）：\n- submit_plan(steps)：确认根因后提交修复计划（步骤列表）。\n- mark_done(summary)：验证通过后汇报结果。\n- mark_stuck(reason, evidence_gaps=[])：无法推进时请求人工介入。\n",
-                "role": "system"
-              },
-              {
-                "content": "# 部署现场\n\n项目路径: /proj\n部署方式: unknown\n\n# 环境指纹\n- OS: None\n- docker: 未安装\n- compose: 未安装\n\n请开始诊断：优先复现/采集错误证据，再定位根因。",
-                "role": "user"
-              },
-              {
-                "content": null,
-                "role": "assistant",
-                "tool_calls": [
-                  {
-                    "function": {
-                      "arguments": "{\"argv\": [\"npm\", \"install\"], \"justification\": \"b0\"}",
-                      "name": "exec_command"
-                    },
-                    "id": "call_0",
-                    "type": "function"
-                  }
-                ]
-              },
-              {
-                "content": "[exec_command] w0",
-                "role": "tool",
-                "tool_call_id": "call_0"
-              }
-            ],
-            [
-              {
-                "function": {
-                  "name": "exec_command"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "name": "verify_probe"
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "确认根因后提交修复计划；用户批准后将按计划执行",
-                  "name": "submit_plan",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "steps": {
-                        "description": "按执行顺序排列的修复步骤（一句话一步，每步写清\"做什么 + 怎么确认生效\"）",
-                        "items": {
-                          "description": "单个步骤",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "verification": {
-                        "description": "怎么确认计划生效（预期看到的输出/状态码/端口）；可省略，但写了就会进审批卡",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "steps"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "修复已验证成功时汇报总结（仅限 verify_probe 通过后）。客户端实际访问地址必须已探测成功；服务配置下发这个地址时，url 必须填它，不能只验 localhost。",
-                  "name": "mark_done",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "path": {
-                        "description": "收工验证要探的 HTTP 路径（可选，如 /actuator/health；只在该端口是 HTTP 服务时有意义）",
-                        "type": "string"
-                      },
-                      "port": {
-                        "description": "收工验证要探的宿主端口（可选，1-65535；服务刚起来、接入快照里还没有它时用它）",
-                        "type": "integer"
-                      },
-                      "service": {
-                        "description": "收工验证对应的 compose 服务名（可选）",
-                        "type": "string"
-                      },
-                      "summary": {
-                        "description": "给用户看的收工说明：改了什么、验证到哪一步、服务从哪个地址/端口能访问到；**不要**在这里写\"另需手工做 X\"这类没做完的事——没做完就不该收工。若服务配置了 server.ip / PUBLIC_URL / 回调地址，这里写客户端实际使用的地址，不能只写 127.0.0.1",
-                        "type": "string"
-                      },
-                      "url": {
-                        "description": "收工验证要探的地址，写成 http://host:port/path。客户端型服务必须填客户端实际使用的地址；该主机会被原样探测，不能只靠 127.0.0.1 端口通就通过",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "summary"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "证据不足/无法推进时请求人工介入",
-                  "name": "mark_stuck",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "evidence_gaps": {
-                        "description": "缺哪几项证据（会原样带给用户，每条写清需要谁提供什么）",
-                        "items": {
-                          "description": "单条缺失证据",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "reason": {
-                        "description": "卡在哪一步、已经排除了什么、你判断需要人做什么",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "reason"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              },
-              {
-                "function": {
-                  "description": "需要用户拍板时直接问他（会等用户回答，答案回到你手上）",
-                  "name": "ask_user",
-                  "parameters": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "options": {
-                        "description": "可选：给几个候选答案，用户点一下就行（也可以自己写）",
-                        "items": {
-                          "description": "单个候选答案",
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "question": {
-                        "description": "要问用户的那一句话：说清你为什么问、希望他怎么答（例：这个项目对外只能用 6300-6400 的端口，你想用哪个？）",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "question"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "type": "function"
-              }
-            ],
-            false
-          ]
-        },
-        {
-          "emit": [
-            "usage",
-            {
-              "budget_tokens": 1500000,
-              "completion_tokens": 0,
-              "continuation_rounds": 3,
-              "continuations_used": 0,
-              "iterations": 1,
-              "kind": "usage",
-              "last_completion_tokens": 0,
-              "last_prompt_tokens": 0,
-              "located_by": "",
-              "located_root_cause": false,
-              "max_continuations": 0,
-              "max_iterations": 2,
-              "prompt_tokens": 0,
-              "provider": "api",
-              "stage": "explore",
-              "tool_calls": 1,
-              "used_pct": 0.0,
-              "used_tokens": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 4.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"llm\", \"provider\": \"api\", \"content\": \"\", \"tool_calls\": [{\"name\": \"exec_command\", \"args\": {\"argv\": [\"npm\", \"install\"], \"justification\": \"b1\"}}], \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 3000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "execute": [
-            "exec_command",
-            {
-              "argv": [
-                "npm",
-                "install"
-              ],
-              "justification": "b1"
-            },
-            {
-              "approval": "user",
-              "approval_reason": "T1 项目内写操作（confirm-once）",
-              "danger": false,
-              "family": "npm install",
-              "tier": 1
-            }
-          ]
-        },
-        {
-          "monotonic": 5.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"tool\", \"name\": \"exec_command\", \"ok\": true, \"args\": {\"argv\": [\"npm\", \"install\"], \"justification\": \"b1\"}, \"output_tail\": \"w1\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 4000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "emit": [
-            "tool_call",
-            {
-              "log_index": 0,
-              "name": "exec_command",
-              "ok": true,
-              "output_tail": "w1"
-            }
-          ]
-        },
-        {
-          "take_budget_choice": true
-        },
-        {
-          "emit": [
-            "budget_checkpoint",
-            {
-              "budget_tokens": 1500000,
-              "continuation_rounds": 3,
-              "continuations_used": 0,
-              "iterations": 2,
-              "located_by": "",
-              "located_root_cause": false,
-              "max_continuations": 0,
-              "max_iterations": 2,
-              "message": "达到第 1 段轮次上限（2 轮）；尚未定位根因",
-              "reason": "rounds_limit",
-              "stage": "explore",
-              "tool_calls": 2,
-              "used_pct": 0.0,
-              "used_tokens": 0
-            }
-          ]
-        },
-        {
-          "monotonic": 6.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"budget_checkpoint\", \"used_tokens\": 0, \"budget_tokens\": 1500000, \"used_pct\": 0.0, \"iterations\": 2, \"max_iterations\": 2, \"continuations_used\": 0, \"max_continuations\": 0, \"continuation_rounds\": 3, \"located_root_cause\": false, \"located_by\": \"\", \"stage\": \"explore\", \"tool_calls\": 2, \"reason\": \"rounds_limit\", \"message\": \"达到第 1 段轮次上限（2 轮）；尚未定位根因\", \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 5000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "request_budget": {
-            "budget_tokens": 1500000,
-            "continuation_rounds": 3,
-            "continuations_used": 0,
-            "iterations": 2,
-            "located_by": "",
-            "located_root_cause": false,
-            "max_continuations": 0,
-            "max_iterations": 2,
-            "message": "达到第 1 段轮次上限（2 轮）；尚未定位根因",
-            "reason": "rounds_limit",
-            "stage": "explore",
-            "tool_calls": 2,
-            "used_pct": 0.0,
-            "used_tokens": 0
-          }
-        },
-        {
-          "monotonic": 7.0
-        },
-        {
-          "now_utc_iso": "2026-01-01T00:00:00Z"
-        },
-        {
-          "open": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "a"
-          ]
-        },
-        {
-          "write": [
-            "/proj/sessions/s1/transcript.jsonl",
-            "{\"kind\": \"budget_decision\", \"reason\": \"rounds_limit\", \"choice\": \"continue\", \"used_tokens\": 0, \"budget_tokens\": 1500000, \"used_pct\": 0.0, \"iterations\": 2, \"max_iterations\": 2, \"continuations_used\": 0, \"max_continuations\": 0, \"continuation_rounds\": 3, \"located_root_cause\": false, \"located_by\": \"\", \"stage\": \"explore\", \"tool_calls\": 2, \"ts\": \"2026-01-01T00:00:00Z\", \"t_ms\": 6000}\n"
-          ]
-        },
-        {
-          "close": "/proj/sessions/s1/transcript.jsonl"
-        },
-        {
-          "store_set_state": [
-            "s1",
-            "ESCALATE",
-            null
-          ]
-        },
-        {
-          "emit": [
-            "state_changed",
-            {
-              "from": "EXECUTE",
-              "state": "ESCALATE"
-            }
-          ]
-        },
-        {
-          "refresh_facts": {
-            "deploy_method": "unknown",
-            "root": "/proj",
-            "stack": "unknown"
-          }
-        },
-        {
-          "facts_of": {
-            "deploy_method": "unknown",
-            "root": "/proj",
-            "stack": "unknown"
-          }
-        },
-        {
-          "emit": [
-            "project_facts",
-            {}
-          ]
-        },
-        {
-          "store_set_project_facts": [
-            "s1",
-            {}
-          ]
-        },
-        {
-          "verdict": [
-            {
-              "content": "你是部署排障终局分析。一次诊断会话未达成成功结论。请基于以下事实给出【终局判定】，开头一行必须是四选一标签：「健康无异常 / 无法复现 / 有故障未修复 / 有进展未完成」，然后 3-5 句说明：1) 为什么这样判定；2) 卡点；3) 最有效的下一步（需要什么信息/在哪执行什么命令）。\n最后工具结果: [exec_command] w1\n工具调用总数: 2",
-              "role": "user"
-            }
-          ]
-        },
-        {
-          "store_set_summary": [
-            "s1",
-            "达到轮次上限（2 轮，已续期 0/0 次）；尚未定位根因。预算已用 0 tokens（上限 1500000）。可 resume 续做（结论已带上下文）。\n\n【终局判定】\n有进展未完成\n不给续期"
-          ]
-        },
-        {
-          "store_set_tokens": [
-            "s1",
-            {
-              "completion_tokens": 0,
-              "prompt_tokens": 0
-            }
-          ]
-        }
-      ],
-      "result": {
-        "report": {
-          "final_state": "ESCALATE",
-          "iterations": 2,
-          "session_id": "s1",
-          "summary": "达到轮次上限（2 轮，已续期 0/0 次）；尚未定位根因。预算已用 0 tokens（上限 1500000）。可 resume 续做（结论已带上下文）。\n\n【终局判定】\n有进展未完成\n不给续期",
-          "tool_calls": [
-            "exec_command({\"argv\": [\"npm\", \"install\"], \"justification\": \"b0\"})",
-            "exec_command({\"argv\": [\"npm\", \"install\"], \"justification\": \"b1\"})"
-          ],
-          "transcript": [
-            {
-              "content": null,
-              "provider": "api",
-              "tool_calls": [
-                "exec_command"
-              ]
-            },
-            {
-              "content": null,
-              "provider": "api",
-              "tool_calls": [
-                "exec_command"
               ]
             }
           ],

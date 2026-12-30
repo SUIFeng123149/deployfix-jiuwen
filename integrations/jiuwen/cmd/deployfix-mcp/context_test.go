@@ -96,3 +96,78 @@ func TestMCPContextDeniesApprovalGatedWrite(t *testing.T) {
 		t.Fatalf("未获批准的文件不得写入，stat err = %v", err)
 	}
 }
+
+// TestRecordedDeployMethodReadsPlanEvidenceMarker 钉住「PLAN 实际部署方式」的读端：
+// 只认白名单里的形态，损坏 / 缺失 / 超限一律回空，交回磁盘现读。
+func TestRecordedDeployMethodReadsPlanEvidenceMarker(t *testing.T) {
+	dir := t.TempDir()
+	if got := recordedDeployMethod(dir); got != "" {
+		t.Fatalf("没有 marker 时必须回空，实际 %q", got)
+	}
+	marker := filepath.Join(dir, ".deployfix", "deploy-method.json")
+	if err := os.MkdirAll(filepath.Dir(marker), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(text string) {
+		t.Helper()
+		if err := os.WriteFile(marker, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(`{"schema":1,"method":"script","declared":"dockerfile","source":"plan-evidence"}`)
+	if got := recordedDeployMethod(dir); got != "script" {
+		t.Fatalf("有效 marker 必须回 script，实际 %q", got)
+	}
+	write(`{"schema":1,"method":"Compose"}`)
+	if got := recordedDeployMethod(dir); got != "compose" {
+		t.Fatalf("形态应归一化成小写 compose，实际 %q", got)
+	}
+	for name, text := range map[string]string{
+		"损坏的 JSON": `{"method":`,
+		"白名单外形态":   `{"method":"mystery"}`,
+		"空形态":      `{"method":""}`,
+		"超限文件":     `{"method":"script","pad":"` + strings.Repeat("x", 9*1024) + `"}`,
+	} {
+		write(text)
+		if got := recordedDeployMethod(dir); got != "" {
+			t.Fatalf("%s：必须回空交回磁盘现读，实际 %q", name, got)
+		}
+	}
+	if got := recordedDeployMethod(""); got != "" {
+		t.Fatalf("空根必须回空，实际 %q", got)
+	}
+}
+
+// TestBuildContextPrefersRecordedDeployMethodOverDiskShape 钉住端到端接缝：
+// 盘上是 Dockerfile 的项目，PLAN 实际按 script 部署后，verify_probe 的现读必须先信 marker。
+func TestBuildContextPrefersRecordedDeployMethodOverDiskShape(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "Dockerfile"),
+		[]byte("FROM nginx:alpine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx := buildContext(dir)
+	if ctx == nil {
+		t.Fatal("buildContext 返回了 nil 上下文")
+	}
+	if ctx.Project.DeployMethod != "dockerfile" {
+		t.Fatalf("接入快照应为 dockerfile，实际 %q", ctx.Project.DeployMethod)
+	}
+	if ctx.RecheckDeployMethod == nil {
+		t.Fatal("生产 MCP 上下文必须接上现读形态接缝")
+	}
+	if got := ctx.RecheckDeployMethod(dir); got != "dockerfile" {
+		t.Fatalf("没有 marker 时应回磁盘现读的 dockerfile，实际 %q", got)
+	}
+	marker := filepath.Join(dir, ".deployfix", "deploy-method.json")
+	if err := os.MkdirAll(filepath.Dir(marker), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(marker,
+		[]byte(`{"schema":1,"method":"script","declared":"dockerfile"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := ctx.RecheckDeployMethod(dir); got != "script" {
+		t.Fatalf("marker 存在时必须优先回 PLAN 锁定的 script，实际 %q", got)
+	}
+}

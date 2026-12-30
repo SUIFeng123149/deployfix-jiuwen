@@ -3,7 +3,6 @@ package web_test
 import (
 	"encoding/json"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -11,6 +10,7 @@ import (
 	"testing"
 
 	"deployfix/src/internal/golden"
+	"deployfix/src/internal/hostpath"
 	"deployfix/src/internal/httpapi"
 	"deployfix/src/internal/models"
 	"deployfix/src/internal/pyjson"
@@ -148,40 +148,20 @@ func TestGoldenWebAPI(t *testing.T) {
 
 func compareRows(t *testing.T, id string, got any, r *rec, want *pyjson.Object) {
 	t.Helper()
-	gotResult := maskPaths(pyjson.CanonicalString(pyjsonValue(got)))
-	wantResult := maskPaths(pyjson.CanonicalString(golden.Value(want, "result")))
+	gotResult := maskGoldenValue(got)
+	wantValue := windowsGoldenScalar(golden.Value(want, "result"))
+	wantResult := maskGoldenValue(wantValue)
 	if gotResult != wantResult {
 		t.Errorf("[%s] result 不一致：\n got: %s\nwant: %s", id, shorten(gotResult, 600),
 			shorten(wantResult, 600))
 	}
-	gotCalls := maskPaths(pyjson.CanonicalString(pyjsonValue(r.calls)))
-	wantCalls := maskPaths(pyjson.CanonicalString(golden.Value(want, "calls")))
+	gotCalls := maskGoldenValue(r.calls)
+	wantCallValue := windowsGoldenScalar(golden.Value(want, "calls"))
+	wantCalls := maskGoldenValue(wantCallValue)
 	if gotCalls != wantCalls {
 		t.Errorf("[%s] calls 不一致：\n got: %s\nwant: %s", id, shorten(gotCalls, 600),
 			shorten(wantCalls, 600))
 	}
-}
-
-// maskPaths 把两处 home 掩成 `<HOME>`（与参考侧 `_mask()` 的口径一致）：
-// `~` 展开读的是**这台机器**的家目录，而金标里那一处是 `<HOME>`；固定 `home`
-// （`/home/tester`）在参考侧同样被掩 —— 两侧施加同一个掩码再比。
-func maskPaths(text string) string {
-	pairs := []string{realHome(), "/home/tester"}
-	sort.Slice(pairs, func(i, j int) bool { return len(pairs[i]) > len(pairs[j]) })
-	for _, needle := range pairs {
-		if needle != "" {
-			text = strings.ReplaceAll(text, needle, "<HOME>")
-		}
-	}
-	return text
-}
-
-func realHome() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return home
 }
 
 func shorten(text string, limit int) string {
@@ -251,11 +231,25 @@ func deployModeCase(c *pyjson.Object) any {
 func deployOptionsCase(c *pyjson.Object, home string, r *rec) any {
 	files := map[string]bool{}
 	dirs := map[string]bool{}
+	translate := hostpath.IsWindows() && strings.HasPrefix(home, "/")
+	translatePath := func(path string) string {
+		if translate {
+			return goldenPath(path)
+		}
+		return path
+	}
+	translateValue := func(value any) any {
+		text, ok := value.(string)
+		if !ok {
+			return value
+		}
+		return translatePath(text)
+	}
 	for _, item := range golden.Arr(c, "fs_files") {
-		files[pyText(item)] = true
+		files[translatePath(pyText(item))] = true
 	}
 	for _, item := range golden.Arr(c, "fs_dirs") {
-		dirs[pyText(item)] = true
+		dirs[translatePath(pyText(item))] = true
 	}
 	// 假文件系统：`Path.exists()` / `Path.is_dir()` 逐条记账（**短路语义也要对**：
 	// `exists` 为假时参考实现不会问 `is_dir`）。
@@ -269,16 +263,16 @@ func deployOptionsCase(c *pyjson.Object, home string, r *rec) any {
 		return true, dirs[path]
 	}
 	raw := pyjson.NewObjectFrom(
-		pyjson.F("deploy_dir", golden.Value(c, "deploy_dir")),
+		pyjson.F("deploy_dir", translateValue(golden.Value(c, "deploy_dir"))),
 		pyjson.F("port", golden.Value(c, "port")),
 	)
 	baseDir := ""
 	if value := golden.Value(c, "base_dir"); value != nil {
-		baseDir = pyText(value)
+		baseDir = translatePath(pyText(value))
 	}
 	// `~` 展开读的是**这台机器**的家目录（参考侧的 `Path.expanduser()`），
 	// 所以这里用真 home —— 比较时两侧一起掩成 `<HOME>`（见 `maskPaths`）。
-	options, err := web.NormalizeOptions(raw, baseDir, realHome(), stat)
+	options, err := web.NormalizeOptions(raw, baseDir, goldenHome(), stat)
 	if err != nil {
 		return map[string]any{"error": "<EXC>"}
 	}

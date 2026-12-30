@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"deployfix/src/internal/agent"
+	"deployfix/src/internal/hostpath"
 	"deployfix/src/internal/models"
 	"deployfix/src/internal/pyjson"
 	"deployfix/src/internal/tools"
@@ -536,9 +537,13 @@ func TestSessionDirFromLogHint(t *testing.T) {
 		{"/data/.deployfix", "/x/notlogs", "", "尾巴不是 /logs ⇒ 认不出"},
 	}
 	for _, item := range cases {
-		if got := sessionDirFromLogHint(item.home, item.hint); got != item.want {
+		want := item.want
+		if item.want != "" && strings.HasPrefix(item.hint, "~"+"/") {
+			want = hostpath.Str(want)
+		}
+		if got := sessionDirFromLogHint(item.home, item.hint); got != want {
 			t.Errorf("sessionDirFromLogHint(%q, %q) = %q（期望 %q：%s）",
-				item.home, item.hint, got, item.want, item.why)
+				item.home, item.hint, got, want, item.why)
 		}
 	}
 }
@@ -573,11 +578,11 @@ func TestAccessPointsWiringIsInProductionPaths(t *testing.T) {
 	if !strings.Contains(runSource, "session.seedAccessPoints(profile, sessionDir, opts.WriteFile)") {
 		t.Error("run.go 起跑时必须种一次初始访问点（并顺手落 sidecar）")
 	}
-	if got := countText(runSource, "result.Set(\"access_points\", points)"); got != 2 {
-		t.Errorf("两个终态（正常收尾 + 被自检挡住）都要带上 `access_points`，实际 %d 处", got)
+	if got := countText(runSource, "result.Set(\"access_points\", points)"); got != 3 {
+		t.Errorf("三个终态（正常收尾 + 被自检挡住 + 四 Agent 收尾）都要带上 `access_points`，实际 %d 处", got)
 	}
-	if got := countText(runSource, "if points, present := accessPointsField(session); present {"); got != 2 {
-		t.Errorf("两处都必须是**条件加键**（空集合时键根本不出现），实际 %d 处", got)
+	if got := countText(runSource, "if points, present := accessPointsField(session); present {"); got != 3 {
+		t.Errorf("三处都必须是**条件加键**（空集合时键根本不出现），实际 %d 处", got)
 	}
 	if got := countText(runSource, `pyjson.F("endpoints", intake.AccessPoints(profile))`); got != 1 {
 		t.Errorf("`endpoints` 那一格只许有一个调用点且照旧，实际 %d 处", got)

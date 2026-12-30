@@ -7,7 +7,7 @@ name = "deployfix-ojw"
 version = "0.1.0"
 description = "DeployFix openJiuwen multi-agent integration"
 requires-python = ">=3.11,<3.14"
-dependencies = ["openjiuwen==0.1.21"]
+dependencies = ["openjiuwen[sandbox]==0.1.21", "chromadb>=1.0,<2", "aiosqlite>=0.20,<1", "filelock==3.29.1"]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]

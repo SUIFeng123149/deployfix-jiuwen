@@ -2,6 +2,7 @@ package mcp_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"path/filepath"
 	"testing"
 
@@ -54,9 +55,6 @@ func TestInProcessAndMCPPathsAreByteIdentical(t *testing.T) {
 		if resp.Error != nil {
 			t.Fatalf("%s: protocol error %+v", c.name, resp.Error)
 		}
-		if got := textOf(t, resp); got != inProc.Output {
-			t.Fatalf("%s: MCP text 与进程内 Output 不一致\n got %q\nwant %q", c.name, got, inProc.Output)
-		}
 		if isErr, _ := resp.Result.Get("isError"); isErr != !inProc.OK {
 			t.Fatalf("%s: isError = %v, want %v", c.name, isErr, !inProc.OK)
 		}
@@ -71,6 +69,32 @@ func TestInProcessAndMCPPathsAreByteIdentical(t *testing.T) {
 		}
 		if !bytes.Equal([]byte(gotJSON), []byte(wantJSON)) {
 			t.Fatalf("%s: structuredContent 与 Data 不一致\n got %s\nwant %s", c.name, gotJSON, wantJSON)
+		}
+		legacy, _ := resp.Result.Get("structuredResult")
+		legacyJSON, err := pyjson.SerializeCompact(legacy)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var envelope map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(legacyJSON), &envelope); err != nil {
+			t.Fatal(err)
+		}
+		var ok bool
+		var output string
+		if err := json.Unmarshal(envelope["ok"], &ok); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(envelope["output"], &output); err != nil {
+			t.Fatal(err)
+		}
+		if got := textOf(t, resp); got != string(legacyJSON) {
+			t.Fatalf("%s: legacy text and result differ", c.name)
+		}
+		if ok != inProc.OK || output != inProc.Output {
+			t.Fatalf("%s: structuredResult differs from in-process result", c.name)
+		}
+		if inProc.Data != nil && string(envelope["data"]) == "null" {
+			t.Fatalf("%s: structuredResult lost tool data", c.name)
 		}
 	}
 }

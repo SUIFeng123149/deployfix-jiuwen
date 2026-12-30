@@ -9,10 +9,11 @@
 #   （缺省）普通版 —— 脚本 src/packaging/inno/deployfix.iss，产物 deployfix-inno-windows-x86_64-<ver>.exe
 #   jiuwen  参赛版 —— 脚本 src/packaging/inno/deployfix-jiuwen.iss，产物 deployfix-jiuwen-windows-x86_64-<ver>.exe
 #   参赛版多铺两件启动器（variant/DeployFix-Jiuwen.{vbs,cmd}），它们把 DEPLOYFIX_HOME 指到
-#   %LOCALAPPDATA%\DeployFix-Jiuwen-data —— 与普通版共用 ~/.deployfix 会互相踩数据。
+#   <安装盘>:\DeployFix-Jiuwen-data —— 与普通版共用 ~/.deployfix 会互相踩数据。
 #
 # 前提：① Inno Setup 6 已装（默认 C:\Program Files (x86)\Inno Setup 6\ISCC.exe，可用 INNO_ISCC 覆盖）；
-#       ② dist/gobuild/ 里已有 DeployFix-Setup.exe（内层载荷，先跑 build_setup_release 那条链）。
+#       ② dist/gobuild/ 里已有 DeployFix-Setup.exe（内层载荷，先跑 build_setup_release 那条链）；
+#       ③ 参赛版还需先跑 build-jiuwen-runtime.sh，产出单个 jiuwen-runtime.zip。
 #
 # 产物：dist/gobuild/deployfix-inno-windows-x86_64-<版本>.exe（普通版）
 #       dist/gobuild/deployfix-jiuwen-windows-x86_64-<版本>.exe（参赛版）
@@ -21,6 +22,10 @@
 #   bash src/scripts/build-inno.sh --variant jiuwen
 #   bash src/scripts/build-inno.sh --variant jiuwen 1.0.0
 #   DEPLOYFIX_SETUP_EXE=<Setup.exe> DEPLOYFIX_ENGINE_ZIP=<engine.zip> bash src/scripts/build-inno.sh
+#
+# Inno extracts support files before the script runs. When the system temp
+# volume is small, point TEMP/TMP at a drive with at least 2 GB free:
+#   powershell -NoProfile -Command '$env:TEMP="D:\df-temp";$env:TMP=$env:TEMP'
 set -u
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 to_win() {
@@ -94,6 +99,11 @@ ENGINE_SRC=${DEPLOYFIX_ENGINE_ZIP:-$OUT/deployfix-engine-$VER.zip}
 
 mkdir -p "$PAY"
 rm -f "$PAY"/*.exe "$PAY"/*.ico "$PAY"/*.zip 2>/dev/null
+if [ "$VARIANT" = "jiuwen" ]; then
+  # The prior (aborted) copy may have seeded a tree when the staging directory
+  # was still present. Delete only this generated payload subtree.
+  rm -rf "$PAY/jiuwen"
+fi
 cp "$SETUP_SRC" "$PAY/DeployFix-Setup.exe" || exit 1
 cp "$ICO" "$PAY/deployfix.ico" || exit 1
 HAVE_ENGINE=0
@@ -108,15 +118,15 @@ if [ "$VARIANT" = "jiuwen" ]; then
   for extra in variant/DeployFix-Jiuwen.vbs variant/DeployFix-Jiuwen.cmd variant/DeployFix-Jiuwen-Setup.cmd; do
     [ -f "$INNO/$extra" ] || { echo "✗ 参赛版缺启动器：$INNO/$extra"; exit 1; }
   done
-  [ -f "$JIUWEN_RUNTIME/python/python.exe" ] ||
-    { echo "✗ 缺 openJiuwen 运行时：$JIUWEN_RUNTIME（先跑 build-jiuwen-runtime.sh）"; exit 1; }
-  [ -f "$JIUWEN_RUNTIME/deployfix-mcp.exe" ] ||
-    { echo "✗ openJiuwen 运行时缺 deployfix-mcp.exe"; exit 1; }
+  [ -f "$JIUWEN_RUNTIME/jiuwen-runtime.zip" ] ||
+    { echo "✗ 缺 openJiuwen 运行时归档：$JIUWEN_RUNTIME/jiuwen-runtime.zip（先跑 build-jiuwen-runtime.sh）"; exit 1; }
   rm -rf "$PAY/jiuwen"
-  powershell.exe -NoProfile -Command \
-    "\$ErrorActionPreference = 'Stop'; Copy-Item -LiteralPath '$REPO_WIN\\dist\\gobuild\\jiuwen-runtime' -Destination '$REPO_WIN\\dist\\gobuild\\payload\\jiuwen' -Recurse -Force"
-  echo "── 参赛版启动器：variant/DeployFix-Jiuwen.vbs + .cmd + 引导脚本（数据隔离：%LOCALAPPDATA%\\DeployFix-Jiuwen-data）"
-  echo "── openJiuwen 运行时：$JIUWEN_RUNTIME"
+  mkdir -p "$PAY/jiuwen"
+  # Inno embeds exactly one archive. Do not traverse or copy the staging tree:
+  # it no longer exists after build-jiuwen-runtime.sh publishes its ZIP.
+  cp "$JIUWEN_RUNTIME/jiuwen-runtime.zip" "$PAY/jiuwen/jiuwen-runtime.zip" || exit 1
+  echo "── 参赛版启动器：variant/DeployFix-Jiuwen.vbs + .cmd + 引导脚本（数据隔离：安装盘\\DeployFix-Jiuwen-data）"
+  echo "── openJiuwen 运行时归档：$JIUWEN_RUNTIME/jiuwen-runtime.zip"
 fi
 echo "── ① 载荷：$(basename "$SETUP_SRC")（$(( $(stat -c %s "$SETUP_SRC") / 1048576 )) MB）+ deployfix.ico + 引擎 $([ $HAVE_ENGINE -eq 1 ] && echo yes || echo no)"
 
@@ -147,6 +157,7 @@ echo "✓ 产物：$EXE（$(( $(stat -c %s "$EXE") / 1048576 )) MB）"
 
 echo ""
 echo "静默装：\"$EXE\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"D:\\df-inno-install.log\""
+echo "  （运行前先设 TEMP/TMP 到与安装盘同容量的目录：Inno 的自解包目录跟随这两个变量。）"
 echo "静默卸：安装目录里的 unins000.exe /VERYSILENT"
 sha256sum "$EXE"
 echo "BUILD_INNO_RELEASE_DONE"

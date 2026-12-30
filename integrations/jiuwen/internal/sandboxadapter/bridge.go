@@ -123,9 +123,11 @@ func defaultPythonEnv() string {
 	if runtime.GOOS == "windows" {
 		script = filepath.Join("Scripts", "python.exe")
 	}
-	python := filepath.Join(root, ".venv-ojw", script)
-	if _, err := os.Stat(python); err == nil {
-		return python
+	for _, name := range []string{".venv-ojw", ".venv"} {
+		python := filepath.Join(root, name, script)
+		if _, err := os.Stat(python); err == nil {
+			return python
+		}
 	}
 	return ""
 }
@@ -178,9 +180,6 @@ func (b *lockedBuffer) BytesSnapshot() []byte {
 func (b *BridgeRunner) RunSandbox(command tools.SandboxCommand,
 	onLine func(string)) (tools.SandboxResult, error) {
 	started := time.Now()
-	if command.Tier >= 3 {
-		return tools.SandboxResult{}, ErrTier3NeverAuto
-	}
 	if command.Tier < 2 {
 		return tools.SandboxResult{}, fmt.Errorf("sandbox bridge only accepts T2+")
 	}

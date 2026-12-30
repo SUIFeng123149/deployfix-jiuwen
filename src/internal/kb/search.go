@@ -2,7 +2,9 @@ package kb
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -38,6 +40,7 @@ import (
 // KnowledgeBase 是 `kb/search.py::KnowledgeBase` 的可迁面。
 type KnowledgeBase struct {
 	deps          Deps
+	config        map[string]any
 	Root          string
 	Store         *KBStore
 	BM25          *BM25Index
@@ -45,6 +48,7 @@ type KnowledgeBase struct {
 	VectorError   string
 	Embedder      *Embedder
 	Vector        VectorStore
+	VectorIndex   *SQLiteVectorStore
 	VectorEnabled bool
 }
 
@@ -53,6 +57,7 @@ type KnowledgeBase struct {
 // 参考实现的顺序也是判据（金标 `opens` / `calls` 记着它）：
 // 先 `KBStore` 再 `BM25Index`（两次 connect），最后才碰向量后端。
 //
+// 可选 API 向量后端通过 `[embedding] mode="api"` 启用；默认仍关闭并保持纯 BM25。
 // 降级：`deps.NewVectorStore` 回 `VectorDepsMissing` → 记 `VectorError` 并继续（**不崩**），
 // 这就是 `prompt.md` §3.13 / §4.1 P5 行写的"缺依赖时降级 BM25（与现状一致）"。
 // **别的**错误照参考实现冒泡（`except VectorDepsMissing` 只吞这一种）——
@@ -74,6 +79,7 @@ func NewKnowledgeBase(deps Deps, config map[string]any) (*KnowledgeBase, error) 
 	}
 	out := &KnowledgeBase{
 		deps:      deps,
+		config:    config,
 		Root:      root,
 		Store:     store,
 		BM25:      index,
@@ -91,8 +97,10 @@ func NewKnowledgeBase(deps Deps, config map[string]any) (*KnowledgeBase, error) 
 			}
 			out.VectorError = storeErr.Error() // 降级：bm25 only（原因给能力表/CLI）
 			out.Vector = nil
+			out.VectorIndex = nil
 		} else {
 			out.Vector = vector
+			out.VectorIndex, _ = vector.(*SQLiteVectorStore)
 		}
 	}
 	return out, nil
@@ -163,6 +171,14 @@ type SearchResult struct {
 	Case      *FixCase
 	Hits      []*pyjson.Object
 	Mode      string
+	// MatchMode 只说明本地 BM25 的查询策略；向量降级时它是全量检索的可靠解释。
+	MatchMode SearchMatchMode
+	// QueryTerms / KeywordHits 是只读评测诊断，不进入 Object() 的用户可见返回体。
+	QueryTerms  []string
+	KeywordHits []*pyjson.Object
+	// EvidenceText supplies all indexed chunks for the first ranked document to
+	// the evidence gate. It is read-only diagnostics and never changes ranking.
+	EvidenceText EvidenceTextProvider
 }
 
 // Object 折成保序对象（给"进用户可见返回体"的调用方用，docs §10.4 第 77 条）。
@@ -197,6 +213,8 @@ func (kb *KnowledgeBase) Search(rawError string, topK int) (*SearchResult, error
 	if query == "" {
 		query = pytext.TruncateRunes(rawError, RawErrorFallbackChars)
 	}
+	query = pytext.TruncateRunes(restoreVersionFragments(query, rawError), RawErrorFallbackChars)
+	query = removeVersionPlaceholders(query, rawError)
 
 	dense := []*pyjson.Object{}
 	if kb.Vector != nil {
@@ -206,11 +224,12 @@ func (kb *KnowledgeBase) Search(rawError string, topK int) (*SearchResult, error
 		}
 	}
 	words := strings.Join(firstFields(query, SearchWordsLimit), " ")
-	keyword, err := kb.BM25.Search(words, topK*SearchTopKMultiplier)
+	keyword, matchMode, err := kb.BM25.SearchWithMode(words, topK*SearchTopKMultiplier)
 	if err != nil {
 		return nil, err
 	}
 	hits := MergeScores(dense, keyword, WeightDense, WeightBM25, topK)
+	hits = preferResolvedTies(hits)
 	if rerankEnabled(kb.RerankCfg) && len(hits) > 0 && kb.Vector != nil {
 		hits = kb.rerank(query, hits)
 	}
@@ -221,10 +240,201 @@ func (kb *KnowledgeBase) Search(rawError string, topK int) (*SearchResult, error
 			Structured: sig.Structured,
 			Normalized: pytext.TruncateRunes(sig.NormalizedText, SignatureNormalizedChars),
 		},
-		Case: caseRow,
-		Hits: hits,
-		Mode: kb.Mode(),
+		Case:         caseRow,
+		Hits:         hits,
+		Mode:         kb.Mode(),
+		MatchMode:    matchMode,
+		QueryTerms:   BM25QueryTerms(words),
+		KeywordHits:  keyword,
+		EvidenceText: kb.BM25.DocumentText,
 	}, nil
+}
+
+const (
+	// Resolution ties use a relative tolerance because RRF scores are positive and
+	// depend on both rank and weight. Two percent admits adjacent RRF ranks near
+	// the top without allowing a materially stronger hit to fall behind.
+	resolutionTieTolerance = 0.02
+)
+
+var resolutionPhraseRE = regexp.MustCompile(
+	`(?i)\b(?:fixed|resolved|workaround)\b|\bupgrade\s+to\b`,
+)
+
+var directResolutionNegationRE = regexp.MustCompile(
+	`(?i)\b(?:not|never)\s+(?:be\s+)?(?:fixed|resolved)\b`,
+)
+
+var issueCommentsHeadingRE = regexp.MustCompile(`(?i)\[github issue comments\]`)
+
+// containsResolutionMarker recognizes explicit resolution language only in the
+// labelled comment section. Comment presence alone is not semantic proof.
+func containsResolutionMarker(text string) bool {
+	location := issueCommentsHeadingRE.FindStringIndex(text)
+	if location == nil {
+		return false
+	}
+	comments := text[location[1]:]
+	positive := directResolutionNegationRE.ReplaceAllString(comments, " ")
+	if resolutionPhraseRE.MatchString(positive) {
+		return true
+	}
+	positive = strings.ReplaceAll(positive, "未修复", "")
+	positive = strings.ReplaceAll(positive, "未解决", "")
+	return strings.Contains(positive, "修复") ||
+		strings.Contains(positive, "已解决") ||
+		strings.Contains(positive, "绕过")
+}
+
+// preferResolvedTies applies a bounded tie-break after RRF fusion. It returns a
+// shallow copy. A resolved hit can cross at most one adjacent near-tie at a time;
+// it cannot leapfrog a run of unresolved hits.
+func preferResolvedTies(hits []*pyjson.Object) []*pyjson.Object {
+	out := append([]*pyjson.Object(nil), hits...)
+	for index := 0; index+1 < len(out); index++ {
+		leftScore, leftOK := hitScore(out[index])
+		rightScore, rightOK := hitScore(out[index+1])
+		if !leftOK || !rightOK ||
+			!scoresWithinResolutionTolerance(leftScore, rightScore) ||
+			resolutionFlag(out[index]) ||
+			!resolutionFlag(out[index+1]) {
+			continue
+		}
+		out[index], out[index+1] = out[index+1], out[index]
+		index++
+	}
+	return out
+}
+
+func hitScore(hit *pyjson.Object) (float64, bool) {
+	if hit == nil {
+		return 0, false
+	}
+	value, present := hit.Get("score")
+	if !present {
+		return 0, false
+	}
+	switch score := value.(type) {
+	case float64:
+		return score, isFinite(score)
+	case float32:
+		return float64(score), isFinite(float64(score))
+	case int:
+		return float64(score), true
+	case int64:
+		return float64(score), true
+	case json.Number:
+		parsed, err := score.Float64()
+		return parsed, err == nil && isFinite(parsed)
+	default:
+		return 0, false
+	}
+}
+
+func isFinite(value float64) bool {
+	return !math.IsNaN(value) && !math.IsInf(value, 0)
+}
+
+func scoresWithinResolutionTolerance(anchor float64, other float64) bool {
+	// MergeScores returns positive RRF values. Use the larger magnitude so the
+	// tolerance is truly relative and does not turn small scores into broad ties.
+	scale := math.Max(math.Abs(anchor), math.Abs(other))
+	if scale == 0 {
+		return false
+	}
+	return math.Abs(anchor-other) <= resolutionTieTolerance*scale
+}
+
+func resolutionFlag(hit *pyjson.Object) bool {
+	if hit == nil {
+		return false
+	}
+	value, present := hit.Get("text")
+	if !present {
+		return false
+	}
+	text, ok := value.(string)
+	return ok && containsResolutionMarker(text)
+}
+
+var versionInRawRE = regexp.MustCompile(`(?i)\bv?[0-9]+(?:\.[0-9]+){1,3}(?:[-+][0-9a-z.-]+)?\b|\b[0-9]{2,5}\b`)
+
+// restoreVersionFragments 保留错误归一化前的版本号与端口。
+// ExtractSignature 为了稳定签名会把 16.4 归一化成 VER；若直接拿归一化文本检索，
+// 用户输入的版本号会从查询里消失。这里只补回原始文本中真实存在的片段，
+// 不改变签名哈希或返回体。
+func restoreVersionFragments(normalized string, raw string) string {
+	if !strings.Contains(normalized, "VER") {
+		return normalized
+	}
+	fragments := []string{}
+	for _, match := range versionInRawRE.FindAllString(raw, -1) {
+		if !containsString(fragments, match) {
+			fragments = append(fragments, match)
+		}
+	}
+	if len(fragments) == 0 {
+		return normalized
+	}
+	return normalized + " " + strings.Join(fragments, " ")
+}
+
+func containsString(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
+}
+
+// removeVersionPlaceholders 去掉签名归一化留下的独立版本占位。
+// 原始版本号已经补回 query；把占位也送给 FTS5 会降低召回并污染覆盖率分母。
+// Normalize emits VER for a bare version and vVER for a v-prefixed version.
+// Only positions corresponding to bare numeric versions in raw are placeholders;
+// a version value after VERSION= and ordinary words must remain untouched.
+func removeVersionPlaceholders(text string, raw string) string {
+	placeholderFields := map[string]bool{}
+	for _, match := range versionInRawRE.FindAllString(raw, -1) {
+		field := "VER"
+		if strings.HasPrefix(match, "v") || strings.HasPrefix(match, "V") {
+			field = "vVER"
+		}
+		placeholderFields[field] = true
+	}
+	if len(placeholderFields) == 0 {
+		return text
+	}
+	fieldVersionMatches := func(text string, field string) bool {
+		for _, match := range versionInRawRE.FindAllString(text, -1) {
+			if strings.HasPrefix(match, "v") || strings.HasPrefix(match, "V") {
+				if field == "vVER" {
+					return true
+				}
+				continue
+			}
+			if field == "VER" {
+				return true
+			}
+		}
+		return false
+	}
+	fields := strings.Fields(text)
+	out := make([]string, 0, len(fields))
+	for _, field := range fields {
+		_, remainder, found := strings.Cut(field, "=")
+		placeholder := field
+		if found {
+			placeholder = remainder
+		}
+		if placeholderFields[placeholder] && fieldVersionMatches(raw, placeholder) {
+			continue
+		}
+		if strings.TrimSpace(field) != "" {
+			out = append(out, field)
+		}
+	}
+	return strings.Join(out, " ")
 }
 
 // rerank 是**参考实现缺 fastembed 时的那条既有分支**（`except ImportError: return hits`）。

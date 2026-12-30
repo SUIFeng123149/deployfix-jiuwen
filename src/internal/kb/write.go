@@ -1,6 +1,8 @@
 package kb
 
 import (
+	"errors"
+	"strconv"
 	"strings"
 
 	"deployfix/src/internal/capabilities"
@@ -29,8 +31,7 @@ import (
 //     它是**驱动形态**（参考实现不产生这条语句）⇒ 不进金标 `calls`。
 //  3. **`drop_docs` 的 `IN (...)` 占位符是动态拼的**（`",".join("?" * len(ids))`）：语句文本
 //     随命中条数变，所以它是**逐用例**冻住的（金标 `calls` 里逐字比对整条 SQL）。
-//     向量那一半（`self.vector.collection.delete(ids=ids)`）在 Go 侧**永远走不到**
-//     （生产 `NewVectorStore` 永远回 `VectorDepsMissing`，见 `kb.go` 文件头）。
+//     向量那一半在启用 API embedding 时同步删除 `kb_vectors`；未启用时保持 BM25-only。
 //
 // # 建表 / `commit()` 不进契约（如实登记）
 //
@@ -63,6 +64,10 @@ const (
 	// `%s` 处填**动态**占位符（`",".join("?" * len(ids))`）。
 	DropFTSDeleteSQL    = "DELETE FROM kb_fts WHERE doc_id IN (%s)"
 	DropChunksDeleteSQL = "DELETE FROM kb_chunks WHERE doc_id IN (%s)"
+	// IssueURLDocCountSQL counts the URL's rows inside a replacement transaction.
+	IssueURLDocCountSQL = "SELECT count(*) FROM kb_fts WHERE url=?"
+	// IssueVectorCountSQL fails closed when a selected URL already has vectors.
+	IssueVectorCountSQL = "SELECT count(*) FROM kb_vectors WHERE url=?"
 	// ChangesSQL 复刻 `cursor.rowcount`（见文件头第 2 条）；**驱动形态，不进契约**。
 	ChangesSQL = "SELECT changes()"
 )
@@ -78,6 +83,7 @@ type WriteStore struct {
 	deps   HarvestDeps
 	conn   SQLiteConn
 	DBPath string
+	config map[string]any
 }
 
 // OpenWriteStore 打开一条**可写**连接（`KBStore.__init__` 的第一件事）+ 跑一遍建表。
@@ -85,12 +91,17 @@ type WriteStore struct {
 // 闸门在 `SQLiteWrite` 那一层：关着时这里拿到 `ErrWriteGateClosed`，
 // **一个目录都不建、一个文件都不开**。
 func OpenWriteStore(deps HarvestDeps, dbPath string) (*WriteStore, error) {
+	return OpenWriteStoreWithConfig(deps, dbPath, nil)
+}
+
+// OpenWriteStoreWithConfig 打开写连接，并保留同一份配置供可选向量写入。
+func OpenWriteStoreWithConfig(deps HarvestDeps, dbPath string, config map[string]any) (*WriteStore, error) {
 	deps = deps.Require()
 	conn, err := deps.SQLiteWrite.Open(dbPath)
 	if err != nil {
 		return nil, err
 	}
-	store := &WriteStore{deps: deps, conn: conn, DBPath: dbPath}
+	store := &WriteStore{deps: deps, conn: conn, DBPath: dbPath, config: config}
 	if err := ensureCaseSchema(conn); err != nil {
 		store.Close()
 		return nil, err
@@ -101,7 +112,7 @@ func OpenWriteStore(deps HarvestDeps, dbPath string) (*WriteStore, error) {
 // WriteStoreFor 是**路径口径**那一版：`config["kb"]["path"] / "kb.db"`（与检索面同一个 `RootOf`）。
 func WriteStoreFor(deps HarvestDeps, config map[string]any) (*WriteStore, error) {
 	deps = deps.Require()
-	return OpenWriteStore(deps, pytext.PosixPathJoin(RootOf(deps.Deps, config), DBFileName))
+	return OpenWriteStoreWithConfig(deps, pytext.PosixPathJoin(RootOf(deps.Deps, config), DBFileName), config)
 }
 
 // Close 关掉这条写连接（参考实现靠 GC；Go 侧调用方必须关）。
@@ -176,9 +187,6 @@ func (s *WriteStore) AddVote(caseID string, delta int) (int, bool, error) {
 //
 // `url_pattern` 是**完整的 LIKE 模式**（命令体那边传的是 `url_prefix + "%"`，
 // 与参考实现的 `kb drop` 逐字一致）。
-//
-// 向量那一半（`self.vector.collection.delete(ids=ids)`）**走不到**：生产向量后端永远降级
-// （见 `kb.go` 文件头）。这是**如实登记**的有意差异，不是漏做。
 func (s *WriteStore) DropDocs(urlPattern string) (int, error) {
 	if err := s.ensureFTS(); err != nil {
 		return 0, err
@@ -199,6 +207,9 @@ func (s *WriteStore) DropDocs(urlPattern string) (int, error) {
 		ids = append(ids, row[0])
 	}
 	if len(ids) == 0 {
+		if err := s.ensureVectors(); err != nil {
+			return 0, err
+		}
 		return 0, nil
 	}
 	marks := placeholders(len(ids))
@@ -208,6 +219,12 @@ func (s *WriteStore) DropDocs(urlPattern string) (int, error) {
 	if err := execStatement(s.conn, strings.Replace(DropChunksDeleteSQL, "%s", marks, 1), ids...); err != nil {
 		return 0, err
 	}
+	if err := s.ensureVectors(); err != nil {
+		return 0, err
+	}
+	if err := s.deleteVectors(ids); err != nil {
+		return 0, err
+	}
 	return len(ids), nil
 }
 
@@ -215,7 +232,7 @@ func (s *WriteStore) DropDocs(urlPattern string) (int, error) {
 // （`DELETE` → `kb_chunks` → `kb_fts`，次序是契约，见 `addDoc`）。
 //
 // 返回 `len(docs)`（**不是**真的写成功几条 —— 参考实现就是这么回的）；
-// 向量那一半（`if self.vector is not None: self.vector.add(payload)`）走不到。
+// 启用 API embedding 时同时 upsert `kb_vectors`。
 func (s *WriteStore) IndexDocs(docs []KBDoc) (int, error) {
 	if err := s.ensureFTS(); err != nil {
 		return 0, err
@@ -225,7 +242,234 @@ func (s *WriteStore) IndexDocs(docs []KBDoc) (int, error) {
 			return 0, err
 		}
 	}
+	if err := s.ensureVectors(); err != nil {
+		return 0, err
+	}
+	if err := s.upsertVectors(docs); err != nil {
+		return 0, err
+	}
 	return len(docs), nil
+}
+
+// ReplaceIssueDocs atomically replaces every FTS/chunk row for one canonical
+// Issue URL. It does not touch kb_seen. A vector-bearing URL fails closed so
+// lexical and dense indexes cannot silently diverge.
+func (s *WriteStore) ReplaceIssueDocs(canonicalURL string, docs []KBDoc) (int, error) {
+	canonicalURL = strings.TrimSpace(canonicalURL)
+	if canonicalURL == "" {
+		return 0, ErrRowShape
+	}
+	if err := s.ensureFTS(); err != nil {
+		return 0, err
+	}
+	if err := s.ensureVectors(); err != nil {
+		return 0, err
+	}
+	transactor, ok := s.conn.(SQLiteTransactor)
+	if !ok {
+		return 0, errors.New("kb: 写连接不支持事务替换")
+	}
+	if err := validateIssueReplacement(canonicalURL, docs); err != nil {
+		return 0, err
+	}
+	tx, err := transactor.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Close()
+	if err := ensureFTSSchema(tx); err != nil {
+		return 0, err
+	}
+	if err := ensureNoIssueVectors(tx, canonicalURL); err != nil {
+		return 0, err
+	}
+	oldIDs, err := issueDocIDs(tx, canonicalURL)
+	if err != nil {
+		return 0, err
+	}
+	if len(oldIDs) > 0 {
+		marks := placeholders(len(oldIDs))
+		args := make([]any, len(oldIDs))
+		for index, id := range oldIDs {
+			args[index] = id
+		}
+		if err := execStatement(tx, strings.Replace(DropFTSDeleteSQL, "%s", marks, 1), args...); err != nil {
+			return 0, err
+		}
+		if err := execStatement(tx, strings.Replace(DropChunksDeleteSQL, "%s", marks, 1), args...); err != nil {
+			return 0, err
+		}
+	}
+	for _, doc := range docs {
+		if err := addDoc(tx, doc); err != nil {
+			return 0, err
+		}
+	}
+	count, err := countByURL(tx, IssueURLDocCountSQL, canonicalURL)
+	if err != nil {
+		return 0, err
+	}
+	if count != len(docs) {
+		return 0, errors.New("kb: 替换后的 Issue 片段数不一致")
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return len(docs), nil
+}
+
+func validateIssueReplacement(canonicalURL string, docs []KBDoc) error {
+	if len(docs) == 0 {
+		return ErrRowShape
+	}
+	seen := map[string]bool{}
+	for index, doc := range docs {
+		wantID := strings.ReplaceAll(canonicalURL+IngestDocIDSeparator+strconv.Itoa(index), "/", "_")
+		if doc.URL != canonicalURL || doc.DocID != wantID || doc.ChunkIndex != index ||
+			doc.Source != IngestDocSource || strings.TrimSpace(doc.Text) == "" {
+			return ErrRowShape
+		}
+		if seen[doc.DocID] {
+			return ErrRowShape
+		}
+		seen[doc.DocID] = true
+	}
+	return nil
+}
+
+func ensureNoIssueVectors(conn SQLiteConn, canonicalURL string) error {
+	cursor, err := conn.Execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='kb_vectors'")
+	if err != nil {
+		return err
+	}
+	row, present, err := cursor.FetchOne()
+	if err != nil {
+		return err
+	}
+	if !present || len(row) != 1 {
+		return ErrRowShape
+	}
+	tableCount, err := asInt(row[0])
+	if err != nil {
+		return err
+	}
+	if tableCount == 0 {
+		return nil
+	}
+	count, err := countByURL(conn, IssueVectorCountSQL, canonicalURL)
+	if err != nil {
+		return err
+	}
+	if count != 0 {
+		return errors.New("kb: 目标 Issue 已有向量，拒绝只替换词法索引")
+	}
+	return nil
+}
+
+func issueDocIDs(conn SQLiteConn, canonicalURL string) ([]string, error) {
+	cursor, err := conn.Execute("SELECT doc_id FROM kb_fts WHERE url=? ORDER BY doc_id", canonicalURL)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := cursor.FetchAll()
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(rows))
+	for _, row := range rows {
+		if len(row) != 1 {
+			return nil, ErrRowShape
+		}
+		id, ok := row[0].(string)
+		if !ok || id == "" {
+			return nil, ErrRowShape
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+func countByURL(conn SQLiteConn, query string, canonicalURL string) (int, error) {
+	cursor, err := conn.Execute(query, canonicalURL)
+	if err != nil {
+		return 0, err
+	}
+	row, present, err := cursor.FetchOne()
+	if err != nil {
+		return 0, err
+	}
+	if !present || len(row) != 1 {
+		return 0, ErrRowShape
+	}
+	return asInt(row[0])
+}
+
+// vectorConfig 按同一份 [kb]/[embedding] 配置构造可选向量后端。
+func (s *WriteStore) vectorConfig() (*SQLiteVectorStore, error) {
+	config := s.config
+	kbConfig := asTable(config["kb"])
+	if !truthy(kbConfig["vector"]) {
+		return nil, nil
+	}
+	vector, err := NewVectorStore(pytext.PosixPathJoin(RootOf(s.deps.Deps, config), ChromaDirName),
+		NewEmbedder(asTable(config["embedding"])))
+	if err != nil {
+		var missing VectorDepsMissing
+		if errors.As(err, &missing) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	store, ok := vector.(*SQLiteVectorStore)
+	if !ok {
+		return nil, ErrVectorReindexNotMigrated
+	}
+	return store, nil
+}
+
+func (s *WriteStore) ensureVectors() error {
+	vector, err := s.vectorConfig()
+	if err != nil || vector == nil {
+		return err
+	}
+	execer, ok := s.conn.(SQLiteExecer)
+	if !ok {
+		return errors.New("kb: 写连接不支持向量表初始化")
+	}
+	_, err = execer.Exec(VectorTableScript)
+	return err
+}
+
+func (s *WriteStore) upsertVectors(docs []KBDoc) error {
+	vector, err := s.vectorConfig()
+	if err != nil || vector == nil {
+		return err
+	}
+	execer, ok := s.conn.(SQLiteExecer)
+	if !ok {
+		return errors.New("kb: 写连接不支持同连接向量写入")
+	}
+	return UpsertVectors(execer, vector.Embed, vector.Model, docs)
+}
+
+func (s *WriteStore) deleteVectors(ids []any) error {
+	vector, err := s.vectorConfig()
+	if err != nil || vector == nil {
+		return err
+	}
+	docIDs := make([]string, 0, len(ids))
+	for _, raw := range ids {
+		docID, ok := raw.(string)
+		if !ok {
+			return ErrRowShape
+		}
+		docIDs = append(docIDs, docID)
+	}
+	execer, ok := s.conn.(SQLiteExecer)
+	if !ok {
+		return errors.New("kb: 写连接不支持同连接向量删除")
+	}
+	return DeleteVectors(execer, vector.Model, docIDs)
 }
 
 // CountCases 复刻 `internal/capabilities` 那条 `SELECT count(*) FROM cases` 的**读面**入口。

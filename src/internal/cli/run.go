@@ -93,6 +93,8 @@ func runCommand(deps Deps, node *treeNode, path []string, values map[string][]st
 		return commandKBReindex(deps, values)
 	case "kb sync":
 		return commandKBSync(deps, values)
+	case "kb backfill-comments":
+		return commandKBBackfillComments(deps, values)
 	case "agent":
 		return commandAgent(deps, values)
 	case "web":
@@ -154,9 +156,9 @@ func runCommand(deps Deps, node *treeNode, path []string, values map[string][]st
 		"这条命令既没有实现、也没有登记 —— 这是缺陷，请补 `notMigrated` 表")
 }
 
-// commandVersion `cli/main.py::version`（2574）：`deployfix-jiuwen v{__version__}`。
+// commandVersion `cli/main.py::version`（2574）：`妙手（DeployFix）v{__version__}`。
 func commandVersion(deps Deps) int {
-	writeConsole(deps, "deployfix-jiuwen v"+deps.Version+"\n")
+	writeConsole(deps, "妙手（DeployFix）v"+deps.Version+"\n")
 	return ExitOK
 }
 

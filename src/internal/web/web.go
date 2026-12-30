@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"deployfix/src/internal/agent"
@@ -398,6 +399,70 @@ func Build(opts SystemOptions) *System {
 	// **Runner 的装配输入留一份在 `System` 上**：本地（CLI）会话（`SpawnLocalSession`）
 	// 要的是**同一份**装配（这就是"CLI 与 Web 起同一种会话"那句要求的落点）——
 	// 否则 `diagnose` / `up` 只能把 `Build` 里这十几行子装配再抄一遍（两处人肉对齐 = 迟早分叉）。
+	// The Web process and the child must resolve the same isolated runtime.
+	// In particular, a development/test engine often sits beside a stale
+	// junction while DEPLOYFIX_JIUWEN_RUNTIME names the exact current copy.
+	runtimeDir := strings.TrimSpace(getenv("DEPLOYFIX_JIUWEN_RUNTIME"))
+	jiuwen := jiuwenbridge.New(jiuwenbridge.Options{
+		Home:       home,
+		RuntimeDir: runtimeDir,
+		LoadConfig: loadConfig,
+		ProbeModel: func(model, baseURL, apiKey string) error {
+			provider := llm.ProviderConfig{
+				Name: "openJiuwen", BaseURL: baseURL, Model: model, APIKey: apiKey,
+			}
+			gateway := llm.NewGateway(llmDeps, []llm.ProviderConfig{provider},
+				doctor.DefaultTimeout, doctor.GatewayRetries)
+			_, err := gateway.Chat([]any{map[string]any{
+				"role": "user", "content": "ping",
+			}}, llm.ChatOptions{Temperature: 0})
+			return err
+		},
+		Environ: func() []string {
+			return os.Environ()
+		},
+	})
+	autoStartJiuwen := func(runID, project, mission, deployMethod, goal string,
+		approval jiuwenbridge.AuthorizeSession) (jiuwenbridge.Status, error) {
+		section, _ := loadConfig()["jiuwen"].(map[string]any)
+		agents, _ := section["agents"].(map[string]any)
+		enabled := true
+		if value, ok := agents["enabled"].(bool); ok {
+			enabled = value
+		}
+		if !enabled {
+			return jiuwenbridge.Status{}, nil
+		}
+		return jiuwen.Start(jiuwenbridge.RunRequest{
+			RunID:   runID,
+			Project: project, Mission: mission, DeployMethod: deployMethod,
+			Goal:    goal,
+			Session: approval,
+		})
+	}
+	autoStartJiuwenWithRoot := func(runID, project, expectedRoot, mission,
+		deployMethod, sourceURL, goal string,
+		approval jiuwenbridge.AuthorizeSession) (jiuwenbridge.Status, error) {
+		section, _ := loadConfig()["jiuwen"].(map[string]any)
+		agents, _ := section["agents"].(map[string]any)
+		enabled := true
+		if value, ok := agents["enabled"].(bool); ok {
+			enabled = value
+		}
+		if !enabled {
+			return jiuwenbridge.Status{}, nil
+		}
+		return jiuwen.Start(jiuwenbridge.RunRequest{
+			RunID:   runID,
+			Project: project, ExpectedRoot: expectedRoot,
+			SourceURL: sourceURL, Goal: goal,
+			Mission: mission, DeployMethod: deployMethod,
+			Session: approval,
+		})
+	}
+	jiuwenSession := func(session *LiveSession) jiuwenbridge.AuthorizeSession {
+		return session.JiuwenApproval
+	}
 	runnerOptions := SessionRunnerOptions{
 		Home:       home,
 		Config:     loadConfig(),
@@ -413,8 +478,13 @@ func Build(opts SystemOptions) *System {
 		WriteFile:    writeFile,
 		// W3：会话收尾的登记回填（`_backfill_deployed`）—— **Web 这条路做，CLI 那条不做**
 		// （参考实现的口径）。本地会话（`SpawnLocalSession`）按调用方的开关覆盖这一格。
-		Backfill:        backfillDeps,
-		BackfillEnabled: true,
+		Backfill:                backfillDeps,
+		BackfillEnabled:         true,
+		AutoStartJiuwen:         autoStartJiuwen,
+		AutoStartJiuwenWithRoot: autoStartJiuwenWithRoot,
+		WaitJiuwen:              jiuwen.Wait,
+		CancelJiuwen:            jiuwen.Cancel,
+		JiuwenSession:           jiuwenSession,
 		// v0.56.193（用户 m04088 的方案 B）：交付范围卡上「勾了就真的接进来」。
 		//
 		// 接入口本体是 `Workers.AttachScopeUnits`（clone 落位 / 加 cwd 白名单 / 落清单 /
@@ -580,17 +650,6 @@ func Build(opts SystemOptions) *System {
 	// UI 静态文件的落点（`/`）：`go:embed` 的那份副本 —— 装配期就确认它在（副本不在 =
 	// 构建缺陷，当场响亮；否则用户看到的是白屏）。
 	static := webstatic.System(webstatic.SystemOptions{GateEnv: getenv})
-	runtimeDir := ""
-	if executable, err := os.Executable(); err == nil {
-		runtimeDir = filepath.Join(filepath.Dir(executable), "jiuwen")
-	}
-	jiuwen := jiuwenbridge.New(jiuwenbridge.Options{
-		Home:       home,
-		RuntimeDir: runtimeDir,
-		Environ: func() []string {
-			return os.Environ()
-		},
-	})
 	system := &System{Options: opts, Workers: workers, Sessions: sessions, Static: static,
 		Backfill: backfillDeps, RunnerOptions: runnerOptions}
 	system.Deps = httpapi.Deps{

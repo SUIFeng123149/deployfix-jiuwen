@@ -17,8 +17,39 @@ var defaultConfigTOML string
 // DefaultConfigTOML 返回默认配置模板原文。
 func DefaultConfigTOML() string { return defaultConfigTOML }
 
-// defaults 是模板解析后的结构（对应 Python 模块级 `DEFAULTS`）。
-var defaults = mustParse(defaultConfigTOML)
+// defaults 是模板解析后的结构，并去掉仅用于旧版模板兼容的限制字段。
+// 默认模板本身仍保持与原版逐字节一致，避免升级时改写用户的 config.toml。
+var defaults = withoutRemovedLimits(mustParse(defaultConfigTOML))
+
+var removedLimitPaths = map[string][]string{
+	"agent": {
+		"max_iterations",
+		"continuation_rounds",
+		"max_continuations",
+	},
+	"approval": {
+		"timeout_s",
+	},
+}
+
+func withoutRemovedLimits(table map[string]any) map[string]any {
+	for section, keys := range removedLimitPaths {
+		value, present := table[section]
+		if !present {
+			continue
+		}
+		sub, ok := value.(map[string]any)
+		if !ok {
+			continue
+		}
+		sub = DeepCopyMap(sub)
+		for _, key := range keys {
+			delete(sub, key)
+		}
+		table[section] = sub
+	}
+	return table
+}
 
 // Defaults 返回默认配置（深拷贝 —— 调用方可能就地改，别污染包级状态）。
 func Defaults() map[string]any { return DeepCopyMap(defaults) }
@@ -38,11 +69,13 @@ func ParseTOML(text string, origin string) (map[string]any, error) {
 	if _, err := toml.Decode(text, &out); err != nil {
 		return nil, &ConfigError{Msg: fmt.Sprintf("配置文件解析失败: %s — %v", origin, err)}
 	}
-	return out, nil
+	return withoutRemovedLimits(out), nil
 }
 
 // DeepMerge 递归合并：override 优先，嵌套 map 逐层合并（对应 Python `_deep_merge`）。
 func DeepMerge(base, override map[string]any) map[string]any {
+	base = withoutRemovedLimits(DeepCopyMap(base))
+	override = withoutRemovedLimits(DeepCopyMap(override))
 	out := make(map[string]any, len(base)+len(override))
 	for k, v := range base {
 		out[k] = v

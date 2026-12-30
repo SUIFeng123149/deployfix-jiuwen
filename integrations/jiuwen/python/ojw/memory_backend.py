@@ -79,6 +79,11 @@ def available(getenv=os.environ.get) -> bool:
     return instance(getenv=getenv) is not None
 
 
+def active() -> bool:
+    """返回是否已构造后端；不触发重连或网络请求。"""
+    return _memory is not None
+
+
 def instance(getenv=os.environ.get) -> Any | None:
     """拿（并缓存）一个 LongTermMemory。任何一步失败都返回 None，**不抛**。"""
     global _memory, _tried, _error
@@ -103,6 +108,15 @@ def instance(getenv=os.environ.get) -> Any | None:
             return None
         try:
             _configure(memory, getenv)
+        except CredentialUnavailableError:
+            # 每次探测重读凭据，设置页保存后无需重启。
+            _tried = False
+            _error = "记忆后端已配置，但尚未填写模型凭据"
+            return None
+        except EmbeddingUnavailableError as exc:
+            _tried = False
+            _error = str(exc)
+            return None
         except BaseException as exc:  # noqa: BLE001 - 接一半就不可用，照实记下
             _error = f"LongTermMemory 配置失败：{exc}"
             return None
@@ -113,6 +127,14 @@ def instance(getenv=os.environ.get) -> Any | None:
 
 class MemoryBackendUnavailable(RuntimeError):
     """后端不可用 —— 与「问过但没有」是两种状态，必须让调用方分得清。"""
+
+
+class CredentialUnavailableError(RuntimeError):
+    """模型配置有效，但共享凭据为空。"""
+
+
+class EmbeddingUnavailableError(RuntimeError):
+    """记忆后端已构造，但缺少语义 embedding 配置。"""
 
 
 def recall(query: str, k: int = 5, getenv=os.environ.get) -> list[dict[str, Any]]:
@@ -303,11 +325,13 @@ def _storage_dir() -> str:
     return path
 
 
-def _configure(memory: Any, getenv=os.environ.get) -> None:
+def _configure(memory: Any, getenv=os.environ.get) -> dict[str, str]:
     """把 LLM / 存储 / embedding 都接到一个裸 LongTermMemory 上。
 
     任何一环缺失就抛 —— 由 `instance()` 兜住并记进 `last_error()`。
     绝不「接了一半就当可用」：那会让 `remember` 返回 True 而实际什么也没写。
+    返回最终生效的模型与 embedding 配置，供状态页区分「后端未接上」和
+    「记忆已启用、但未配置语义 embedding」。
     """
     import pathlib
 
@@ -318,14 +342,37 @@ def _configure(memory: Any, getenv=os.environ.get) -> None:
     from openjiuwen.core.memory import MemoryEngineConfig  # type: ignore
     from openjiuwen.core.retrieval.embedding.api_embedding import APIEmbedding  # type: ignore
 
-    api_key = getenv("DEPLOYFIX_API_KEY") or ""
+    base = getenv("DEPLOYFIX_JIUWEN_API_BASE") or ""
+    model = getenv("DEPLOYFIX_JIUWEN_MODEL") or ""
+    provider = getenv("DEPLOYFIX_JIUWEN_MODEL_PROVIDER") or ""
+    api_key = (getenv("DEPLOYFIX_API_KEY") or
+               getenv("DEPLOYFIX_JIUWEN_API_KEY") or "")
+    if not (api_key and base and model):
+        from ojw.agents.assembly import resolve_model_settings
+
+        active = resolve_model_settings(getenv=lambda key: "")
+        api_key = api_key or active["api_key"]
+        base = base or active["api_base"]
+        model = model or active["model"]
+        provider = provider or active["provider"]
     if not api_key:
-        raise RuntimeError("DEPLOYFIX_API_KEY 为空：记忆后端的 LLM/embedding 都要凭据")
-    base = getenv("DEPLOYFIX_JIUWEN_API_BASE") or "https://api.mistral.ai/v1"
-    model = getenv("DEPLOYFIX_JIUWEN_MODEL") or "mistral-large-latest"
-    provider = getenv("DEPLOYFIX_JIUWEN_MODEL_PROVIDER") or "OpenAI"
-    embed_base = getenv("DEPLOYFIX_JIUWEN_EMBED_BASE") or DEFAULT_EMBED_BASE
+        raise CredentialUnavailableError
+    provider = provider or "OpenAI"
+    embed_base = getenv("DEPLOYFIX_JIUWEN_EMBED_BASE") or ""
     embed_model = getenv("DEPLOYFIX_JIUWEN_EMBED_MODEL") or DEFAULT_EMBED_MODEL
+    embedding_credential = getenv("DEPLOYFIX_JIUWEN_EMBED_API_KEY") or api_key
+    if not embed_base:
+        from urllib.parse import urlparse
+
+        # 只有当前 API 本身属于 Mistral 时，才把同一凭据用于默认 embedding。
+        if (urlparse(base).hostname or "").lower() == "api.mistral.ai":
+            embed_base = DEFAULT_EMBED_BASE
+        else:
+            raise EmbeddingUnavailableError(
+                "记忆语料存储已就绪；尚未配置兼容的 embedding 服务。"
+                "请设置 DEPLOYFIX_JIUWEN_EMBED_BASE（完整的 /embeddings 端点）"
+                "与 DEPLOYFIX_JIUWEN_EMBED_MODEL。"
+            )
 
     from openjiuwen.core.foundation.store import create_vector_store  # type: ignore
     from openjiuwen.core.foundation.store.db.default_db_store import DefaultDbStore  # type: ignore
@@ -338,7 +385,7 @@ def _configure(memory: Any, getenv=os.environ.get) -> None:
     engine = create_async_engine(
         "sqlite+aiosqlite:///" + str(home / "memory.db").replace("\\", "/"))
     embedding = APIEmbedding(config=EmbeddingConfig(
-        model_name=embed_model, base_url=embed_base, api_key=api_key))
+        model_name=embed_model, base_url=embed_base, api_key=embedding_credential))
 
     _resolve(memory.register_store(
         kv_store=InMemoryKVStore(), vector_store=vector,
@@ -347,7 +394,7 @@ def _configure(memory: Any, getenv=os.environ.get) -> None:
     client_cfg = ModelClientConfig(client_provider=provider, api_key=api_key,
                                    api_base=base, verify_ssl=True)
     embedding_cfg = EmbeddingConfig(model_name=embed_model, base_url=embed_base,
-                                    api_key=api_key)
+                                    api_key=embedding_credential)
     memory.set_config(MemoryEngineConfig(default_model_cfg=request_cfg,
                                          default_model_client_cfg=client_cfg))
 
@@ -360,3 +407,7 @@ def _configure(memory: Any, getenv=os.environ.get) -> None:
     _resolve(memory.set_scope_config(DEFAULT_SCOPE, MemoryScopeConfig(
         model_cfg=request_cfg, model_client_cfg=client_cfg,
         embedding_cfg=embedding_cfg)))
+    return {
+        "api_base": base, "model": model,
+        "embed_base": embed_base, "embed_model": embed_model,
+    }
