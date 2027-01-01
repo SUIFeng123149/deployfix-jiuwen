@@ -23,6 +23,9 @@ data/
 /*.AppImage
 /*.exe
 
+# 根目录答辩 PPTX 只作为交付材料，不进入源码仓库（本地文件保留）
+/*.pptx
+
 # Go（P0 起）：编译产物、测试二进制、覆盖率、vendor（用到再加）
 /bin/
 *.test

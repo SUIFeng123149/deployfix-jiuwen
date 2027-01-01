@@ -1,169 +1,212 @@
-# 界面服务端接口面（HTTP API）
+# DeployFix Web API
 
-> 状态：**内容核对到 v0.56.140**（首次落地 未标注）｜文档地图：[README.md](../README.md)
-> **一句话：界面这一层的 HTTP 接口面（路由分组 / token 的两种传法 / 错误码 / SSE），与引擎协议不是一回事。**
->
-> **维护（改动时看这段）**：
-> - ⚠ **单一事实来源 = `src/internal/httpapi`**（路由全注册在 `httpapi.go` 的 `routes()`）；
-> - ⚠ **守卫 = `src/internal/httpapi/docs_routes_test.go`**：加/删路由不改本文的表格**直接 fail** ⇒ 改路由必须同步改本文；
-> - ⚠ SSE **不能设请求头**，所以允许 `?token=`；破坏性动作必须显式点名、密钥永不回显、新能力优先放 `/api/v1/*`；
-> - 相关：[protocol.md](protocol.md)（引擎协议 v1，跟本文不是一回事）、[client-shell.md](../release/client-shell.md)（壳怎么开界面）、[settings.md](../use/settings.md)（设置页用哪几条）。
+DeployFix 引擎在本机提供 HTTP + SSE 接口。当前实现同时保留两代接口面：`/api/v1/*` 是客户端与界面使用的主接口，`/api/*` 是更早的会话 / Agent 接口。路由与响应以 `src/internal/httpapi` 的生产代码为准。
 
-> **可交互配图（架构图工作台）**：[图：Web 请求生命周期（时序图）](../.archify/sequence-web-request-lifecycle-20261014-144500/web-request-lifecycle.html)
-> —— 取界面 → 鉴权 → 路由分发 → 起会话 → SSE 流式回推 → 审批回推 → 响应收场，画成 standalone HTML，含安全通道与异步事件的区分。
+## 鉴权与传输
 
-## 0. 三句话
-
-1. 界面与引擎**同进程**：引擎起的就是这个 `httpapi.Server`，界面是它 `go:embed` 进来的那一份
-   （`src/internal/webstatic/static/index.html` —— **唯一界面源**，见 `D66`）；
-   默认 `127.0.0.1:8988`（占用则在 8988..8998 内顺延，实际端口写在 `~/.deployfix/engine/engine.json`）。
-2. 两代接口面并存：**`/api/v1/*`**（v0.13.0 起的"客户端/远程只依赖这一层"）与 **`/api/*`**（更早的会话/Agent 面，本机 UI 在用）。
-3. **鉴权**：`/api/v1/*` 除 `/api/v1/health` 外都要 token；`/api/*` 保持无鉴权（仅本机回环）。
-
-## 1. 鉴权与传输
-
-| 项 | 事实 |
+| 项目 | 说明 |
 |---|---|
-| token 来源 | `~/.deployfix/engine/token`（`internal/engine` 读；空/无文件 = 不校验） |
-| 传法 | 请求头 `X-DeployFix-Token: <token>` **或** 查询串 `?token=<token>`（两者同权） |
-| 为什么允许查询串 | 浏览器 `EventSource`（SSE）**不能设请求头** —— 只认头就等于"事件流永远 401"（v0.56.15 修） |
-| 豁免 | `GET /api/v1/health`（供引擎管家探活：只回版本与协议版本） |
-| token 会换（v0.56.136） | 引擎**每次 `start` 都重发** token，旧 token 立即失效；而界面地址里的 `?token=` 是导航那一刻写死的 ⇒ 引擎重启（换版 / 托盘退出再开 / 崩溃被拉起）后，已经开着的那一页每个 `/api/v1` 都 401。出口在客户端：托盘「打开界面」会比对新令牌，不一致就重新导航一次；界面把 401 显示成「页面令牌已失效（引擎重启过）」而不是裸错误（`DECISIONS` D87）。 |
-| 失败形态 | `401` + `{"error": {"code": -32000, "message": "缺少或错误的 X-DeployFix-Token"}}` |
-| 错误码 | 与引擎协议共用 `internal/protocol` 的错误码：`-32000 auth` / `-32001 not_found` / `-32002 state` / `-32003 unsupported_protocol` / `-32602 invalid_params` / `-32603 internal`；`data.kind` 给语义字符串，客户端**只按 `kind` 分支**即可 |
-| 事件流（SSE） | `GET /api/sessions/{session_id}/events`、`GET /api/selfcheck/{job_id}/events`、`GET /api/v1/remote/sessions/{bridge_id}/events` —— `text/event-stream`，支持 `Last-Event-ID` 续看 |
-| 404 兜底 | `s.mux.HandleFunc("/", s.notFound)` —— **一切未注册路径**都落到它（见 §6 的"没接线就不注册"） |
+| 服务地址 | 默认 `127.0.0.1:8988`；端口占用时在 `8988`–`8998` 内顺延。实际 host / port / pid / version / home 写在 `~/.deployfix/engine/engine.json`，其中不含 token。 |
+| token 来源 | `~/.deployfix/engine/token`。token 为空或文件不存在时不校验。 |
+| 传法 | 请求头 `X-DeployFix-Token: <token>`，或查询参数 `?token=<token>`。SSE 的 `EventSource` 不能自定义请求头，因此事件流使用查询参数。 |
+| 鉴权范围 | 路径以 `/api/v1` 开头且不以 `/health` 结尾的请求都要 token（`GET /api/v1/health` 为探活豁免）；`/api/*` 是仅限本机回环使用的旧接口，不鉴权。 |
+| 鉴权失败 | HTTP 401，`{"error":{"code":-32000,"message":"缺少或错误的 X-DeployFix-Token"}}`。 |
+| 错误码 | 当前实际使用的主要是 `-32000`（鉴权）、`-32602`（参数 / 业务请求错误）、`-32603`（内部错误）。 |
 
-## 2. `/api/v1/*`（客户端与界面用的主面，**64 条路由里 42 条在这**）
+错误响应不是统一形状，客户端不能假设所有错误都带 `error.code` 或 `data.kind`：
 
-### 2.1 健康 / 能力 / 协议 / 诊断
+1. 多数 `/api/v1` 内部错误：`{"error":{"code":-32603,"message":"..."}}`。
+2. FastAPI 风格请求校验错误（HTTP 422）：`{"detail":[{"input":...,"loc":["body","location"],"msg":"...","type":"..."}]}`。
+3. 连接、部署项目、远程会话等业务错误（HTTP 400 / 404 / 409）：`{"message":"..."}` 或 `{"error":{"code":-32602,"message":"..."}}`，按具体接口。
+4. 会话、回滚、模板等业务错误：`{"detail":"..."}`。
+5. 未匹配路由兜底：HTTP 404，`{"detail":"Not Found"}`。
 
-| 方法 | 路径 | 作用 | 关键参数 |
+SSE 响应类型为 `text/event-stream`。普通帧格式如下；心跳约每 10 秒一次，内容为 `data: {"type":"_hb","seq":0}`，没有 `id:` 行：
+
+```text
+id: 1
+data: {"seq":1,"type":"...","payload":{...}}
+
+```
+
+不同事件流的续看方式不同：会话与自检事件流使用 `Last-Event-ID`；openJiuwen 与远程会话事件流使用 `?after=<seq>`。具体见各接口。
+
+## `/api/v1/*`（客户端与界面的主接口，**64 条路由里 42 条在这**）
+
+### 健康、能力、协议与诊断
+
+| 方法 | 路径 | 作用 | 关键参数与响应 |
 |---|---|---|---|
-| GET | `/api/v1/health` | **无鉴权**：版本 + 协议版本 | — |
-| GET | `/api/v1/capabilities` | 能力表：**UI 分支的唯一依据**（禁止按客户端 OS 分支）；30s TTL 缓存 | `refresh=true` 强制重探 |
-| GET | `/api/v1/protocol` | 协议/方法表元信息（客户端据此协商） | — |
-| GET | `/api/v1/diagnostics` | 现算诊断信息（版本、平台、路径、容器后端…） | — |
-| GET | `/api/v1/connections/capabilities` | 连接能力矩阵（各目标支持哪些动作） | — |
+| GET | `/api/v1/health` | 无鉴权探活 | 返回 `ok`、`version`、`protocol`。 |
+| GET | `/api/v1/capabilities` | 本机能力表，默认缓存 30 秒 | 查询参数 `refresh=true` 强制重探。返回 `protocol`、`engine`、`host`、`container`、`container_env`、`forms`、`services`、`toolchains`、`llm`、`kb`、`generated_at`、`cache_ttl_s`、`from_cache`、`capabilities_missing`。相关闸门：`DEPLOYFIX_CAPS_ALLOW_CONTAINER`、`DEPLOYFIX_CAPS_ALLOW_LOCAL_HTTP`。 |
+| GET | `/api/v1/protocol` | 协议与传输元信息 | 返回 `protocol`、`transport`（`http+sse`、`stdio`）、`methods`、`engine`（`version`、`pid`）。 |
+| GET | `/api/v1/diagnostics` | 生成诊断包 | 查询参数 `selfcheck` 默认 `false`、`sessions` 默认 `20`、`anonymize` 默认 `false`。返回 `meta`、`missing`、`files`；包含脱敏配置、引擎信息、日志、会话摘要等，不应泄露 API key 或 token。 |
+| GET | `/api/v1/connections/capabilities` | 本地与远程目标的能力矩阵 | 查询参数 `local` 默认 `true`、`timeout` 默认 `30`、可重复传 `name`。返回 `names`、`dimensions`、`by_remote`、`errors`；维度包括 `os`、`python`、`container`、`compose`、`systemd`、`k8s`、`toolchain`、`kb`。 |
 
-### 2.2 模型（LLM）与设置
+### 模型（LLM）与设置
 
-| 方法 | 路径 | 作用 | 关键参数 |
+| 方法 | 路径 | 作用 | 关键参数与响应 |
 |---|---|---|---|
-| GET | `/api/v1/llm` | LLM 配置现状（**永不回显完整 key**，只回掩码与来源） | — |
-| POST | `/api/v1/llm/key` | 写入 LLM key（落 `config.toml`，自动备份） | body：`api_key`（必填，≥16 位、不含空格换行）、`provider` |
-| GET | `/api/v1/llm/presets` | **预设表**（8 家 + 自定义；`internal/llm` 的 `presets.go` 是单一事实来源） | — |
-| POST | `/api/v1/llm/models` | **联网取模型清单**（闸门后面）；空 body **合法**（回去问已配置的第一条 provider） | body：可选 `provider` |
-| POST | `/api/v1/llm/verify` | 真发一次最简请求验证 key（= `deployfix doctor` 那一步） | body：`provider`（可选，指定就只测它） |
-| GET | `/api/v1/settings` | 全部**可改**设置项：当前值 / 默认值 / 来源 / 生效范围（密钥只回掩码） | — |
-| PATCH | `/api/v1/settings` | 改设置（与 `deployfix config set` 同一份 spec） | body：`spec` |
+| GET | `/api/v1/llm` | LLM 配置现状 | 永不回显完整 key。返回 `configured`、`provider`、`key_source`、`config_path`、`providers`（每项含 `name`、`model`、`base_url`、`has_key`、`kind`、`key_hint`）、`env_var`、`hint` 等。 |
+| POST | `/api/v1/llm/key` | 保存 LLM key | body：`api_key` 必填，去空白后至少 16 个字符，不得含空格、制表符或换行；`provider` 可选。写入 `config.toml`，必要时生成备份。响应包含 `saved`、`saved_to`、`note`，密钥不回显完整值。 |
+| GET | `/api/v1/llm/presets` | 供应商预设表 | 返回 `presets` 与 `default`（默认 `deepseek`）。预设数据源为 `internal/llm`。 |
+| POST | `/api/v1/llm/models` | 联网获取模型清单 | body 可省略或为空对象；可选字符串字段 `provider`、`base_url`、`api_key`，字段类型错误返回 422。网络闸门关闭、供应商未单独配置 key 或缺少接口地址时，可能仍是 HTTP 200，但 `ok:false`、`gate_closed:true` 或 `models:[]`。 |
+| POST | `/api/v1/llm/verify` | 真实请求验证模型连接 | body 可选 `provider`；省略或空字符串表示检查全部 provider。指定不存在的 provider 时当前实现会回落到全部 provider，不是 404。返回 `ok`、`provider`、`model`、`ms`、`detail`、`results`，`detail` 中的密钥会掩码。 |
+| GET | `/api/v1/settings` | 读取全部可改设置项 | 返回分组与每项的当前值、默认值、来源、生效范围等，并带 `version`；密钥只回掩码。 |
+| PATCH | `/api/v1/settings` | 修改设置项 | body 必须是 `{"items":[{"path":"client.close_action","value":"exit"}]}`。空 `items`、未知路径或非法值返回 400 与 `error.code=-32602`。成功返回最新设置快照，并附带 `result` 与 `version`。 |
 
-### 2.3 连接与远程
+`PATCH /api/v1/settings` 请求体示例：
 
-| 方法 | 路径 | 作用 | 关键参数 |
+```json
+{"items":[{"path":"client.close_action","value":"exit"}]}
+```
+
+### 连接与远程
+
+| 方法 | 路径 | 作用 | 关键参数与响应 |
 |---|---|---|---|
-| GET | `/api/v1/connections` | 目标清单（**不显示秘密**） | — |
-| POST | `/api/v1/connections` | 新建目标 | body：`host` `user` `port` `name` `root` `auth` `password` `identity` `key_pem` `key_name` `key_passphrase` `proxy_jump` `python` `spec` |
-| PATCH | `/api/v1/connections/{name}` | **编辑已有连接**（v0.56.43）：只改显式传的字段；改名连带搬凭据引用 | body：`new_name` `host` `port` `user` `root` `auth` `password` `keep_password` `identity` `keep_identity` `key_*` `proxy_jump` `tags` `enabled` |
-| POST | `/api/v1/connections/{name}/probe` | 体检（真连一次） | — |
-| DELETE | `/api/v1/connections/{name}` | 删除登记（凭据按 `auth` 形态清理） | — |
-| GET | `/api/v1/remote/bundle` | 找可推送的**引擎分发包**（解析顺序含安装根 `engine.zip`） | — |
-| POST | `/api/v1/remote/sessions` | 起一条远程部署会话（SSE 直播） | body：`connection` `location` `mission` `bundle` `bootstrap` `auto_deploy` `auto_allow_tier0` |
-| GET | `/api/v1/remote/sessions/{bridge_id}/events` | 远程会话事件流（SSE，`Last-Event-ID` 续看） | — |
-| POST | `/api/v1/remote/sessions/{bridge_id}/approve` | 审批（**走本地策略**，T3 永不自动放行） | body：`request_id` `allow` |
-| POST | `/api/v1/remote/sessions/{bridge_id}/stop` | 停掉会话 | — |
+| GET | `/api/v1/connections` | 目标连接清单 | 返回 `{"connections":[...]}`，不显示秘密。 |
+| POST | `/api/v1/connections` | 新建连接 | body：`host`、`user`、`port`、`name`、`root`、`auth`、`password`、`identity`、`key_pem`、`key_name`、`key_passphrase`、`proxy_jump`、`python`、`spec`。成功返回 `ok`、`name`、`spec`、`proxy_jump`、`auth`、`identity`、`secrets_stored`、`connections`；密码和私钥口令写入系统凭据库，不回显。业务错误为 `{"message":"..."}`。 |
+| PATCH | `/api/v1/connections/{name}` | 编辑已有连接，只改显式传入字段 | body：`new_name` / `name`、`host`、`port`、`user`、`root`、`auth`、`password`、`keep_password`、`identity`、`keep_identity`、`key_pem`、`key_name`、`key_passphrase`、`proxy_jump`、`tags`、`enabled`。改名会迁移凭据引用。返回 `ok`、`name`、`notes`、`secrets_stored`、`auth`、`item`、`connections`。业务错误为 `{"message":"..."}`。 |
+| POST | `/api/v1/connections/{name}/probe` | 探测 SSH 可达性与主机指纹 | 受 `DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS` 控制。闸门关闭时返回 HTTP 200 且 `ok:false`、`reachable:false`、`gate_closed:"DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS"`，不会执行 ssh。闸门开启时执行 ssh / ssh-keyscan，返回 `reachable`、`host_key`、`host_key_type`、`host_key_changed` 等，并可能把探测结果写回登记的 `last_probe`。 |
+| DELETE | `/api/v1/connections/{name}` | 删除连接登记并清理对应凭据 | 返回 `ok` 与最新 `connections`；不存在返回 404 `{"message":"..."}`。 |
+| GET | `/api/v1/remote/bundle` | 查找可推送的引擎分发包 | 返回装配层解析到的分发包信息。 |
+| POST | `/api/v1/remote/sessions` | 启动远程部署会话 | `connection`、`location` 必填；`mission` 默认 `bringup`，传入 `deploy` 会归一为 `bringup`；`auto_deploy` 默认 `true`；可选 `bundle`、`bootstrap`、`auto_allow_tier0`。返回 `bridge_id`、`connection`、`location`、`mission`。缺少必填字段返回 400 错误对象，连接不存在返回 404 错误对象。 |
+| GET | `/api/v1/remote/sessions/{bridge_id}/events` | 远程会话 SSE | 使用 `?after=<seq>` 补发，不是 `Last-Event-ID`。结束时发送一条没有 `id:` 的 `_remote_done` 帧，`seq:0`，payload 含 `result`、`error`、`approvals`。`seq=0` 的事件不参与 `after` 过滤。bridge 不存在返回 404 错误对象。 |
+| POST | `/api/v1/remote/sessions/{bridge_id}/approve` | 处理远程会话审批 | body：`request_id`、`allow`。缺少 `request_id` 返回 400 错误对象；bridge 不存在返回 404 错误对象。 |
+| POST | `/api/v1/remote/sessions/{bridge_id}/stop` | 请求停止远程会话 | 返回停止请求结果；bridge 不存在返回 404 错误对象。 |
 
-### 2.4 部署后管理（「我的项目」）
+远程事件流收尾帧示例：
 
-| 方法 | 路径 | 作用 | 关键参数 |
+```json
+{"type":"_remote_done","seq":0,"payload":{"result":null,"error":"","approvals":[]}}
+```
+
+### 部署后管理（已部署项目）
+
+| 方法 | 路径 | 作用 | 关键参数与响应 |
 |---|---|---|---|
-| GET | `/api/v1/deployed` | 已部署项目清单（登记表） | 每项含 `start_cmds`/`ports`/`env_patches`（v0.56.49 起：环境补丁 `[{key,value,source}]`，抽屉「环境补丁」那一行的数据源）与 **`conflicts`**（v0.56.52：端口冲突 —— `{port,kind,others[],holders[],message}`，`kind` = `registry`（另一个已登记项目也声明了该端口）/`process`（真被别的进程占着）/`both`；远程目标的端口不与本机串味）。`status.state` 除 `running`/`stopped`/`failed`/`unknown` 外，**v0.56.53 起还有 `conflict`**（端口被别的项目/进程占着 —— **不是本项目在跑**；界面据此显示「端口被占用」并让按钮保持「启动」）。列表页只做**登记重叠**比较（零子进程） |
-| GET | `/api/v1/deployed/{item_id}` | 单项详情（含真实端口/URL/启动命令/日志位置/环境补丁） | v0.56.52 起同样带 `conflicts`（抽屉那行红字与「看谁占着端口」按钮的数据源） |
-| POST | `/api/v1/deployed/{item_id}/{action}` | **真去操作**：`start` / `stop` / `down`（停干净）/ `restart` / `logs` / `status` / `blockers`（谁占着目录）/ `open`（文件管理器打开） | v0.56.53 起 `start` 可能返回 `{"ok": false, "blocked": "port_conflict", "conflicts": [...]}`：端口被**别的项目/进程**占着时**不启动**（说明里给三条出路）；本项目已经在跑时返回 `{"ok": true, "already_running": true}`（不重复起）。⚠ 注册顺序：`stop-holders` **必须排在 `{action}` 之前**（否则被通配吃掉，v0.56.43 实测）—— Go 的 `ServeMux` 按"最具体优先"选，但顺序照抄参考实现 |
-| POST | `/api/v1/deployed/{item_id}/stop-holders` | 结束**用户确认过**的占用进程 | body：`targets: [{pid, cmdline}]`（命令行对不上**不杀**） |
-| DELETE | `/api/v1/deployed/{item_id}` | 默认只摘登记（不动容器/文件） | `?purge=1` = 停干净 → 删工程目录 → 摘登记（破坏性必须显式点名） |
+| GET | `/api/v1/deployed` | 已部署项目清单 | 返回 `{"deployed":[...]}`。生产实现会为每行补充或保留 `status`、`conflicts`、`start_cmds`、`start_cmd`、`ports`、`env_patches`、可用的 `access_points` / `group`，以及持久化的 `last_result`、`last_message`。`status.state` 可能为 `running`、`stopped`、`failed`、`unknown`、`conflict`、`partial`。`conflicts` 项含 `port`、`kind`（`registry` / `process` / `both`）、`others`、`holders`、`message`。 |
+| GET | `/api/v1/deployed/{item_id}` | 单个项目详情 | 返回 `item`、`status`、`conflicts`。项目不存在返回 404 `{"message":"没有这个项目：..."}`。 |
+| POST | `/api/v1/deployed/{item_id}/{action}` | 执行项目生命周期或查看动作 | `action` 支持 `start`、`stop`、`down`、`restart`、`logs`、`status`、`blockers`、`open`。项目不存在返回 404 message；未知动作返回 400 message。`start` 遇到端口冲突返回 `{"ok":false,"blocked":"port_conflict","conflicts":[...],"message":"..."}`；已运行返回 `{"ok":true,"already_running":true,"message":"..."}`。 |
+| POST | `/api/v1/deployed/{item_id}/stop-holders` | 结束用户确认过的端口占用进程 | body 必须包含非空 `targets` 列表，每项形如 `{"pid":1234,"cmdline":"..."}`。`targets` 为空或缺失返回 400 `{"message":"没给要结束的进程（targets 为空）"}`；项目不存在返回 404 message。当前命令行与传入 `cmdline` 不一致时跳过，避免 PID 复用误杀。返回 `ok`、`killed`、`skipped`、`procs`、`message`。 |
+| DELETE | `/api/v1/deployed/{item_id}` | 摘除项目登记 | 默认只摘登记，不动容器和文件。`?purge=1` 会先停止服务、再删除工程目录、再摘登记；布尔值支持 `1` / `true` / `yes` / `on` 与对应假值，非法布尔值返回 422 `bool_parsing`。非 purge 且项目不存在返回 200 `{"ok":false}`；purge 且不存在返回 404 message。 |
 
-### 2.5 存储位置与系统交互
+`start`、`stop`、`down`、`restart` 的最终结果会由生产装配 `deployed.SystemEnv(home)` 回写到 `deployed.json`：
 
-| 方法 | 路径 | 作用 | 关键参数 |
+- 更新对应行的 `last_result` 与 `last_message`；成功写入时响应增加 `persisted_result`，写盘失败时增加 `status_write_error`，不把失败伪装成成功。
+- `last_result` 规则：`requires_confirmation:true` → `unknown`；成功且动作是 `start` 或 `restart` → `running`；成功且动作不是 `start` / `restart` → `stopped`；失败 → `failed`。
+- `GET /api/v1/deployed` 里的 `status` 是当前实时计算的状态；`last_result` / `last_message` 是最近一次生命周期操作持久化回 `deployed.json` 的结果，两者不是同一个字段。
+
+### 存储位置与系统交互
+
+| 方法 | 路径 | 作用 | 关键参数与响应 |
 |---|---|---|---|
-| GET | `/api/v1/storage` | 列出所有落盘位置（现算大小 + 谁写的 + 能不能改） | — |
-| POST | `/api/v1/storage/cleanup` | 清妙手可确认的临时残留（`_MEI*` / `deployfix-*`）；**不碰**第三方 | body：`dry_run` |
-| POST | `/api/v1/storage/data-dir` | 查看/搬迁数据目录（失败一步不动） | body：`path` `move` `migrate` `dry_run` |
-| POST | `/api/v1/pick-folder` | 弹**系统**目录选择器（界面「浏览…」） | body：`initial` `remote`（**真正的远程目标** → 如实拒绝；仓库地址不算远程，v0.56.46） |
-| POST | `/api/v1/open-folder` | 用系统文件管理器打开**本机**目录 | body：`location` |
-| GET | `/api/v1/jiuwen/status` | openJiuwen 运行时、模型、MCP、沙箱、记忆及最近工作流状态 | 无 |
-| POST | `/api/v1/jiuwen/probe` | 只探测运行时依赖，不启动 Agent | 无 |
-| POST | `/api/v1/jiuwen/start` | 启动一次四 Agent 工作流 | body：`project` `mission` `deploy_method` |
-| GET | `/api/v1/jiuwen/events` | 四 Agent 工作流事件流（SSE，`?after=` 补发） | 无 |
-| GET | `/api/v1/jiuwen/runs/{run_id}/status` | 按 run_id 查询当前四 Agent 工作流状态；run_id 不匹配回 404 | 无 |
-| GET | `/api/v1/jiuwen/runs/{run_id}/events` | 按 run_id 读取四 Agent 工作流事件流（SSE，`?after=` 补发） | 无 |
-| POST | `/api/v1/detect` | 现算一个本机目录的项目事实（形态/端口/依赖…） | body：`location`；回包即 `facts_of()`：`health_targets` 是 `服务标签:端口`（容器语义），**`endpoints`** 才是能打开的地址（v0.56.52：`[{label,port,url}]`，只给宿主侧端口 —— `expose:`/k8s/systemd 不给，拿不准宁可不给），另有 `warnings`（**刷新后的**接入期告警，项目就位后旧话会被撤掉） |
+| GET | `/api/v1/storage` | 查看数据目录与落盘占用 | 返回 Footprint 信息：`home`、`home_source`、`pointer`、`default_home`、`rows`、`junk_count`、`junk_size`。 |
+| POST | `/api/v1/storage/cleanup` | 清理可确认的临时残留 | body 可省略；可选布尔字段 `dry_run`。返回 `ok`、`dry_run`、`freed`、`freed_human`、`removed`、`skipped`、`message`。不触碰第三方文件。 |
+| POST | `/api/v1/storage/data-dir` | 查看或迁移数据目录 | body：`path` 必填；可选 `migrate`、`move`、`dry_run`，其中 `move` 默认 `true`。缺少或空白 `path` 返回 400 `{"message":"没给目标目录"}`；业务返回 `ok:false` 时转成 400 message。 |
+| POST | `/api/v1/pick-folder` | 打开系统目录选择器 | body 必须是 JSON 对象，空 body 返回 422；`remote` 默认 `false`，`initial` 可选字符串。`remote:true` 返回 HTTP 200：`{"ok":false,"supported":false,"message":"这是远程目标..."}`。 |
+| POST | `/api/v1/open-folder` | 用系统文件管理器打开本机目录 | body 必须含字符串 `location`，缺失或类型错误返回 422。返回 `ok`、`message`，可用时含 `path`。 |
 
-## 3. `/api/*`（更早的会话与 Agent 面，本机 UI 在用，**无鉴权**）
+### openJiuwen 四 Agent 工作流
 
-### 3.1 元信息与模板
-
-| 方法 | 路径 | 作用 |
-|---|---|---|
-| GET | `/api/meta` | 引擎元信息（版本、平台、路径、能力摘要） |
-| GET | `/api/templates` | 模板库（`src/internal/intake/templates/*.toml`） |
-| GET | `/api/templates/{key}/preview` | 模板预览（生成前的文件清单/内容摘要） |
-
-### 3.2 自然语言入口与自检
-
-| 方法 | 路径 | 作用 | 关键参数 |
+| 方法 | 路径 | 作用 | 关键参数与响应 |
 |---|---|---|---|
-| POST | `/api/ask` | 自然语言入口（Web 版 `deployfix ask`）：先问清楚再动手 | body（`AskBody`）：`project` `template` `params` `auto_deploy` 等。确认卡回包自带 `source_kind`（`git`/`path`，v0.56.46）与 `remote`（**恒为 `False`**：location 是 git URL **不等于**部署目标是另一台机器，它只是"代码从哪来"，会被克隆到**本机**目录；真正的远程部署走 `/api/v1/remote/*`）；**v0.56.49 起**回包还带 `reuse`（`internal/reuse` 的复用事实：`skip`/`env_patches`/`git`/`build`/`deps`/`advice`，确认卡文案里写清"这次是增量部署：可跳过 …"），确认后同一份报告进 `deploy_options["reuse"]` → 首条消息的复用段。**同一个仓库的已有克隆不再 409**（= 增量部署），异源目录仍 409 并点名"该目录当前是另一个仓库：…" |
-| POST | `/api/selfcheck` | 部署前自检（同步跑完） | body（`SelfcheckBody`）：`location` `fix` |
-| POST | `/api/selfcheck/start` | 自检（异步 job，配 SSE 看进度） | — |
-| GET | `/api/selfcheck/{job_id}/events` | 自检进度流（SSE） | `Last-Event-ID` |
+| GET | `/api/v1/jiuwen/status` | 读取 openJiuwen 运行时与最近工作流状态 | 返回运行时、模型、MCP、沙箱、记忆、Agent 进度和最近工作流状态。常见字段：`status`、`run_id`、`project`、`mission`、`agents`、`agent_progress`、`sandbox`、`memory`、`workflow_completed`、`project_verdict`、`verification`、`observations`、`flow`、`executions`、`run_memory` 等。状态枚举：`unknown`、`unavailable`、`needs_configuration`、`ready`、`running`、`completed`、`failed`。四个 Agent：`IntakeScout`、`DependencyPlanner`、`Diagnoser`、`Verifier`。 |
+| POST | `/api/v1/jiuwen/probe` | 只探测运行时依赖、模型与 MCP 状态 | 不启动 Agent 工作流，返回 `Status` JSON。 |
+| POST | `/api/v1/jiuwen/start` | 启动一次四 Agent 工作流 | body：`project`、`mission`、`deploy_method`、`run_id`。非法 JSON 返回 400 `error.code=-32602`；已有工作流在运行、目录不存在或运行时错误返回 409 错误对象；成功返回 HTTP 202 与完整 `Status` JSON。工作流串行执行，已有工作流运行时拒绝再次启动。 |
+| GET | `/api/v1/jiuwen/events` | 读取当前工作流事件流 | SSE，使用 `?after=<seq>` 补发；非数字 `after` 按 0 处理。先补历史再跟随实时事件，收到 `workflow_completed` 或 `runtime_failed` 后收尾；心跳约每 10 秒一次。 |
+| GET | `/api/v1/jiuwen/runs/{run_id}/status` | 按 run_id 查询当前工作流状态 | 当前 `status.run_id` 与路径不匹配时返回 404 错误对象；匹配时返回完整 `Status` JSON。 |
+| GET | `/api/v1/jiuwen/runs/{run_id}/events` | 按 run_id 读取事件流 | SSE，使用 `?after=<seq>` 补发。当前 `status.run_id` 非空且不匹配时返回 404 错误对象；流中会过滤 `run_id` 不匹配的事件，收到 `workflow_completed` 或 `runtime_failed` 后收尾。 |
 
-### 3.3 会话（Agent 主循环）
+openJiuwen SSE 帧示例：
 
-| 方法 | 路径 | 作用 | 关键参数 |
+```json
+{
+  "seq": 1,
+  "type": "agent_started",
+  "payload": {
+    "agent": "IntakeScout",
+    "state": "INTAKE",
+    "mode": "live",
+    "summary": "",
+    "detail": "",
+    "code": ""
+  }
+}
+```
+
+`payload` 始终包含 `agent`、`state`、`mode`、`summary`、`detail`、`code`；按事件条件附带 `run_id`、`project`、`expected_root`、`ok`、`invoked`、`tool`、`args`、`call_id`、`output`、`duration_ms`、`exit_code`、`iteration`、`elapsed_s`、`workflow_completed`、`project_verdict`。`verification`、`observations`、`executions`、`memory` 等属于状态响应字段，不是每个 SSE 帧都包含。
+
+### 项目识别
+
+| 方法 | 路径 | 作用 | 关键参数与响应 |
 |---|---|---|---|
-| POST | `/api/sessions` | 起一条会话（诊断或部署托底） | body（`CreateSession`）：`location` `mission`（`""`=诊断 / `bringup`=部署）/ `deploy_dir` / `port` / `deploy_mode` |
-| GET | `/api/sessions` | 会话列表 | — ；每行除 `duration`/`running`/`waiting` 外，v0.56.184 起另带 `detail_days`（当前「完整对话保留期」，设置项 `history.detail_days`，默认 7）/ `detail`（这条会话还能不能打开完整对话）/ `detail_until`（到期时刻，过了保留期为空）。判据的起点是 `updated_at`（= 会话结束那一刻），服务端现算，前端不自己数天数 |
-| GET | `/api/sessions/{session_id}` | 会话状态 | — |
-| GET | `/api/sessions/{session_id}/events` | **事件流（SSE）**：状态机每一步、工具调用、日志 | `Last-Event-ID` |
-| GET | `/api/sessions/{session_id}/pending` | 待确认的询问（审批 / 预算检查点 / **提问卡** `kind == "question"`，v0.56.190） | — |
-| POST | `/api/sessions/{session_id}/approve` | 审批 / 预算检查点 / **提问卡**应答 | body（`ApproveBody`）：`req_id` `approved` `choice`（`continue`/`close`/`stop`）`selected`。**提问卡**（`kind == "question"`，v0.56.190）把用户写的那句话放在 `selected[0]`：`approved=true` + 有值 = 用户答了，`approved=false`（或超时）= 跳过，模型收到的是如实的「用户没有回答」 |
-| POST | `/api/sessions/{session_id}/cancel` | 取消（落终态，可 resume） | — |
-| POST | `/api/sessions/{session_id}/resume` | 续跑 | — |
-| DELETE | `/api/sessions/{session_id}` | 删会话记录 | — |
-| POST | `/api/sessions/gc` | 回收旧会话 | body（`GcBody`）：`keep`（默认 20）`max_age_days`（默认 14） |
-| GET | `/api/sessions/{session_id}/transcript` | 会话转录（给"导出/复盘"用） | — |
-| GET | `/api/sessions/{session_id}/tool-output/{index}` | 取某次工具调用的完整输出 | — |
-| POST | `/api/sessions/{session_id}/attach` | **接入一个仓库组件**（「前后端分离两仓」那条，Go 版新增）：会话进行中追加组件 | body：`{location, role, deploy_dir, port}` —— `location` 必填（空 → **400**「location 不能为空」，与 `POST /api/sessions` 同一条口径）；`role` 可缺（认不出的角色原样保留）；`deploy_dir`/`port` 走与建会话同一套 normalize |
-| GET | `/api/sessions/{session_id}/components` | **读组件清单**（一次会话恰好两个组件：`role`/`location`/`root`/`port`/`deploy_dir`） | — |
-| GET | `/api/v1/sessions/{session_id}/rollback/preview` | **回滚预览（只读）**：交回「会恢复/删除哪些文件、服务那一侧会做什么、现在能不能跑」。界面先拿它渲染确认清单，用户点「确认回滚」才走下面那条 POST。**闸门关着照样能看**（`gate.open=false` 只说明现在点确认跑不了） | 无 body；404 / 409（还在跑）/ 400（没有项目根）与 POST 同口径；`files[].action` = `restore` / `delete`，`service.kind` = `compose`/`local`/`dockerfile`/`systemd`/`k8s`/`none` |
-| GET | `/api/v1/sessions/{session_id}/rollback/check` | **重新核验（只读）**：`probe` 再算一遍并交回（`{session_id, ok, project_root, deploy_method, probe}`）。回滚卡片上的核验是**回滚那一刻**的快照；用户按提示停掉残留容器/占端口的程序之后，点「重新核验」就调这条 —— 不必再回滚一次（那是破坏性动作）。只连回环、不走子进程，闸门关着也能调；没有 `confirm`。老会话无 `health_targets` 回落 `health_ports`，两者都没有 ⇒ `probe.ran=false` 并说明原因。<br>`probe` 的措辞还看 `facts.health_baseline`（v0.56.135：会话收尾时每个目标端口通不通）：部署时通、现在不通 ⇒「被回滚停掉」；部署时就不通 ⇒「**不是回滚造成的**」；没有基线的老会话只写「没有应答」，**不归因**。 |
-| POST | `/api/v1/sessions/{session_id}/rollback` | **回滚这次会话改过的文件**（Go 版新增，2026-10-23）：恢复快照 + 按部署方式下线，返回过程行，**并带回一次只读核验的结论**（v0.56.129：`check:{ran,ok,lines,reason}` —— `compose` 数还在跑的容器、`local` 数残留 pid 记录；`ran=false` 表示这一档没有可自动核验的服务面或闸门关着，**不是**“没问题”；v0.56.132 又加了 `probe:{ran,ok,lines,reason,ports}` —— 从会话行读 `facts.health_ports`，**回环探测**这些端口：回滚后连不上才是正常的，连得上就是「可能没停干净，也可能是别的程序占了这个端口」，`ran=false` 表示这次会话没留下端口记录（旧版本会话）；v0.56.140 再往前一步 —— **动手之前先照一张相** `before:{ran,ok,serving,listening,lines,reason,ports}`：回滚会把服务停掉，事后再问只能问出必然结论，所以「当时到底能不能用」必须在 `Perform` 之前就记下来。`serving`（这套服务真的在应答）与 `listening`（只是有人在听）分开计数 —— 有人在听不许冒充服务在跑；`before` 只是补充，**不改 `ok`、也不改回滚结论**）。⚠ 它在 **`/api/v1`**（破坏性动作必须带 token），而上面那一族的 `/api/*` 无鉴权 | body：`{"confirm": true}` —— **不给就 400**（说清后果，连回滚都不进）；404「会话不存在：…」/ 409「会话还在跑…」或闸门关着 / 400「没有项目根…」。**核验失败不改结论**：回滚已经做完，`check` 只降级成一行说明（`reason`），HTTP 仍是 200 |
+| POST | `/api/v1/detect` | 识别本机目录的项目事实 | body 必须是 JSON 对象且含字符串 `location`。非法 JSON、缺字段、类型错误返回 422 FastAPI `detail`；非目录或识别失败返回 400 `{"message":"..."}`。成功返回 `ok`、`root`、`stack`、`stacks`、`deploy_method`、`local_hint`、`compose_file`、`health_targets`、`endpoints`、`warnings`、`port`、`git_url`、`head_commit`。`endpoints` 只给宿主侧可达的访问点（`label`、`port`、`url`、`kind`）；`health_targets` 是内部健康目标标签，形如 `service:port`。 |
 
-## 4. 静态页面
+### 会话回滚
 
-| 方法 | 路径 | 作用 |
-|---|---|---|
-| GET | `/{$}` | 界面本体（`webstatic` 里 `go:embed` 的单文件 `index.html`；壳用 `?token=` 打开）。⚠ 模式是 **`/{$}`**（只匹配根路径本身），其余一切路径落到兜底 404 |
+| 方法 | 路径 | 作用 | 关键参数与响应 |
+|---|---|---|---|
+| GET | `/api/v1/sessions/{session_id}/rollback/preview` | 只读回滚预览 | 返回 `session_id`、`ok`、`project_root`、`deploy_method`、`gate`（`open`、`env`）、`files`（每项 `path`、`action` 为 `restore` 或 `delete`）、`service`（`kind`、`summary`、`command`、`pids`）、`notes`。闸门关闭时仍可查看，`gate.open=false` 只说明当前不能执行。会话不存在 404、仍在运行 409、没有项目根 400，错误形状为 `{"detail":"..."}`。 |
+| GET | `/api/v1/sessions/{session_id}/rollback/check` | 只读重新核验服务侧状态 | 重新探测并返回 `session_id`、`ok`、`project_root`、`deploy_method`、`probe`（`ran`、`ok`、`lines`、`reason`、`ports`）。只做本机回环探测，不走子进程，闸门关闭时也能调用，不需要 `confirm`。会话不存在 404、仍在运行 409、没有项目根 400，错误形状为 `{"detail":"..."}`。 |
+| POST | `/api/v1/sessions/{session_id}/rollback` | 执行会话回滚 | 必须显式传 `{"confirm":true}`；没有确认返回 400 `{"detail":"..."}`，并说明破坏性后果。会话不存在 404；仍在运行或回滚闸门关闭 409；没有项目根 400，均为 `detail` 错误。成功返回 `session_id`、`ok`、`project_root`、`deploy_method`、`lines`、`before`、`check`、`probe`：`before` 为停止前探测（含 `ran`、`ok`、`serving`、`listening`、`lines`、`reason`、`ports`），`check` 为回滚后服务核验（`ran`、`ok`、`lines`、`reason`），`probe` 为端口探测（`ran`、`ok`、`lines`、`reason`、`ports`）。核验失败不改回滚结论，HTTP 仍为 200。 |
 
-## 5. 加/改接口时的规矩
+## `/api/*`（旧本机会话与 Agent 接口，无鉴权）
 
-1. **改完本文**（`docs/dev/web-api.md`）—— 否则 `src/internal/httpapi/docs_routes_test.go` fail（这是故意的）；
-2. **`/api/v1/*` 的路由要么有鉴权、要么显式豁免**（豁免只在 v1 鉴权中间件里写，别在路由里另开洞）；
-3. **破坏性动作必须显式点名**（例：`?purge=1`、`stop-holders` 要带 `cmdline` 核对）；
-4. **密钥永不回显**（只回掩码与来源）；
-5. 界面加新能力时，**优先放进 `/api/v1/*`**（`/api/*` 是历史面，只做兼容）；
-6. ⚠ **具体路径必须注册在 `{action}` 这类通配路由之前**（顺序照抄既有写法，别"整理"）。
+### 元信息与模板
 
-## 6. 路由是"按接线注册"的（⚠ 读路由表前先懂这条）
+| 方法 | 路径 | 作用 | 关键参数与响应 |
+|---|---|---|---|
+| GET | `/api/meta` | 入口与界面元信息 | 返回 `version`、`entries`、`advanced`、`session_kinds`、`templates`、`container_env`、`capabilities`。 |
+| GET | `/api/templates` | 模板目录 | 返回数组，每行含模板信息与 `default_root`。模板源在 `src/internal/intake/templates`。 |
+| GET | `/api/templates/{key}/preview` | 按默认参数只渲染模板、不落盘 | 返回渲染结果；模板不存在返回 404 `{"detail":"..."}`。 |
 
-`Server.routes()` 里**几乎每条路由都包在 `if s.deps.XXX != nil` 里**：
-**钩子没接，路由就根本不注册 → 404**（不会出现"能调但里面是空实现"的半成品）。
+### 自然语言入口与自检
 
-- 每条路由都要在 `internal/web` 装配时接上对应的 dep 才有；
-- "哪些端点是**只有钩子存在才注册**的"这份账本在
-  `src/internal/httpapi/wiring_test.go` 的 `nilHookRoutes` + `TestNilHooksDoNotRegisterRoutes`
-  —— **加一个"可选"端点要同时登记到那张表**；
-- 三条 `{item_id}` 路由**必须**在那张表里（v0.56.43 的实测教训）；
-- 兜底 `s.mux.HandleFunc("/", s.notFound)` **永远注册**，所以"未接线"表现为 **404 而不是 500**。
+| 方法 | 路径 | 作用 | 关键参数与响应 |
+|---|---|---|---|
+| POST | `/api/ask` | 自然语言入口 | body 为 JSON 对象：`text` 必填字符串；可选字符串 `project`、`template`、`deploy_dir`、`deploy_mode`；`params` 若提供必须是对象。缺失或类型错误返回 422 FastAPI `detail`。成功返回确认 / 复用信息。 |
+| POST | `/api/selfcheck` | 同步部署前自检 | body 可省略；可选字符串 `location`，布尔 `fix` 省略时默认 `true`。返回自检报告，典型字段：`blocked`、`summary`、`fixed`、`manual`、`checks`，有项目时可能含 `project`。 |
+| POST | `/api/selfcheck/start` | 启动异步自检任务 | body 可省略；可选 `location`、`fix`。注意：当前实现中省略 `fix` 时实际为 `false`，只有显式真值才开启修复，与同步 `/api/selfcheck` 的默认值不同。返回 HTTP 200：`{"job_id":"j0123456789","kind":"transient"}`，`job_id` 为 `j` + 10 位十六进制。 |
+| GET | `/api/selfcheck/{job_id}/events` | 自检进度 SSE | 使用 `Last-Event-ID` 补发。事件类型包括 `progress`、`job_done`、`job_error`；`job_done` 的 payload 含 `result` 与 `transient:true`，`job_error` 的 payload 含 `error`。任务不存在返回 404 `{"detail":"自检任务不存在"}`。 |
+
+自检闸门环境变量：
+
+- `DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS`：环境自检子进程。
+- `DEPLOYFIX_SELFCHECK_ALLOW_NETWORK`：本地模型探测。
+- `DEPLOYFIX_SELFCHECK_ALLOW_WRITE`：自动修复写盘。
+
+### 会话（Agent 主循环）
+
+| 方法 | 路径 | 作用 | 关键参数与响应 |
+|---|---|---|---|
+| POST | `/api/sessions` | 新建诊断或部署会话 | body：`location` 必填且非空；可选 `mission`、`deploy_mode`、`deploy_dir`、`port`、`text`。缺失或类型错误返回 422 `detail`；`location` 为空白返回 400 `{"detail":"location 不能为空"}`。返回 `session_id` 与 `deploy_options`。 |
+| GET | `/api/sessions` | 会话列表 | 直接返回数组，每行包含 `id`、`duration`、`running`、`waiting`、`detail_days`、`detail`、`detail_until`，可能含 `mission`。 |
+| GET | `/api/sessions/{session_id}` | 读取活会话或历史会话 | 活会话返回实时状态；历史会话返回 `session_id`、`done:true`、`result`（`state`、`summary`、`iterations`、`tool_calls:null`、`project`）。不存在返回 404 `{"detail":"会话不存在"}`。 |
+| GET | `/api/sessions/{session_id}/events` | 会话事件流 | SSE，使用 `Last-Event-ID` 补发。事件为 `seq`、`type`、`payload`；约每 10 秒发送无 `id:` 的心跳。会话不存在返回 404 `{"detail":"会话不存在"}`。 |
+| GET | `/api/sessions/{session_id}/pending` | 读取待确认的询问 | 包括审批、预算检查点与提问卡（`kind == "question"`）。会话不存在返回 404 `{"detail":"会话不存在"}`。 |
+| POST | `/api/sessions/{session_id}/approve` | 应答审批、预算检查点或提问卡 | body：`req_id` 必填字符串；`choice` 可选字符串（如 `continue` / `close` / `stop`）；`approved` 布尔；`selected` 字符串列表。缺少或类型错误返回 422 `detail`。 |
+| POST | `/api/sessions/{session_id}/cancel` | 取消会话，落入终态后可 resume | 无必需 body，返回装配层结果。 |
+| POST | `/api/sessions/{session_id}/resume` | 以上次会话结论为种子开新会话 | 无必需 body，返回新会话信息。 |
+| DELETE | `/api/sessions/{session_id}` | 删除会话记录 | 无必需 body，返回装配层结果。 |
+| POST | `/api/sessions/gc` | 回收旧会话与孤儿数据 | 当前 handler 不读取请求体；生产实现固定 `keep=20`、`max_age_days=14`。返回 `kept`、`max_age_days`、`removed_sessions`、`removed_orphans`。 |
+| GET | `/api/sessions/{session_id}/transcript` | 读取会话回放轨迹 | 返回 `session_id`、`items`；没有轨迹返回 404 `{"detail":"无回放轨迹"}`。 |
+| GET | `/api/sessions/{session_id}/tool-output/{index}` | 读取某次工具调用的完整输出 | `index` 非整数返回 422 `int_parsing`；成功返回 `index`、`file`、`text`，`text` 最多保留末尾 20000 个字符并合并 stderr。无对应输出返回 404，`detail` 说明该调用没有落盘完整输出。 |
+| POST | `/api/sessions/{session_id}/attach` | 会话进行中接入仓库组件 | body：`location` 必填且非空；可选 `role`、`deploy_dir`、`port`。缺失或类型错误返回 422 `detail`；`location` 空白返回 400 `{"detail":"location 不能为空"}`。返回组件接入结果。 |
+| GET | `/api/sessions/{session_id}/components` | 读取会话的组件清单 | 返回 `session_id` 与 `components`。 |
+
+## 静态页面
+
+| 方法 | 路径 | 作用 | 关键参数与响应 |
+|---|---|---|---|
+| GET | `/{$}` | 界面根页面 | 只匹配根路径 `/`，其余未知路径落入 `httpapi` 的 404 `{"detail":"Not Found"}`。标准装配由外层 `internal/webstatic` 提供 `go:embed` 的 `static/index.html`，同时由该包装层提供 `/favicon.ico`；`/favicon.ico` 不属于 `internal/httpapi` 注册的路由表。 |
+
+## 维护规则
+
+1. 单一事实来源是 `src/internal/httpapi` 的生产代码。`src/internal/httpapi/docs_routes_test.go` 会校验本文覆盖全部 `HandleFunc` 路由、没有幽灵路由，并校验路由总数与 `/api/v1/*` 数量格式，所以加删路由必须同步更新本文。
+2. 路由按依赖接线注册：`Server.routes()` 中多数路由包在 `if s.deps.XXX != nil` 内，钩子没接就不注册并表现为 404。新增可选端点时同步维护 `src/internal/httpapi/wiring_test.go` 的 `nilHookRoutes` 与 `TestNilHooksDoNotRegisterRoutes`。
+3. `/api/v1/*` 的新能力必须有鉴权或显式豁免；豁免只写在 v1 鉴权中间件。SSE 因浏览器限制允许 `?token=`。
+4. 破坏性动作必须显式确认或点名，例如回滚要求 `{"confirm":true}`、`DELETE /deployed/{id}` 要求 `?purge=1`、`stop-holders` 要核对 `cmdline`。
+5. 密钥永不回显完整值；配置、诊断包、连接接口只返回掩码、来源或凭据库引用。
+6. 新界面能力优先放入 `/api/v1/*`；`/api/*` 是兼容旧本机 UI 的历史接口面。具体路径必须注册在 `{action}` 这类通配路由之前。
