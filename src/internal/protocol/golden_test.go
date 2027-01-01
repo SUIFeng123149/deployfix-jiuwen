@@ -14,15 +14,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 本测试是**阶段二契约冻结**的第一块：同一批用例分别喂 Python（生成 expected.json）
-// 与 Go（本文件），逐条对账。判定口径（见 docs/dev/go-architecture.md §10）：
-//
-//   - 构造方向：帧文本**逐字节**一致（含字段顺序、`", "` / `": "` 分隔符、非 ASCII 不转义）；
-//   - 解析方向：用**规范化文本**比较（键序无关、数字按值 —— pyjson.CanonicalString）；
-//   - 错误方向：只要求"是否报错"一致 + 语义错误类型一致（`*UnsupportedProtocol`）；
-//     报错**文案**允许不同（Python ValueError vs Go error）——所以不登记在"允许差异"里，
-//     而是判定口径本身就不含文案；
-//   - 清单外的任何差异 = 失败；清单里过期/无理由的条目也算失败。
 func TestGoldenProtocol(t *testing.T) {
 	cases, expected, err := golden.Load("protocol")
 	if err != nil {
@@ -241,8 +232,6 @@ func buildFrame(c *pyjson.Object) (string, error) {
 	return protocol.Dumps(frame)
 }
 
-// allowedResult 解析"这个用例期望 Go 给出什么结果"：
-// 默认 = 参考实现的结果；若登记在允许差异清单里，则用清单里的 go_result（并标记 overridden）。
 func allowedResult(allowed golden.AllowedDifferences, id, reference string) (string, bool) {
 	if diff, ok := allowed[id]; ok && diff.GoResult != "" {
 		return diff.GoResult, true
@@ -270,7 +259,6 @@ func mustLookup(t *testing.T, expected *pyjson.Object, group, id string) *pyjson
 	return record
 }
 
-// asInt64 把金标里的数字（json.Number / float64 / int）取成 int64。
 func asInt64(v any) (int64, bool) {
 	switch x := v.(type) {
 	case json.Number:

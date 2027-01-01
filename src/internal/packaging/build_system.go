@@ -15,27 +15,12 @@ import (
 	"deployfix/src/internal/proc"
 )
 
-// `find_engine_bundle`（P2 第十九块）的生产装配在 `system.go`：**只读**、**没有闸门**。
-// 这里给它旁边补上**构建面**的生产装配（写盘 + 一次自检子进程 → 两道闸门）。
-//
-// **闸门挂在生产原语上**（§10.4 第 108 条）：
-//
-//	Run                              → DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS
-//	FS 的**写面**                     → DEPLOYFIX_PACKAGING_ALLOW_WRITE
-//
-// 关着时原语自己也不许被绕过（第二道保险），业务层的"进门第一步"另有一道
-// （`BuildBundle` 里的 `GateClosedWrite` 判定），保证用户看到的是"这一步没做"
-// 而不是"分发包自检失败"。落痕哨兵关着时恒 0。
-
 // BuildOptions 是构建面生产装配里"由调用方决定"的部分。
 type BuildOptions struct {
-	// GateEnv 读闸门环境（nil → `os.Getenv`）。单测/验收传"全空"以**只跑闸门关着的那条路**。
 	GateEnv func(string) string
-	// Version 清单的版本兜底（生产接 `deployfix.__version__` 的 Go 对位；nil → 空串）。
 	Version func() string
 }
 
-// SystemBuild 是**生产用**的构建面 `BuildDeps`（9 个注入点全部接上真实现）。
 func SystemBuild(opts BuildOptions) BuildDeps {
 	getenv := opts.GateEnv
 	if getenv == nil {
@@ -74,9 +59,6 @@ func SystemBuild(opts BuildOptions) BuildDeps {
 
 // ── 生产原语 ────────────────────────────────────────────────────────────────
 
-// gatedRun 生产子进程原语：**闸门挂在它身上**（关着时一个进程都不起）。
-//
-// **子进程只能从 `internal/proc` 起**（源码守卫 `TestNoBareExecOutsideProcPackage`）。
 func gatedRun(getenv func(string) string) RunFunc {
 	return func(argv []string, opts RunOptions) (*RunResult, error) {
 		if GateClosedSubprocess(getenv) {
@@ -101,7 +83,6 @@ func gatedRun(getenv func(string) string) RunFunc {
 	}
 }
 
-// buildSystemFS 构建面的文件系统原语（读面照 `Path.*`；**写面挂写闸门**）。
 type buildSystemFS struct {
 	getenv func(string) string
 }
@@ -121,8 +102,6 @@ func (f buildSystemFS) Exists(path string) bool {
 	return err == nil
 }
 
-// Stat 给的是 **POSIX st_mode**（含文件类型位）—— zip 的 `external_attr` 靠它
-// （参考实现拿到的就是 `stat.st_mode`，不是"权限位"那一半）。
 func (f buildSystemFS) Stat(path string) (FileStat, error) {
 	info, err := os.Stat(path)
 	if err != nil {
@@ -142,8 +121,6 @@ func (f buildSystemFS) ReadText(path string) (string, error) {
 
 func (f buildSystemFS) ReadBytes(path string) ([]byte, error) { return os.ReadFile(path) }
 
-// Rglob 对应 `Path(root).rglob(pattern)`（**登记在案**：这里给的是 WalkDir 的字典序，
-// 参考实现给的是 `os.scandir` 顺序；构建面所有调用点都 `sorted()`）。
 func (f buildSystemFS) Rglob(root string, pattern string) []string {
 	out := []string{}
 	_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
@@ -252,7 +229,6 @@ func (f buildSystemFS) Copy2(src string, dst string) error {
 	return os.Chtimes(dst, time.Now(), info.ModTime())
 }
 
-// systemZip 生产 zip 原语（**写面挂闸门**）。
 type systemZip struct {
 	getenv func(string) string
 }
@@ -285,14 +261,10 @@ func (w *systemZipWriter) Write(info ZipInfo, data []byte) error {
 		Name:   info.Name,
 		Method: w.method,
 	}
-	// `CreatorVersion` 的高字节必须写 **3（Unix）** —— 否则解压方按 FAT 属性解释
-	// `ExternalAttrs`，启动器 `engine` 的可执行位会丢（参考实现在 POSIX 上给的
-	// `create_system` 就是 3）。
 	header.CreatorVersion = 3 << 8
 	header.SetModTime(time.Date(info.DateTime[0], time.Month(info.DateTime[1]),
 		info.DateTime[2], info.DateTime[3], info.DateTime[4], info.DateTime[5],
 		0, time.UTC))
-	// `external_attr` 就是 Unix 权限位（含类型位）—— 保住启动器的可执行位。
 	header.ExternalAttrs = info.ExternalAttr
 	entry, err := w.writer.CreateHeader(header)
 	if err != nil {
@@ -323,10 +295,6 @@ func (systemClock) Localtime(seconds float64) TimeParts {
 	return fromGoTime(time.Unix(int64(seconds), 0).Local())
 }
 
-// Strftime 只实现这一层真正用到的那一个格式（`%Y-%m-%dT%H:%M:%SZ`）。
-//
-// **登记在案**：参考实现用的是完整的 `time.strftime`；Go 的 `time` 用另一套布局串，
-// 全量复刻是另一个包的事。这里支持 `%Y %m %d %H %M %S %j %U %W` 里最常见的六个。
 func (systemClock) Strftime(format string, parts TimeParts) string {
 	replacements := []struct {
 		token string
@@ -386,11 +354,6 @@ func itoa(value int) string {
 	return string(digits)
 }
 
-// posixMode 把 Go 的 `os.FileMode` 换成 **POSIX `st_mode`**（含类型位）。
-//
-// 为什么不能直接用 `int(info.Mode())`：Go 的类型位编在**高位**（`os.ModeDir` 是 1<<31），
-// 与 POSIX 的 `0o040000` / `0o100000` / `0o120000` 不是一套。zip 的 `external_attr`
-// 与 `.deb`/AppImage 的权限判据都要 POSIX 那一套。
 func posixMode(info os.FileInfo) int {
 	mode := int(info.Mode().Perm())
 	switch {
@@ -404,7 +367,6 @@ func posixMode(info os.FileInfo) int {
 	return mode
 }
 
-// execLookPath 是 `shutil.which` 的对位（**不是起子进程**）。
 func execLookPath(name string) (string, error) { return lookPath(name) }
 
 // lookPath 只查 PATH（不 spawn）。

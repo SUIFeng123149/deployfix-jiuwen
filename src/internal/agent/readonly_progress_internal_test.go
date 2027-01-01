@@ -6,22 +6,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// v0.56.196（用户 m02385 第 1 条）：**只读 exec_command 不再一律算空转**。
-//
-// 病灶（真机 s9f05720ef3，一次完全成功的 compose 部署）：连续 11 轮被判"探索未推进"，
-// 其中 9 轮是 `docker ps` / `docker logs` / `curl`。纯编排工程没有源码可读，
-// `exec_command` 就是唯一取证手段 —— 旧判据等于在惩罚正确做法。
-//
-// 新判据不是"一律算推进"（那样"原地打转"再也抓不住），而是**按命令内容去重**：
-// 同一 argv 前 `exploreReadRepeat` 次算推进，之后不算。下面三条各自钉一面：
-//   - 同一条命令第 3 次起不再算推进（护栏仍然抓得住打转）；
-//   - 换一条命令立刻又算推进（"换着花样查"确实是进展）；
-//   - 取不到命令内容时**不算**推进（宁可按旧口径判空转，也不许凭空免疫护栏）。
-//
-// 为什么这一组不写进金标：金标冻的是"给定脚本产生什么形状"（§7：新行为没有"当年"），
-// 而这条规则是**纯函数级**的性质，直接断言比冻一份 183 次调用更能说明问题。
-
-// readOnlyArgs 造一份 `exec_command` 的参数（只取 `argv`，与 tools 层的取参口径一致）。
 func readOnlyArgs(argv ...string) *pyjson.Object {
 	items := make([]any, 0, len(argv))
 	for _, item := range argv {

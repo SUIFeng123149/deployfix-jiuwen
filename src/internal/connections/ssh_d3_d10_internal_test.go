@@ -1,14 +1,5 @@
 package connections
 
-// ssh_d3_d10_internal_test.go —— v0.56.180 修掉的三条 SSH 审计账（D3 / D10 / D16）。
-//
-// 三条都是"判据在、分支没被走到"的同族（go-lessons 第 208 条）：文档里写着修了，
-// 却没有任何一条测试能证明"换个平台/换个时延，行为真的变"。所以每条都造出**那一档**：
-//
-//   D3  空闲超时必须在**阻塞读**上生效（原先只在 ReadEvent 返回之后比时间）；
-//   D10 注册表目录 0700、文件以 0600 直接创建，且"核验不过"要**说出来**；
-//   D16 私钥路径不再整条回显；askpass 失败时只删自己建的目录。
-
 import (
 	"os"
 	"path/filepath"
@@ -60,10 +51,6 @@ func (c *interruptibleChannel) wasInterrupted() bool {
 	return c.interrupted
 }
 
-// TestPumpIdleTimeoutInterruptsBlockingRead D3：`--idle-timeout` 必须能打断**阻塞的读**。
-//
-// 反证：把 startIdleWatch 摘掉（或让它对这类通道失效），这条会挂到测试超时 ——
-// 正是用户报的那句"部署完了，命令却停在那儿"。
 func TestPumpIdleTimeoutInterruptsBlockingRead(t *testing.T) {
 	channel := &interruptibleChannel{interrupt: make(chan struct{})}
 	result := &RemoteDeployResult{SessionID: "s1"}
@@ -105,10 +92,6 @@ func TestPumpWithoutIdleTimeoutKeepsWaiting(t *testing.T) {
 	}
 }
 
-// TestSaveRegistryDirectoryIsNotWorldReadable D10 第一条：目录不许是 0777。
-//
-// 回归形状：目录里躺着的是"有哪些目标机"（主机名/用户名）——
-// 同机别的用户能列目录就等于把这份清单送出去。
 func TestSaveRegistryDirectoryIsNotWorldReadable(t *testing.T) {
 	home := filepath.Join(t.TempDir(), "nested", "home")
 	deps := System()
@@ -125,11 +108,6 @@ func TestSaveRegistryDirectoryIsNotWorldReadable(t *testing.T) {
 	}
 }
 
-// TestSaveRegistryReportsUnverifiedPermissions D10 第三条：核验不过要**说出来**。
-//
-// 造法：把 HardenEnv 换成"永远给不出证据"的那一份（Windows 分支 + icacls 起不来）。
-// 期望：① 条目照样落盘（用户的登记不能丢）；② 返回的 error 为 nil（"没锁住" ≠ "没存上"）；
-// ③ RegistryWarn 收到那句话，且里面有可执行的手工命令。
 func TestSaveRegistryReportsUnverifiedPermissions(t *testing.T) {
 	home := t.TempDir()
 	deps := System()
@@ -161,10 +139,6 @@ func TestSaveRegistryReportsUnverifiedPermissions(t *testing.T) {
 	}
 }
 
-// TestSecretStatusHidesPrivateKeyDirectory D16：私钥**路径**不再整条回显。
-//
-// 与 ListRemotes 的 v0.21.0 同一条纪律（不暴露用户主目录布局）——
-// 同一份数据，两个接口不能一个遮一个不遮。
 func TestSecretStatusHidesPrivateKeyDirectory(t *testing.T) {
 	entry := NewEntry()
 	entry.Name, entry.Host = "prod", "example.com"
@@ -177,7 +151,6 @@ func TestSecretStatusHidesPrivateKeyDirectory(t *testing.T) {
 	if strings.Contains(got, "someone") || strings.Contains(got, ".ssh") {
 		t.Fatalf("主目录布局泄漏：%q", got)
 	}
-	// 没登记私钥时仍然是空串（"没有"要说得出，不能变成"…/"）。
 	empty := NewEntry()
 	empty.Credential.Identity = ""
 	if got, _ := empty.SecretStatus(System().KeychainImpl())["identity"].(string); got != "" {

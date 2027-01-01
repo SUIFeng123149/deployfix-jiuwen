@@ -2,7 +2,6 @@ package pytext
 
 import "testing"
 
-// 包内单测：`SplitLines` 的边界字符集（金标只能覆盖有限的样本，这里把规则本身钉死）。
 func TestSplitLinesBoundaries(t *testing.T) {
 	got := SplitLines("a\nb\r\nc\vd\x1ce\u0085f\u2028g\u2029h")
 	want := []string{"a", "b", "c", "d", "e", "f", "g", "h"}
@@ -72,7 +71,6 @@ func TestQuote(t *testing.T) {
 	}
 }
 
-// TestTruncateRunes 按字符（不是字节）截断 —— 中文路径两侧都不会被切坏。
 func TestTruncateRunes(t *testing.T) {
 	if got := TruncateRunes("中文路径", 2); got != "中文" {
 		t.Errorf("按字符截断：%q", got)
@@ -83,8 +81,6 @@ func TestTruncateRunes(t *testing.T) {
 	if got := TruncateRunes("abc", 0); got != "" {
 		t.Errorf("上限 0 → 空串：%q", got)
 	}
-	// 负数**不许 panic**（2026-11-03 收敛：全树 21 份同义实现里 16 份会在这里
-	// slice bounds out of range，而 limit 来自配置 ⇒ 一个写错的负数能把整条会话打成 ERROR）。
 	if got := TruncateRunes("abc", -5); got != "abc" {
 		t.Errorf("负数上限 → 原样返回（不许 panic）：%q", got)
 	}
@@ -93,7 +89,6 @@ func TestTruncateRunes(t *testing.T) {
 	}
 }
 
-// TestTailRunes 复刻 text[-n:]：按字符从尾部切，短于上限时原样返回。
 func TestTailRunes(t *testing.T) {
 	if got := TailRunes("中文路径", 2); got != "路径" {
 		t.Errorf("按字符从尾部切：%q", got)

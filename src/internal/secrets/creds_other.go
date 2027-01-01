@@ -4,13 +4,6 @@ package secrets
 
 import "runtime"
 
-// 非 Windows 平台上没有凭据管理器这一档：**如实说做不到**（绝不假装存了）。
-//
-// 与参考实现的对应：Python 那边在"平台名说 win 但进程不在 Windows"时给的是
-// 「跨平台模拟：真后端只在原生 Windows 上可用」；而在"真 Windows 上加载 advapi32 失败"时给的是
-// 「加载 advapi32 失败（…）」。Go 侧把这两条分开：前者由 `Backend()` 判（`Windows == false`），
-// 后者就是这里的 `UnavailableDetail()` —— 文案保持同形，方便金标逐字对账
-// （真机上 Go 用的是 `advapi32`，见 creds_windows.go）。
 type unavailableCreds struct{}
 
 func (unavailableCreds) Available() bool { return false }

@@ -12,15 +12,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 容器环境探测（`container_env.py`）的金标（P1 第十二包）。
-//
-// **两条纪律在这里**：**绝不抛**（探不到就标未知）、**不猜**（Docker Desktop 是否存在看
-// **安装痕迹**，不看 PATH）。第七个状态 `wsl_missing` 是 v0.45.0 用户实测场景的核心：
-// 一台既没 WSL 也没装 Docker Desktop 的 Windows 上，"安装 Docker Desktop 并在 WSL Integration
-// 勾选发行版"这句话缺了硬前置（`wsl --install` 要管理员 + 重启）。
-//
-// **路径分隔符**：金标在 Linux 上生成（`filepath.Join` 给 `/`），Go 在 Windows 上跑测试时是 `\`
-// —— 比较前把 JSON 文本里的 `\\` 归一成 `/`（两边都归一，只有真路径会受影响）。
 func TestGoldenContainerenv(t *testing.T) {
 	cases, expected, err := golden.Load("container_env")
 	if err != nil {
@@ -260,7 +251,6 @@ func replyFor(replies []any, argv []string) (int, string) {
 	return intOf(fallback["rc"], 1), stringOf(fallback["out"])
 }
 
-// fakeRegistryLister 假的卸载注册表枚举（非 Windows 上恒空，与参考实现同口径）。
 func fakeRegistryLister(c *pyjson.Object) func(string) ([]string, error) {
 	if osNameOf(c) != "nt" {
 		return func(string) ([]string, error) { return nil, nil }
@@ -280,7 +270,7 @@ func fakeRegistryLister(c *pyjson.Object) func(string) ([]string, error) {
 		out := []string{}
 		for _, field := range items.Fields() {
 			if containsString(errorValues, field.Key) {
-				continue // 读不到这一项就跳过（参考实现如此）
+				continue
 			}
 			out = append(out, golden.Str(items, field.Key))
 		}
@@ -335,7 +325,6 @@ func substList(items []string, root string) []string {
 	return out
 }
 
-// maskConn 把临时目录 / 真实家目录掩掉（与 regen 的 `mask` 同口径）。
 func maskConn(value any, root string) any {
 	switch item := value.(type) {
 	case string:
@@ -366,7 +355,6 @@ func maskConn(value any, root string) any {
 	return value
 }
 
-// compareJSON 逐字段比对；**路径分隔符归一**后再比（见文件头注释）。
 func compareJSON(t *testing.T, label string, got any, want any) {
 	t.Helper()
 	gotText := normalizeSeparators(pyjson.CanonicalString(got))

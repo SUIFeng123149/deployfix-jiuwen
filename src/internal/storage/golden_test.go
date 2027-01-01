@@ -12,13 +12,6 @@ import (
 	"deployfix/src/internal/storage"
 )
 
-// 存储位置（`storage.py`）的金标（P1 第十一包）。
-//
-// **三条纪律在这里**：**如实回报**（磁盘上有什么就说什么）、**失败一步不动**（迁移失败时指针不改、
-// 旧数据不删）、**只删自己能确认的垃圾**（`_MEI*`/`deployfix-*`，绝不碰第三方目录）。
-//
-// 真文件系：目录树、临时残留、迁移的源与目标是**真造出来的**；只有"机器相关"的输入
-// （数据目录 / 安装根 / 临时目录 / 占用者查询 / 指针写入）是注入的。
 func TestGoldenStorage(t *testing.T) {
 	cases, expected, err := golden.Load("storage")
 	if err != nil {
@@ -190,7 +183,6 @@ func TestGoldenStorage(t *testing.T) {
 
 // ── 小工具 ───────────────────────────────────────────────────────────────────
 
-// makeTree 按 `{相对路径: 字节数}` 造真目录树（值也可以是对象 → 嵌套；`null` → 空目录）。
 func makeTree(t *testing.T, base string, spec *pyjson.Object) {
 	t.Helper()
 	if spec == nil {
@@ -220,7 +212,6 @@ func makeTree(t *testing.T, base string, spec *pyjson.Object) {
 	}
 }
 
-// treeEntries 目录下的相对路径清单（排序）——迁移的源/目标清单。
 func treeEntries(base string) []any {
 	out := []any{}
 	_ = filepath.Walk(base, func(path string, info os.FileInfo, err error) error {

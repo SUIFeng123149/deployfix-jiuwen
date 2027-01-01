@@ -1,66 +1,3 @@
-r"""`kbharvest/*` 金标的参考侧生成器（P3 第十四块：Agent 成功路径的两个写面接线）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    # 一致性检查（内循环最常用 —— 走 inner.sh；别手敲 uv run：那会去校验/同步依赖）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen kbharvest
-
-    # 重新生成（改完 cases.json 或参考实现之后）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen kbharvest \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/kbharvest
-
-Go 侧对位的包是 `internal/kb`：重放在 `harvest_golden_test.go`，装配/闸门守卫在
-`assembly_test.go`，真 sqlite 行为在 `harvest_test.go`。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| **案例落库那一次写** | `kb/harvest.py::harvest_session` → `kb/db.py::upsert_case` | 落进去的 14 列值（**打码之后**的）、`INSERT OR REPLACE` 那条 SQL 与参数、命令/补丁记录的**筛选与截断**（噪声命令、`exit_code == 0`、`int(tier) >= 1`、`[:200]`、`[:120]`、最多 4 行） |
-| **返回的案例（没过打码的那一份）** | `harvest_session` 的返回值 | `id`（`c` + uuid 前 10）、`sig_hash`/`kind`（`extract_signature`）、`symptom`/`root_cause` 的 `or` 回落与 400/300 截断、`verification`/`status`/`votes` |
-| **write-through 索引那三条写** | `kb/search.py::harvest_index_case` → `KnowledgeBase.index_case`/`index_docs` → `rag/bm25.py::add` | `[kb].index_on_harvest` 的**假值回落**（缺省 True）、正文拼法与 500/50 分块、每个分块 `DELETE` → `kb_chunks` → `kb_fts` 的 **SQL + 参数 + 次序** |
-| **注入面自己的形状** | —— | 连的是**哪个 DSN**（`opens`）、假件有没有漏记（`calls`） |
-
-**注入面**（每一条都是"读机器 / 写机器 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| 写连接（`KBStore.__init__` 里那次 `sqlite3.connect`） | **假可写连接**（`connect` 的 DSN 进 `opens`；`execute` 的 **SQL + 参数**逐字进 `calls`） |
-| `kb/harvest.py` 的 `uuid` | 假 uuid（`uuid4().hex` 用用例里的固定值） |
-| `kb/harvest.py` 的 `datetime` | 假时钟（`datetime.now(tz).isoformat(timespec="seconds")` 用用例里的固定值） |
-| `kb/search.py` 的 `get_kb` | 假 `get_kb`（**只借** `KnowledgeBase.index_case` 的真实现 + 记账假 bm25 连接；见下面第 2 条口径） |
-| `deployfix.secrets_store.mask_patterns` | **真实现**（打码是契约的一半：落库那一份必须被打码，`secrets` 域已经逐字冻过它） |
-| `deployfix.errors.signature.extract_signature` | **真实现**（纯函数，`internal/errs` 已冻） |
-| `deployfix.kb.models.FixCase` | **真实现**（pydantic 数据模型；返回值就是它的 `model_dump()`） |
-
-**一次真子进程、一次真连接、一次真写盘都没有。**
-
-三处**假件口径**（都是"Go 侧形态不同"的那一半，写在这里而不是藏起来）：
-
-1. **建表/DDL/`commit()` 不进契约**：参考实现的 `KBStore.__init__` 会
-   `parent.mkdir` + `executescript`（**真写盘**），`BM25Index.__init__` 会建 FTS5 虚表 +
-   `_migrate_legacy_fts`。Go 侧只有 `SQLiteConn.Execute` 一个原语（参考实现是
-   `executescript` / `executemany`，形态不同），所以假件**不记**这几条
-   （`_WriteConn.execute` 的 DDL/`sqlite_master` 分支、`executescript` / `commit` / `mkdir`）。
-   **建表是不是真的能建出来**，由真 sqlite 单测（`harvest_test.go`，含老索引搬迁）
-   与真机验收 `acceptance/48` 钉；被冻的是**写操作本身**。
-2. **`get_kb(config)` 不进契约**：它是"进程内缓存 + 顺带构造两条连接"的性能面
-   （`internal/kb/search.go` 文件头写明"没有迁、对返回体没有影响"），而 `index_case`
-   只用到 `bm25`。假 `get_kb` 因此只在 `opens` 里记**一条** bm25 连接（Go 侧也只开这一条）。
-3. **`close` 不进契约**：参考实现从不 `close`（靠 GC），Go 侧必须 `close`
-   （否则每次调用泄漏一个句柄）—— 关闭时机不是判据，假件的 `close()` 不记 `calls`。
-
-**生产闸门不进本域契约**：`internal/kb` 的写闸门（`DEPLOYFIX_KB_ALLOW_WRITE`，默认关）
-不进金标 —— 重放走的永远是**注入的假连接**；"闸门关着时一个目录都不建、一个文件都不开 +
-零落痕"由 `internal/kb/assembly_test.go` 的哨兵单测与真机验收 `acceptance/48` 单独钉。
-
-**异常分支只冻类名**（掩码成 `<EXC>`，不带正文）：`argv` 是数字、`argv` 列表里有非字符串、
-`tier` 是非法字符串这几档，参考实现会抛 `TypeError`/`ValueError` 一路冒到调用方
-（`_harvest_case` 才捕）——Go 侧照"响亮回错"，错误文本不对齐 Python 异常形状。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查（掩码必须被真值喂过，
-否则"掩码坏了"与"没有敏感值"长得一模一样）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -71,8 +8,8 @@ import sys
 import types
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -89,7 +26,6 @@ OPENS: list = []
 CURRENT: dict = {}
 PYHOME = str(pathlib.Path.home())
 
-# ── 通用小工具（照抄已有域，别改口径）────────────────────────────────────────
 def jsonable(value):
     if isinstance(value, KM.FixCase):
         return jsonable(value.model_dump())
@@ -147,12 +83,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, home: str):
-    """把用例里的两个占位符换成真值。
-
-    - `<LIVE_HOME>` → 固定的 `home`（默认 `/home/tester`，与其余域口径一致，金标与机器无关）；
-    - `<REAL_HOME>` → **跑 regen 这台机器**的真 home（掩码必须被真值喂过：
-      掩码坏了 → `expected.json` 里出现真 home → `build()` 的敏感值自查当场抛）。
-    """
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", PYHOME)
     if isinstance(value, dict):
@@ -180,7 +110,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -212,13 +141,13 @@ class _WriteConn:
         return _Cursor()
 
     def executescript(self, script):
-        pass                          # 建表（写面）→ 不进契约
+        pass
 
     def commit(self):
         pass                          # Go 侧 autocommit 承担；不是判据
 
     def close(self):
-        pass                          # 参考实现从不 close（见文件头第 3 条）
+        pass
 
 
 # ── 假 uuid / 假时钟（案例 id 与 created_at 的两个不确定源）────────────────────
@@ -242,13 +171,6 @@ class _FakeUuid4:
 
 
 def _fake_get_kb(config):
-    """`get_kb(config)` 的假件：只开**一条**记账假 bm25 连接（见文件头第 2 条）。
-
-    真实现的那两句 `KBStore(root/"kb.db")` / `BM25Index(root/"kb.db")` 里只有 bm25 参与
-    `index_case`；这里用 `KnowledgeBase.__new__` 造一个**跳过 `__init__`** 的实例
-    （不建表、不连库），于是 `index_case` / `index_docs` / `chunk_text` 全是**参考实现**给的，
-    只有那条连接是记账假件。
-    """
     OPENS.append({"sqlite": "connect", "dsn": str(_db_path_of(config))})
     index = B.BM25Index.__new__(B.BM25Index)   # 跳过 __init__（建表 + 老索引迁移 = 真写盘）
     index.conn = _WriteConn()
@@ -297,7 +219,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**，同域全局也必须清空。"""
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -310,7 +231,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例（`fn` 分派）─────────────────────────────────────────────────────
 DISPATCH: dict = {}
 
 
@@ -326,8 +246,6 @@ def _expand(path) -> str:
 
 
 def _db_path_of(config) -> pathlib.Path:
-    """参考实现里**调用方**（`core/agent.py::_harvest_case`）那次路径推导：
-    `Path(os.path.expanduser(kb_cfg.get("path", "~/deployfix-data/kb"))) / "kb.db"`。"""
     kb_cfg = (config or {}).get("kb") or {}
     return pathlib.Path(_expand(kb_cfg.get("path", "~/deployfix-data/kb"))) / "kb.db"
 
@@ -373,8 +291,6 @@ def _c_harvest_index_case(case):
 
 @_register("constants")
 def _c_constants(case):
-    """写面常量表：**值常量**逐个列出来（SQL 文本不在这里抄第二份 —— 它由各用例的
-    动态 `calls` 冻着）。"""
     return {
         "harvest_id_prefix": "c",
         "harvest_id_chars": 10,
@@ -407,7 +323,7 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])
         opens = jsonable([dict(item) for item in OPENS])

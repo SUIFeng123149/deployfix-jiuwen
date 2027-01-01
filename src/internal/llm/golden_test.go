@@ -14,19 +14,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// LLM 网关 + 提示词（`llm/gateway.py` + `llm/prompts.py`）金标重放（P2 第十五块）。
-//
-// 这一层冻的是**用户看得见的那条路**：provider 链怎么选（sticky 顺位 / 代理链 / 直连回退）、
-// 重试与退避、全失败时的汇总文案（含代理提示与本地模型就绪度）、流式逐段回调与 tool_calls
-// 分片拼接、Ollama 就绪度四条文案、`/api/v1/llm` 的状态载荷（**永不回显完整 key**）、
-// 首条用户消息的逐字文本。
-//
-// 注入面与 regen 侧一一对应：假 HTTP 原语（**一次真连接都不发**）/ 假 environ /
-// 假 `load_config`（**读了几次**也进契约）/ 假时钟（退避）。**密钥永不进金标**。
-//
-// 为什么这个文件是**内部测试**（`package llm`）：`_cursor`（sticky 顺位）与 `_no_proxy`
-// （直连记忆）是跨调用的状态，regen 侧直接摆了起始位置；Go 侧同样直接摆
-// （导出 setter 只为测试而存在，反而会让人以为生产也该用）。
 func TestGoldenLLM(t *testing.T) {
 	cases, expected, err := golden.Load("llm")
 	if err != nil {
@@ -82,8 +69,6 @@ func TestGoldenLLM(t *testing.T) {
 	}
 }
 
-// TestEmbeddedPromptsMatchGolden 两份系统提示词的**逐字节副本**必须与参考实现一致
-// （sha256 冻在 `constants` 里）。提示词是产品行为：改一个字符都要重新生成金标。
 func TestEmbeddedPromptsMatchGolden(t *testing.T) {
 	_, expected, err := golden.Load("llm")
 	if err != nil {
@@ -107,8 +92,6 @@ func TestEmbeddedPromptsMatchGolden(t *testing.T) {
 	}
 }
 
-// TestGoldenLLMNeverLeaksSecrets 用例里出现过的**每一个真 key** 都不许出现在 expected.json 里
-// （铁律 6：密钥永不落盘）。probe 脚本改掉掩码函数 → 这一条立刻红。
 func TestGoldenLLMNeverLeaksSecrets(t *testing.T) {
 	cases, _, err := golden.Load("llm")
 	if err != nil {
@@ -148,11 +131,6 @@ func TestGoldenLLMNeverLeaksSecrets(t *testing.T) {
 	}
 }
 
-// TestStatusKeepsKeyOrder `/api/v1/llm` 的响应体是**用户可见文本**，键序是契约
-// （`CanonicalString` 键排序看不见顺序，§10.4 第 49 条）。
-//
-// 顺序 = 参考实现的 dict 字面量顺序，末尾三个是 `payload.update({...})` **追加**进来的
-// （`dict.update` 对新键是追加，对老键是就地替换）。
 func TestStatusKeepsKeyOrder(t *testing.T) {
 	deps := statusDeps()
 	deps.LoadConfig = func() (map[string]any, error) {
@@ -167,7 +145,6 @@ func TestStatusKeepsKeyOrder(t *testing.T) {
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("状态载荷的键序不一致：\n  got  %v\n  want %v", got, want)
 	}
-	// 未配置时**没有**那三个摊平键（`if not primary` 之外什么都没加）。
 	deps.LoadConfig = func() (map[string]any, error) { return map[string]any{}, nil }
 	empty := fieldNames(deps.Status())
 	if strings.Contains(strings.Join(empty, ","), "key_hint") {
@@ -175,7 +152,6 @@ func TestStatusKeepsKeyOrder(t *testing.T) {
 	}
 }
 
-// TestStatusNeverLeaksAPIKey 只有掩码与布尔，**完整 key 一个字符都不许出去**。
 func TestStatusNeverLeaksAPIKey(t *testing.T) {
 	const secret = "sk-live-AAA111bbb222"
 	deps := statusDeps()
@@ -193,7 +169,6 @@ func TestStatusNeverLeaksAPIKey(t *testing.T) {
 	}
 }
 
-// TestMaskKeyMatchesReference 掩码函数的四条边界（`len <= 8` 一律 `****`）。
 func TestMaskKeyMatchesReference(t *testing.T) {
 	for _, item := range []struct{ in, want string }{
 		{"", ""},
@@ -240,7 +215,6 @@ func TestSetKeyValidationMessages(t *testing.T) {
 	}
 }
 
-// TestRetryableMatchesReference 4xx 不重试、其余可重试（判据是**消息里的 `HTTP <code>`**）。
 func TestRetryableMatchesReference(t *testing.T) {
 	for _, item := range []struct {
 		message string
@@ -252,7 +226,6 @@ func TestRetryableMatchesReference(t *testing.T) {
 		{"HTTP 500: boom", true},
 		{"HTTP 429: slow down", true},
 		{"ConnectError: refused", true},
-		// 判据是**子串**：`HTTP 400` 出现在 `HTTP 4001` 里 → 参考实现也判"不重试"。
 		{"HTTP 4001: not a code", false},
 	} {
 		if got := Retryable(errors.New(item.message)); got != item.want {
@@ -261,9 +234,6 @@ func TestRetryableMatchesReference(t *testing.T) {
 	}
 }
 
-// ── 金标重放：与 regen 侧的 `dispatch` 一一对应 ──────────────────────────────
-
-// : 会抛异常的 fn（与 regen 的 `RAISING_FNS` 一字不差）。
 var raisingFns = map[string]bool{
 	"providers_from_config": true, "gateway_for_config": true, "ollama_status": true,
 	"chat": true, "stream": true, "prompt": true,
@@ -431,7 +401,6 @@ func gatewayFrom(c *pyjson.Object, deps Deps) *Gateway {
 		retries = int(golden.Int(c, "retries"))
 	}
 	gateway := NewGateway(deps, providers, timeout, retries)
-	// sticky 顺位与直连记忆都是**跨调用状态**，用例显式摆起始位置（与 regen 一一对应）。
 	if golden.Has(c, "cursor") {
 		gateway.cursor = int(golden.Int(c, "cursor"))
 	}
@@ -462,7 +431,6 @@ func providerFrom(obj *pyjson.Object) ProviderConfig {
 	}
 }
 
-// providerDump 与 regen 的 `provider_dump` 一字不差：**api_key 值绝不进金标**。
 func providerDump(provider ProviderConfig) *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("name", provider.Name),
@@ -552,9 +520,6 @@ func (f *fakeLLM) deps() Deps {
 		},
 		HTTP:  f,
 		Sleep: func(seconds float64) { f.calls = append(f.calls, pyjson.NewObjectFrom(pyjson.F("sleep", seconds))) },
-		// 金标冻的是**参考实现**的逻辑，而参考实现**没有闸门**（闸门是 Go 侧的安全加法，
-		// 见 docs §10.4 第 55 条）→ 金标重放这一路把闸门当作"开着"。
-		// 闸门**关着**时那条路（以及"一个外部原语都不许碰"的落痕哨兵）另有单测。
 		GateEnv: func(name string) string {
 			if name == EnvAllowNetwork {
 				return "1"
@@ -564,7 +529,6 @@ func (f *fakeLLM) deps() Deps {
 	}
 }
 
-// Do 是假 HTTP 原语：把每次交换逐字记进 `calls`，应答来自用例脚本（**一次真连接都不发**）。
 func (f *fakeLLM) Do(request Exchange) (Response, error) {
 	entry := f.nextEntry()
 	record := pyjson.NewObjectFrom(
@@ -577,9 +541,6 @@ func (f *fakeLLM) Do(request Exchange) (Response, error) {
 			pyjson.F("connect", request.ConnectTimeout))),
 	)
 	if request.Headers != nil {
-		// 与 regen 侧施加**同一个**掩码（`Authorization: Bearer <token>` → `<MASKED>`）：
-		// 金标里保存的是掩码后的那一份，两侧必须用同一条规则 —— 真实值由
-		// `TestGoldenLLMNeverLeaksSecrets` 与 `TestStatusNeverLeaksAPIKey` 盯着。
 		record.Set("headers", maskHeaders(request.Headers))
 	}
 	if request.Body != nil {
@@ -612,7 +573,6 @@ func (f *fakeLLM) Do(request Exchange) (Response, error) {
 	return response, nil
 }
 
-// nextEntry 取下一条脚本化应答（**用完后复用最后一条** —— `calls` 已经把次数冻住了）。
 func (f *fakeLLM) nextEntry() *pyjson.Object {
 	if len(f.script) == 0 {
 		f.t.Fatalf("HTTP 脚本为空（用例没写 http 段）")
@@ -625,8 +585,6 @@ func (f *fakeLLM) nextEntry() *pyjson.Object {
 	return golden.Obj(f.script[index])
 }
 
-// scriptedMessage 复刻 regen 的 `_raise_from`：只保留 `类名: ` 之后的消息正文
-// （Go 侧不模仿 CPython 的异常类名 —— 它由 `ExcText` 统一折成 `<EXC>`）。
 func scriptedMessage(text string) string {
 	if _, message, found := strings.Cut(text, ": "); found {
 		return message
@@ -634,7 +592,6 @@ func scriptedMessage(text string) string {
 	return text
 }
 
-// maskHeaders 复刻 regen 的 `mask_headers`：`Authorization: Bearer <token>` → `Bearer <MASKED>`。
 func maskHeaders(headers *pyjson.Object) *pyjson.Object {
 	out := pyjson.NewObject()
 	for _, field := range headers.Fields() {

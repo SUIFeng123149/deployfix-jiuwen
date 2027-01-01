@@ -15,13 +15,6 @@ import (
 	"deployfix/src/internal/toolchain"
 )
 
-// 装配守卫（每个新包两条，逐项点名）——
-// 一个注入点没接上就是**假判据**（缺一个原语 = 那一步悄悄不做，而调用方以为做了），
-// 所以这里既钉"全接上"，也钉"少一个必须点名 panic"。
-//
-// 清单必须与 `agentstdio.InjectionPointCount()`（17）逐项对账 —— 对不上就说明漏了一个。
-
-// TestSystemHasEveryInjectionPoint 生产装配逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := agentstdio.System(agentstdio.SystemOptions{
 		Version: "9.9.9",
@@ -61,7 +54,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 			t.Errorf("生产装配漏了注入点：%s", check.name)
 		}
 	}
-	// `Version` 是**值输入**（不是"缝"），所以装箱进 `any` 判不出空串 —— 单独钉一条。
 	if system.Version != "9.9.9" {
 		t.Errorf("Version 没有被原样接上：%q", system.Version)
 	}
@@ -71,10 +63,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
-//
-// **值类型装箱进 `any` 之后不等于 nil** —— 所以这里必须在 `Deps` 上直接置 nil 再判，
-// 不能走 `any` 中转（中转过的 nil 判不出来，这条守卫会退化成永远绿的摆设）。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := agentstdio.System(agentstdio.SystemOptions{
 		Version: "9.9.9",
@@ -134,7 +122,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestSystemRejectsEmptyVersion 空版本**当场 panic**（钉死一个常量会让每次 bump 都漏一处）。
 func TestSystemRejectsEmptyVersion(t *testing.T) {
 	defer func() {
 		if recover() == nil {
@@ -144,21 +131,12 @@ func TestSystemRejectsEmptyVersion(t *testing.T) {
 	agentstdio.System(agentstdio.SystemOptions{GateEnv: func(string) string { return "" }})
 }
 
-// TestSystemSmoke 走**生产的那一份**自检（单测与真机验收共用它，避免"测试自己列一张表"）。
 func TestSystemSmoke(t *testing.T) {
 	if err := agentstdio.SystemSmoke(); err != nil {
 		t.Fatalf("生产装配自检失败：%v", err)
 	}
 }
 
-// ── 闸门：本层**不新增**（§10.4 第 176 / 193 条）──────────────────────────────
-
-// TestLayerDeclaresNoGateOfItsOwn 本层没有危险原语 ⇒ 一道闸门都不许造。
-//
-// 判据（源码级，可复算）：包内任何一行 `DEPLOYFIX_` **只许出现在注释里**。
-// 为什么必须是这条而不是"某个常量等于空"：造闸门的手法是**加一个字符串常量**
-// （`DEPLOYFIX_AGENTSTDIO_ALLOW_XXX`）—— 只要它出现在非注释行上，这条守卫立刻红。
-// 参考实现里这一层的动作是"读 stdin / 写 stdout / 写 stderr"，**没有一样是碰机器**。
 func TestLayerDeclaresNoGateOfItsOwn(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join(golden.Root(), "internal", "agentstdio", "*.go"))
 	if err != nil || len(files) == 0 {
@@ -189,10 +167,6 @@ func TestLayerDeclaresNoGateOfItsOwn(t *testing.T) {
 	}
 }
 
-// TestForwardedGateFamilyIsUnchanged 本层**转发**的闸门必须仍是既有家族的那几个名字。
-//
-// 判据：名字属于家族 `DEPLOYFIX_*_ALLOW_*`，且与 `internal/capabilities` /
-// `internal/toolchain` / `internal/intake` 里的**逐字节相同**（同一根原语只有一个名字）。
 func TestForwardedGateFamilyIsUnchanged(t *testing.T) {
 	names := []string{
 		capabilities.EnvAllowContainer,
@@ -210,11 +184,6 @@ func TestForwardedGateFamilyIsUnchanged(t *testing.T) {
 	}
 }
 
-// TestGateEnvClosedStillAssembles 闸门读取全空时装配照常成功、且读取原样转发。
-//
-// 本层**不判**任何闸门（没有原语），所以"关着时零落痕"这条判据属于
-// `internal/capabilities` / `internal/toolchain` 自己的守卫（各自原语上的哨兵）；
-// 这里只钉"转发入口缺了/关着不会把装配搞坏，也不会自己伪造一个开值"。
 func TestGateEnvClosedStillAssembles(t *testing.T) {
 	deps := agentstdio.System(agentstdio.SystemOptions{
 		Version: "9.9.9",

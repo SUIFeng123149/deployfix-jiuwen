@@ -1,17 +1,3 @@
-"""从 openJiuwen 的 `llm.log` 里量 token（四 Agent 档位的成本口径）。
-
-## 为什么从这里量
-
-`Runner.run_agent` 的返回里**没有** usage（只有 output/result_type），
-而 openjiuwen 每次模型调用都往 `logs/llm.log` 写一条
-`usage=CompletionUsage(completion_tokens=…, prompt_tokens=…, …)`。
-那是它自己写的账，不是我推算的 —— 用它比自己估更可信。
-
-## 口径
-
-只数 `prompt_tokens` 与 `completion_tokens`，与引擎侧 `sessions.tokens` 同名同义，
-两档才可比。cache 命中在 `prompt_tokens_details.cached_tokens` 里，**不另算**（它已含在 prompt 里）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -23,25 +9,13 @@ PROMPT_RE = re.compile(r"prompt_tokens=(\d+)")
 COMPLETION_RE = re.compile(r"completion_tokens=(\d+)")
 
 
-#: openjiuwen 轮转后的历史文件（自己那份 log 被改名成 .1 / .2 …）。
 ROTATED_SUFFIXES = ("", ".1", ".2", ".3", ".4")
 
 
 def _count_since(path: pathlib.Path, since: str, out: str = "") -> int:
-    """按时间戳数 token，**跨轮转文件**。
-
-    为什么必须跨文件：openjiuwen 在单文件涨到阈值时会把 `llm.log` 改名成 `llm.log.1`
-    再开新文件。一整批评测跑两小时，中途必然轮转 —— 只读当次那份会漏掉前半批的账，
-    平均 token 就偏低，对照结论跟着错。2026-11-30 实测踩到：起始偏移 16.9 MB，
-    轮转后 `llm.log` 只剩 3.8 MB。
-
-    轮转文件里，编号越大越旧（`.2` 早于 `.1` 早于 `llm.log`）。按「旧 → 新」顺序扫，
-    每条记录的时间戳只与 `since` 比：比它早的跳过。没有时间戳的行沿用上一条的判定。
-    """
     prompt = completion = calls = 0
     scanned = []
     in_window = False
-    # 旧 → 新：.4 .3 .2 .1 然后无后缀那份。
     ordered = [s for s in reversed(ROTATED_SUFFIXES)]
     for suffix in ordered:
         candidate = path.with_name(path.name + suffix)
@@ -60,7 +34,7 @@ def _count_since(path: pathlib.Path, since: str, out: str = "") -> int:
             prompt += int(match_p.group(1))
             completion += int(match_c.group(1))
             calls += 1
-    scanned.reverse()  # 输出按「新 → 旧」更直观
+    scanned.reverse()
     result = {
         "log": str(path),
         "since": since,

@@ -11,23 +11,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 金标域 `kbingest` 的 Go 侧重放（P2 第二十五块）：**KB 写面 + 真出网摄取**。
-//
-// 冻的是（详见 `testdata/golden/kbingest/regen.py` 文件头的判据表）：
-//  1. 写面四条语句（`set_case_status` / `add_vote` / `upsert_case` / `drop_docs` / `index_docs`）的
-//     **SQL + 参数 + 次序**，`rowcount > 0` 那一档，`drop_docs` 的**动态占位符**；
-//  2. `kb/ingest.py` 的请求形状（URL 逐字 / 两个请求头 / `per_page` / **每条子句后 sleep 一次** /
-//     非 200 记账后继续 / 仓库内 `html_url` 去重）、质量闸门（**码点**长度）、摄取入库链
-//     （状态库 `SELECT` → 逐条 `INSERT OR IGNORE`、500/50 分块、`KBDoc` 的 8 个字段）；
-//  3. `reindex` 的**降级那一支**（`vector is None` → 0 + 逐字文案）。
-//
-// **假件与 regen 侧一一对应**：假**可写**连接（`connect` 的 DSN 进 `opens`、DML 的 SQL+参数进
-// `calls`；建表 / `SELECT changes()` / `commit` **不进**契约 —— 那是驱动形态）、假 HTTP
-// （URL / 请求头 / 超时进 `calls`）、假 sleep、假 fetcher。`GateEnv` 一律"全开"——
-// 金标重放走的是注入的假件，生产两道闸门由 `ingest_assembly_test.go` 的哨兵单测单独钉。
-//
-// 一处**逐用例登记**的有意差异：传输层失败的类名（参考实现记 httpx 的 `ConnectError`，
-// Go 侧统一记 `NetworkError`）—— 见 `allowed_differences.json`。
 func TestGoldenKBIngest(t *testing.T) {
 	const wantCases = 31 // 与 cases.json 对账（少一条 = 用例被静默丢掉）
 
@@ -35,7 +18,7 @@ func TestGoldenKBIngest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("装载金标失败：%v", err)
 	}
-	cases = liveHomeReplace(cases) // `<LIVE_HOME>` / `<REAL_HOME>` → `<HOME>`（与 regen 的掩码口径一致）
+	cases = liveHomeReplace(cases)
 	allowed, err := golden.LoadAllowed("kbingest")
 	if err != nil {
 		t.Fatalf("装载允许差异清单失败：%v", err)
@@ -80,12 +63,6 @@ func TestGoldenKBIngest(t *testing.T) {
 
 // ── 假件（与 `testdata/golden/kbingest/regen.py` 的 `_WriteConn` / `_FakeClient` 一一对应）──
 
-// kiDiffersOnlyInFailureKind 是**允许差异**的判据：批准的那一处必须是
-// "`failed` 里 `(类名)` 那一段" —— 把参考侧那个类名换成 Go 的 `NetworkFailureKind`
-// 之后，两侧必须**逐字节相等**（`calls` / `opens` / `items` / 条数一个都不许跟着漂）。
-//
-// 为什么不能直接 `continue` 跳过比对：那会让这条用例变成**没有判据**的摆设
-// （docs §10.4 第 213 条：守卫自身也有强度上限）。
 func kiDiffersOnlyInFailureKind(got *pyjson.Object, want *pyjson.Object, goResult string) bool {
 	if goResult != "ok" {
 		return false
@@ -109,7 +86,7 @@ func kiDiffersOnlyInFailureKind(got *pyjson.Object, want *pyjson.Object, goResul
 	}
 	kind := label[open+1 : len(label)-1]
 	if kind == "" || kind == kb.NetworkFailureKind {
-		return false // 参考侧那个类名没取到 / 两侧本来就同名 ⇒ 这条差异没被验证
+		return false
 	}
 	gotFailed := kiStrList(gotResult, "failed")
 	if len(gotFailed) != 1 || !strings.Contains(gotFailed[0], "("+kb.NetworkFailureKind+")") {
@@ -128,7 +105,6 @@ type kiFake struct {
 	httpIndex int
 }
 
-// kiModel 是假连接的**迷你内存模型**（`cases` / `fts` / `seen` 三张表 + 上一次 DML 的影响行数）。
 type kiModel struct {
 	votes   map[string]int
 	fts     []kiFtsRow
@@ -141,9 +117,6 @@ type kiFtsRow struct {
 	url   string
 }
 
-// kiDDLPrefixes 与 regen 的 `_DDL_PREFIXES` 逐字一致：
-// 建表 / pragma / 事务控制**不进契约**（Go 侧只有 Execute 一个原语，参考实现是
-// `executescript` + `commit` —— 驱动形态不同，见 regen 文件头第 1 条）。
 var kiDDLPrefixes = []string{"create", "drop", "pragma", "begin", "commit"}
 
 func (f *kiFake) Open(dsn string) (kb.SQLiteConn, error) {
@@ -158,7 +131,6 @@ func (c *kiConn) Execute(sql string, args ...any) (kb.SQLiteCursor, error) {
 	lowered := strings.ToLower(strings.TrimLeft(sql, " \t\n\r"))
 	switch {
 	case strings.HasPrefix(lowered, "select changes()"):
-		// 驱动形态（Go 侧的 `cursor.rowcount` 对位，见 regen 文件头第 2 条）：**不记 calls**。
 		return kiCursor{rows: []kb.Row{{c.owner.model.changes}}}, nil
 	case strings.Contains(lowered, "sqlite_master"):
 		return kiCursor{}, nil // `_migrate_legacy_fts` 的探测
@@ -179,7 +151,6 @@ func (c *kiConn) Execute(sql string, args ...any) (kb.SQLiteCursor, error) {
 	return kiCursor{rows: rows}, nil
 }
 
-// Close **刻意不进 calls**：参考实现从不 close（Go 侧必须 close，关闭时机不是判据）。
 func (c *kiConn) Close() {}
 
 type kiCursor struct{ rows []kb.Row }
@@ -198,7 +169,6 @@ func (c kiCursor) FetchAll() ([]kb.Row, error) {
 	return c.rows, nil
 }
 
-// apply 是迷你模型（与 regen 的 `_WriteConn._rows` 逐条对应）。
 func (m *kiModel) apply(sql string, params []any) ([]kb.Row, error) {
 	low := strings.ToLower(sql)
 	switch {
@@ -284,7 +254,6 @@ func (m *kiModel) apply(sql string, params []any) ([]kb.Row, error) {
 	return []kb.Row{}, nil
 }
 
-// kiLikeRegex 复刻 SQL 的 `LIKE`（`%` → `.*`、`_` → `.`，其余转义）。
 func kiLikeRegex(pattern string) *regexp.Regexp {
 	builder := strings.Builder{}
 	for _, char := range pattern {
@@ -341,8 +310,6 @@ func kiInt(value any) int {
 	return 0
 }
 
-// kiHTTP 是假 HTTP 原语（`kb.Deps.HTTP`）：URL / 请求头 / 超时进 `calls`，
-// 响应按用例给定的序列逐条消费（与 regen 的 `_FakeClient.get` 同构）。
 func (f *kiFake) kiHTTP(req kb.HTTPGet) ([]byte, error) {
 	pairs := make([]any, 0, len(req.Headers))
 	for _, header := range req.Headers {
@@ -379,12 +346,10 @@ func (f *kiFake) nextSpec() *pyjson.Object {
 	return pyjson.NewObject()
 }
 
-// kiSleep 是假限流 sleep：`delay_s` 逐次进 `calls`（真 sleep 会把金标跑成分钟级）。
 func (f *kiFake) kiSleep(seconds float64) {
 	f.calls = append(f.calls, pyjson.NewObjectFrom(pyjson.F("sleep", seconds)))
 }
 
-// kiExpandUser 与 regen 的假 home 同形（`~` 展开成金标里的 `<HOME>`）。
 func kiExpandUser(path string) string {
 	if strings.HasPrefix(path, "~") {
 		return "<HOME>" + path[1:]
@@ -400,7 +365,7 @@ func (f *kiFake) baseDeps() kb.Deps {
 		ExpandUser: kiExpandUser,
 		HTTP:       f.kiHTTP,
 		Env:        func(string) string { return "" },
-		GateEnv:    func(string) string { return "1" }, // 金标不测闸门（那由哨兵单测钉）
+		GateEnv:    func(string) string { return "1" },
 		NewVectorStore: func(string, *kb.Embedder) (kb.VectorStore, error) {
 			return nil, kb.VectorDepsMissing{Missing: "chromadb"}
 		},
@@ -449,8 +414,6 @@ func kiModelOf(c *pyjson.Object) *kiModel {
 	}
 	return model
 }
-
-// ── 逐条用例 ────────────────────────────────────────────────────────────────
 
 func runKBIngestCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
@@ -550,7 +513,6 @@ func runKBIngestCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	return kiCase(fake, result)
 }
 
-// kiCase 把结果与 `calls` / `opens` 折成一条金标行。
 func kiCase(fake *kiFake, result *pyjson.Object) *pyjson.Object {
 	callsAny := make([]any, 0, len(fake.calls))
 	for _, item := range fake.calls {
@@ -563,8 +525,6 @@ func kiCase(fake *kiFake, result *pyjson.Object) *pyjson.Object {
 	)
 }
 
-// fetcher 是 `ingest` 用例注入的假 fetcher —— **必须与 regen 的 `fake_fetch` 做同样的事**：
-// 先记一条 `fetch`（把交给 fetcher 的三个参数冻住），再交回用例给定的 items / failed。
 func (f *kiFake) fetcher(spec *pyjson.Object) kb.IngestFetcher {
 	items := golden.Arr(spec, "items")
 	return func(whitelist []string, token string, maxIssues int) ([]*kb.IngestItem, []string, error) {
@@ -660,7 +620,6 @@ func kiFloatOr(c *pyjson.Object, key string, fallback float64) float64 {
 	return kbFloatOr(c, key, fallback)
 }
 
-// kiConstants 走**生产的那一份**常量（§10.4 第 133 条：测试要重放生产那一份）。
 func kiConstants() *pyjson.Object {
 	queries := []any{}
 	for _, item := range kb.IngestSearchQueries {

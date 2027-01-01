@@ -1,57 +1,3 @@
-"""组件模板 / 脚手架（`src/deployfix/intake/scaffold.py`，678 行）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D: 权威副本）：
-
-  python3 testdata/golden/templates/regen.py \
-      --out-dir /mnt/d/.new_project/deployfix/testdata/golden/templates
-
-**本域冻 `intake/scaffold.py` 的模板面 + 生成面**（它是 `/api/meta` 那块唯一缺的拼图）：
-
-| 组（`fn`） | 对应的参考实现 | 钉住的判据 |
-|---|---|---|
-| `load_templates` | `load_templates` / `_TEMPLATE_DIR` | 目录按**文件名排序**取 `*.toml`、目录不存在/为空的**文案**、目录内容**真读**（只数次数、不进 calls） |
-| `template_from_toml` | `template_from_toml` / `_declarative_builder` | `hook` / `service`（镜像取自 `services/registry.py` 单一事实来源）/ 缺字段的兜底 / 报错文案 |
-| `registry` | 模块级 `TEMPLATES` + `validate_templates(TEMPLATES)` | 16 个模板的**原始字段**（含 `Param` 的 10 个字段）与 `public()` 视图 |
-| `catalog` | `template_catalog` | `/api/meta` 的 `templates` 段（**行序与每行的键序都是契约**） |
-| `preview` | `Template.build(default_params(tpl))` | 每个模板的**逐字文件内容**、`file_order`、镜像/端口/健康地址/资源/notes |
-| `match` | `match_templates` / `find_template` / `_exact_hit` | ASCII 词边界 vs CJK 子串、得分、按 (-score, key) 排序 |
-| `validate_templates` | `validate_templates` | key 重复 / 空别名 / 别名过短（ASCII 3、CJK 2）/ 别名冲突 / 跨模板子串包含（**逐字文案**） |
-| `param_public` | `Param.public` | 密值 `default` 一律不回传、`type` 的三档、`env` 的兜底、`save_hint` 的默认话术 |
-| `validate_params` | `validate_params` | 必填 / 选项合法性（**逐字文案**） |
-| `split_params` | `split_params` | 密值换成 `${ENV}` 引用、公开值原样 |
-| `default_workspace` | `default_workspace` | `[scaffold].workspace` 或 `~/deployfix-workspace`，**`~` 展开是注入的** |
-| `read_meta` | `read_meta` | 缺失/损坏/不是 dict → `{}`；成功原样回 |
-| `generate_project` | `generate_project` + `_start_script` | 落盘清单与**顺序**、密值只进敏感目录、`start.sh`/`start.ps1`/`SECRETS.md`/README 追加、`.deployfix-scaffold.json` 的逐字内容、非空目录的报错文案 |
-| `generate_with_llm` | `generate_with_llm` / `_extract_yaml` / `_facts_from_compose` | LLM 兜底的**全部纯逻辑**（prompt 拼装 + `text[:600]` 截断、围栏提取、facts 提取、slug、落盘）；gateway 与 yaml 都是**注入的**（金标里一次真连接都没有） |
-
-**注入面（本域读/写的"机器"）**
-
-| 假件 | 对应的真读写点 |
-|---|---|
-| 假文件系统（`Tree`） | `Path.read_text` / `is_dir` / `exists` / `glob` / `iterdir` / `mkdir` / `write_text` |
-| 假 `Path.expanduser` | `~` 展开（HOME 属于跑测试那台机器）—— **`os.environ` 不用注入**：整条 `Path.expanduser` 都被换掉了（`os.environ` 那一路在 CPython 里只是 `Path.expanduser` 的实现细节，仍然注入一个假 `environ` 只会让 ruff 报 `B003`、契约上也没有观测点） |
-| 假 `secrets_store.load` / `save` | 敏感值仓（读写 `~/.deployfix/secrets/`）；`slug_for` 是**纯函数**故不注入（§10.4 第 87 条） |
-| 假 `services.compose.resolve_compose` | compose 命令探测（**真跑子进程**）；另有一条用例让它抛异常，冻住 `docker compose` 那条兜底 |
-| 假 gateway（`generate_with_llm(gateway=…)` 的**真入参**） | LLM 网关（**真出网**）；`(messages, temperature)` 逐字进 `calls` |
-| 假 `yaml.safe_load` | PyYAML（Go 侧是注入点 `YAMLLoader`：Go 没有 YAML 解析器） |
-
-**四条纪律**（与 `toolchain` 域同源）：
-
-1. **放行的仓库数据文件要单独计数**（§10.4 第 68 / 84 条）：`src/deployfix/intake/templates/*.toml`
-   是**单一事实来源**、Go 侧读它的 embed 副本 —— 假文件系统对它**例外放行**（真读、不进 `calls`），
-   只把 `is_dir` / `glob` / `read` 的**次数**记进结果。假掉它 = 整张注册表变空 = 一切结论都塌。
-2. **注入成对 `finally` 还原**（§11.1 / §10.4 第 47 条）：本域动了 12 个模块级名字 + 本文件自己的
-   `TREE` / `SECRETS` / `COMPOSE` / `GATEWAY_CONTENT` / `YAML_RESULT`；收尾的 `_assert_restored()`
-   拿导入期的**身份**逐个比 —— 漏一个立刻在**本域**炸（`templates` 在字母序上排在 `toolchain`
-   之前，泄漏会打到 `toolchain` —— 那看起来像"那个域自己坏了"）。
-3. **报错只冻"给用户看的怎么办"那一半**（§10.2）：异常**类名前缀**一律掩码成 `<EXC>`，
-   消息正文逐字保留（`TemplateError` 也被掩码 —— 它是 `ValueError` 的子类，类名是实现细节）。
-4. **`calls` 是"读了哪些机器"的清单**（§10.4 第 87 条）：`template_catalog` / `match_templates` /
-   `validate_templates` 这些**纯函数**一个 `calls` 都不该有；有的话就是注入点设计错了。
-
-**Go 侧对位的包**：`internal/intake`（`intake.go` / `value.go` / `toml.go` / `hook.go` /
-`match.go` / `catalog.go` / `generate.go` / `llm.go` / `system.go`）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -67,7 +13,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -111,7 +57,6 @@ _EXC_TYPES = {
     "TemplateError": S.TemplateError,
 }
 
-# 异常**类名前缀**掩码表（docs §10.2）。`TemplateError` 也是 `ValueError` 的子类 —— 类名属实现细节。
 _EXC_NAMES = tuple(_EXC_TYPES)
 _MASK_EXC_RE = re.compile(r"\b(" + "|".join(_EXC_NAMES) + r"): ")
 
@@ -144,13 +89,6 @@ def sha256_text(text: str) -> str:
 
 # ── 假文件系统 ────────────────────────────────────────────────────────────────
 class Tree:
-    """一棵**可变**的假文件系统树（`generate_project` 会 mkdir / write_text）。
-
-    用例里的 `fs` 段：`dirs`（目录）/ `files`（文件）/ `read`（文件 + 文本内容）。
-
-    `iterdir` 的顺序 = 声明（或创建）顺序 —— 真机上那是文件系统顺序、本来就不确定；
-    参考实现只问"有没有东西"（`any(iter(root.iterdir()))`），所以顺序不进契约。
-    """
 
     def __init__(self, case: dict) -> None:
         spec = case.get("fs") or {}
@@ -200,7 +138,6 @@ class Tree:
 
 
 def _is_exempt(path: str) -> bool:
-    """放行的仓库数据文件（模板目录）—— 真读、不进 calls，只数次数。"""
     text = str(path)
     real = str(REAL_TPL_DIR)
     return text == real or text.startswith(real + "/")
@@ -230,7 +167,6 @@ ORIGINALS = _snapshot()
 def _fake_read_text(self, encoding=None, errors=None):
     if _is_exempt(self):
         READS["read"] += 1
-        # 走**导入期**的 `Path.read_text`（`Path.open` 本域没换，所以这条不会绕回假件）
         return ORIGINALS["read_text"](self, encoding=encoding, errors=errors)
     key = str(self)
     CALLS.append({"read": key})
@@ -311,11 +247,6 @@ class _FakeMessage:
 
 
 class _FakeGateway:
-    """假 LLM 网关（**真入参**：`generate_with_llm(gateway=…)`）。
-
-    把 `(messages, temperature)` 逐字记进 calls —— 于是"prompt 怎么拼、截断到几个字符"
-    也是契约，而金标里**一次真连接都没有**。
-    """
 
     def __init__(self, content: str, raise_with: str = "") -> None:
         self.content = content
@@ -337,7 +268,6 @@ def fake_yaml_load(text):
 
 @contextlib.contextmanager
 def injected(case: dict):
-    """把"读/写这台机器"的输入全换掉，**finally 里逐项还原**（§11.1 / §10.4 第 47 条）。"""
     global TREE, SECRETS, COMPOSE_RESULT, GATEWAY_CONTENT, GATEWAY_RAISE, YAML_RESULT, YAML_RAISE
     saved = _snapshot()
     TREE = Tree(case)
@@ -402,7 +332,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ─────────────────────────────────────────────────────────────────
 def param_from_case(spec: dict) -> S.Param:
     return S.Param(
         key=str(spec["key"]),
@@ -479,7 +408,6 @@ def template_for(case: dict) -> S.Template:
 
 
 def _opt(case: dict, *names) -> dict:
-    """只把用例里**真的写了**的关键字入参传下去（"没写" ≠ "写了 null"）。"""
     return {name: case[name] for name in names if name in case}
 
 
@@ -496,7 +424,7 @@ def dispatch(case: dict):
         return _dispatch(case)
     try:
         return {"value": jsonable(_dispatch(case)), "error": None}
-    except Exception as exc:                       # noqa: BLE001 —— 用户看到的就是这句话
+    except Exception as exc:
         return {"value": None, "error": mask_exc(str(exc))}
 
 
@@ -584,7 +512,6 @@ def _dispatch(case: dict):
 
 
 def run_case(case: dict) -> dict:
-    """跑一条用例 → `{"result": …, "calls": [...]}`（与其余域同形）。"""
     CALLS.clear()
     with injected(case):
         result = dispatch(case)
@@ -662,8 +589,6 @@ def copy_resources(res_dir: pathlib.Path) -> None:
 def artifacts(cases: dict, *, out_dir: pathlib.Path | None = None,
               res_dir: pathlib.Path | None = None) -> dict:
     target = pathlib.Path(out_dir) if out_dir else HERE
-    # 资源落点按 `--out-dir` 推（`<root>/testdata/golden/templates` → `<root>/internal/intake/templates`），
-    # 于是"在沙盒里跑、写回 D: 权威副本"是默认行为。
     base = (pathlib.Path(res_dir) if res_dir
             else target.parents[2] / "internal" / "intake" / "templates")
     files = {target / "expected.json": render(build(cases, base))}

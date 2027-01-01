@@ -1,27 +1,5 @@
 package intake
 
-// 本文件是 v0.56.143 的「helm 渲染预检」（`CURRENT.md` 产品能力缺口审查 P3）。
-//
-// # 为什么要有它
-//
-// 产品里**没有** helm install / upgrade 调用 —— 下发 chart 是模型用 `exec_command` 跑
-// `helm install` 完成的（system_up.txt 的提示词就是这么教的）。于是 chart 里 values 写错、
-// 模板引用了不存在的键、`include` 指向一个不存在的文件，这些**纯静态就能发现**的问题，
-// 全都要等到 `helm install` 打到集群上、由 helm 在集群侧报错才暴露 —— 而那时的报错已经和
-// 「集群连不上 / 权限不足 / CRD 没装」混在一起，定位成本高一个数量级。
-//
-// 这里在**接入（detect/discover）阶段**跑一次 `helm template`：不连集群、不碰集群，
-// 纯静态渲染。渲染失败就把「哪个模板、第几行、什么错、多半是什么原因」写进接入警告，
-// 用户在点「部署」之前就能看到。
-//
-// # 闸门与边界
-//
-//   - 走的是 intake 既有的 `Runner`（`DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS`），**不新增注入点**：
-//     闸门关着时静默跳过（"没做"不是"做失败"——与 D15 同一条纪律）；
-//   - 没装 helm（`runner` 起不来）也只写一行「本项跳过，不据此判失败」；
-//   - 只看 `Chart.yaml` 存在的目录，别的形态（compose / dockerfile）一行都不碰；
-//   - **不**校验渲染出来的对象能不能被集群接受（那要 apiserver），也**不**代替 `kubectl diff`。
-
 import (
 	"errors"
 	"regexp"
@@ -29,17 +7,8 @@ import (
 	"time"
 )
 
-// HelmRenderTimeout 是 `helm template` 的上限。
-//
-// 90 秒：最大的一类 chart（kube-prometheus-stack 那种 40+ 子 chart）在本机实测 10 秒上下；
-// 留余量给慢磁盘与首次下载子 chart 的情况。超时不算渲染失败（见 RenderHelmChart）。
 const HelmRenderTimeout = 90 * time.Second
 
-// helmChartCandidates 是"chart 根目录"的候选相对路径（第一个存在 `Chart.yaml` 的就是它）。
-//
-// 只收常见布局：根目录、`chart/`、`charts/`（单 chart 仓库常见）、`deploy/chart/`。
-// **不做递归搜索** —— 深挖整棵树在多仓库单测里很贵，而且 `output/`、`vendor/` 里的
-// 第三方 chart 不是这个项目的交付物。
 var helmChartCandidates = []string{
 	"Chart.yaml",
 	"chart/Chart.yaml",
@@ -72,10 +41,6 @@ func parentOfPath(path string) string {
 	return path
 }
 
-// RenderHelmChart 在接入阶段静态渲染一次 chart。
-//
-// 返回 `ok=false` 时 `lines` 是给用户看的警告（已经归好类，可直接进 `warnings`）。
-// 其余情况一律 `ok=true` 且 `lines` 为空 —— **只有正面证据（helm 真的报了错）才判失败**。
 func RenderHelmChart(d Deps, root string) (bool, []string) {
 	if !d.HelmRender || d.Runner == nil {
 		return true, nil
@@ -100,20 +65,8 @@ func RenderHelmChart(d Deps, root string) (bool, []string) {
 	return false, ExplainHelmRenderError(result.Stderr)
 }
 
-// helmLocationPattern 从 helm 的报错里抠出「模板文件:行号」。
-//
-// helm 3 的两种写法都认：
-//
-//	Error: execution error at (web/templates/deploy.yaml:12): ...
-//	Error: YAML parse error on web/templates/svc.yaml:5: ...
-//
-// 只认 `.yaml` / `.yml` / `.tpl`：helm 也会在别的后缀上报错，但那不是"模板位置"。
 var helmLocationPattern = regexp.MustCompile(`([^\s:()]+\.(?:ya?ml|tpl)):(\d+)`)
 
-// ExplainHelmRenderError 把 helm 的 stderr 翻成「位置 + 原始错误 + 多半是什么原因」三行。
-//
-// 为什么不直接把 stderr 贴给用户：helm 的错误动辄几十行（每条都是 `Error: ...` 的重复），
-// 而**真正有用的只有第一行里的位置**。这里只保留首条错误 + 一句人话提示。
 func ExplainHelmRenderError(stderr string) []string {
 	text := strings.TrimSpace(stderr)
 	if text == "" {
@@ -147,10 +100,6 @@ func ExplainHelmRenderError(stderr string) []string {
 	return out
 }
 
-// helmRenderHint 按错误内容给一句「多半是什么原因」。
-//
-// 命中不了就**不给提示**（宁可少说一句，也不猜一个错方向让人白改）——
-// 与 D81「先写观察、再写原因」同一条纪律。
 func helmRenderHint(message string) string {
 	lower := strings.ToLower(message)
 	switch {
@@ -178,7 +127,6 @@ func helmRenderHint(message string) string {
 	return ""
 }
 
-// helmClipRunes 按**字符**截断（中文一个字算一个，不会切出半个字）。
 func helmClipRunes(text string, limit int) string {
 	if limit <= 0 {
 		return ""

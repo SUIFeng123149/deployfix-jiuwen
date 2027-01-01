@@ -8,13 +8,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 状态转移的搭桥规则（v0.56.125，架构审查 R3）。
-//
-// 背景：主循环以前**每轮开头**都把状态压回 DIAGNOSE（`if State != APPROVE && != EXECUTE`），
-// 图的是「下一步想去哪都合法」。代价是时间线上永远弹回 DIAGNOSE，而且每次压回本身
-// 也算一次 `state_changed`（「其实什么都没发生」也被记成跳转）。
-// 现在改成 `goState`：只在**真要转移**时搭桥（直连边不存在 ⇒ 先回 DIAGNOSE 再走）。
-
 // bridgeStore 只记状态落库；其余方法空实现（StateFlow.Go 只用到 SetState）。
 type bridgeStore struct{ states []string }
 
@@ -48,9 +41,7 @@ func newBridgeAgent(initial State) (*Agent, *[]bridgeEvent) {
 	return a, events
 }
 
-// 直连边不存在 ⇒ 经 DIAGNOSE 中转，且**两步都发事件**（中间态不许被抹掉）。
 func TestGoStateBridgesThroughDiagnoseWhenTheEdgeIsMissing(t *testing.T) {
-	// PLAN → VERIFY 在冻结的转移表里没有边（PLAN 只能去 APPROVE / ESCALATE / DIAGNOSE）。
 	a, events := newBridgeAgent(StatePlan)
 	if !a.goState(StateVerify, nil) {
 		t.Fatal("PLAN → VERIFY 应当能经 DIAGNOSE 中转")
@@ -74,7 +65,6 @@ func TestGoStateBridgesThroughDiagnoseWhenTheEdgeIsMissing(t *testing.T) {
 	}
 }
 
-// 直连边存在 ⇒ 一步到位（不许为了「统一」多走一跳）。
 func TestGoStateTakesTheDirectEdgeWhenItExists(t *testing.T) {
 	a, events := newBridgeAgent(StateDiagnose)
 	if !a.goState(StatePlan, nil) {
@@ -99,7 +89,6 @@ func TestGoStateStaysQuietOnSameState(t *testing.T) {
 	}
 }
 
-// 终局态连中转都走不通 ⇒ 返回 false 且**不动状态**（不许假装成功）。
 func TestGoStateRefusesFromTerminalStates(t *testing.T) {
 	for _, terminal := range []State{StateSuccess, StateHarvest} {
 		a, events := newBridgeAgent(terminal)
@@ -115,20 +104,19 @@ func TestGoStateRefusesFromTerminalStates(t *testing.T) {
 	}
 }
 
-// canEnterExecute 的判据必须和冻住的转移表逐格一致 —— 手写一张期望表，漂了就红。
 func TestCanEnterExecuteMatchesTheFrozenTable(t *testing.T) {
 	want := map[State]bool{
 		StateIntake:      false, // INTAKE 只能去 FINGERPRINT
-		StateFingerprint: true,  // FINGERPRINT → DIAGNOSE
-		StateDiagnose:    true,  // 直连
-		StatePlan:        true,  // PLAN → DIAGNOSE
-		StateApprove:     true,  // 直连
-		StateExecute:     true,  // 已经在了
-		StateObserve:     true,  // OBSERVE → DIAGNOSE
-		StateVerify:      true,  // VERIFY → DIAGNOSE
+		StateFingerprint: true,
+		StateDiagnose:    true, // 直连
+		StatePlan:        true,
+		StateApprove:     true, // 直连
+		StateExecute:     true, // 已经在了
+		StateObserve:     true,
+		StateVerify:      true,
 		StateSuccess:     false, // 终局
 		StateHarvest:     false, // 终局
-		StateEscalate:    true,  // ESCALATE → DIAGNOSE
+		StateEscalate:    true,
 	}
 	for _, state := range States() {
 		a, _ := newBridgeAgent(state)
@@ -138,11 +126,7 @@ func TestCanEnterExecuteMatchesTheFrozenTable(t *testing.T) {
 	}
 }
 
-// 主循环**不许**再每轮把状态压回 DIAGNOSE —— 那条规则会把 PLAN / VERIFY 全抹平，
-// 而且每次压回都发一条 state_changed（「没发生转移」被记成转移）。
 func TestMainLoopDoesNotRepinTheStateEveryTurn(t *testing.T) {
-	// 先剥掉整行注释：`agent.go` 的注释里**引用**了旧写法（那是给下一轮看的来龙去脉），
-	// 不许因为"注释里出现过"就报红（v0.56.124 的 tier 守卫踩过同一个坑）。
 	loop := stripLineComments(readSource(t, "agent.go"))
 	if strings.Contains(loop, "a.flow.State != StateApprove && a.flow.State != StateExecute") {
 		t.Fatal("主循环又把状态钉回 DIAGNOSE 了 —— 那会让 PLAN / VERIFY 活不过一轮（R3）")
@@ -153,7 +137,6 @@ func TestMainLoopDoesNotRepinTheStateEveryTurn(t *testing.T) {
 	}
 }
 
-// stripLineComments 去掉整行注释（行内注释保留 —— 判据只关心**代码**里还有没有那行）。
 func stripLineComments(source string) string {
 	kept := make([]string, 0, 64)
 	for _, line := range strings.Split(source, "\n") {

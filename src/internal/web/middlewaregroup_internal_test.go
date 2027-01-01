@@ -1,13 +1,5 @@
 package web
 
-// v0.56.85：`docker run` / `docker create` **执行前**注入 compose 项目标签这一条的判据。
-//
-// 为什么在包内：注入点是 `portObserverRegistry.Execute`（包内私有类型），注入的对象是
-// `LiveSession` 的**会话级私有状态**（项目根 / 根集合），两者都只有包内能钉。
-//
-// ⚠ 全部用 `go test -count=1` 直跑：`inner.sh` **按设计吃缓存**，改红之后会回上一次的
-// `ok (cached)` = 假绿（这条教训在 v0.56.83 的同类文件里已经写过一次）。
-
 import (
 	"os"
 	"path/filepath"
@@ -21,13 +13,6 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// ── 脚手架 ─────────────────────────────────────────────────────────────────
-
-// groupRootWithName 造一个"项目根"，并在根下放一份声明了 `name:` 的 compose 文件。
-//
-// **为什么用 `name:` 判别**：`MiddlewareProjectName` 的第 ④ 档会采用它，而"另写一套名字"
-// （例如直接 `deployfix-<目录名>`）会得到一个**不同**的值 ⇒ 判据能真的分辨"用了单一事实来源"
-// 还是"自己编了一个"。
 func groupRootWithName(t *testing.T, name string) string {
 	t.Helper()
 	root := t.TempDir()
@@ -38,7 +23,6 @@ func groupRootWithName(t *testing.T, name string) string {
 	return root
 }
 
-// groupSession 造一条**已接入项目**的会话（项目根 + 根集合都装好）。
 func groupSession(t *testing.T, root string) *LiveSession {
 	t.Helper()
 	session := NewLiveSession("s1", root, "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
@@ -47,9 +31,6 @@ func groupSession(t *testing.T, root string) *LiveSession {
 	return session
 }
 
-// recordingRegistry 造一个"真注册表 + 观察器"的最小形状，`exec_command` 被调用时**记下**
-// 它收到的 argv 并回 `ok` —— 于是"注入发生在 `inner.Execute` 之前"这件事是**行为**判据，
-// 不是读源码推断的。
 func recordingRegistry(t *testing.T, session *LiveSession) (portObserverRegistry, *[][]string) {
 	t.Helper()
 	seen := [][]string{}
@@ -78,7 +59,6 @@ func serializedArgs(t *testing.T, args *pyjson.Object) string {
 	return text
 }
 
-// probeDockerRun 让一条 `docker run` 真的走一遍**生产接缝**，返回 (注入后的 argv, 工具看到的 argv)。
 func probeDockerRun(t *testing.T, session *LiveSession, argv []string, cwd string) ([]string, []string) {
 	t.Helper()
 	registry, seen := recordingRegistry(t, session)
@@ -97,8 +77,6 @@ func probeDockerRun(t *testing.T, session *LiveSession, argv []string, cwd strin
 	return argvOfArgs(args), (*seen)[0]
 }
 
-// ── 判据 ①：`docker run` 且无 project 标签 ⇒ 注入了，值与 `MiddlewareProjectName` 一致 ──
-
 func TestDockerRunGetsProjectLabelFromSingleSourceOfTruth(t *testing.T) {
 	root := groupRootWithName(t, "yudao-system")
 	session := groupSession(t, root)
@@ -107,7 +85,6 @@ func TestDockerRunGetsProjectLabelFromSingleSourceOfTruth(t *testing.T) {
 
 	got, toolSaw := probeDockerRun(t, session, original, root)
 
-	// 值与**同一个**单一事实来源一致（不是另写一套名字）。
 	want := deployed.MiddlewareProjectNameForCommands("", root, nil)
 	if want != "yudao-system" {
 		t.Fatalf("脚手架没生效：根下那份 compose 的 `name:` 应当被采用，实际 %q", want)
@@ -118,7 +95,6 @@ func TestDockerRunGetsProjectLabelFromSingleSourceOfTruth(t *testing.T) {
 	if got[2] != "--label=com.docker.compose.project="+want {
 		t.Fatalf("注入形状不对：%q（期望 `--label=com.docker.compose.project=%s`）", got[2], want)
 	}
-	// 位置固定在 argv[2]（紧跟子命令）—— 于是**一定**排在镜像之前。
 	if got[0] != "docker" || got[1] != "run" {
 		t.Fatalf("前两个元素必须是子命令本体，实际 %v", got[:2])
 	}
@@ -126,27 +102,16 @@ func TestDockerRunGetsProjectLabelFromSingleSourceOfTruth(t *testing.T) {
 	if strings.Join(got[3:], "\x00") != strings.Join(original[2:], "\x00") {
 		t.Fatalf("除注入的那一格，别的 argv 元素一个字节都不许改：\n原 %v\n新 %v", original[2:], got[3:])
 	}
-	// 注入发生在 `inner.Execute` **之前**（工具看到的就是注入后的 argv）。
 	if strings.Join(toolSaw, "\x00") != strings.Join(got, "\x00") {
 		t.Fatalf("工具必须收到注入后的 argv：\n接缝返回 %v\n工具看到 %v", got, toolSaw)
 	}
-	// **收敛**：compose 那条路再算一次项目名时，优先级 ①（沿用既有分组）会采用同一个名字。
 	if again := deployed.MiddlewareProjectNameForCommands("", root, [][]string{got}); again != want {
 		t.Fatalf("两条路必须收敛到同一个组名：注入的是 %q，compose 侧算出 %q", want, again)
 	}
 }
 
-// ── 判据 ①·续：compose 先跑过的顺序，必须沿用**同一个** `-p` ────────────────
-//
-// 这是 v0.56.83 之后真机的常态顺序：compose 那条路带显式 `-p <MiddlewareProjectName>`，
-// 然后 agent 再补一条 `docker run`。注入的值必须与那条 `-p` 逐字相同 —— 否则 Docker Desktop
-// 里会**多出一个组**（用户报的正是"分组对不上"那类形态）。
-//
-// 判别性：脚手架故意让"根下那份 compose 文件的 `name:`" 与"观测到的 `-p`"**不是同一个值**
-// ⇒ 只有真的把观测到的 compose argv 喂给了 `MiddlewareProjectName`（优先级 ②）才可能对。
 func TestDockerRunFollowsComposeProjectOptionObservedEarlier(t *testing.T) {
 	root := groupRootWithName(t, "from-file")
-	// 上一条的 `-p` 与根下那份 compose 文件的 `name:` **不同** —— 于是这个判据能分辨"用了哪一个"。
 	composeArgv := []string{"docker", "compose", "-f", "docker-compose.yml",
 		"-p", "from-option", "up", "-d", "mysql"}
 	if fromOption := deployed.MiddlewareProjectNameForCommands("", root, [][]string{composeArgv}); fromOption != "from-option" {
@@ -159,13 +124,11 @@ func TestDockerRunFollowsComposeProjectOptionObservedEarlier(t *testing.T) {
 	session := groupSession(t, root)
 	registry, seen := recordingRegistry(t, session)
 
-	// 第一条：compose 那条路（带显式 `-p from-option`）—— 只有成功调用才会被采集。
 	if result := registry.Execute("exec_command",
 		argsOf("argv", pyjson.AsList(composeArgv), "cwd", root), &agent.Context{}); !result.OK {
 		t.Fatalf("compose 那条调用必须成功：%s", result.Output)
 	}
 
-	// 第二条：`docker run` —— 必须沿用上一条观测到的 `-p`。
 	runArgv := []string{"docker", "run", "-d", "--name", "yudao-redis", "redis:6-alpine"}
 	runArgs := argsOf("argv", pyjson.AsList(runArgv), "cwd", root)
 	registry.Execute("exec_command", runArgs, &agent.Context{})
@@ -179,8 +142,6 @@ func TestDockerRunFollowsComposeProjectOptionObservedEarlier(t *testing.T) {
 		t.Fatalf("第二条调用工具看到的必须是注入后的 argv：%v", *seen)
 	}
 }
-
-// ── 判据 ②：已有 project 标签 ⇒ 不重复注入、原样 ─────────────────────────────
 
 func TestDockerRunWithExistingProjectLabelIsUntouched(t *testing.T) {
 	root := groupRootWithName(t, "yudao-system")
@@ -201,8 +162,6 @@ func TestDockerRunWithExistingProjectLabelIsUntouched(t *testing.T) {
 		}
 	}
 }
-
-// ── 判据 ③：非 `docker run` ⇒ 一个字节都不改 ────────────────────────────────
 
 func TestCommandsThatMustNotBeTouched(t *testing.T) {
 	root := groupRootWithName(t, "yudao-system")
@@ -235,7 +194,6 @@ func TestCommandsThatMustNotBeTouched(t *testing.T) {
 		}
 	}
 
-	// **命令串形态**（`{"command": "docker run -d mysql:8"}`）同样不动（本层不分词命令串）。
 	session := groupSession(t, root)
 	registry, _ := recordingRegistry(t, session)
 	args := argsOf("command", "docker run -d mysql:8", "cwd", root)
@@ -246,14 +204,11 @@ func TestCommandsThatMustNotBeTouched(t *testing.T) {
 	}
 }
 
-// ── 判据 ④：不属于本会话项目范围 ⇒ 不改 ─────────────────────────────────────
-
 func TestOutOfSessionScopeIsUntouched(t *testing.T) {
 	root := groupRootWithName(t, "yudao-system")
 	other := t.TempDir()
 	argv := []string{"docker", "run", "-d", "--name", "unrelated", "mysql:8"}
 
-	// ④-1 会话还没接入项目（没有项目根 / 没有根集合）。
 	bare := NewLiveSession("s0", root, "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 	registry, _ := recordingRegistry(t, bare)
 	args := argsOf("argv", pyjson.AsList(argv), "cwd", root)
@@ -263,7 +218,6 @@ func TestOutOfSessionScopeIsUntouched(t *testing.T) {
 		t.Errorf("没接入项目的会话一个字节都不许改：\n原 %s\n新 %s", before, after)
 	}
 
-	// ④-2 cwd 落在根集合之外（别的目录）。
 	session := groupSession(t, root)
 	registry2, _ := recordingRegistry(t, session)
 	args2 := argsOf("argv", pyjson.AsList(argv), "cwd", other)
@@ -273,7 +227,6 @@ func TestOutOfSessionScopeIsUntouched(t *testing.T) {
 		t.Errorf("cwd 在会话根集合之外的 docker run 一个字节都不许改：\n原 %s\n新 %s", before2, after)
 	}
 
-	// 反面对照：同一条命令，cwd 换成项目根（或缺省 = 项目根）⇒ **必须**注入。
 	if got, _ := probeDockerRun(t, groupSession(t, root), argv, ""); len(got) != len(argv)+1 {
 		t.Errorf("缺省 cwd（= 项目根）属于本会话范围，必须注入，实际 %v", got)
 	}
@@ -281,8 +234,6 @@ func TestOutOfSessionScopeIsUntouched(t *testing.T) {
 		t.Errorf("cwd = 项目根属于本会话范围，必须注入，实际 %v", got)
 	}
 }
-
-// ── 判据 ⑤：`docker create` / `docker.exe` / `--rm` 都要注入 ────────────────
 
 func TestDockerCreateAndFriendsAreInjected(t *testing.T) {
 	root := groupRootWithName(t, "yudao-system")
@@ -305,11 +256,6 @@ func TestDockerCreateAndFriendsAreInjected(t *testing.T) {
 	}
 }
 
-// ── 判据 ⑥：注入不许改变风险分级 / 危险标记 / 命令族（安全面） ───────────────
-//
-// 三个都是**行为**契约：
-//   - `Tier` / `Danger` 变了 ⇒ 审批弹窗的时机与文字都变了（用户看到的审批面被这一轮改掉）；
-//   - `Family` 变了 ⇒ "本会话同类命令都允许"的记忆失效（每个标签值都会变成一个**新族**）。
 func TestInjectionKeepsTierDangerAndFamily(t *testing.T) {
 	root := groupRootWithName(t, "yudao-system")
 	shapes := [][]string{
@@ -341,11 +287,6 @@ func TestInjectionKeepsTierDangerAndFamily(t *testing.T) {
 	}
 }
 
-// ── 判据 ⑦：v0.56.83 那条 `docker run` 中间件采集**不许被这一轮弄坏** ────────
-//
-// 注入形状选 `--label=<k>=<v>`（**一个** argv 元素）就是为了这一条：
-// `parseMiddlewareDockerRun` 扫选项时只跳 `dockerRunFlagTakesValue` 里那 7 个短选项的值，
-// 两元素形状 `--label X` 会让标签值被当成**镜像名** ⇒ 镜像不再"像基础设施" ⇒ 一条都收不到。
 func TestInjectedArgvStillParsesAsMiddlewareDockerRun(t *testing.T) {
 	root := groupRootWithName(t, "yudao-system")
 	argv := []string{"docker", "run", "-d", "--name", "yudao-mysql",
@@ -378,10 +319,7 @@ func TestInjectedArgvStillParsesAsMiddlewareDockerRun(t *testing.T) {
 	}
 }
 
-// ── 判据 ⑧：源码级接线守卫（注入点必须真的接在**生产装配**上） ──────────────
-
 func TestInjectionWiringIsInProductionPaths(t *testing.T) {
-	// ① 生产装配点仍然是 `portObserverRegistry`（注入就在它的 `Execute` 里）。
 	web, err := os.ReadFile("web.go")
 	if err != nil {
 		t.Fatalf("读 web.go 失败：%v", err)
@@ -389,7 +327,6 @@ func TestInjectionWiringIsInProductionPaths(t *testing.T) {
 	if !strings.Contains(string(web), "Registry: portObserverRegistry{") {
 		t.Error("web.go 的会话注册表必须在 `portObserverRegistry` 里（否则生产路径上没有这一层）")
 	}
-	// ② 注入必须排在 `inner.Execute` **之前**（排在后面就永远来不及：容器已经建好了）。
 	live, err := os.ReadFile("live.go")
 	if err != nil {
 		t.Fatalf("读 live.go 失败：%v", err)
@@ -403,7 +340,6 @@ func TestInjectionWiringIsInProductionPaths(t *testing.T) {
 	if run < 0 || call > run {
 		t.Error("注入必须在 `inner.Execute` **之前**（标签只在容器创建那一刻生效）")
 	}
-	// ③ 名字只有**一个**来源：不许在本层另写一套项目名。
 	group, err := os.ReadFile("middlewaregroup.go")
 	if err != nil {
 		t.Fatalf("读 middlewaregroup.go 失败：%v", err)

@@ -12,23 +12,6 @@ import (
 	"testing"
 )
 
-// 装配守卫 —— **本包的形态与别的包相反，是有意的**。
-//
-// 别的包（`internal/web` / `internal/deps` / …）在装配守卫里逐项点名"注入点非 nil + 缺一个
-// 必须 panic 且点名"；`internal/pyjson` **一个注入点都没有**（纯函数：不读机器 / 不写机器 /
-// 不起子进程 / 不出网 / 不读时钟），所以那句守卫在这里的形态是**反向的**：
-// 逐字钉住"这一层确实没有机器面"。
-//
-// 为什么"没有"也要有守卫（go-lessons 第 176 / 193 条：**没有原语可挂的闸门不许造**）：
-// 反过来说，"这一轮决定不造闸门"这个结论必须有一条测试兜着 —— 否则以后有人顺手加一句
-// `os.Getenv`，本层就悄悄有了一个**没挂闸门的原语**，而"零机器面"这句话
-// **没有任何测试看得出来**（金标只冻 `FormatFloat` 的字节，冻不住"这一层碰不碰机器"）。
-//
-// 判据 = **生产源码（非 `_test.go`）的 import 只许出现在白名单里**。
-// 用 import 白名单而不是"扫 `os.Getenv` 字符串"：后者会被注释/字符串字面量误伤，
-// 而 Go 里任何机器访问**必须**先 import 那个包 ⇒ 白名单是充分且精确的。
-
-// machineFreeImports 是这一层允许出现的**全部** import（多一个就必须先想清楚"它算不算机器面"）。
 var machineFreeImports = map[string]string{
 	"bytes":         "拼字符串（CanonicalString 用）",
 	"encoding/json": "JSON 词法/解析（`json.Number` 那一档靠它）",
@@ -42,7 +25,6 @@ var machineFreeImports = map[string]string{
 	"strings":       "字符串处理",
 }
 
-// TestProductionSourcesHaveNoMachineFace 逐文件核对 import 白名单（**生产源码**，不含 `_test.go`）。
 func TestProductionSourcesHaveNoMachineFace(t *testing.T) {
 	dir := pyjsonPackageDir(t)
 	entries, err := os.ReadDir(dir)
@@ -50,7 +32,7 @@ func TestProductionSourcesHaveNoMachineFace(t *testing.T) {
 		t.Fatalf("读包目录失败：%v", err)
 	}
 	fset := token.NewFileSet()
-	seen := map[string]string{} // import 路径 → 用到它的文件（去重后报告）
+	seen := map[string]string{}
 	files := 0
 	for _, entry := range entries {
 		name := entry.Name()
@@ -88,10 +70,6 @@ func TestProductionSourcesHaveNoMachineFace(t *testing.T) {
 	}
 }
 
-// TestSourcesDoNotMentionGateFamily 本包**不许出现任何闸门环境变量名**。
-//
-// 判据（go-lessons 第 176 / 193 条）：闸门挂在生产原语上；这一层没有原语 ⇒ 不该有闸门。
-// 出现 `DEPLOYFIX_` 就说明有人在这里造了一道"没有原语可挂的闸门"（= 一条假的已防护证据）。
 func TestSourcesDoNotMentionGateFamily(t *testing.T) {
 	dir := pyjsonPackageDir(t)
 	text := readProductionSources(t, dir)
@@ -105,11 +83,6 @@ func TestSourcesDoNotMentionGateFamily(t *testing.T) {
 	}
 }
 
-// TestGoldenCasesStayMachineFree 金标的用例表里不许出现机器值（home/用户名/主机名/路径）。
-//
-// 这一域是**纯函数域**：用例是手写的字面量，结果只跟"输入的字面量"有关。
-// 一旦 cases.json 里出现绝对路径或机器名，金标就变成"与机器有关"的了
-// （那种域必须走 `<REAL_HOME>` + 掩码那一套，见别的域）。
 func TestGoldenCasesStayMachineFree(t *testing.T) {
 	root := filepath.Clean(filepath.Join(pyjsonPackageDir(t), "..", ".."))
 	raw, err := os.ReadFile(filepath.Join(root, "testdata", "golden", "pyjson", "cases.json"))

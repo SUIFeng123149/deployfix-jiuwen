@@ -54,7 +54,6 @@ type EmbeddingClient interface {
 	Embed(texts []string) ([][]float64, error)
 }
 
-// APIEmbeddingClient 通过 OpenAI-compatible `/embeddings` 生成向量。
 type APIEmbeddingClient struct {
 	BaseURL    string
 	Model      string
@@ -430,8 +429,6 @@ func (s *SQLiteVectorStore) Delete(docIDs []string) error {
 	return tx.Commit()
 }
 
-// UpsertVectors 通过调用方已打开的写连接同步向量。向量表与 FTS 写入共用同一连接，
-// 避免 WriteStore 钉住连接后又从池里开第二条写连接造成 SQLITE_BUSY。
 func UpsertVectors(conn SQLiteExecer, embedder EmbeddingClient, model string, docs []KBDoc) error {
 	if len(docs) == 0 {
 		return nil

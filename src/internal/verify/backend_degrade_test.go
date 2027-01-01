@@ -8,20 +8,6 @@ import (
 	"deployfix/src/internal/models"
 )
 
-// P4′（M1）：容器后端 API 接进 verify。
-//
-// 这一组测试就是卡上的判据，分三档：
-//
-//	① **后端 = podman / nerdctl ⇒ 真按它执行**（`podman build …` / `podman inspect …` /
-//	   `nerdctl ps -a`），不再只是「说明一句 docker CLI」——这是 M1 与 M0 的分界；
-//	② **认不出来的后端名 ⇒ 如实降级**（不构建、不 inspects，说明「不知道该用哪条命令」），
-//	   不许静默按 docker 跑（M0 的延续：`docker inspect` 那条降级仍保留在这一档）；
-//	③ **缝为空 ⇒ 老路径逐字节不变** —— 金标 `compose` / `dockerfile` 域 `calls` 是另一条
-//	   判据（`golden_test.go`），这里用同样的假件再钉一次「旧字面量一个字节都没改」。
-//
-// 反证：把 `containercli.Backend.xxx` 任一构造器改成永远返回 docker 字面量，① 组当场红；
-// 把降级分支挖空，② 组红；把 `containerBackend` 的 nil 分支改成返回 podman，③ 组红。
-
 // backendFake 是这一组的最小假件：记下每一条 argv，按空格拼接查表回结果。
 type backendFake struct {
 	runs     map[string]RunResult
@@ -38,10 +24,6 @@ func (f *backendFake) run(argv []string, cwd string, timeoutSeconds int) (*RunRe
 	return &RunResult{Code: 0}, nil
 }
 
-// deps 装配一份「后端结论 = backend」的假件。
-//
-// base 与 backend 一起给：真实世界里这两样也出自**同一个** `resolve_compose()` 结论，
-// 分开写会让「后端说 podman、命令却是 docker」这种错配在单测里合法化。
 func (f *backendFake) deps(base []string, backend containercli.Backend) Deps {
 	return Deps{
 		Run:            f.run,
@@ -63,7 +45,6 @@ func (f *backendFake) depsByName(base []string, name string) Deps {
 	}
 }
 
-// hasArgv 报告假 runner 收到过哪条（整条 argv 的空白拼接比较，**不做子串猜测**）。
 func hasArgv(recorded []string, want string) bool {
 	for _, argv := range recorded {
 		if argv == want {
@@ -72,8 +53,6 @@ func hasArgv(recorded []string, want string) bool {
 	}
 	return false
 }
-
-// ── ① 后端 = podman ⇒ 真按 podman 执行（M1 的分界）─────────────────────────
 
 func TestRestartCountsUsesPodmanWhenBackendIsPodman(t *testing.T) {
 	fake := &backendFake{runs: map[string]RunResult{
@@ -121,8 +100,6 @@ func TestRestartCountsUsesBackendNameSeam(t *testing.T) {
 			counts.ToObject(), fake.recorded)
 	}
 }
-
-// ── ② 认不出来的后端名 ⇒ 如实降级（不猜、不静默当 0）────────────────────────
 
 func TestRestartCountsDegradesOnUnknownBackend(t *testing.T) {
 	fake := &backendFake{runs: map[string]RunResult{
@@ -182,8 +159,6 @@ func TestVerifyComposeReportsUnknownBackendDegradeInLines(t *testing.T) {
 	}
 }
 
-// ── ③ 缝为空 / 后端 = docker ⇒ 老路径逐字节不变 ────────────────────────────
-
 func TestRestartCountsKeepsDockerPathUnchanged(t *testing.T) {
 	fake := &backendFake{runs: map[string]RunResult{
 		"docker compose ps -q": {Code: 0, Stdout: "abc123\n"},
@@ -206,7 +181,6 @@ func TestRestartCountsKeepsDockerPathUnchanged(t *testing.T) {
 	}
 }
 
-// 缝为空（金标假件 / 老装配）⇒ 一次都不问后端，逐字走老路。
 func TestRestartCountsWithoutBackendSeamTakesOldPath(t *testing.T) {
 	fake := &backendFake{runs: map[string]RunResult{
 		"docker compose ps -q": {Code: 0, Stdout: "abc123\n"},
@@ -229,9 +203,6 @@ func TestRestartCountsWithoutBackendSeamTakesOldPath(t *testing.T) {
 	}
 }
 
-// ── dockerfile 一侧：podman ⇒ podman build/run/rm/image inspect（M1 的分界）──
-
-// 判据：backend = podman ⇒ 整条 dockerfile 策略都换成 podman，且**一条 docker 命令都不起**。
 func TestVerifyDockerfileUsesPodmanArgv(t *testing.T) {
 	fake := &backendFake{runs: map[string]RunResult{
 		"podman build -t deployfix-probe:latest .": {Code: 0},
@@ -267,13 +238,11 @@ func TestVerifyDockerfileUsesPodmanArgv(t *testing.T) {
 			t.Fatalf("backend=podman 时不该出现 docker 命令：%v", fake.recorded)
 		}
 	}
-	// 产出文案也要跟着后端走（否则用户看到 "docker build: exit=0" 而实际跑的是 podman）。
 	if !strings.Contains(strings.Join(lines, "\n"), "podman build: exit=0") {
 		t.Fatalf("文案应点名实际跑的后端：%v", lines)
 	}
 }
 
-// 认不出来的后端 ⇒ 不构建、不运行，直接如实说明（M0 的延续）。
 func TestVerifyDockerfileDegradesOnUnknownBackend(t *testing.T) {
 	fake := &backendFake{runs: map[string]RunResult{}}
 	deps := fake.deps([]string{"crictl", "compose"}, containercli.Backend{Name: "crictl"})
@@ -317,8 +286,6 @@ func TestVerifyDockerfileSilentWithoutBackendSeam(t *testing.T) {
 	}
 }
 
-// ── 纯函数口径与装配 ────────────────────────────────────────────────────────
-
 // DegradedNote 的边界：nil / 非降级 / 降级三档。
 func TestRestartCountsDegradedNote(t *testing.T) {
 	var nilCounts *RestartCounts
@@ -334,11 +301,6 @@ func TestRestartCountsDegradedNote(t *testing.T) {
 	}
 }
 
-// 生产装配**必须接上**这条缝 —— 否则「写了没人走」（与 `TestProductionTurnsDeepClusterOn` 同族）。
-//
-// 闸门关着时 `compose.ProbeCompose` 按既有口径回落到 `DEFAULT_COMPOSE`（docker compose），
-// 于是后端名 = docker —— 这与「接下来真要跑的命令」一致，不是假结论：那道闸门的意思是
-// 「一个探测进程都没起」，不是「本机没有 docker」。
 func TestProductionWiresContainerBackend(t *testing.T) {
 	deps := System(SystemOptions{GateEnv: func(string) string { return "" }})
 	if deps.ContainerBackend == nil {
@@ -349,7 +311,6 @@ func TestProductionWiresContainerBackend(t *testing.T) {
 	}
 }
 
-// `Container` 那条显式缝**优先于** `ContainerBackend`（同一件事的两档，不许打架）。
 func TestExplicitContainerSeamWinsOverBackendName(t *testing.T) {
 	fake := &backendFake{}
 	deps := Deps{

@@ -1,46 +1,3 @@
-r"""`verify/engine.py`（825 行）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/verify/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/verify
-
-Go 侧对位的包是 `internal/verify`。
-
-**这一层冻的是什么** —— 它是"**部署到底算不算成功**"的判据来源（`prompt.md` §3.6：
-**8 种验证策略的成功判据写死**）：
-
-| 策略 | 成功判据（逐字照抄参考实现，一条都不许放宽） |
-|---|---|
-| `verify_compose` | `up -d` 退出码 0；稳定性窗口内**全部 Up/healthy**（`(unhealthy)`/`(health: starting)`/`(paused)` 判不健康、`ps` 输出为空判不健康）+ **重启计数不增长**；`origin=ports` 的每个 `target.port` 必须 OPEN，有 `http_path` 还要打一次 HTTP |
-| `verify_dockerfile` | `docker build` 退出码 0；容器 10s 后仍 `Up`；镜像声明 EXPOSE 时映射空闲端口 → 端口必须 OPEN → HTTP 必须**不是** "失败…" 也不是 `HTTP 5xx`（401/404/3xx 算活） |
-| `verify_script` | 有端口目标 → 每个端口 OPEN；**一个目标都没有 → 直接失败**（不许空转成功） |
-| `verify_local` | **有端口目标 → 端口是权威**（pid 只作提示）；只有 pid 时 → 至少一个存活；**既无端口也无 pid → 直接失败**（"什么都没启动"不算成功） |
-| `verify_services`（Windows SCM）/ `verify_systemd` | 单元 `active`（Windows `RUNNING`）+ 端口 OPEN；宿主没跑 systemd → 降级为纯端口探测（**环境限制不算部署失败**） |
-| `verify_k8s` | 匹配到的 Pod **全部 Ready**；无 kubectl / 集群不可达 → 降级提示（不算失败）；集群可达但 Pod 未就绪 → 失败 |
-| `verify_helm` | 每个 release `status == deployed`；且（release 判定通过时）各 release 命名空间的 Pod 无"未就绪且非 Succeeded" |
-
-**注入面**（每一条都是"读机器 / 起子进程 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `engine.subprocess.run` | 假 run（argv + cwd + 整数秒超时**逐字进 `calls`**；可声明超时/ENOENT） |
-| `engine.socket.create_connection` | 假连接（host + port + 超时逐字进 `calls`；可声明拒绝/超时） |
-| `engine.socket.socket`（`_free_host_port`） | 假 socket（bind 地址进 `calls`，端口由用例给定） |
-| `urllib.request.build_opener(...).open` | 假 opener（完整 URL + 超时逐字进 `calls`） |
-| `engine.shutil.which` | 假 which |
-| `engine.time.monotonic` / `engine.time.sleep` | **假时钟**（每次读数与每次 sleep 都进 `calls`；**轮询/重试次数由此进契约**） |
-| `engine.Path`（只用于 `_systemd_running` 的 `/run/systemd/system`） | 假 Path（`is_dir` 进 `calls`） |
-| `deployfix.winhost.{native_windows,pid_alive,service_state}` | 假件 |
-| `deployfix.winservice.{is_elevated,plan_install}` | 假件（**纯函数，不写盘**） |
-| `os.kill`（`_pid_alive` 的 POSIX 分支） | 假 kill（只接管的 pid 生效，其余**转发真实现** —— 免得踩到 pytest 自己） |
-| `engine.resolve_compose` | 假 compose 命令（`with_file` 是纯函数，**用真实现**） |
-
-**一次真子进程、一次真连接、一次真端口探测、一次真写盘都没有。**
-
-**生产闸门不进本域契约**：Go 侧生产原语（子进程 / TCP 连接 / HTTP / 取空闲端口）各自挂闸门
-（默认关着），金标重放走的永远是**注入的假件**；"闸门关着时一次都不碰机器"由
-`internal/verify` 的哨兵单测与真机验收单独钉。
-"""
 from __future__ import annotations
 
 import argparse
@@ -57,7 +14,7 @@ import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -113,10 +70,6 @@ def parts(value) -> str:
 
 # ── 掩码 ────────────────────────────────────────────────────────────────────
 def _mask(text, home: str) -> str:
-    """home / 用户名 / 主机名 / **机器相关**临时目录按词表掩码。
-
-    **不掩 `/tmp` / `/var/tmp`**：参考实现里那些是源码字面量（不是这台机器的临时目录）。
-    """
     out = str(text)
     pairs = [(home, "<HOME>"), (str(pathlib.Path.home()), "<HOME>")]
     with contextlib.suppress(Exception):
@@ -247,7 +200,6 @@ def fake_create_connection(address, timeout=None):
     if kind == "timeout":
         raise _ConnTimeout("timed out")
     if key in CONNECT_AFTER:
-        # "第 N 次才连上"（轮询类用例：`wait_port_ready` 的**次数**是契约）。
         CONNECT_SEEN[key] = CONNECT_SEEN.get(key, 0) + 1
         if CONNECT_SEEN[key] < int(CONNECT_AFTER[key]):
             raise _Refused(111, "Connection refused")
@@ -321,12 +273,6 @@ class FakeOpener:
         spec = HTTP_SPEC.get(target) or {"status": 200}
         status = int(spec.get("status") or 200)
         if status >= 300:
-            # **照 CPython 默认 opener 的语义**：`HTTPRedirectHandler.http_error_302` 在响应里
-            # 没有 `location` 时 `return None` → 落到 `HTTPDefaultErrorHandler.http_error_default`
-            # → **抛 `HTTPError`**（读的是本机 `/usr/lib/python3.10/urllib/request.py:691,642`）。
-            # 所以参考实现的 `_http_status` 对 3xx/4xx/5xx **永远**回 `失败: http:HTTPError`，
-            # 而不是 `HTTP 500` —— 注释里那句"401/404/3xx 算活"**不是**代码的行为
-            # （§10.4 新增条：注释不是契约）。
             raise urllib.error.HTTPError(target, status, "error", FakeHeaders([]), io.BytesIO(b""))
         return FakeResponse(status)
 
@@ -380,11 +326,6 @@ class FakeInstallPlan:
 
 
 def fake_plan_install(name, command, **kwargs):
-    """纯函数替身（**绝不写盘**）：只回 `_verify_windows_services` 读的那几个字段。
-
-    两个机制由用例显式给定（`plan_install` 自己那套分支选择不在本域契约里 ——
-    它属于 `winservice.py`，本层只消费它的**结果**）。
-    """
     elevated = kwargs.get("elevated")
     prefer = kwargs.get("prefer") or ""
     CALLS.append({"plan_install": {"name": str(name), "command": str(command),
@@ -429,7 +370,6 @@ _ORIG_OS_KILL = _os_mod.kill
 
 
 def fake_os_kill(pid, sig):
-    """只接管用例声明的 pid；其余**转发真实现**（pytest 自己也可能用 `os.kill`）。"""
     key = str(int(pid))
     if key in PIDS:
         CALLS.append({"os_kill": [int(pid), int(sig)]})
@@ -537,12 +477,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：十四个模块级名字必须回到开跑前的身份（同域内的全局也要清空）。
-
-    `subprocess` / `os.kill` / `urllib.request.build_opener` 都是 **pytest 自己也会用**的
-    模块级名字（`INTERNALERROR` 的先例见 §10.4 第 115 条），所以这一条是**同一次运行里唯一**
-    能把矛头指向泄漏者的警报。
-    """
     now = _snapshot()
     leaked = [name for name, value in ORIGINALS.items() if now[name] is not value]
     for name, value in (("WHICH", WHICH), ("RUNS", RUNS), ("RUN_RAISE", RUN_RAISE),
@@ -556,7 +490,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ────────────────────────────────────────────────────────────────
 def _targets(case: dict) -> list:
     rows = case.get("health_targets")
     if rows is None:

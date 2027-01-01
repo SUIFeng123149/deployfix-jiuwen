@@ -1,12 +1,5 @@
 package connections_test
 
-// health_timeout_test.go —— D8（v0.56.177）：--timeout 不许再被静默丢弃。
-//
-// CheckHealth(entry, timeoutSeconds) 的形参以前在函数体里**一次都没用过**：
-// remote probe --timeout 5 这种用户明确写的值被丢掉，实际永远走 remote.Env 的 30 秒缺省。
-// 这里不注入 Deps.Probe（那条路是金标/假件专用的），只注入 RemoteEnv.Run，
-// 断言真的把 5 秒折进了探测超时 —— 全程不起真 ssh。
-
 import (
 	"testing"
 	"time"
@@ -41,7 +34,6 @@ func TestCheckHealthFoldsTimeoutIntoProbeTimeout(t *testing.T) {
 		t.Fatalf("探测输出可解析时应当 OK：%+v", result)
 	}
 
-	// 注入了假的 Deps.Probe 时保持原样（金标/单测那条路）：既不该改调 RemoteEnv，也不该多探。
 	calls := 0
 	deps.Probe = func(remote.Target) (remote.ProbeResult, error) {
 		calls++

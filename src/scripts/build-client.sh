@@ -1,20 +1,4 @@
 #!/usr/bin/env bash
-# build-client.sh -- 客户端产物构建入口（多平台）。M4 · B1（macOS）/ B2（arm64）落地。
-#
-# 产物命名走 `src/internal/artifacts` 的统一词表（platform: windows|linux|macos；arch: x86_64|arm64）：
-#   dist/gobuild/deployfix-client-<平台>-<架构>-<版本>.zip   （zip 里一层 `DeployFix/DeployFix.exe`）
-#
-# ⚠ 诚实边界（卡里点名，别改）：**没有对应真机就不许说「验过」**。
-#   本脚本只保证「能交叉编译 + 产物形状对」，真机验证那是另一件事：
-#     macOS  —— 需要一台 mac 解包跑 `./DeployFix client`（浏览器档）
-#     arm64  —— 需要 arm 设备（或 qemu）跑 `./DeployFix version`
-#   没有机器时在本仓库 `docs/dev/deploy-coverage-plan.md` §9 的 B1/B2 行写「能编，未验」。
-#
-# 用法：
-#   bash src/scripts/build-client.sh                   # 全部平台（版本取 pyproject.toml）
-#   bash src/scripts/build-client.sh windows-x86_64    # 只出一个
-#   bash src/scripts/build-client.sh --list            # 列出支持的目标
-#   DEPLOYFIX_VERSION=1.0.0 bash src/scripts/build-client.sh windows-x86_64
 set -u
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 MODROOT=$REPO/src

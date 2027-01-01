@@ -1,18 +1,3 @@
-"""Windows 宿主原语金标的参考侧生成器（python: src/deployfix/winhost.py）。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/winhost/regen.py \
-      --out-dir /mnt/d/.new_project/deployfix/testdata/golden/winhost
-
-三段：
-  - **宿主事实 / 工具定位**：monkeypatch `native_windows`、`_is_wsl`、`shutil.which`，
-    矩阵式地钉住 `is_windows`/`interop_only`/`host_os`/`windows_exe`/`which_tool`；
-  - **解析器**：纯函数 + 真样本（中文 Windows 11 实测）；
-  - **命令形态**：monkeypatch `run_windows` 成"按 argv 命中罐头输出"的假 runner，并**记录 argv** ——
-    于是"taskkill 到底带不带 /T /F""第一次 netstat 解析不出会不会重试 TCP-only"这类
-    只能在 Windows 上看到的行为，在这里就是可对账的字节。
-另外 `TZ=UTC` 固定住（`_parse_cim_datetime` 的本地时间串要折成 epoch，两边都用 UTC 才确定）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -27,7 +12,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -62,7 +47,7 @@ def patched(facts: dict):
         CALLS.append(list(args))
         key = tuple(args)
         if not table:
-            return -1, ""                        # 工具都找不到 → 与真实现一致（不装样子）
+            return -1, ""
         return canned.get(key, (-1, ""))
 
     if facts:
@@ -117,7 +102,6 @@ def command_case(cases: dict, case: dict) -> dict:
 
 
 def jsonable(value):
-    """把结果折成可 JSON 化的形状（None 保留为 null —— 它是契约的一部分）。"""
     if isinstance(value, tuple):
         return [jsonable(item) for item in value]
     if isinstance(value, dict):
@@ -153,7 +137,6 @@ class _FakeDLL:
 
 
 class _FakeCtypes(types.ModuleType):
-    """假的 `ctypes` 模块（`WinDLL` 返回假 DLL）—— 真机行为由 Windows 上的验收兜底。"""
 
     def __init__(self, state: dict):
         super().__init__("ctypes")
@@ -247,12 +230,6 @@ def crlf_case(case: dict) -> dict:
 
 
 def build(cases: dict) -> dict:
-    """跑一遍参考实现。
-
-    **TZ 必须还原**：`_parse_cim_datetime` 会把本地时间串折成 epoch，所以这里固定成 UTC；
-    但这个函数也会被 `tests/test_go_golden.py` 在**同一个 pytest 进程**里调用 ——
-    不还原就会把后面所有域（http/cli 的金标里有本地时间字符串）一起带偏（本轮踩到过一次）。
-    """
     saved_tz = os.environ.get("TZ")
     os.environ["TZ"] = "UTC"
     with contextlib.suppress(AttributeError):

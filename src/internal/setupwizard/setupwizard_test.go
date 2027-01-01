@@ -1,17 +1,5 @@
 package setupwizard_test
 
-// 两条**空转判据**的守卫（`go-lessons` 第 208 / 218 条同族：判据在、分支走不到）。
-//
-// `internal/setupwizard` 里有两条分支在**当前数据表下不可达**，参考实现同样如此 ——
-// 本包照抄它们（不删代码、也不"顺手放宽"），并把"为什么现在走不到 / 什么会让它活过来"
-// 做成**可证伪的判据**：
-//
-//	① `ProvisioningPlan` 的 `manager and which(manager) is None` 支；
-//	② `ContainerStep` 的 `plan == nil`（当前平台没有安装配方）支。
-//
-// 判据不是"分支跑一遍"（跑不到才叫空转），而是**数据表的不变式**：表一旦变成让分支可达的形状，
-// 这里立刻红 ⇒ 那时必须为它补判据（不是删掉这里）。
-
 import (
 	"strings"
 	"testing"
@@ -21,21 +9,6 @@ import (
 	"deployfix/src/internal/setupwizard"
 )
 
-// TestManagerMissingBranchIsReachableOnlyViaRemoteRecipes ① 的不变式（**这一条是实测改准的**）。
-//
-// 起草时的写法是"这一支在当前数据表下**不可达**"——**第一遍跑就红了**，红得对：
-// `[remote.install]` 那三条配方（`setx DOCKER_HOST …` / `export DOCKER_HOST=…`）
-// 首 token 既不是包管理器、也不需要提权，而 **Windows 上 `setx` 是真 exe**
-// （`export` 是 shell 内建、真机上 `which` 找不到，但那是**输入**、不是这一层的判据）。
-// `deployfix setup --backend remote` 是用户可以给的值 ⇒ 这一支**可达**，而且已经由金标冻住：
-//
-//	plan_win_remote_setx_no_winget        Windows + setx 在 PATH、winget 不在
-//	plan_linux_remote_export_no_aptget    Linux   + 假 which 说 export 在（同一支）
-//	plan_macos_remote_export_no_brew      macOS   + 同上
-//
-// 于是不变式改成**可达清单**（不是"不可达"）：除了 `remote` 那三条，其余配方都必须满足
-// "首 token == 包管理器 或 需要提权 或 首 token 不是可执行文件名（说明文本）"。
-// 新配方一旦在别处把它变可达（例如某后端写成 `curl … | sh`），这里立刻红 ⇒ 必须补金标用例。
 func TestManagerMissingBranchIsReachableOnlyViaRemoteRecipes(t *testing.T) {
 	backends := capabilities.LoadBackends()
 	if len(backends.Keys) == 0 {
@@ -52,7 +25,6 @@ func TestManagerMissingBranchIsReachableOnlyViaRemoteRecipes(t *testing.T) {
 				continue
 			}
 			recipes++
-			// 与 `ProvisioningPlan` 同一份口径（**逐字照抄**那三个条件）。
 			needsElevation := strings.Contains(command, "sudo") ||
 				(osKey == "windows" && backend == "docker") ||
 				(osKey == "macos" && strings.Contains(command, "cask"))
@@ -65,7 +37,6 @@ func TestManagerMissingBranchIsReachableOnlyViaRemoteRecipes(t *testing.T) {
 				continue
 			}
 			if !isCommandWord(binary) {
-				// 说明文本（首 token 是中文）⇒ 先落进 `not is_command` 那一支。
 				prose++
 				continue
 			}
@@ -97,11 +68,6 @@ func TestManagerMissingBranchIsReachableOnlyViaRemoteRecipes(t *testing.T) {
 	}
 }
 
-// TestInstallPickAlwaysHasRecipe ② 的不变式：`container_step` 的 `pick` 永远取得到配方。
-//
-// `pick` 来自 `capabilities.Missing(caps)` 的 `install:<pick>`（挑不到就回落 `podman`），
-// 而 docker / podman / nerdctl 在三个平台上**都有**配方 ⇒ `plan == nil` 那一支走不到。
-// 表里一旦出现"某个后端在某个平台没有配方"，这一支就活了，这里立刻红。
 func TestInstallPickAlwaysHasRecipe(t *testing.T) {
 	capsList := []*pyjson.Object{
 		pyjson.NewObject(),
@@ -113,7 +79,6 @@ func TestInstallPickAlwaysHasRecipe(t *testing.T) {
 				pyjson.NewObjectFrom(pyjson.F("backend", "remote"), pyjson.F("present", false)),
 				pyjson.NewObjectFrom(pyjson.F("backend", "docker"), pyjson.F("present", false)),
 			})))),
-		// 装了但没跑那一档**不该**产生 `install:`（走的是 `start:`），顺带判一下。
 		pyjson.NewObjectFrom(pyjson.F("container", pyjson.NewObjectFrom(
 			pyjson.F("candidates", []any{pyjson.NewObjectFrom(
 				pyjson.F("backend", "podman"), pyjson.F("present", true))})))),
@@ -147,8 +112,6 @@ func TestInstallPickAlwaysHasRecipe(t *testing.T) {
 	}
 }
 
-// TestProvisionIsLoudWhenGatesAreClosed 是 `acceptance/50` 那一条的**单测版**：
-// 闸门全关时"真装后端"这一步必须**响亮回错**（点名闸门），且零落痕。
 func TestProvisionIsLoudWhenGatesAreClosed(t *testing.T) {
 	deps := setupwizard.System(setupwizard.SystemOptions{
 		Version: "9.9.9-test", Home: t.TempDir(),
@@ -157,7 +120,6 @@ func TestProvisionIsLoudWhenGatesAreClosed(t *testing.T) {
 	})
 	setupwizard.ResetSentinels()
 
-	// ① 不认识的 key → 如实说"没有安装配方"（**不是**静默成功）。
 	if ok, message := setupwizard.Provision(deps, map[string]any{}, "nope-backend", "",
 		nil); ok {
 		t.Error("没有配方的后端不该回 ok")
@@ -165,7 +127,6 @@ func TestProvisionIsLoudWhenGatesAreClosed(t *testing.T) {
 		t.Errorf("没有配方时的文案不对：%q", message)
 	}
 
-	// ② 有配方（podman 在三个平台上都有）→ 真执行那一步被闸门拦住，**响亮**回错。
 	ok, message := setupwizard.Provision(deps, map[string]any{}, "podman", "", nil)
 	if ok {
 		t.Error("闸门关着时不该回 ok")
@@ -182,8 +143,6 @@ func TestProvisionIsLoudWhenGatesAreClosed(t *testing.T) {
 
 // ── 小工具（守卫自用）──────────────────────────────────────────────────────
 
-// isCommandWord 粗判"这个词像不像一个可执行文件名"（纯 ASCII 字母/数字/`-_.+/`）。
-// 说明文本的首 token（中文）不满足 ⇒ 不会是 PATH 上的命令。
 func isCommandWord(word string) bool {
 	if word == "" {
 		return false
@@ -225,7 +184,6 @@ func stringOf(value any, key string) string {
 	return text
 }
 
-// valueOf 按键取**原值**（保序对象与普通 map 都认）。
 func valueOf(value any, key string) any {
 	switch item := value.(type) {
 	case map[string]any:

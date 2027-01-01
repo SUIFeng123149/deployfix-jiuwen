@@ -8,11 +8,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// v0.56.170（`DECISIONS` D122）：报告里「退出码」那一格，-1 要说人话。
-//
-// 判据只钉一件事：`tools.ExitCodeUnknown` 渲染成「未拿到退出码（…）」，其余值一字不动
-// —— 尤其 NULL 仍必须是 `None`（`uireport` 金标 `session_report_command_missing_exit_code`
-// 冻着那一格，改它就等于跟参考实现分叉）。
 func TestExitCodeTextSpeaksHumanForTheUnknownCode(t *testing.T) {
 	cases := []struct {
 		name  string

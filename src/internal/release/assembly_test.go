@@ -14,12 +14,6 @@ import (
 	"deployfix/src/internal/selfcheck"
 )
 
-// 装配守卫（每个新包两条，逐项点名）——
-// 一个注入点没接上就是**假判据**（缺 `HTTPGet` 更新检查会静默变成"没查到"、
-// 缺写面的闸门等于清单悄悄落盘、缺 `Run` 读不出 `.deb` 的 control 却照样生成索引），
-// 所以这里既钉"全接上"，也钉"少一个必须点名 panic"（§10.4 第 69 条）。
-
-// TestSystemHasEveryInjectionPoint 生产装配 18 项逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := release.System(release.SystemOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -46,12 +40,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
-//
-// **值类型装箱进 `any` 之后不等于 nil**（§10.4 第 69 条）—— 所以这里必须在
-// `Deps` 上直接置 nil 再判，不能走 `any` 中转。上面那张 `any` 表只用来钉
-// "生产实现逐项非 nil"（值类型接口装箱之后也不为 nil，判得出来）；
-// **"少一个必须报"这条只能靠直接置 nil**。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := release.System(release.SystemOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -106,16 +94,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestGateConstantsAreFamilyAndDistinct 三道闸门的**命名家族**与**互不同名**。
-//
-// ① 都在 `DEPLOYFIX_*_ALLOW_*` 家族里；
-// ② 网络 / 写盘两道是**本层新增**的名字（与 selfcheck / deps / verify / kb 那些
-//
-//	**都不同名** —— 撞名 = 用户开一道连带开了另一道）；
-//
-// ③ 子进程那道与 intake / selfcheck / deps / verify **逐字节相同**
-//
-//	（子进程原语是共用的那一套，重写一个名字就是判据分叉）。
 func TestGateConstantsAreFamilyAndDistinct(t *testing.T) {
 	gates := map[string]string{
 		"network":    release.EnvAllowNetwork,
@@ -134,7 +112,6 @@ func TestGateConstantsAreFamilyAndDistinct(t *testing.T) {
 		}
 		seen[name] = what
 	}
-	// ② 本层新增的两道与**既有每一道**都不同名。
 	others := map[string]string{
 		"selfcheck.network": selfcheck.EnvAllowNetwork,
 		"selfcheck.write":   selfcheck.EnvAllowWrite,
@@ -148,7 +125,6 @@ func TestGateConstantsAreFamilyAndDistinct(t *testing.T) {
 			t.Errorf("write 闸门与 %s 撞名：%q", what, name)
 		}
 	}
-	// ③ 子进程那道**必须**与既有的逐字节相同。
 	for what, name := range map[string]string{
 		"intake": release.EnvAllowSubprocess, "selfcheck": selfcheck.EnvAllowSubprocess,
 		"deps": deps.EnvAllowSubprocess,
@@ -163,17 +139,10 @@ func TestGateConstantsAreFamilyAndDistinct(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverTouchesPrimitives 闸门**关着**时三道原语都不许碰机器，而且
-// 错误文案**点名环境变量**（措辞是"未执行"，不是参考实现里
-// "查不到就当没更新" / "下载失败" / "dpkg 没装" 那个形状）。
-//
-// **判据是落痕哨兵**：把闸门判定从生产原语上摘掉，这条立刻红（见 probe 脚本 ⑤）；
-// 而它红的时候**不会真的碰到机器**（哨兵在真出网 / 真写盘 / 真起进程之前就 +1）。
 func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	release.ResetSentinels()
 	system := release.System(release.SystemOptions{GateEnv: func(string) string { return "" }})
 
-	// ① 网络原语：一个包都不发。
 	if _, err := system.HTTPGet("https://example.com/versions.json", 3); err == nil {
 		t.Error("闸门关着时 HTTPGet 没有如实回错")
 	} else if !strings.Contains(err.Error(), release.EnvAllowNetwork) {
@@ -184,7 +153,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	} else if !strings.Contains(err.Error(), release.EnvAllowNetwork) {
 		t.Errorf("下载闸门关着的错误没有点名环境变量：%v", err)
 	}
-	// ② 写盘原语：一个字节都不落。
 	root := t.TempDir()
 	target := filepath.Join(root, "versions.json")
 	if err := system.FS.WriteText(target, "{}\n"); err == nil {
@@ -200,7 +168,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	if _, err := os.Stat(target); err == nil {
 		t.Error("写闸门关着却真的落了盘")
 	}
-	// ③ 子进程原语：一个进程都不起。
 	if _, err := system.Run([]string{"dpkg", "-s", "deployfix"}, release.RunOptions{TimeoutSeconds: 10}); err == nil {
 		t.Error("闸门关着时 Run 没有如实回错")
 	} else if !strings.Contains(err.Error(), release.EnvAllowSubprocess) {
@@ -221,19 +188,12 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestGateClosedBusinessLayerSaysNotExecuted 三道闸门在**业务层**的措辞：
-// 进门第一步就如实回"未执行（闸门未开：…=1）"，**不是**"试过了但失败"的形状。
-//
-// 这一条比原语那一层更接近用户看到的东西：用户敲的是"检查更新"，而更新检查在
-// 参考实现里的失败形状是 `except Exception: return None`（= 界面上显示"已是最新"）——
-// 那正是闸门关着时**最不该**给出的结论。
 func TestGateClosedBusinessLayerSaysNotExecuted(t *testing.T) {
 	release.ResetSentinels()
 	closed := func(string) string { return "" }
 	system := release.System(release.SystemOptions{GateEnv: closed})
 	config := updateConfig()
 
-	// ① 查更新：回闸门错误，不吞成 (nil, nil)（"没查到"）。
 	if info, err := release.CheckUpdate(system, config, release.DefaultCheckOptions()); err == nil {
 		t.Errorf("闸门关着时 CheckUpdate 把结果吞成了 (nil, nil)（= 界面上显示「已是最新」）：info=%v", info)
 	} else if !release.IsGateClosed(err) {
@@ -242,7 +202,6 @@ func TestGateClosedBusinessLayerSaysNotExecuted(t *testing.T) {
 		t.Errorf("闸门关着时 CheckUpdate 的错误没有点名环境变量：%v", err)
 	}
 
-	// ② 下载：文案逐字是"下载未执行（闸门未开：…）"。
 	info := &release.UpdateInfo{Current: "0.1.0", Available: "0.2.0", URL: "https://example.com/x.zip",
 		SHA256: strings.Repeat("a", 64)}
 	path, detail := release.DownloadPackage(system, info, t.TempDir(), 30, nil)
@@ -257,7 +216,6 @@ func TestGateClosedBusinessLayerSaysNotExecuted(t *testing.T) {
 			t.Errorf("闸门关着时落进了「试过了但失败」的形状（%q）：%q", forbidden, detail)
 		}
 	}
-	// 只开网络闸门、关着写闸门 → 点名写闸门（下载要落盘）。
 	halfOpen := release.System(release.SystemOptions{GateEnv: func(name string) string {
 		if name == release.EnvAllowNetwork {
 			return "1"
@@ -272,7 +230,6 @@ func TestGateClosedBusinessLayerSaysNotExecuted(t *testing.T) {
 		t.Errorf("写闸门关着时措辞没有点名它：%q", detail)
 	}
 
-	// ③ 落盘：`WriteManifest` 在写闸门关着时**一个字节都不写**。
 	manifestPath := filepath.Join(t.TempDir(), "out", release.ManifestName)
 	if _, err := release.WriteManifest(system, release.NewManifest(), manifestPath); err == nil {
 		t.Error("写闸门关着时 WriteManifest 没有如实回错")
@@ -283,9 +240,6 @@ func TestGateClosedBusinessLayerSaysNotExecuted(t *testing.T) {
 		t.Error("写闸门关着却真的写出了清单")
 	}
 
-	// ④ apt 仓库：`build_repo` 的第一步（清旧索引）就撞闸门，且**不生成任何文件**。
-	// 这里得给一个**真的存在**的 .deb：`build_repo` 的"找不到包"检查在读面，
-	// 它先于写闸门（那是对的 —— 读面不写盘，没必要为它多设一道闸门）。
 	repoRoot := t.TempDir()
 	deb := filepath.Join(repoRoot, "a.deb")
 	if err := os.WriteFile(deb, []byte("deb"), 0o644); err != nil {
@@ -309,10 +263,6 @@ func TestGateClosedBusinessLayerSaysNotExecuted(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesInjectedFakes 闸门**开着**时走的是注入的原语（证明闸门不是写死的）。
-//
-// 注入的是**假件**：真出网 / 真写用户目录都是事故原型（§10.4 第 55 条），
-// 所以这里只断言"假件被走到了"与"读写真的落在假件里"。
 func TestGateOpenUsesInjectedFakes(t *testing.T) {
 	openEnv := func(string) string { return "1" }
 	if release.GateClosedNetwork(openEnv) || release.GateClosedWrite(openEnv) ||
@@ -347,7 +297,6 @@ func TestGateOpenUsesInjectedFakes(t *testing.T) {
 	if reached["http_get"] == 0 {
 		t.Error("闸门开着时没走到注入的 HTTPGet（闸门是写死的？）")
 	}
-	// 写面也真的落在**假件**里（真盘上一个字节都没有）。
 	statePath := release.StatePath(config)
 	if _, present := fake.files[statePath]; !present {
 		t.Errorf("闸门开着时状态没写进注入的文件系统：%v", sortedRelKeys(fake.files))
@@ -359,7 +308,6 @@ func TestGateOpenUsesInjectedFakes(t *testing.T) {
 	if reached["run"] == 0 || reached["which"] == 0 {
 		t.Errorf("闸门开着时没走到注入的 Which/Run：%v", reached)
 	}
-	// 落痕哨兵只在**生产**原语里 +1：这里全是假件，所以仍然恒 0。
 	release.ResetSentinels()
 	if calls := release.NetworkCalls(); calls != 0 {
 		t.Errorf("假件不该动生产哨兵：%d", calls)

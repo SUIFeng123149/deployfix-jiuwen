@@ -1,17 +1,5 @@
 package folderpick_test
 
-// 这一层的行为面单测（P3 第十三块）。
-//
-// **真原语、真 IO**（不许打桩充数）：
-//   - `TestChooseFolderReallySpawnsThePicker` / `TestMainReallySpawnsThePicker` 走的是
-//     **真的 `proc.RunText`**：起的是**测试二进制自己**（`os.Args[0]` + `pick-folder <initial>`），
-//     `TestMain` 里那一格就是"子命令那一侧"的实现 —— 真 exec、真管道、真 JSON 过 stdio。
-//     这也正好是引擎用它的方式（`PickerCommand` = `[selfExe, "pick-folder", initial]`）。
-//   - 平台选择器（zenity / osascript / powershell）在这台机器上不一定存在 ⇒ `Pick` 的真进程
-//     那一条用"把平台选择器的 argv 换成测试二进制的子命令"的注入 `Run`（**仍是真子进程**）。
-//   - 注入式假件只用来驱动"子进程返回了奇怪的东西"那几条分支（超时 / 起不来 / 没输出 /
-//     看不懂 / `error` 键）——参考实现自己就有 `runner` 这个形参，那不是我们发明的缝。
-
 import (
 	"errors"
 	"fmt"
@@ -26,12 +14,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// TestMain 是**双身份**的：父进程里跑测试；子进程（`pick-folder` 子命令）里按
-// `FOLDERPICK_HELPER` 打一行 JSON 然后退出。
-//
-// 为什么必须这样：`PickerCommand()` 的 argv 是 `[selfExe, "pick-folder", initial]`，
-// 而 `selfExe` 在生产里就是引擎自己。测试二进制**就是**那个"自己" —— 于是这一条能
-// 端到端地真跑一次"引擎起自己弹选择器"的协议（真子进程 + 真 stdio），而不用先装 zenity。
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == "pick-folder" {
 		os.Exit(helperMain())
@@ -53,8 +35,6 @@ func helperMain() int {
 			`{"path": "`+os.Getenv("FOLDERPICK_HELPER_PATH")+`"}`+"\n")
 		return 0
 	case "plain":
-		// 平台选择器那一侧：**只打一行路径**（zenity/osascript 的输出形状）——
-		// `Pick` 拿的就是它，不是 folder_pick 的 JSON 协议。
 		_, _ = io.WriteString(os.Stdout, os.Getenv("FOLDERPICK_HELPER_PATH")+"\n")
 		return 0
 	case "cancelled":
@@ -96,7 +76,6 @@ func TestChooseFolderReallySpawnsThePicker(t *testing.T) {
 	}
 }
 
-// TestChooseFolderRealCancelled：子进程回 `{"cancelled": true}` → 取消那条话术。
 func TestChooseFolderRealCancelled(t *testing.T) {
 	t.Setenv("FOLDERPICK_HELPER", "cancelled")
 	payload := realDeps().ChooseFolder("", 60)
@@ -105,7 +84,6 @@ func TestChooseFolderRealCancelled(t *testing.T) {
 	}
 }
 
-// TestChooseFolderRealJunkOutput：子进程吐非 JSON（真 rc≠0）→ "没有返回结果"那条。
 func TestChooseFolderRealJunkOutput(t *testing.T) {
 	t.Setenv("FOLDERPICK_HELPER", "junk")
 	payload := realDeps().ChooseFolder("", 60)
@@ -116,7 +94,6 @@ func TestChooseFolderRealJunkOutput(t *testing.T) {
 	}
 }
 
-// TestChooseFolderRealSilentExit：子进程什么都不打（rc 139）→ detail 是"无输出"。
 func TestChooseFolderRealSilentExit(t *testing.T) {
 	t.Setenv("FOLDERPICK_HELPER", "silent")
 	payload := realDeps().ChooseFolder("", 60)
@@ -126,7 +103,6 @@ func TestChooseFolderRealSilentExit(t *testing.T) {
 	}
 }
 
-// TestChooseFolderRealTakesTheLastJsonLine：stdout 里夹了警告行 → 只认**最后一行** JSON。
 func TestChooseFolderRealTakesTheLastJsonLine(t *testing.T) {
 	t.Setenv("FOLDERPICK_HELPER", "warning-then-json")
 	t.Setenv("FOLDERPICK_HELPER_PATH", "/opt/last-line")
@@ -149,11 +125,6 @@ func TestMainReallySpawnsThePicker(t *testing.T) {
 	}
 }
 
-// realPickerDeps 是"`Pick` 真起子进程"的那一份：`LookPath` 假装 PATH 上有 zenity，
-// `Run` 把它换成**测试二进制的 `pick-folder` 子命令**（真 exec、真 stdio；zenity 不装在这台机器上）。
-//
-// 这是本轮唯一一处必须换 argv 的地方，理由如实写清：**契约是"起一个短命进程、拿它的一行输出"**，
-// 至于那个进程是 zenity 还是我们的测试二进制，不是契约（平台选择器由 `acceptance/47` 在真机上 WARN）。
 func realPickerDeps() folderpick.Deps {
 	deps := realDeps()
 	deps.LookPath = func(name string) (string, bool) {
@@ -178,7 +149,6 @@ func TestPickReallySpawnsThePicker(t *testing.T) {
 	}
 }
 
-// TestPickUnavailableIsLoud：这台机器上没有可用的选择器 → `PickUnavailable`（**不是空串**）。
 func TestPickUnavailableIsLoud(t *testing.T) {
 	deps := folderpick.Deps{
 		GOOS:     "linux",
@@ -197,8 +167,6 @@ func TestPickUnavailableIsLoud(t *testing.T) {
 		t.Errorf("文案应当是「本机没有可用的图形界面（…）」：%s", err.Error())
 	}
 }
-
-// ── 注入式假件驱动的五条分支（参考实现自己就有 `runner` 这个形参）──────────────
 
 type fakeRun struct {
 	result *proc.Result
@@ -255,7 +223,6 @@ func TestChooseFolderInjectedBranches(t *testing.T) {
 	}
 }
 
-// TestChooseFolderTruncatesDetailTo200：细节文本截断到 200 个**字符**（不是字节）。
 func TestChooseFolderTruncatesDetailTo200(t *testing.T) {
 	long := strings.Repeat("警", 300)
 	run := &fakeRun{result: &proc.Result{Stdout: long + "\n", ReturnCode: 7}}
@@ -267,7 +234,6 @@ func TestChooseFolderTruncatesDetailTo200(t *testing.T) {
 	}
 }
 
-// TestPickerCommandIsAlwaysTheFrozenForm：Go 只有一种 argv（**有意差异**，逐条登记）。
 func TestPickerCommandIsAlwaysTheFrozenForm(t *testing.T) {
 	deps := folderpick.Deps{GOOS: "linux", SelfExe: func() string { return "/opt/DeployFix" },
 		LookPath: func(string) (string, bool) { return "", false }, Run: proc.RunText}
@@ -281,13 +247,6 @@ func TestPickerCommandIsAlwaysTheFrozenForm(t *testing.T) {
 	}
 }
 
-// TestMainExitCodes：`Main` 的退出码（2 = 拿不到 GUI / 起不来；0 = 成功或取消）。
-//
-// **如实登记**：参考实现的三档里，**退出码 3**（`pick` 抛出非 `PickUnavailable` 的异常，
-// 例如 `askdirectory` 在坏掉的 Tk 上崩）在 Go 侧**目前不可达** —— Go 的 `Pick` 只有两条失败路：
-// ① 这台机器上没有可用的选择器命令、② 选择器起不来；两条在参考实现里都对应 `PickUnavailable`
-// （"没有 tkinter" 与 "`tk.Tk()` 打不开"）。`Main` 仍照抄三档（代码形状不变），
-// 但触发 3 的那条路要等 Go 侧真长出别的失败模式；差异记在 `docs/dev/go-architecture.md` 的有意差异里。
 func TestMainExitCodes(t *testing.T) {
 	unavailable := folderpick.Deps{GOOS: "linux", SelfExe: func() string { return "/exe" },
 		LookPath: func(string) (string, bool) { return "", false }, Run: proc.RunText}
@@ -299,7 +258,6 @@ func TestMainExitCodes(t *testing.T) {
 		t.Errorf("退出码 2 那一行的形状不对：%s", buffer.String())
 	}
 
-	// 选择器起不来（真 OSError 那一档）→ 也是退出码 2（参考实现把它包成 `PickUnavailable`）。
 	broken := fakeDeps(&fakeRun{err: errors.New("boom")})
 	buffer.Reset()
 	if code := broken.Main([]string{"x"}, buffer); code != 2 {
@@ -317,7 +275,6 @@ func TestMainExitCodes(t *testing.T) {
 		t.Errorf("取消应当是退出码 0，实际 %d（%s）", code, buffer.String())
 	}
 	if buffer.String() != `{"cancelled": true}`+"\n" {
-		// 平台选择器静默退出 → Pick 拿到空串 → 取消（与参考实现 `chosen or ""` 同口径）。
 		t.Errorf("取消那一行的形状不对：%q", buffer.String())
 	}
 }

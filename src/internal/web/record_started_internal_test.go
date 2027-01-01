@@ -11,14 +11,6 @@ import (
 	"deployfix/src/internal/store"
 )
 
-// 本文件是 v0.56.99「审计链」的判据（被审计会话 se10b382021 的第 ⑫ 条）。
-//
-// 病灶：库行以前只由 `agent.Run` 的第一句 `Store.Create` 写，而准备阶段
-// （clone / 环境采集 / 依赖编排 / 自检）全排在它前面 ⇒ 这段窗口里被硬杀
-// （掉电 / 关 VM / 任务管理器结束进程）的会话**一条记录都没有**：目录与日志留在磁盘上，
-// 库里却查不到。真机佐证：`sa43e93e8af`（06:47 clone）与 `s3da73a8e79`（06:45 npm install）
-// 两条只在 `sessions.db-wal` 的未提交帧里留下过痕迹，主库里一条都没有。
-
 func startedStore(t *testing.T) *store.Store {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "sessions.db"))
@@ -83,9 +75,6 @@ func TestRecordStartedWritesTheRowWhileStillPreparing(t *testing.T) {
 	}
 }
 
-// TestEnsureCreatedKeepsTheLaterFactsWithoutResettingTheRow：
-// `agent.Run` 那一次建行必然撞上同一个 id —— 撞上不是错误，而后来那份更完整的事实
-// （`stack` + `env`）必须仍然落得下去，且**不许把已经推进过的状态与已经写好的摘要打回初始态**。
 func TestEnsureCreatedKeepsTheLaterFactsWithoutResettingTheRow(t *testing.T) {
 	db := startedStore(t)
 	recordStarted(db, startedSession(), startedProfile())
@@ -103,7 +92,6 @@ func TestEnsureCreatedKeepsTheLaterFactsWithoutResettingTheRow(t *testing.T) {
 		t.Fatalf("写摘要失败: %v", err)
 	}
 
-	// 这一次就是 `agent.Run` 的第一句（`storeAdapter.Create` → `EnsureCreated`）。
 	if err := db.EnsureCreated("sstarted001", "/proj", "local", pyjson.NewObjectFrom(
 		pyjson.F("stack", "node"),
 		pyjson.F("env", pyjson.NewObjectFrom(pyjson.F("node", "v22.19.0"))),
@@ -141,9 +129,6 @@ func TestEnsureCreatedKeepsTheLaterFactsWithoutResettingTheRow(t *testing.T) {
 	}
 }
 
-// TestRunSessionRecordsTheSessionBeforePreparationStarts 是源码级接线守卫：
-// `recordStarted` 必须在准备阶段的第一个动作（`CollectEnv`）**之前**、
-// 且整条路径上只调用一次（多一处就有两套事实来源）。
 func TestRunSessionRecordsTheSessionBeforePreparationStarts(t *testing.T) {
 	raw, err := os.ReadFile("run.go")
 	if err != nil {
@@ -152,9 +137,6 @@ func TestRunSessionRecordsTheSessionBeforePreparationStarts(t *testing.T) {
 	text := string(raw)
 
 	const literal = "recordStarted(db, session, profile)"
-	// **按行比**（不是 `strings.Contains`）：注释掉一行调用照样能被 Contains 匹配到 ——
-	// 本判据的第一次放水反证就是被这一点骗过的（判据照旧全绿）。
-	// ⚠ 单行长度：本文件的 `gofmt` 结果由闸门钉住，别把这一行拆成两行。
 	lines := strings.Split(text, "\n")
 	at, collect := -1, -1
 	hits := 0

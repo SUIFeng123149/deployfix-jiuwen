@@ -1,38 +1,3 @@
-r"""`sandbox/{analyzer,policy,snapshot}.py`（416 行）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/sandbox/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/sandbox
-
-Go 侧对位的包是 `internal/sandbox`（三个文件一个包：analyzer / policy / snapshot —— 它们是
-同一条链：**解析命令 → 分级 → 定审批 → 快照/回滚**，彼此没有循环依赖）。
-
-**这是安全敏感的一层**，所以本域的第一条纪律是**判据逐字照抄**：
-
-- **T3 真值表**：`tier == 3` 时 `setting` 先被强制成 `danger`，**无快照直接拒绝**，
-  有快照也要用户显式确认（`Decision("user", …)`）；**永不自动放行**。
-- **危险模式**（`DANGER_PATTERNS`）命中 → `tier = 3`（只在 `tier < 3` 时提升）+ `danger=True`；
-  `sudo` / `su` 出现在 argv 里 → **直接 deny**（在族记忆与档位之前）。
-- 会话级族记忆**只对 `tier <= 1` 且非 danger 生效** —— 免得"批准一次 compose up"顺带放过
-  `docker rm` / `rm -rf`。
-
-**注入面清单**（全部成对 `finally` 还原 + `_assert_restored()` 自检）：
-
-| 被换掉的模块级名字 | 假件回答什么 |
-|---|---|
-| `shellenv.split_command_line` | 真实现（已迁）—— 只换它读的 `shellenv.sys.platform` |
-| `shellenv.sys` | 用例声明的 `platform`（`linux` / `win32`）→ 决定 POSIX 词法还是 Windows 词法 |
-| `pathlib.Path.exists` / `is_file` | 用例声明的假文件树 |
-| `pathlib.Path.mkdir` | 假件里建目录（**真盘一个字节都不写**） |
-| `pathlib.Path.unlink` | 假件里删文件 |
-| `pathlib.Path.open` | 捕获 `_append` 写进去的每一行 |
-| `pathlib.Path.read_text` | 用例声明的 `snapshots.jsonl` 内容 |
-| `shutil.copy2` | 假件里复制（记 `[src, dst]`） |
-| `subprocess.run` | `git rev-parse` / `git status` 的 rc/stdout（argv + timeout 逐字进 `calls`） |
-| `snapshot.datetime` | 固定时刻（`ts` 是 `SnapshotEntry` 的一个字段，会进 `snapshots.jsonl`） |
-
-**一次真写盘、一次真子进程都没有。**
-"""
 from __future__ import annotations
 
 import argparse
@@ -46,7 +11,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -86,7 +51,6 @@ def _fake_sys():
 
 # ── 假文件系统（`snapshot` 的读写两面）────────────────────────────────────────
 class Tree:
-    """一棵假文件树：`files`（路径 → 文本）+ `dirs`（集合）。**不碰真盘。**"""
 
     def __init__(self, case: dict) -> None:
         spec = case.get("fs") or {}
@@ -276,7 +240,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：**十一个模块级名字 + 四个用例输入全局**必须都回到开跑前的身份。"""
     now = _snapshot()
     leaked = [name for name, value in ORIGINALS.items() if now[name] is not value]
     if TREE is not None:
@@ -291,7 +254,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ─────────────────────────────────────────────────────────────────
 def _project_root(case: dict):
     raw = case.get("project_root")
     return pathlib.Path(str(raw)) if raw is not None else None
@@ -323,7 +285,6 @@ def _manager(case: dict):
 
 
 def _snapshot_scenario(case: dict) -> list:
-    """一串操作（backup / exec_pre / entries / rollback）→ 每步的结果。"""
     manager = _manager(case)
     out: list = []
     for step in case.get("steps") or []:
@@ -344,7 +305,6 @@ def _snapshot_scenario(case: dict) -> list:
 
 
 def _command_of(case: dict):
-    """命令可以是 `list[str]`（已解析 argv）也可以是 `str`（要走切词）——两处都要认。"""
     command = case.get("command")
     if isinstance(command, list):
         return [str(item) for item in command]

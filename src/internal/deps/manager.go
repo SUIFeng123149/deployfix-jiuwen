@@ -1,20 +1,5 @@
 package deps
 
-// 依赖栈编排（参考实现 `deps/manager.py`，226 行）。
-//
-// 原则（参考实现原话）：生成 `deployfix-deps.yml` 随项目留存（可提交、可复用、跨项目命中模板），
-// 不满足"一次性容器"式补丁。
-//
-// # 端口递增（**用户可见的行为**，§ `GenerateDepsCompose`）
-//
-// 同一个 kind 出现多次时，宿主端口必须**逐个 +1**：
-//
-//	mysql  + mysql  →  mysql  → "3306:3306"
-//	                   mysql1 → "3307:3306"      （原来两实例都映射 3306 → 真端口冲突）
-//
-// 容器内端口固定不变；kafka 的 `KAFKA_ADVERTISED_LISTENERS` 要**跟着宿主端口走**
-// （否则客户端被告知连 9092 而实际映射在 9093 → 连不上）。
-
 import (
 	"strings"
 
@@ -25,22 +10,17 @@ import (
 	"deployfix/src/internal/services"
 )
 
-// UpTimeoutSeconds / DownTimeoutSeconds 是两条 compose 命令的超时（参考实现写死）。
 const (
 	UpTimeoutSeconds   = 300
 	DownTimeoutSeconds = 180
 	// WaitPortTimeoutSeconds 是 `_wait_port` 的默认等待窗口（`timeout_s=90.0`）。
-	WaitPortTimeoutSeconds = 90.0
-	// WaitPortProbeTimeoutSeconds 是每次端口探测的超时（参考实现 `timeout=2`）。
+	WaitPortTimeoutSeconds      = 90.0
 	WaitPortProbeTimeoutSeconds = 2.0
-	// WaitPortSleepSeconds 是两次探测之间的间隔（参考实现 `time.sleep(2)`）。
-	WaitPortSleepSeconds = 2.0
+	WaitPortSleepSeconds        = 2.0
 	// EnsureDepsWaitSeconds 是 `ensure_deps` 给的等待窗口（`timeout_s=120`）。
 	EnsureDepsWaitSeconds = 120.0
 )
 
-// HealthcheckBlock 复刻 `_healthcheck_block`：把 `ServiceSpec` 里的健康检查渲染成
-// compose healthcheck（支持 `{ENV_VAR}` 占位 —— `render_placeholders` 是**复用**的那一份）。
 func HealthcheckBlock(health *services.HealthCheck, environment *pyjson.Object) *pyjson.Object {
 	tests := []any{}
 	for _, item := range health.Test {
@@ -54,14 +34,6 @@ func HealthcheckBlock(health *services.HealthCheck, environment *pyjson.Object) 
 	)
 }
 
-// ServiceBlock 复刻 `service_block`：单服务 compose 块。
-//
-// `hostBase`：本实例的宿主端口基数（多实例自动递增）。镜像与容器端口来自
-// `internal/services`（单一事实来源）；环境变量与健康检查留在本层（依赖 dep 的密码/库名上下文）。
-//
-// 第二个返回值是"这个 kind 认不认识"：`(block, false)` = 参考实现那两处**未捕获异常**
-// （`spec is None or not spec.image` → `ValueError("未知依赖类型: …")`；
-// `dep=False` 的脚手架组件 → `KeyError`）。Go 侧如实交回错误，**不返回一个空壳块**。
 func ServiceBlock(kind string, dep Dependency, serviceName string,
 	hostBase *int) (*pyjson.Object, error) {
 	spec := services.ServiceSpecFor(kind)
@@ -75,8 +47,6 @@ func ServiceBlock(kind string, dep Dependency, serviceName string,
 	default:
 		row, present := DepKindOf(kind)
 		if !present {
-			// 参考实现：`host_base = int(host_base if host_base is not None else
-			// (dep.port or DEP_KINDS[kind][1]))` → 这里就是那个 KeyError。
 			return nil, &UnknownKindError{Kind: kind, Reason: "依赖编排表里没有这个类型"}
 		}
 		base = pyOrInt(dep.Port, row.Port)
@@ -126,8 +96,6 @@ func ServiceBlock(kind string, dep Dependency, serviceName string,
 			pyjson.F("ES_JAVA_OPTS", "-Xms512m -Xmx512m"),
 		)
 	case "kafka":
-		// KRaft 单节点（apache/kafka 官方镜像）；ADVERTISED 指向宿主端口（host_base）——
-		// 多实例时映射端口会递增（9093…），advertised 必须同步（否则客户端被告知连 9092 不通）
 		environment = pyjson.NewObjectFrom(
 			pyjson.F("CLUSTER_ID", "4L6g3nShT-eMCtK--X86sw"),
 			pyjson.F("KAFKA_NODE_ID", "1"),
@@ -168,8 +136,6 @@ func ServiceBlock(kind string, dep Dependency, serviceName string,
 			pyjson.F("CLICKHOUSE_DB", pyOr(dep.Database, "app")),
 		)
 	case "opensearch":
-		// 单节点开发模式：关闭安全插件与演示初始化（与 ES 模板语义对齐，但缺省会
-		// 弹初始密码/证书流程 —— 必须显式关闭）
 		environment = pyjson.NewObjectFrom(
 			pyjson.F("discovery.type", "single-node"),
 			pyjson.F("plugins.security.disabled", "true"),
@@ -195,7 +161,6 @@ func ServiceBlock(kind string, dep Dependency, serviceName string,
 		ports = append(ports, itoa(base+index)+":"+itoa(port))
 	}
 	block.Set("ports", ports)
-	// 就绪探测来自 ServiceSpec（v0.10.1：原先 10 段 if/elif 已收进注册表）
 	if spec.Health != nil {
 		block.Set("healthcheck", HealthcheckBlock(spec.Health, environment))
 	}
@@ -203,7 +168,6 @@ func ServiceBlock(kind string, dep Dependency, serviceName string,
 	return block, nil
 }
 
-// UnknownKindError 是参考实现那两处未捕获异常的对位（`ValueError` / `KeyError`）。
 type UnknownKindError struct {
 	Kind   string
 	Reason string
@@ -211,12 +175,6 @@ type UnknownKindError struct {
 
 func (e *UnknownKindError) Error() string { return e.Reason + ": " + e.Kind }
 
-// GenerateDepsCompose 复刻 `generate_deps_compose`：写 `deployfix-deps.yml`。
-//
-// **多实例宿主端口递增（+n）在这里**：`host_base = int(dep.port or DEP_KINDS[dep.kind][1]) + n`。
-// 服务名：第一个实例用 `kind`，之后是 `kind1` / `kind2`…
-//
-// 第二个返回值是落盘的**完整文本**（字节形状是契约）；错误来自原语（写盘失败）或未捕获异常。
 func GenerateDepsCompose(d Deps, items []Dependency, outPath string) (string, error) {
 	svcs := pyjson.NewObject()
 	counts := map[string]int{}
@@ -229,7 +187,6 @@ func GenerateDepsCompose(d Deps, items []Dependency, outPath string) (string, er
 		}
 		row, present := DepKindOf(dep.Kind)
 		if !present {
-			// 参考实现：`DEP_KINDS[dep.kind][1]` → KeyError
 			return "", &UnknownKindError{Kind: dep.Kind, Reason: "依赖编排表里没有这个类型"}
 		}
 		base := pyOrInt(dep.Port, row.Port) + n
@@ -250,10 +207,6 @@ func GenerateDepsCompose(d Deps, items []Dependency, outPath string) (string, er
 	return text, nil
 }
 
-// WaitPort 复刻 `_wait_port`：复用验证引擎的双栈端口探测（IPv4 失败补试 `::1`，
-// 与 `verify/checker` 口径一致）。
-//
-// **假时钟把轮询次数冻进契约**：每次 `monotonic` 读数与每次 `sleep` 都进 `calls`。
 func WaitPort(d Deps, port int, timeoutSeconds float64) bool {
 	deadline := d.Monotonic() + timeoutSeconds
 	for d.Monotonic() < deadline {
@@ -265,20 +218,6 @@ func WaitPort(d Deps, port int, timeoutSeconds float64) bool {
 	return false
 }
 
-// EnsureDeps 复刻 `ensure_deps`：确保依赖栈运行（**只编排本机指向的依赖**）。
-//
-// 返回已就绪服务的描述行；项目目录中已有同名 docker-compose 定义的依赖则跳过
-// （参考实现这里没有实现那句"跳过"—— 它只编排本机指向的依赖，注释里的"跳过"由
-// `needed` 这一层过滤承担）。
-//
-// # 闸门关着时的措辞（本层新增的一段，**进门第一步**就回）
-//
-//	子进程闸门关着 → 一条 "依赖栈启动未执行（未执行：闸门未开：…=1）"，**连 compose 文件都不生成**
-//	写闸门关着     → 一条 "deployfix-deps.yml 未生成（…）"
-//	端口闸门关着   → 每个依赖一条 "…（未探测就绪：闸门未开：…=1）"
-//
-// **不返回** "依赖栈启动失败: …" / "（等待超时，请查 deployfix-deps.yml）" 那两个形状
-// —— 那会让用户以为机器上真的试过了（§10.4 第 55 / 82 条）。
 func EnsureDeps(d Deps, items []Dependency, projectRoot string) ([]string, error) {
 	ready := []string{}
 	needed := []Dependency{}
@@ -331,7 +270,6 @@ func EnsureDeps(d Deps, items []Dependency, projectRoot string) ([]string, error
 	return ready, nil
 }
 
-// DownDeps 复刻 `down_deps`。
 func DownDeps(d Deps, projectRoot string) (string, error) {
 	composePath := ComposePathFor(projectRoot)
 	if !d.FS.Exists(composePath) {

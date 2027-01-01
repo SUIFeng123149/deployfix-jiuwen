@@ -1,19 +1,4 @@
 #!/usr/bin/env bash
-# Build the self-contained openJiuwen runtime shipped with the competition installer.
-#
-# Inputs:
-#   Python 3.11 installation (PYTHON_BASE)
-#   integrations/jiuwen/python/.venv  (validated openJiuwen environment)
-#   integrations/jiuwen/cmd/deployfix-mcp
-#
-# Output:
-#   dist/gobuild/jiuwen-runtime/
-#     jiuwen-runtime.zip
-#
-# The archive is produced once by the staging script. The outer Inno Setup
-# payload embeds that single file and extracts it directly to the D: install
-# directory instead of expanding tens of thousands of Python files in C:\Temp.
-# Its root contains python/, ojw/, deployfix-mcp.exe and BUILD-INFO.txt.
 set -eu
 
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
@@ -95,9 +80,6 @@ fi
 # source venv can itself contain mixed namespace residue after upgrades.
 rm -rf "$WORK/python/Lib/site-packages/filelock"
 cp -R "$SITE/filelock" "$WORK/python/Lib/site-packages/"
-# A damaged source venv can leave both filelock 3.x and 4.x dist-info behind.
-# The package payload itself cannot distinguish their ABI, so packaging a
-# single declaration is the only way to keep the runtime deterministic.
 rm -rf "$WORK/python/Lib/site-packages/filelock-"*.dist-info
 cp -R "$SITE/filelock-3."*.dist-info "$WORK/python/Lib/site-packages/"
 [ ! -d "$WORK/python/Lib/site-packages/filelock-4."*.dist-info ] ||

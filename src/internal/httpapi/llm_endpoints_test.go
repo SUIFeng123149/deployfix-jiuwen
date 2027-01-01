@@ -1,10 +1,5 @@
 package httpapi_test
 
-// 用户第 3 条：三条新路由的**协议面**（请求体校验 + 参数怎么交给业务层 + 错误映射）。
-//
-// 判据本体在 `internal/llm`（预设表 / 闸门 / 形状解析）与 `internal/web`（选谁、带哪把钥匙、
-// 结论怎么折）；这一层只判"路由开着、字段收得对、错误形状对"。
-
 import (
 	"errors"
 	"net/http/httptest"
@@ -107,7 +102,6 @@ func TestLLMModelsEndpointValidatesAndPassesTheBody(t *testing.T) {
 	if !strings.Contains(recorder.Body.String(), `"count":2`) {
 		t.Errorf("响应体应当是业务层那份：%s", recorder.Body.String())
 	}
-	// 空 body 合法：回去问已配置的第一条 provider（钩子收到三个空串）。
 	call.models = nil
 	if code := post("POST", "/api/v1/llm/models", "").Code; code != 200 {
 		t.Errorf("空 body 应当仍然 200（回去问已配置的那条），实际 %d", code)
@@ -115,7 +109,6 @@ func TestLLMModelsEndpointValidatesAndPassesTheBody(t *testing.T) {
 	if strings.Join(call.models, "|") != "||" {
 		t.Errorf("空 body 时三个参数都该是空串：%v", call.models)
 	}
-	// 类型不对 → 422（与 `POST /api/v1/llm/key` 同一套 pydantic 形状）。
 	for _, body := range []string{`{"provider":123}`, `{"base_url":[]}`, `{"api_key":{}}`} {
 		recorder := post("POST", "/api/v1/llm/models", body)
 		if recorder.Code != 422 || !strings.Contains(recorder.Body.String(), `"type":"string_type"`) {

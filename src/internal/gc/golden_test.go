@@ -16,14 +16,6 @@ import (
 	"deployfix/src/internal/winhost"
 )
 
-// 会话资源回收金标（P1 第四包）。
-//
-// 这一层是**唯一会删用户目录、杀用户进程**的地方，所以三件历史事故都在这里钉住：
-// v0.8.16 的"pid 复用误杀"（只有 argv 能对应上 `logs/bg-<argv0>-*.log` 才杀）、
-// v0.8.17 的"kill -9 没走 finally → bg_pids.json 缺失"（日志文件名即登记册）、
-// v0.42.0 的"BLOCKED 会话永远不回收"（终态集合漏了它）。
-// 平台原语（存在性/终止/命令行）与时间全部注入 → Linux 上也能逐条对账；
-// 会话库用鸭子类型的假 store（与 Python 侧同一批行），真 sqlite 走 gc_test.go 的端到端用例。
 func TestGoldenGC(t *testing.T) {
 	cases, expected, err := golden.Load("gc")
 	if err != nil {
@@ -71,8 +63,7 @@ func TestGoldenGC(t *testing.T) {
 					}
 				}
 				got := map[string]any{
-					"read": intsToAny(gc.ReadBGPIDs(sessionDir)),
-					// 金标侧已排序（Python 的 glob 无序）→ 这里同样按**数值**排序才可比
+					"read":      intsToAny(gc.ReadBGPIDs(sessionDir)),
 					"from_logs": intsToAny(sortInts(gc.BGPIDsFromLogs(sessionDir))),
 				}
 				compareJSON(t, id, got, golden.Value(want, id))
@@ -104,8 +95,6 @@ func TestGoldenGC(t *testing.T) {
 				for _, name := range golden.StrList(c, "known") {
 					known[name] = true
 				}
-				// `minAgeDays=0` = **不设年龄闸门**：这一域冻结的是 v0.8.16 的 Python 口径
-				// （"不在 known 里就删"），年龄闸门（v0.56.101）另有自己的判据，不在这里改金标。
 				removed := gc.PruneOrphanDirs(sessions, known, 0, time.Now().UTC())
 				got := map[string]any{
 					"removed":    stringsToAny(sortStrings(removed)),
@@ -241,7 +230,6 @@ func TestGoldenGC(t *testing.T) {
 	})
 }
 
-// killDeps 从金标用例造注入版 Deps（存在性 / 终止 / 首个 argv 全部可控）。
 func killDeps(c *pyjson.Object) gc.Deps {
 	alive := map[int]bool{}
 	for _, pid := range intsOf(golden.Arr(c, "alive")) {
@@ -299,8 +287,6 @@ func (f *fakeStore) ids() []string {
 	return out
 }
 
-// rowsOf 按金标给的键序造行（`state`/`created_at` 缺失就是缺失 —— Python 侧 `row["state"]`
-// 会 KeyError，金标不覆盖那条崩溃路径）。
 func rowsOf(c *pyjson.Object) []*pyjson.Object {
 	out := []*pyjson.Object{}
 	for _, raw := range golden.Arr(c, "rows") {
@@ -330,7 +316,6 @@ func writeFile(t *testing.T, path string, content string) {
 	}
 }
 
-// listNames 列目录里的名字（排序后返回 —— 顺序不是契约）。
 func listNames(dir string, wantDir bool) []string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {

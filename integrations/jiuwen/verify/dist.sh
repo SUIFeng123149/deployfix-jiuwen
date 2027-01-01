@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# dist.sh —— 打 DEMO 包（Task 9 步骤 3：zip ≤ 5GB）。
-#
-# 排除三类**本机产物**（它们不该进发行包）：
-#   · .venv/        —— 几百 MB 的依赖树，且与具体机器绑死；
-#   · __pycache__/  —— 字节码，换个 Python 版本就作废；
-#   · bin/          —— 编译产物，评审应当自己 go build 一遍。
-#
-# 两种打包器：有 `zip` 用它；没有就用 Python 的 zipfile（Windows 上没有 zip 是常态，
-# 而"没有 zip 就不打包"等于把 Task 9 的判据在本机废掉）。
-#
-# 纪律：**每一步都要验**。上一版在 zip 不存在、unzip 不可用的情况下
-# 照样打印 dist_verdict=PASS（size=0 也「没超过 5GB」）—— 那是最坏的一种假绿。
 set -uo pipefail
 cd "$(dirname "$0")/../../.." || exit 1   # → 仓库根
 
@@ -38,7 +26,6 @@ if command -v zip >/dev/null 2>&1; then
 fi
 
 if [ "$packed" = "no" ]; then
-  # 回退：Python zipfile。排除规则与上面逐条对应（同一份清单，不许漂）。
   PY="${PYTHON:-python}"
   if ! command -v "$PY" >/dev/null 2>&1; then
     echo "dist=SKIP（既没有 zip 也没有 python；未跑不算通过）"

@@ -13,12 +13,6 @@ import (
 	"deployfix/src/internal/verify"
 )
 
-// 装配守卫（每个新包两条，逐项点名）——
-// 一个注入点没接上就是**假判据**（缺 `FS` 的写面 = `check --init` 静默不落盘、
-// 缺 `HTTPOk` 会把 http 探针判成"不可达"而用户以为真探过），所以这里既钉"全接上"，
-// 也钉"少一个必须点名 panic"（`docs/dev/go-architecture.md` §10.4 第 69 条）。
-
-// TestSystemHasEveryInjectionPoint 生产装配 16 项逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := checker.System(checker.SystemOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -45,10 +39,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
-//
-// **值类型装箱进 `any` 之后不等于 nil** —— 所以这里必须在 `Deps` 上直接置 nil 再判，
-// 不能走 `any` 中转。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := checker.System(checker.SystemOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -101,12 +91,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestGateConstantsAreByteIdentical 闸门常量**逐字节对账**：
-//
-//	① 本层两道新闸门属于家族（`DEPLOYFIX_*_ALLOW_*`）且**互不相同**；
-//	② 与既有每一道都**不同名**（撞名 = 两道闸门联动，用户开一道连带开了另一道）；
-//	③ **复用**的那道（子进程）与 `internal/verify` 的那个常量逐字节相同
-//	   —— 这一层不另造一道子进程闸门。
 func TestGateConstantsAreByteIdentical(t *testing.T) {
 	if checker.EnvAllowNetwork != "DEPLOYFIX_CHECKER_ALLOW_NETWORK" {
 		t.Errorf("出网闸门名变了：%q", checker.EnvAllowNetwork)
@@ -164,23 +148,15 @@ func TestGateConstantsAreByteIdentical(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverTouchesPrimitives 闸门关着时**一个进程都不起、一次连接都不发、
-// 一个字节都不写盘**，而且措辞是"这一步没做"（点名环境变量）——
-// **不是**参考实现里"试过了但连不上 / 写不进"那个形状（§10.4 第 55 / 72 条）。
-//
-// **判据是落痕哨兵**：把闸门判定从生产原语上摘掉，这条立刻红；而它红的时候
-// **不会真的碰到机器**（哨兵在真起进程 / 真出网 / 真写盘之前就 +1）。
 func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	checker.ResetSentinels()
 	deps := checker.System(checker.SystemOptions{GateEnv: func(string) string { return "" }})
 
-	// ① 出网原语：如实回错 + 点名环境变量；**哨兵恒 0**。
 	if _, err := deps.HTTPOk(8080, "/", nil); err == nil {
 		t.Error("闸门关着时 HTTPOk 没有如实回错")
 	} else if !strings.Contains(err.Error(), checker.EnvAllowNetwork) {
 		t.Errorf("出网闸门关着的错误没有点名环境变量：%v", err)
 	}
-	// ② 写盘原语：一个字节都不写。
 	path := filepath.Join(t.TempDir(), "deployfix-check.yml")
 	if err := deps.FS.WriteText(path, "probes: []\n"); err == nil {
 		t.Error("闸门关着时 FS.WriteText 没有如实回错")
@@ -195,13 +171,11 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	} else if !strings.Contains(err.Error(), checker.EnvAllowWrite) {
 		t.Errorf("写闸门关着的 Mkdir 错误没有点名环境变量：%v", err)
 	}
-	// ③ 子进程原语（**复用 verify 的那一道**）。
 	if _, err := deps.Run([]string{"docker", "compose", "ps"}, "", 60); err == nil {
 		t.Error("闸门关着时 Run 没有如实回错")
 	} else if !strings.Contains(err.Error(), verify.EnvAllowSubprocess) {
 		t.Errorf("子进程闸门关着的错误没有点名环境变量：%v", err)
 	}
-	// ④ TCP 探测原语（同样在 verify 那一层）。
 	if _, err := deps.PortReachable(8080); err == nil {
 		t.Error("闸门关着时 PortReachable 没有如实回错")
 	} else if !strings.Contains(err.Error(), verify.EnvAllowNetwork) {
@@ -219,14 +193,9 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestGateClosedWordingIsNotAFakeConclusion 整条检查在闸门关着时的**措辞**：
-// 必须是"未执行"（点名闸门），**不许**是"不可达 / docker 未安装"那种
-// "试过了但失败"的形状 —— 那会被用户当成真实体检结论。
 func TestGateClosedWordingIsNotAFakeConclusion(t *testing.T) {
 	checker.ResetSentinels()
 	root := t.TempDir()
-	// 直接落一份清单：闸门关着时**不能**走 deps.FS 写面（那是判据本身），
-	// 所以这里用 os.WriteFile 造输入（测试允许写临时目录）。
 	list := "probes:\n- type: http\n  port: 8080\n  path: /healthz\n  expect: 200\n" +
 		"- type: port\n  port: 8081\n- type: compose_ps\n- type: k8s_pods\n  app: web\n"
 	if err := os.WriteFile(filepath.Join(root, "deployfix-check.yml"), []byte(list), 0o644); err != nil {
@@ -248,8 +217,6 @@ func TestGateClosedWordingIsNotAFakeConclusion(t *testing.T) {
 			t.Errorf("结论里没有点名闸门 %s：\n%s", needle, joined)
 		}
 	}
-	// 写闸门**不在 `run_check` 那条路上**（只有清单生成 / CI 模板才写盘）——
-	// 单独在这里点名，免得"结论里没有它"被误当成漏测。
 	if _, err := checker.InitCheck(deps, &models.ProjectProfile{Root: root}); err == nil {
 		t.Error("写闸门关着时 InitCheck 竟然成功了")
 	} else if !strings.Contains(err.Error(), checker.EnvAllowWrite) {
@@ -281,12 +248,6 @@ func TestGateClosedWordingIsNotAFakeConclusion(t *testing.T) {
 	}
 }
 
-// TestGateOpenActuallyReadsTheEnvironment 闸门**开着**时判定翻转，并且写面真的走原语
-// （证明闸门不是写死的）。
-//
-// **不在这里真发 HTTP**：本机真探测属于"会打断宿主"的动作（§10.4 第 55 条），
-// 与 `internal/verify` 的同一取舍一致 —— 出网那一路由金标（注入的假原语）与
-// `acceptance/55` 分段测量覆盖。
 func TestGateOpenActuallyReadsTheEnvironment(t *testing.T) {
 	open := func(string) string { return "1" }
 	if checker.GateClosedNetwork(open) || checker.GateClosedWrite(open) {
@@ -309,17 +270,6 @@ func TestGateOpenActuallyReadsTheEnvironment(t *testing.T) {
 	}
 }
 
-// TestExecutableNotFoundReachesChecker 钉住 v0.56.176 修掉的那个**假判据**：
-// 生产路径上「程序没装」必须真的产出 `verify.ExecutableNotFoundError`。
-//
-// 为什么值得一条单测（而不是只信金标）：金标 `run_compose_docker_missing` 是**注入**这个错
-// 造出来的（`golden_test.go` 直接 `return verify.ExecutableNotFoundError{...}`），
-// 所以它能证明"收到这个错会怎样"，**证明不了"这个错会不会来"**。
-// v0.56.175 及以前 `verify/system.go` 用 `os.IsNotExist(err)` 判"程序没装"，
-// 而 `exec.Command` 起不来交回的是 `*exec.Error` —— `os.IsNotExist` 对它**恒为 false**，
-// 于是那条分支在生产上从未成立过，`checker` 里「docker 未安装——跳过」成了死代码。
-//
-// 这条测试走**真子进程原语**（起一个不存在的程序），不注入、不假造错误。
 func TestExecutableNotFoundReachesChecker(t *testing.T) {
 	deps := checker.System(checker.SystemOptions{GateEnv: func(string) string { return "1" }})
 	// 名字里带随机后缀，避免撞上真存在的程序。
@@ -338,10 +288,6 @@ func TestExecutableNotFoundReachesChecker(t *testing.T) {
 	}
 }
 
-// TestMissingWorkingDirectoryIsNotAMissingTool 反向：**项目目录没了 ≠ 工具没装**。
-//
-// `os.IsNotExist` 真正认得的是这一档（`chdir …: no such file or directory`）。
-// 两者都算「没查成」，但归因不同 —— 混成一个会让用户去装一个已经装好的 docker。
 func TestMissingWorkingDirectoryIsNotAMissingTool(t *testing.T) {
 	deps := checker.System(checker.SystemOptions{GateEnv: func(string) string { return "1" }})
 	// 用真存在的程序（`ls` 在 POSIX 上必有），配一个不存在的 cwd。

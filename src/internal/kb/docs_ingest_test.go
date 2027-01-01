@@ -12,11 +12,6 @@ import (
 	"deployfix/src/internal/kb"
 )
 
-// 文档语料摄取（v0.56.155）的判据。
-//
-// 这一层**没有金标**：参考实现根本没有文档摄取这条路，金标无从冻起（D73：新功能只写 Go 测试）。
-// 所以下面每一条都在钉"真机语义"——闸门、404 跌落、断点续抓、码点长度。
-
 // docsHTTP 是按 URL 回放响应的假出网原语（`urls[url]` 是状态到 body 的映射）。
 type docsHTTP struct {
 	status  map[string]int
@@ -38,7 +33,6 @@ func (h *docsHTTP) get(req kb.HTTPGet) ([]byte, error) {
 	return []byte(h.body[req.URL]), nil
 }
 
-// docsConn 是**只记语句**的假连接（`kb_seen` 读写都在它上面）。
 type docsConn struct {
 	seen    []any
 	inserts []any
@@ -136,10 +130,6 @@ func TestFetchRepoDocsUsesTokenForGitHub(t *testing.T) {
 	}
 }
 
-// TestFetchRepoDocsReadsTheGitHubReadmeAPI 钉「404 不算失败 + base64 正文能解开」。
-//
-// 2026-10-27 本机实测：raw.githubusercontent.com 连不上（curl rc=7），api.github.com 通；
-// 所以这条路走 `/repos/{repo}/readme`，正文是 60 列换行包着的 base64（不去换行解不开）。
 func TestFetchRepoDocsReadsTheGitHubReadmeAPI(t *testing.T) {
 	// 404 那条：没 README 的仓库是常态，既不出文档也不进失败清单。
 	http := &docsHTTP{status: map[string]int{"https://api.github.com/repos/acme/app/readme": 404}}
@@ -193,10 +183,6 @@ func TestFetchRepoDocsReadsTheGitHubReadmeAPI(t *testing.T) {
 	}
 }
 
-// TestFetchRepoDocsStopsAtTheFirstRealError 钉「403 记一条、不咽下去」。
-//
-// 403 是配额/权限问题：既不能当成「这个仓库没文档」悄悄跳过（用户会以为加错仓库），
-// 也不能上抛把整批同步打断 —— 记进失败清单，人自己看。
 func TestFetchRepoDocsStopsAtTheFirstRealError(t *testing.T) {
 	http := &docsHTTP{status: map[string]int{"https://api.github.com/repos/acme/app/readme": 403}}
 	deps := docsIngestDeps(http, &docsConn{}, openGate)
@@ -228,9 +214,6 @@ func TestFetchRepoDocsRefusesWhenTheGateIsClosed(t *testing.T) {
 	}
 }
 
-// TestDocsQualityGateCountsCodepoints 钉长度判据按**码点**算。
-//
-// 200 个汉字 = 600 字节：按字节算会把所有中文 README 放进库，按码点算才叫「够长」。
 func TestDocsQualityGateCountsCodepoints(t *testing.T) {
 	if kb.DocsQualityGate(strings.Repeat("x", kb.DocsMinRunes-1)) {
 		t.Error("比门槛少一个码点不该过")
@@ -278,16 +261,6 @@ func TestIngestDocsSkipsSeenAndChunks(t *testing.T) {
 	}
 }
 
-// TestIngestDocsReturnsWithTheRealWriter 用**真的 SQLite 写面**跑一遍 `IngestDocs`，
-// 并钉住「它会返回」。
-//
-// 抓到的真 bug（2026-10-27，真机 `kb sync` 取证）：写 `kb_seen` 那一步原来是
-// `conn.Execute(...)` 之后把游标丢掉 —— 那条 `*sql.Rows` 一直开着，占住写面**钉住的**那条连接
-// （`systemSQLiteWrite` 为了单连接语义只钉一条），于是 `defer conn.Close()` 卡在 `pin.Close()`
-// 的 RWMutex 上：不报错、不退出，整条 `kb sync` 就这么挂住。
-//
-// 所以判据不是「返回了块」，而是「**在限定时间内**返回了块」—— 只断言前者的话，
-// 这条 bug 照样绿（测试进程会被超时杀掉，看起来像慢）。
 func TestIngestDocsReturnsWithTheRealWriter(t *testing.T) {
 	deps := kb.IngestSystem(kb.SystemOptions{GateEnv: func(string) string { return "1" }})
 	statePath := filepath.Join(t.TempDir(), "fetch_state.db")

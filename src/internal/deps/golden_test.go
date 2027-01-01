@@ -13,22 +13,6 @@ import (
 	"deployfix/src/internal/pyyaml"
 )
 
-// `deps/*`（`detect.py` 322 行 + `manager.py` 226 行）金标重放（P2 第二十三块）。
-//
-// 冻的是**依赖编排的四类判据**：
-//
-//  1. 静态探测：什么配置算出哪一条依赖、**顺序**、`host_is_local`、精确项与提示项的合并；
-//  2. compose 模板：16 类依赖的环境变量 / 端口 / 健康检查（镜像与端口来自 `internal/services`）；
-//  3. **落盘的字节形状**（`deployfix-deps.yml` 会被提交进仓库、被 `docker compose -f` 直接读）
-//     —— 缩进、序列位置、空容器的 flow 形状、每个标量用不用引号、**80 列的折行**；
-//  4. **端口递增**（同 kind 第二实例 `3306→3307`、服务名 `mysql→mysql1`、
-//     kafka 的 `ADVERTISED_LISTENERS` 跟着宿主端口走）与起停/等待的 argv、轮询次数。
-//
-// **注入面**（与 regen 侧一一对应）：假子进程（argv + 超时 + cwd + env 逐字进 `calls`）/
-// 假时钟（`monotonic` + `sleep` 逐字进 `calls`）/ 假 compose 命令解析 / 假端口探测
-// （port + timeout）/ 假文件系统（读**写**两面 + `rglob` + `exists`）。
-// `GateEnv` 一律"全开"—— 金标重放走的是**注入的假件**，生产闸门由 `assembly_test.go`
-// 的哨兵单测单独钉。
 func TestGoldenDeps(t *testing.T) {
 	cases, expected, err := golden.Load("deps")
 	if err != nil {
@@ -78,11 +62,6 @@ func shortenDeps(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧：`<LIVE_HOME>` → 固定的 `/home/tester`、`<REAL_HOME>` → **跑 regen 那台机器**的真 home，
-// 掩码之后两者都变成 `<HOME>`。Go 侧把两个占位符都换成 `<HOME>`（**键与值都要换** ——
-// `fs.files` 的键就是路径本身），于是两侧比的是**掩码之后**的文本（§10.4 第 124 条）。
 func liveHomeReplace(cases *pyjson.Object) *pyjson.Object {
 	return replaceDepsValue(cases, 0)
 }
@@ -225,8 +204,6 @@ func (f *depsFake) run(argv []string, timeoutSeconds int) (*deps.RunResult, erro
 	for _, item := range argv {
 		args = append(args, item)
 	}
-	// `cwd` / `env` 记 `null` —— 参考实现那两处 `subprocess.run` **没有**传它们
-	// （§10.4 第 136 条：没有对应物的调用选项照参考实现写死）。
 	f.record(pyjson.F("run", args), pyjson.F("timeout", timeoutSeconds),
 		pyjson.F("cwd", nil), pyjson.F("env", nil))
 	key := strings.Join(argv, " ")
@@ -270,7 +247,6 @@ func (f *depsFake) monotonic() float64 {
 	return f.clock
 }
 
-// deps 组装注入面（`GateEnv` 全开 —— 金标重放走假件，闸门由装配守卫单独钉）。
 func (f *depsFake) deps() deps.Deps {
 	return deps.Deps{
 		FS:             f,
@@ -403,8 +379,6 @@ func depsDependencyObjects(items []deps.Dependency) []any {
 	return out
 }
 
-// ── 逐条用例 ────────────────────────────────────────────────────────────────
-
 func runDepsCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
 	fake := newDepsFake(c)
@@ -523,7 +497,6 @@ func runDepsCase(t *testing.T, c *pyjson.Object) any {
 	}
 }
 
-// depsCase 把结果与 `calls` 折成一条金标行（`result == nil` 表示"这一条必须报错"）。
 func depsCase(fake *depsFake, result *pyjson.Object) *pyjson.Object {
 	callsAny := make([]any, 0, len(fake.calls))
 	for _, item := range fake.calls {
@@ -542,7 +515,6 @@ func depsStrOr(c *pyjson.Object, key string, fallback string) string {
 	return golden.Str(c, key)
 }
 
-// emptyDepsFake 造一个"什么文件都没有"的假件（顺序类单测用 —— 不读真盘、不写真盘）。
 func emptyDepsFake() *depsFake {
 	return &depsFake{
 		files: map[string]string{}, dirs: map[string]bool{},
@@ -552,8 +524,6 @@ func emptyDepsFake() *depsFake {
 		resolve: []string{"docker", "compose"}}
 }
 
-// depsServiceOrder 从落盘文本里取 `services` 的键序 —— 用**真的 YAML 解析**那一份
-// （`internal/pyyaml`），而不是在测试里手搓一个解析器（§10.4 第 133 条同族）。
 func depsServiceOrder(t *testing.T, text string) any {
 	t.Helper()
 	value, err := pyyaml.SafeLoad(text)
@@ -575,6 +545,4 @@ func depsServiceOrder(t *testing.T, text string) any {
 	return order
 }
 
-// depsConstants 走**生产的那一份** `deps.Constants()`（§10.4 第 133 条：
-// 注册表 / 常量表这类东西，测试要重放生产那一份，否则测的是"测试自己的那张表"）。
 func depsConstants() *pyjson.Object { return deps.Constants() }

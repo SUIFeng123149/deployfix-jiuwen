@@ -1,26 +1,3 @@
-#!/usr/bin/env python3
-"""Python 侧**生产者** —— `acceptance/65`（与 Python 引擎互读数据目录）的 ① 半。
-
-用法：`python produce.py <数据目录>`（`acceptance/65` 自己造一个临时目录传进来）。
-
-纪律（`DECISIONS` D52）：**只用传进来的目录**，绝不碰 `~/.deployfix`。
-这里靠 `os.environ["DEPLOYFIX_HOME"] = <数据目录>` 做到 —— 注意必须**在 import deployfix 之前**设，
-因为 Python 侧的 `config.APP_DIR` / `secrets_store.secrets_dir` 都是**导入期常量**
-（这正是 Go 侧 `AppDirOf` 存在的原因，见 `docs/dev/go-architecture.md` §10.4 第 18 条）。
-
-产出四样"真数据"（挑的是最有价值、也最容易在跨语言上翻车的四种编码面）：
-
-| 文件 | 为什么挑它 | 冻结的跨语言口径 |
-|---|---|---|
-| `config.toml` | 行级改写（保留注释/顺序），不是"解析→序列化"整文件重写 | 中文注释保留、TOML 字符串转义（路径里的 `\\`）、标量类型 |
-| `deployed.json` | 信封 `{schema,updated_at,deployed}` + 22 个字段的**声明序** | `ensure_ascii=False`（中文直出）、`port` 是 int 不是 float、嵌套列表/对象列表 |
-| `secrets/<slug>.env` | 密钥面（铁律 6）+ 键**排序**渲染 | 键序、值里的非 ASCII、权限收紧 |
-| `sessions.db` | SQLite（跨语言只靠**磁盘格式**，谁都不许改 schema） | 表结构、时间戳 ISO 形状、`ensure_ascii=False` 的 payload |
-
-最后往 stdout 打一份 **provenance JSON**（解释器版本 / deployfix 版本 / 每个产物的
-sha256 / 字节数），供 Go 侧与报告取证：**"这份数据确实是 Python 写出来的"**要能自证。
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -40,7 +17,6 @@ def main() -> int:
         return 2
     home = Path(sys.argv[1]).expanduser().resolve()
     home.mkdir(parents=True, exist_ok=True)
-    # **必须早于 import deployfix**（见模块 docstring）。
     os.environ["DEPLOYFIX_HOME"] = str(home)
 
     from deployfix import config as cfg
@@ -62,8 +38,6 @@ def main() -> int:
 
     # ── ① config.toml ────────────────────────────────────────────────────
     config_path = Path(cfg.ensure_user_config(cfg.config_path()))
-    # 往 `[llm]` 段里插一行**中文注释**：Go 侧的行级改写必须原样保留它
-    # （"解析→序列化"的写法会把它吃掉 —— 那正是这条判据要抓的）。
     lines = config_path.read_text(encoding="utf-8").splitlines(keepends=True)
     injected = []
     for line in lines:

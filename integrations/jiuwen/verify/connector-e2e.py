@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Install the connector ZIP and exercise its packaged runtime like a user."""
 from __future__ import annotations
 
 import argparse

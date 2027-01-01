@@ -36,12 +36,9 @@ const (
 	UnattendedEnv = "DEPLOYFIX_JIUWEN_MCP_UNATTENDED"
 	// ConfirmPatchEnv authorizes the exact reviewed patch through the Web
 	// bridge. It must never authorize arbitrary commands.
-	ConfirmPatchEnv    = "DEPLOYFIX_JIUWEN_MCP_CONFIRM_PATCH"
-	MultiStepExecEnv   = "DEPLOYFIX_JIUWEN_MCP_CONFIRM_EXEC"
-	MultiStepServerEnv = "DEPLOYFIX_JIUWEN_MCP_MULTI_STEP_SERVER"
-	// ApprovalBridgeURLEnv points to the owning Web session's loopback-only
-	// approval endpoint. It is intentionally distinct from destination
-	// addresses so a model cannot redirect approval by setting HTTP_PROXY.
+	ConfirmPatchEnv      = "DEPLOYFIX_JIUWEN_MCP_CONFIRM_PATCH"
+	MultiStepExecEnv     = "DEPLOYFIX_JIUWEN_MCP_CONFIRM_EXEC"
+	MultiStepServerEnv   = "DEPLOYFIX_JIUWEN_MCP_MULTI_STEP_SERVER"
 	ApprovalBridgeURLEnv = "DEPLOYFIX_JIUWEN_APPROVAL_URL"
 	// ApprovalBridgeTokenEnv authenticates the local MCP-to-host bridge.
 	ApprovalBridgeTokenEnv = "DEPLOYFIX_JIUWEN_APPROVAL_TOKEN"
@@ -218,9 +215,6 @@ func workflowConfirm(getenv func(string) string, context string) func(tools.Appr
 		if reviewed(request) {
 			return true
 		}
-		// unsafeOff is evaluated for every individual call. It stays false for
-		// normal sessions in which Tier 2 remains disabled; the host opens it
-		// only for a competition workflow running without an approval UI.
 		unsafeOff := strings.EqualFold(strings.TrimSpace(
 			getenv("DEPLOYFIX_JIUWEN_MCP_TIER2_UNSAFE_OFF")), "1")
 		return unattendedApproval(getenv, context, request, unsafeOff) ||
@@ -323,9 +317,6 @@ func unattendedApproval(getenv func(string) string, context string,
 	if MultiStepCommandApproval(request, getenv) {
 		return true
 	}
-	// The project-scoped decision is made by exec_command through
-	// AnalyzeCommandRoots and DecideApproval. This callback receives only
-	// requests still requiring a user decision.
 	if request.Kind != "command" || request.Danger {
 		return false
 	}
@@ -348,10 +339,6 @@ func projectLocalScriptCommand(getenv func(string) string, root string,
 	return deployScriptPolicyStatus(getenv, root, request) == "ok"
 }
 
-// projectCommandScopeAllows is the last approval boundary for unattended
-// commands. The analyzer raises explicit paths outside the root, but a shell
-// wrapper can hide a broad directory scan in ordinary arguments. Keep the
-// unattended workflow inside its project and reject shell redirection.
 func projectCommandScopeAllows(root string, request tools.ApprovalRequest) bool {
 	root = strings.TrimSpace(root)
 	if root == "" || request.Kind != "command" || request.Danger {
@@ -409,9 +396,6 @@ func projectCommandScopeAllows(root string, request tools.ApprovalRequest) bool 
 				strings.Contains(arg, "://") {
 				continue
 			}
-			// Directory-only arguments such as "dir D:\\" have no extension
-			// and no executable shape. Do not add this rule to ordinary
-			// project-local file operations.
 			posix := strings.ReplaceAll(arg, `\`, "/")
 			if strings.Contains(posix, "/") && path.Ext(posix) == "" {
 				return false

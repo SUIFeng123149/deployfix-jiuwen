@@ -33,22 +33,6 @@ type ctorSite struct {
 	callsRequire bool
 }
 
-// scanAssemblyConstructors 扫 `internal/**` 的生产源码，返回
-//
-//	ctors —— 每个导出的零参构造函数（只保留"返回类型声明了 Require()"的那一档，即装配面）
-//	hasRequire —— 包 → 类型名 → 是否声明了 Require() 方法（守卫的落点判据靠它）
-//
-// 「装配构造函数」的**定义**就写在这里（本轮口径，逐字可核）：
-//
-//	导出、函数名里含 `System`（`System` / `RollbackSystem` / `HarvestSystem` /
-//	`SnapshotSystem` / `AnalyzerSystem` / `RegisterSystem` / `SystemBuild` / …—— 本仓库的
-//	既有命名约定）、返回**恰好一个**命名结构体类型 T，且 **T 声明了 `Require()` 方法**。
-//
-// 为什么口径是"名字含 System"而不是"零参"：实测本仓库的生产构造**大多带一个 options
-// 结构**（`func System(opts SystemOptions) Deps`、`func HarvestSystem(opts kb.SystemOptions) HarvestDeps`），
-// 按"零参"筛会把它们**全部漏掉**（第一版口径就漏了 30/33 —— 只剩 3 个，反向守卫当场把它
-// 顶红，这正是"样本量不许缩水"那条兜底的价值）。参数一律允许：判据要的是
-// "**构造函数把 Require 接上了**"，不是它的入参形状。
 func scanAssemblyConstructors(t *testing.T) ([]ctorSite, map[string]map[string]bool) {
 	t.Helper()
 	root := repoRoot(t)
@@ -143,11 +127,6 @@ func scanAssemblyConstructors(t *testing.T) ([]ctorSite, map[string]map[string]b
 	return ctors, hasRequire
 }
 
-// bodyCallsRequire 判"这个函数的**函数体里真的调了** `Require`"。
-//
-// 判据落在 `*ast.CallExpr` 的 `Fun` 上（`x.Require()` / `Require()`）——
-// **不是**"文件里出现过 Require 这个词"（`go-lessons.md` 第 214 条：名字级判据会被同名
-// 滥用绕过；注释里写一句 `// 这里本该调 Require()` 也不许过）。
 func bodyCallsRequire(fn *ast.FuncDecl) bool {
 	found := false
 	if fn.Body == nil {
@@ -173,19 +152,9 @@ func bodyCallsRequire(fn *ast.FuncDecl) bool {
 	return found
 }
 
-// TestAssemblyConstructorsCallRequire 是**结构面守卫 R1**（本轨的关键交付）。
-//
-// 规则：`internal/**` 里每个**导出的装配构造函数**（定义见 scanAssemblyConstructors）
-// 必须在自己的函数体里**真的调** `Require()`；否则必须登记在 `Exceptions` 里并写明理由。
-//
-// 为什么这条能防住本轨那一类根因：folderpick 的漏洞不是"某一句话术算错"，而是
-// "**装配漏了一块而没有任何东西看得见**" —— 构造函数不调 `Require()`，包里又没有测试对它的
-// 产物调 `Require()`，于是把 `LookPath` 整个丢掉之后 `go test` 全绿（实测）。有了这条，
-// 那一刀落下去时 **AST 守卫当场红**。
 func TestAssemblyConstructorsCallRequire(t *testing.T) {
 	ctors, hasRequire := scanAssemblyConstructors(t)
 
-	// 例外表建索引，并逐条**判到落点**（go-lessons 第 214 条）。
 	exempt := map[string]Exception{}
 	for _, e := range Exceptions {
 		key := e.Package + "." + e.Constructor
@@ -238,7 +207,6 @@ func TestAssemblyConstructorsCallRequire(t *testing.T) {
 			strings.Join(violations, "\n  "))
 	}
 
-	// 反向守卫：装配面的**样本量**不许悄悄缩水（否则"零违规"可以靠"一个都没扫到"换来）。
 	if len(ctors) < 25 {
 		t.Errorf("只扫到 %d 个装配构造函数 —— 判据形状变了（扫描口径或目录结构被动过），"+
 			"不是装配面真的少了这么多", len(ctors))
@@ -247,22 +215,11 @@ func TestAssemblyConstructorsCallRequire(t *testing.T) {
 		len(ctors), countCalling(ctors), len(Exceptions))
 }
 
-// TestAssemblyGuardsUseRealNilJudge 是**结构面守卫 R2**：掐死本轨那一类判据的复发路径。
-//
-// `internal/**` 的测试里**不许再出现** `x.value == nil`。理由（本轨实测）：
-// 把注入点装进 `any` 之后再判 `== nil` **恒假** —— 它要么是"从来没有真判过"的假判据
-// （192 个注入点全是），要么是"清单本身写错了"的死保险（`internal/llm` 那一处）。
-// 两种都不该留在树里；真判据走 `assemblyguard.InjectionMissing`。
-//
-// 判据落在 `*ast.BinaryExpr`（`==`）的两个操作数上：一边是 `.value` 选择子、另一边是 `nil`
-// 标识符 —— **只扫测试源码**（生产代码里的 `value == nil` 是另一件事，不在本守卫范围）。
 func TestAssemblyGuardsUseRealNilJudge(t *testing.T) {
 	root := repoRoot(t)
 	fset := token.NewFileSet()
 	offenders := []string{}
 
-	// 豁免表（跨轨归属）——逐条**判到落点**：条目说的那个文件里必须**真的还有**那行恒假判据。
-	// 有人修掉了 / 文件没了 ⇒ 条目过期 ⇒ 守卫红（例外表不许腐坏成免责清单）。
 	exempt := map[string]bool{}
 	for _, e := range NilJudgeExceptions {
 		if e.Reason == "" {
@@ -426,19 +383,6 @@ func resultTypeNames(ft *ast.FuncType) []string {
 	return out
 }
 
-// R3：**`RunText` 的接线不许回头调 `winhost.RunWindows`** —— 那是"自咬尾"的互递归。
-//
-// 为什么 R1/R2 管不到这一档：R1 判的是"构造函数调没调 `Require()`"、R2 判的是"测试里的
-// nil 判据"，两者都看不见"接线的**语义**"。这次真机栈溢出（2026-09-23，证据
-// `_scratch/round_batch16/win_crash/`）正是语义错：`winhost.RunWindows` 在解析出 exe 之后
-// **回调 `deps.RunText`**（`winhost.go:225`），而 `RunText` 的接线里又去调 `RunWindows`
-// ⇒ 两边互调，栈涨到 1 GB 上限后 `fatal error: stack overflow`（**整个进程死**）。
-// 真机后果：Windows 上只要有人问环境指纹 / `/api/v1/capabilities`，客户端壳与引擎**双双崩**。
-//
-// 判据落在**函数字面量的函数体**上（不是"文件里出现过这个词"—— 第 214 条：名字级白名单
-// 会被同名滥用绕过），并且**要求样本量 ≥ 1**（第 224 条：模式消失时这条守卫会假绿）。
-// 行为面另有一条"真跑一次生产装配"的判据：
-// `internal/envfingerprint/system_winhost_internal_test.go`。
 func TestRunTextWiringDoesNotReenterItsSeam(t *testing.T) {
 	root := repoRoot(t)
 	fset := token.NewFileSet()

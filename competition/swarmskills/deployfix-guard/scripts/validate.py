@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Validate SwarmSkills package structure, evidence, and release hashes."""
 from __future__ import annotations
 
 import argparse

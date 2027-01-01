@@ -1,16 +1,5 @@
 package web
 
-// 部署方式偏好（参考实现 `src/deployfix/deploy_mode.py`，140 行）。
-//
-// 这一份是**整模块**迁移（不是"补盲模块"清单里的那三个）——`web/app.py` 的
-// `_selfcheck_payload` / `_spawn_session` / `SessionWorker.__init__` 三处都要它，
-// 而它是**纯函数**（一个机器原语都不碰），所以放在这一层不会引入新的原语面。
-//
-// 三条设计原则照抄（都写进 `docs_section.md`）：
-//  1. **不猜**：形态冲突时明说冲突并停下（`Conflict` 返回人话，不偷偷换形态）；
-//  2. **形态属于机器**：`mode` 是部署目标机的偏好；
-//  3. **一个开关管到底**：自检查什么、提示词怎么说，都从这一个值推导。
-
 import (
 	"sort"
 	"strings"
@@ -26,7 +15,6 @@ var ModeText = map[string]string{
 	"local":     "本地部署（本机运行时直跑）",
 }
 
-// ContainerForms 归到"需要容器"的形态（`CONTAINER_FORMS`）。
 var ContainerForms = map[string]bool{
 	"compose": true, "dockerfile": true, "helm": true, "k8s": true,
 	"deps": true, "container": true,
@@ -43,12 +31,10 @@ var modeAlias = map[string]string{
 	"本地": "local", "本机": "local", "local": "local", "native": "local",
 }
 
-// ModeError 对应 `ModeError`：部署方式取值非法 —— 调用方转成 400 并原样展示。
 type ModeError struct{ Message string }
 
 func (e *ModeError) Error() string { return e.Message }
 
-// Normalize 复刻 `deploy_mode.normalize(value)`：空 = `auto`，非法抛 `*ModeError`。
 func Normalize(value any) (string, error) {
 	if value == nil {
 		return "auto", nil
@@ -64,15 +50,12 @@ func Normalize(value any) (string, error) {
 		"（收到「" + pyTextValue(value) + "」）"}
 }
 
-// IsContainerForm 复刻 `deploy_mode.is_container_form(deploy_method)`。
 func IsContainerForm(deployMethod string) bool {
 	return ContainerForms[strings.ToLower(strings.TrimSpace(deployMethod))]
 }
 
-// WantsContainers 复刻 `deploy_mode.wants_containers(mode)`（只有 `container` 是硬要求）。
 func WantsContainers(mode string) bool { return mode == "container" }
 
-// Conflict 复刻 `deploy_mode.conflict(mode, deploy_method)`（"" = 不冲突 / 不确定就不拦）。
 func Conflict(mode string, deployMethod string) string {
 	method := strings.ToLower(strings.TrimSpace(deployMethod))
 	if mode == "container" && method != "" && !IsContainerForm(method) {
@@ -88,8 +71,6 @@ func Conflict(mode string, deployMethod string) string {
 	return ""
 }
 
-// RequirementBlock 复刻 `deploy_mode.requirement_block(mode, deploy_method)`：
-// 渲染进会话首条消息的"部署方式要求"（`auto` 返回 ""，不干扰）。
 func RequirementBlock(mode string, deployMethod string) string {
 	if mode == "auto" {
 		return ""

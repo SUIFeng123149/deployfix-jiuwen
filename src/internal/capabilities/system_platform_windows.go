@@ -9,22 +9,6 @@ import (
 	"unsafe"
 )
 
-// Windows 上的 `platform.release()` / `platform.win32_ver()[:2]`。
-//
-// 真机口径对齐（Python 侧这两个值都来自 `sys.getwindowsversion()`）：
-//
-//	release  = str(major)                     → "10"（Win10 与 Win11 **都是** 10）
-//	version  = f"{major}.{minor}.{build}"     → "10.0.22631"
-//
-// 所以 `_distro` 的 win 分支（`" ".join(非空段)`）会给出 **"10 10.0.22631"**。
-// 注册表读法（**只读**，任何一步失败就如实空串，绝不猜）：
-// `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion` 的
-// `CurrentMajorVersionNumber` / `CurrentMinorVersionNumber`（DWORD）/
-// `CurrentBuildNumber`（SZ），旧系统缺前两个时回落到 `CurrentVersion`（"6.3"）。
-//
-// 不引新依赖：与 `internal/containerenv/uninstall_windows.go`、`internal/netproxy/sysproxy_windows.go`
-// 同一套 `syscall.NewLazyDLL("advapi32.dll")` 写法。
-
 const (
 	hkeyLocalMachine = 0x80000002
 	keyRead          = 0x20019
@@ -47,7 +31,6 @@ func platformRelease() string {
 	return major
 }
 
-// platformWin32Ver `platform.win32_ver()[:2]` → `[release, version]`（缺段由 `_distro` 丢空）。
 func platformWin32Ver() []string {
 	major, minor, build := windowsVersionParts()
 	if major == "" {

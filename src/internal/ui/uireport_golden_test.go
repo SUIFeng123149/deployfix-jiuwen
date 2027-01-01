@@ -1,24 +1,5 @@
 package ui_test
 
-// `uireport` 金标重放（F2：`deployfix report` 的会话报告文档）。
-//
-// 为什么**新开一域**而不是扩已注册的 `ui` 域（教训 226 的反面用法）：`ui` 域冻的是
-// `console_safe` / `render`（面板与回放）的判据，**一键三组**已经注册；`report` 这条
-// 命令体（Markdown 报告 + `_tokens_text` + `_patch_diff_summary`）是**另一批判据**，
-// 塞进 `ui` 只会让"注入面重叠"那类兜底问题更难量。
-//
-// **判据面与 regen.py 一一对应**：
-//
-//	`tokens_text`         ← `cli.main._tokens_text`（会话库 tokens 列的文本 → 展示文本）
-//	`patch_diff_summary`  ← `cli.main._patch_diff_summary`（首三条增删行、每行 ≤80 码点）
-//	`session_report`      ← **真的** `cli.main.report`（假 console / 假子进程 / 假 KB；
-//	                         `session_report_real_db_argv_text` 那一条用**真的**会话库）
-//
-// **比对口径**：只逐条比 `result`（`{"markdown": …}` / `{"text": …}` / `{"error": "<EXC>"}`）。
-// `calls` 是参考实现侧的现场证据（`SessionStore` / `subprocess.run` / `KBStore.list_cases`
-// 的实参）——那些调用属于 CLI 接线层（`internal/cli`，H 轨独占），本层只做"交给 Console
-// 的那段文本"。**证据不许凭空消失**：`assertUIReportEvidence` 按 `fn` 钉住该出现的调用。
-
 import (
 	"os"
 	"strconv"
@@ -30,7 +11,6 @@ import (
 	"deployfix/src/internal/ui"
 )
 
-// 与 cases.json 逐条对账（少一条 = 用例被静默丢掉）。
 const wantUIReportCases = 35
 
 func TestGoldenUIReport(t *testing.T) {
@@ -64,7 +44,6 @@ func TestGoldenUIReport(t *testing.T) {
 	}
 }
 
-// TestGoldenUIReportCaseCounts 条数对账**不依赖子测试的执行**（`-run` 会筛掉别的用例）。
 func TestGoldenUIReportCaseCounts(t *testing.T) {
 	cases, expected, err := golden.Load("uireport")
 	if err != nil {
@@ -88,12 +67,6 @@ func TestGoldenUIReportCaseCounts(t *testing.T) {
 	}
 }
 
-// assertUIReportEvidence 是**可达清单不变式**（教训 224）：证据里该出现的调用一个都不能少。
-//
-// 两条例外（都是参考实现的**真实形状**，不是放宽）：
-//   - 假会话库那一路才记得到 `store_get`（真库那一档用的是真 `SessionStore`，没有记账层）；
-//   - 期望是 `<EXC>` 的用例（缺键 ⇒ `KeyError`）在**第一步就响亮退场**，
-//     后面的 `print` / `subprocess.run` 本来就走不到。
 func assertUIReportEvidence(t *testing.T, id string, fn string, realDB bool, calls []any,
 	wantResult any) {
 	t.Helper()
@@ -132,8 +105,6 @@ func assertUIReportEvidence(t *testing.T, id string, fn string, realDB bool, cal
 		}
 	}
 }
-
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
 
 func uireportRun(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
@@ -177,7 +148,6 @@ func uireportInput(t *testing.T, c *pyjson.Object) ui.SessionReportInput {
 		}
 		argv := row[0]
 		if realDB {
-			// 真库那一格是 **JSON 文本**（`sqlite3` 的 TEXT 原样返回）—— 复刻 `json.dumps(list)`。
 			argv = uireportJSONText(t, row[0])
 		}
 		input.Commands = append(input.Commands, pyjson.NewObjectFrom(
@@ -207,8 +177,6 @@ func uireportInput(t *testing.T, c *pyjson.Object) ui.SessionReportInput {
 		}
 	}
 	if golden.Has(c, "kb_case") {
-		// `next((c for c in list_cases(100) if c.session_id == session_id), None)`
-		// ——**只认第一条匹配的**（不匹配就等于没关联上）。
 		kb := golden.Obj(golden.Value(c, "kb_case"))
 		if golden.Str(kb, "session_id") == sessionID {
 			input.Case = &ui.ReportCase{
@@ -221,8 +189,6 @@ func uireportInput(t *testing.T, c *pyjson.Object) ui.SessionReportInput {
 	return input
 }
 
-// uireportJSONText 复刻 `json.dumps(list)`（默认分隔符 `, `；只服务 ASCII 实参 —— 用例里
-// 只有 `["git", "status"]` 这一种，写成通用的 Python 序列化就是另一件事）。
 func uireportJSONText(t *testing.T, value any) string {
 	t.Helper()
 	items, ok := value.([]any)

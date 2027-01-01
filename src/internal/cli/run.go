@@ -12,17 +12,10 @@ import (
 	"deployfix/src/internal/setupwizard"
 )
 
-// ── 命令体（只做金标覆盖到的那几条；其余全部走 notMigrated 的响亮登记）──────────
-//
-// 逐条与参考实现对齐（`cli/main.py` 的行号在注释里），**不做"顺手优化"**：
-// 用户可见的每一句话、每一个 `or "—"`、每一次字符截断都是契约。
-
 // runCommand 按命令路径分派。`values` 是解析出来的参数（叶子才有）。
 func runCommand(deps Deps, node *treeNode, path []string, values map[string][]string) int {
 	command := strings.Join(path, " ")
 	if implementedCommands[command] {
-		// 只有**真跑**的命令才断言注入点：未迁移的命令一个钩子都不碰，
-		// 断言它们反而会把"这一步没做"变成一次 panic（两种事实不许混）。
 		deps.Require()
 	}
 	switch command {
@@ -121,7 +114,6 @@ func runCommand(deps Deps, node *treeNode, path []string, values map[string][]st
 		return commandRemoteDoctor(deps, values)
 	case "remote deploy":
 		return commandRemoteDeploy(deps, values)
-	// ── 第十二批 · S 轨（判据层在第十一批就已就绪，本轮补命令体）────────────────────
 	case "report":
 		return commandReport(deps, values)
 	case "replay":
@@ -162,17 +154,6 @@ func commandVersion(deps Deps) int {
 	return ExitOK
 }
 
-// commandSetup `cli/main.py::setup`（2262）：**开箱向导（3 步）**：LLM → 容器后端 → 部署前自检。
-//
-// 判据层整份在 `internal/setupwizard`（`Deps.SetupRun`），本层只做四件事（逐条与参考实现对齐）：
-//
-//  1. **交互判定**：`interactive = not yes and tty and not json_out` ——
-//     非 TTY（管道 / CI / 客户端壳）**自动退化为只读**，并如实告诉用户
-//     （`typer.prompt` 在非交互 stdin 上抛的是 `typer.Abort`，向导绝不因"没有输入"而崩）；
-//  2. `--json` 走 `print_json` 那条路（`pyjson.Indent`，**键序是契约**）+ 退出码 0；
-//  3. 人读那一档：面板（`Panel.fit` 的标题 + `v<版本>｜<config_path>` 副标题）+ 每步一行
-//     （图标 + `N. 标题 — 结论`）+ 每条动作一行（`      → <action>`）；
-//  4. 有阻断项 → **退出码 1**（业务失败，与"未迁移"的 3 分开），否则打印"可以开始用了"那句。
 func commandSetup(deps Deps, values map[string][]string) int {
 	appCfg, err := deps.LoadConfig()
 	if err != nil {
@@ -205,8 +186,6 @@ func commandSetup(deps Deps, values map[string][]string) int {
 
 	result, err := deps.SetupRun(options)
 	if err != nil {
-		// 两条来源：`config.load_config` 失败（参考实现的 `ConfigError`）与
-		// `provisioner` 冒出的异常（向导**不吞**它）。都走"业务失败"退出码 1。
 		writeConsole(deps, err.Error()+"\n")
 		return ExitBusiness
 	}
@@ -221,11 +200,7 @@ func commandSetup(deps Deps, values map[string][]string) int {
 	}
 
 	panel := RichPanel{
-		Title: "妙手（DeployFix）开箱向导",
-		// `Panel.fit(..., subtitle=f"v{__version__}｜{result.config_path}")`：
-		// `RichPanel` 没有 subtitle 字段（那是 rich 的底部标注），这里按"面板正文一行"渲染
-		// —— **没有金标冻这一屏**（`testdata/golden/cli` 里没有 `setup` 用例），
-		// 如实登记在 `_scratch/round_p5_1/docs_section.md`。
+		Title:   "妙手（DeployFix）开箱向导",
 		Body:    []string{"v" + deps.Version + "｜" + result.ConfigPath},
 		Padding: [2]int{1, 1},
 	}
@@ -250,7 +225,6 @@ func commandSetup(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// commandStatus `cli/main.py::status`（958）：会话列表；空库 → 引导话术。
 func commandStatus(deps Deps, values map[string][]string) int {
 	limit := intValue(values, "limit", 10)
 	state := ""
@@ -435,7 +409,6 @@ func commandToolsList(deps Deps) int {
 	return ExitOK
 }
 
-// commandRemoteList `cli/main.py::remote_list`（1827）：空登记表 → 引导话术。
 func commandRemoteList(deps Deps, values map[string][]string) int {
 	rows, err := deps.ListRemotes()
 	if err != nil {
@@ -556,7 +529,6 @@ func commandConfigList(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// commandConfigGet `cli/main.py::config_get`（2510）：命中 → JSON（**键序是契约**）。
 func commandConfigGet(deps Deps, values map[string][]string) int {
 	path := firstValue(values, "path")
 	snap := deps.SettingsSnapshot()
@@ -577,16 +549,6 @@ func commandConfigGet(deps Deps, values map[string][]string) int {
 	return ExitBusiness
 }
 
-// settingsItemKeys 是 `settings.snapshot()` 里每个 item 的**键序**（保序 JSON 输出要用）。
-//
-// ⚠ 这是**镜像**：`internal/settings.itemPayload` 返回的是 `map[string]any`（不保序），
-// 而参考实现的 `console.print_json(data=item)` 逐字节依赖 dict 的插入顺序。
-// 顺序与 `internal/settings/settings.go::itemPayload` 的赋值顺序**一一对应**
-// （`choices` / `minimum` / `maximum` 只在存在时出现）。
-//
-// 金标 `config_get_int` / `config_get_after_set` 把这条顺序钉住了；
-// 若 `internal/settings` 将来补一个保序视图（或把 `itemPayload` 改成 `*pyjson.Object`），
-// 这里应当改成直接调它 —— 那才是"单一事实来源"。
 var settingsItemKeys = []string{
 	"path", "label", "kind", "hint", "scope", "scope_text", "source",
 	"choices", "minimum", "maximum", "default", "value",
@@ -604,14 +566,6 @@ func orderedItemPayload(item any) *pyjson.Object {
 	return out
 }
 
-// normalizeItemValue 处理 `internal/settings` 与 Python 之间的一处**类型口径差**。
-//
-// `settings.Item.Minimum` / `Maximum` 在 Go 侧是 `*float64`（Go 的类型选择），而参考实现里
-// 它们就是 `config` 目录里的**整数** → `json.dumps` 出的是 `10`，Go 直接写会变成 `10.0`。
-// 所以整数值归一成整数（`0.5` 这种真小数原样保留）。
-//
-// `default` / `value` **不归一**：它们来自 TOML 解析（`int64`），本来就是整数；
-// 真要是浮点设置项，Python 也会打印 `1.0`，归一化反而会改口径。
 func normalizeItemValue(key string, value any) any {
 	if key != "minimum" && key != "maximum" {
 		return value
@@ -690,13 +644,6 @@ func flagValue(values map[string][]string, name string) bool {
 	return items[len(items)-1] != ""
 }
 
-// flagValueDefault 是"**默认 True**"的布尔开关（`--fix/--no-fix`、`--local/--no-local`）。
-//
-// 三档必须分得开（click 的口径）：
-//
-//	没给这个开关        → fallback（Python 的 `typer.Option(True, …)` 就是 True）
-//	给了取反拼法        → false（`parseLeaf` 记成空串）
-//	给了正拼法          → true
 func flagValueDefault(values map[string][]string, name string, fallback bool) bool {
 	items, ok := values[name]
 	if !ok || len(items) == 0 {
@@ -745,19 +692,6 @@ func anyMapToPy(value map[string]any) any { return value }
 
 func anyListToPy(items []any) any { return items }
 
-// commandDoctor `cli/main.py::doctor`（1382–1431）：**LLM provider 连通性体检**（第十批接线）。
-//
-// 五件事的**顺序是契约**（见 `Deps.DoctorRun` 的说明），判据层整份在 `internal/doctor`
-// （`RunCommand` 已经把那五件事串好）；本层只做三件：
-//
-//  1. 把 `doctor.CommandResult.Render()` 的纯文本**逐行**写出 —— 颜色标记与 rich 的表格边框
-//     **不进契约**（逐格内容才是），这一点由 `internal/doctor` 的注释与金标共同定死；
-//  2. 读配置失败 ⇒ 把错误原样写出来 + **退出码 1**（参考实现打印红字后 `raise typer.Exit(1)`）；
-//  3. `AllFailed`（所有 provider 都不可达）⇒ **退出码 1**（参考实现最后那句 + `Exit(1)`）。
-//
-// ⚠ 闸门关着时**不是**这条路：`internal/doctor` 的出网原语挂在 `DEPLOYFIX_DOCTOR_ALLOW_NETWORK`
-// 上，关着时体检项自己回"未执行（闸门未开：…）"，`AllFailed` 仍为真 ⇒ 退出码 1 且文案是
-// **如实**的"未执行"，不是"连不上"（第 72 / 108 条）。
 func commandDoctor(deps Deps) int {
 	result, err := deps.DoctorRun(doctor.CommandOptions{})
 	if err != nil {

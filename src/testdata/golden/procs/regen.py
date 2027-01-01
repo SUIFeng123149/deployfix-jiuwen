@@ -1,13 +1,3 @@
-"""后台进程登记与归属金标的参考侧生成器（python: src/deployfix/procs.py）。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/procs/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/procs
-
-平台原语全部注入（`Deps(alive=…, cmdline=…, created=…, kill=…)`），mtime/pid 这类易变值不进口径：
-- `Verdict` 两道锁（创建时间 + 命令行首 token）的每条分支；
-- `for_root` / `stop_project` / `holders` / `record` / `forget` 的**结果 + 登记表变化**；
-- `_foreign_processes` / `parent_map` 的解析（CIM JSON 单对象/数组/脏行）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -20,7 +10,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -44,10 +34,6 @@ def make_deps(facts: dict) -> P.Deps:
 
 @contextlib.contextmanager
 def patched_globals(facts: dict):
-    """`_foreign_processes`（本机进程清单）与 `_now`（登记时刻）也注入 —— 它们不是 Deps 的字段。
-
-    **必须还原**：这个 regen 与别的域跑在同一个 pytest 进程里（§11.1 的规矩）。
-    """
     cim = facts.get("cim")
     now = float(facts.get("now", 1758180500.0))
     saved = (P._foreign_processes, P._now)
@@ -145,7 +131,6 @@ def build(cases: dict) -> dict:
 
 
 def foreign_rows(cim: str, deps: P.Deps | None = None) -> list[dict]:
-    """复刻 `_foreign_processes` 的解析（拿到原始输出之后的那一段）。"""
     if not (cim or "").strip():
         return []
     try:

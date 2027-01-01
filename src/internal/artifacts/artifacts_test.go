@@ -10,8 +10,6 @@ import (
 	"deployfix/src/internal/artifacts"
 )
 
-// 金标覆盖"参考实现观测到的行为"；这里补**边界与不变量**。
-
 func TestArchKeyFallsBackToRuntime(t *testing.T) {
 	got := artifacts.ArchKey("")
 	want := map[string]string{"amd64": "x86_64", "arm64": "arm64", "386": "386", "arm": "arm"}[runtime.GOARCH]
@@ -37,7 +35,6 @@ func TestNormalizePlatformKeepsBareSystemUntouched(t *testing.T) {
 }
 
 func TestArtifactNameKeepsBackwardCompatibleShape(t *testing.T) {
-	// 已知债 D5 的取舍：**不加 arch 段**（加了会破坏兼容）。名字形状钉在这里防回归。
 	got, err := artifacts.ArtifactName("client", "0.56.53", "windows-x86_64", "")
 	if err != nil {
 		t.Fatal(err)

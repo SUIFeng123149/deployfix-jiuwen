@@ -1,9 +1,5 @@
 package httpapi
 
-// openJiuwen routes are part of the authenticated /api/v1 surface. The
-// workflow itself remains read-only from this package's point of view: it
-// starts a supervised runtime and streams validated events.
-
 import (
 	"encoding/json"
 	"io"

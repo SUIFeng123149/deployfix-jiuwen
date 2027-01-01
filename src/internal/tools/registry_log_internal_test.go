@@ -7,14 +7,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 本文件钉 v0.56.108（P2-⑬）引入的**注册表级落盘**三件事：
-//
-//  1. 每个工具调用都能拿到 `log_index`（前端「详情」靠它取回全文）；
-//  2. `exec_command` 一家**不被重复落盘**（它自己已经按既有口径写过）；
-//  3. 没有落盘句柄时**一个字节都不写**（金标逐次 FS 调用进 `calls` 的前提）。
-//
-// 这里只打 FS 记账，判的就是"写了几次、写到哪、编号对不对"。
-
 // stubToolRegistry 造一个只有单个工具的注册表（不经 `DefaultRegistry`，避免牵连 14 个工具）。
 func stubToolRegistry(name string, handler HandlerFunc) *ToolRegistry {
 	registry := NewToolRegistry()
@@ -63,7 +55,6 @@ func TestExecuteGivesEveryToolALogIndex(t *testing.T) {
 	}
 }
 
-// TestExecuteKeepsExistingFields：补 `log_index` 时**保留**工具自己写的字段。
 func TestExecuteKeepsExistingFields(t *testing.T) {
 	fs := newCountingFS()
 	registry := stubToolRegistry("http_probe", func(Deps, *pyjson.Object, *ToolContext) ToolResult {
@@ -84,7 +75,6 @@ func TestExecuteKeepsExistingFields(t *testing.T) {
 	}
 }
 
-// TestExecuteDoesNotDoubleLogExecCommand：`exec_command` 自己已落过盘，注册表不再写第二份。
 func TestExecuteDoesNotDoubleLogExecCommand(t *testing.T) {
 	fs := newCountingFS()
 	registry := stubToolRegistry("exec_command", func(Deps, *pyjson.Object, *ToolContext) ToolResult {
@@ -102,7 +92,6 @@ func TestExecuteDoesNotDoubleLogExecCommand(t *testing.T) {
 	}
 }
 
-// TestExecuteWithoutIOWritesNothing：没有落盘句柄（金标 / 单测 / 无会话）时零副作用。
 func TestExecuteWithoutIOWritesNothing(t *testing.T) {
 	fs := newCountingFS()
 	registry := stubToolRegistry("search", func(Deps, *pyjson.Object, *ToolContext) ToolResult {
@@ -146,7 +135,6 @@ func TestExecuteLogsThePanicOutput(t *testing.T) {
 	}
 }
 
-// TestExecuteUnknownToolWritesNothing：未知工具**不落盘**（它不是一次真正的调用）。
 func TestExecuteUnknownToolWritesNothing(t *testing.T) {
 	fs := newCountingFS()
 	registry := stubToolRegistry("read_file", func(Deps, *pyjson.Object, *ToolContext) ToolResult {

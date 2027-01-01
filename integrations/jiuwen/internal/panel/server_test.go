@@ -54,7 +54,6 @@ func collect(t *testing.T, url string) []map[string]any {
 	return frames
 }
 
-// 判据 N6-a：`GET /api/v1/jiuwen/events` 是 **SSE**，且每帧带字段与理由。
 func TestEventsEndpointStreamsSSE(t *testing.T) {
 	script := fixtureScript()
 	srv := httptest.NewServer(panel.Handler(script))
@@ -79,7 +78,6 @@ func TestEventsEndpointStreamsSSE(t *testing.T) {
 	}
 }
 
-// 同一脚本两次回放，**含记录时刻在内逐条一致**，不复用“当前时间”掩盖来源。
 func TestSSESequenceIsDeterministicAcrossReplays(t *testing.T) {
 	srv := httptest.NewServer(panel.Handler(fixtureScript()))
 	defer srv.Close()
@@ -99,7 +97,6 @@ func TestSSESequenceIsDeterministicAcrossReplays(t *testing.T) {
 	}
 }
 
-// 面板是**只读**的：任何写方法都必须被拒绝（405），不许留执行入口。
 func TestPanelRejectsWrites(t *testing.T) {
 	srv := httptest.NewServer(panel.Handler(nil))
 	defer srv.Close()

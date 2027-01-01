@@ -10,12 +10,6 @@ import (
 	"deployfix/src/internal/proc"
 )
 
-// 本文件钉的是 **`RunStreaming` 的"实时性"**（v0.56.58，用户报的
-// 「长下载只有运行中、完全没显示输出」）。
-//
-// 铁律：**真子进程、真管道、真时间**（不许打桩）—— 这一族 bug 正是"打桩测试永远绿"
-// 才漏到用户那里的（`RunText` 当年就是这么"内容完全正确、时间点完全错误"）。
-
 // sh 是本机 POSIX shell 的入口（这几个用例只在 Linux/CI 上跑：闸门不做 `GOOS=windows go test`）。
 const sh = "/bin/sh"
 
@@ -25,10 +19,6 @@ func runSh(t *testing.T, script string, timeout time.Duration, onLine func(strin
 		proc.StreamOptions{Options: proc.Options{Timeout: timeout}, OnLine: onLine})
 }
 
-// TestRunStreamingEmitsBeforeExit 是**决定性判据**：第一条输出必须在进程**退出之前**就到。
-//
-// 打点方式：回调里记时间、命令末尾 `sleep 1.2` —— 若实现是"跑完再补发"，
-// 三条回调的时间戳会全部挤在退出那一刻（差值 < 0.2s）；流式实现下第一条会早 ~1.2s。
 func TestRunStreamingEmitsBeforeExit(t *testing.T) {
 	var (
 		mu    sync.Mutex
@@ -62,15 +52,12 @@ func TestRunStreamingEmitsBeforeExit(t *testing.T) {
 	if lead > 3*time.Second {
 		t.Errorf("第一条输出离退出 %v —— 太晚了，管道读线程没跟上", lead)
 	}
-	// 全量输出也必须一个字节不少（口径 ③）
 	if !strings.Contains(result.Stdout, "first\n") || !strings.Contains(result.Stdout, "third\n") {
 		t.Errorf("全量输出不完整：%q", result.Stdout)
 	}
 	_ = start
 }
 
-// TestRunStreamingSplitsCarriageReturns：`\r` 也是行尾 —— 进度条（`docker pull` / `npm i`）
-// 用 `\r` 原地刷新，只认 `\n` 会让它们整段跑完前一行都不吐。`\r\n` 只算**一次**换行。
 func TestRunStreamingSplitsCarriageReturns(t *testing.T) {
 	var lines []string
 	result, err := runSh(t, `printf 'a\rb\rc\r\nd\n'`, 10*time.Second,
@@ -82,14 +69,11 @@ func TestRunStreamingSplitsCarriageReturns(t *testing.T) {
 	if strings.Join(lines, "|") != strings.Join(want, "|") {
 		t.Errorf("`\\r` / `\\r\\n` 切分不对：got %v want %v", lines, want)
 	}
-	// 原始字节仍是全量（含那几个 \r）—— 事件流切分不改落盘内容。
 	if result.Stdout != "a\rb\rc\r\nd\n" {
 		t.Errorf("全量输出被改了：%q", result.Stdout)
 	}
 }
 
-// TestRunStreamingMergesStdoutAndStderr：OS 级合并 ⇒ 到达顺序就是真实顺序
-// （`RunText` 那条路是"先 stdout 再 stderr"，顺序不保证；Python 侧是 `stderr=STDOUT`）。
 func TestRunStreamingMergesStdoutAndStderr(t *testing.T) {
 	var lines []string
 	_, err := runSh(t, `echo out1; echo err1 >&2; echo out2`, 10*time.Second,
@@ -102,7 +86,6 @@ func TestRunStreamingMergesStdoutAndStderr(t *testing.T) {
 	}
 }
 
-// TestRunStreamingTimeout：超时要**及时**返回 + 回 `ErrTimeout` + 不挂死。
 func TestRunStreamingTimeout(t *testing.T) {
 	begin := time.Now()
 	_, err := runSh(t, "sleep 30", 700*time.Millisecond, nil)
@@ -132,15 +115,6 @@ func TestRunStreamingExitCodeAndNotFound(t *testing.T) {
 	}
 }
 
-// TestRunStreamingSurvivesPanickingOnLine 钉 P2-⑱（v0.56.108）：**订阅者抛错不能打死日志采集**。
-//
-// 背景：`OnLine` 在生产里接的是 `ctx.Events.EmitLogLine` → `internal/events` 明写
-// "订阅者抛错向上传播"（照抄 Python 的 `events.py`）。参考实现那一层包的是
-// `suppress(Exception)`（`docs/ops/tool-evidence.md` §5 表第 3 行），Go 侧一直没有对位 ——
-// 而这个回调跑在**读线程 goroutine** 里，panic 出去就是**整个进程**（Python 那边只死读线程）。
-//
-// 判据三条：① 进程不炸、`RunStreaming` 正常返回；② 抛错那一行之后的行照样回调到；
-// ③ 全量输出（`Stdout`）不受影响 —— 采集是取证基础设施，订阅者的 bug 不该让它停摆。
 func TestRunStreamingSurvivesPanickingOnLine(t *testing.T) {
 	var (
 		mu   sync.Mutex
@@ -173,8 +147,6 @@ func TestRunStreamingSurvivesPanickingOnLine(t *testing.T) {
 	}
 }
 
-// TestRunStreamingMatchesRunTextContent：**内容口径**与 `RunText` 的 `stdout+stderr` 对齐
-// （流式只改"什么时候能看到"，不改"看到什么"）。两次都真跑。
 func TestRunStreamingMatchesRunTextContent(t *testing.T) {
 	script := "echo alpha; echo beta >&2; echo gamma"
 	streamed, err := runSh(t, script, 10*time.Second, nil)
@@ -195,16 +167,6 @@ func TestRunStreamingMatchesRunTextContent(t *testing.T) {
 	}
 }
 
-// TestRunStreamingDoesNotWaitForeverForAGrandchild 钉的是 2026-10-24 那次真实挂死
-// （六仓库实测，Go/Gin 那一轮 `exec_command` 卡了三十多分钟）。
-//
-// 现场：`cmd /c start "" "...\Docker Desktop.exe"` —— 直接子进程（`cmd`）**立刻退出**，
-// 但它拉起的 GUI 继承了输出管道；读线程永远等不到 EOF，而当时这里在「进程自己退出了」
-// 那条路上是**无界**等读线程的 ⇒ `command_timeout` 完全救不了（卡的已经不是 `cmd.Wait()`）。
-//
-// 判据三条：① 有超时的调用必须在「退出 + 收尾宽限」之后返回（不是等孙进程 6s）；
-// ② 要如实标 `DrainCut`（尾巴可能缺，但不能假装收全了）；③ 退出码与已收到的输出照旧算数
-// —— 「输出没收全」不是「命令失败」。
 func TestRunStreamingDoesNotWaitForeverForAGrandchild(t *testing.T) {
 	start := time.Now()
 	result, err := runSh(t, "echo before; sleep 6 & echo after", 30*time.Second, nil)

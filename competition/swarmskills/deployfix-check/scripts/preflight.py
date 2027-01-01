@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Validate package structure and exercise the packaged MCP launcher."""
 from __future__ import annotations
 
 import argparse

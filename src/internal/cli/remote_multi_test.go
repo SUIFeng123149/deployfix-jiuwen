@@ -1,10 +1,5 @@
 package cli_test
 
-// `remote deploy` 多目标（v0.56.154）：逗号分隔的名字 ⇒ 并行跑，单名那条路一个字节不动。
-//
-// 这一组钉四件事：① 名字拆分/去重；② 真的并行（墙钟）；③ 一个失败就算整体失败，
-// 且失败原因照实写进汇总；④ 审批排队（两个目标的 Decide 不许同时进行）。
-
 import (
 	"io"
 	"strings"
@@ -39,7 +34,6 @@ func doneResult() connections.RemoteDeployResult {
 		Events: []map[string]any{}, Approvals: []map[string]any{}, Bootstrap: map[string]any{}, Replayable: true}
 }
 
-// TestRemoteDeployManyRunsInParallel 两台各 250ms ⇒ 总耗时不该接近 500ms。
 func TestRemoteDeployManyRunsInParallel(t *testing.T) {
 	deps := multiDeployDeps(t, map[string]connections.RemoteDeployResult{
 		"prod-a": doneResult(), "prod-b": doneResult(),
@@ -61,7 +55,6 @@ func TestRemoteDeployManyRunsInParallel(t *testing.T) {
 	}
 }
 
-// TestRemoteDeployManyFailsAsAWhole 一台失败 ⇒ 整体非 0，且失败原因照实进汇总。
 func TestRemoteDeployManyFailsAsAWhole(t *testing.T) {
 	deps := multiDeployDeps(t, map[string]connections.RemoteDeployResult{
 		"prod-a": doneResult(),
@@ -102,13 +95,10 @@ func TestRemoteDeployManyResolvesEveryNameFirst(t *testing.T) {
 	}
 }
 
-// TestRemoteDeployManySerialisesApprovals 两台同时问审批 ⇒ 同一时刻只许一个在问。
 func TestRemoteDeployManySerialisesApprovals(t *testing.T) {
 	deps := multiDeployDeps(t, map[string]connections.RemoteDeployResult{
 		"prod-a": doneResult(), "prod-b": doneResult(),
 	}, 0)
-	// 计数必须放在 **SetupPrompt 里**：那才是「真正在问人」的那一段，它整段在审批锁内。
-	// 放在 Decide 外面数到的是「两个 goroutine 都在等锁」—— 那正是应有的行为，不是 bug。
 	var inside atomic.Int32
 	peak := atomic.Int32{}
 	deps.SetupPrompt = func(string, io.Writer) string {

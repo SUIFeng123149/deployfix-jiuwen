@@ -11,15 +11,6 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// TestBuildContextDerivesTheRealProfile 钉住「MCP 侧的项目画像必须真推导」。
-//
-// 2026-11-30 真机踩到：`buildContext` 只填 `models.ProjectProfile{Root: root}`，
-// DeployMethod / Stacks / 健康目标全是空的。表现是一个明明有 `docker-compose.yml`
-// 的项目，`verify_probe` 一直回「script 部署方式：无 compose 服务模型 … 无端口观测目标」——
-// 四个 Agent 改了又改也判不过，整批评测白跑。
-//
-// 这条测试只读盘、不起进程、不出网：它验的是「画像里认出了 compose」，
-// 不是「compose 真的能起来」（后者要 docker，属于评测场景的事）。
 func TestBuildContextDerivesTheRealProfile(t *testing.T) {
 	dir := t.TempDir()
 	compose := "services:\n  app:\n    image: busybox:1.36\n    command: [\"sh\", \"-c\", \"sleep 3600\"]\n"

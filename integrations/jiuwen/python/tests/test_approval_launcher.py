@@ -1,4 +1,3 @@
-"""The N5 launcher is a capability boundary, not a path formatter."""
 from __future__ import annotations
 
 import importlib.util

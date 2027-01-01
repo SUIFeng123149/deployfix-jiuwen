@@ -1,18 +1,4 @@
 #!/usr/bin/env bash
-# build-engine.sh -- 引擎分发包构建入口（deployfix-engine-<版本>.zip）。
-#
-# 形态（与 internal/install/gobundle.go 的契约一致）：
-#   bundle.json   {schema, version, created_at, runtime: "go", entrypoints, platforms, ...}
-#   DeployFix     POSIX 可执行文件（0755）
-#   DeployFix.exe Windows 那份（**控制台子系统**，不带 -H=windowsgui —— 它是命令行工具）
-#
-# 两个「为什么」（都是既有契约，别改）：
-#   ① 名字必须是 DeployFix：`internal/engine/lifecycle.go` 的 pid 复用防护要求 cmdline 含 deployfix；
-#   ② 用 cmd/deployfix-client（产品入口）而不是 cmd/deployfix：裸 CLI 不补闸门缺省，
-#      引擎包的两个消费者（远端首推、本地 engine-installer install）都是人发起的 —— 要的正是
-#      「用户点了一下就等于同意」那个语义。
-#
-# 用法：bash src/scripts/build-engine.sh [版本]   （默认 1.0.0；产物落 dist/gobuild/）
 set -u
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 MODROOT=$REPO/src

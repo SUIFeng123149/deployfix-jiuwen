@@ -8,11 +8,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// EvidenceAssessment 描述首位原始 BM25 候选对查询词的实际覆盖。
-//
-// 它不改变检索排序，也不产生用户可见返回体字段。同一文档的多个分块先按
-// url / doc_id 折叠为同一候选，再合并该文档的全部分块来判定覆盖：答案可能横跨
-// 相邻块，不能因为 BM25 只返回少量命中块而把一个能回答的文档误判成弱证据。
 type EvidenceAssessment struct {
 	QueryTermCount      int
 	QueryTerms          []string
@@ -24,9 +19,6 @@ type EvidenceAssessment struct {
 	ExactHTTPStatus     string
 }
 
-// EvidenceTextProvider returns all indexed title/text chunks for one canonical
-// document URL. The search query itself remains unchanged; this only gives the
-// evidence gate the complete first candidate before it measures coverage.
 type EvidenceTextProvider func(url string) ([]string, error)
 
 // AssessEvidence 计算首位去重原始 BM25 候选的查询词覆盖率。
@@ -37,9 +29,6 @@ func AssessEvidence(result *SearchResult) EvidenceAssessment {
 	return AssessEvidenceWithProvider(result, nil)
 }
 
-// AssessEvidenceWithProvider is AssessEvidence plus an optional complete-document
-// reader for the first ranked document. Provider errors fall back to the chunks
-// already returned by BM25 so a damaged auxiliary read cannot hide usable hits.
 func AssessEvidenceWithProvider(result *SearchResult, provider EvidenceTextProvider) EvidenceAssessment {
 	out := EvidenceAssessment{
 		QueryTerms:          []string{},
@@ -96,10 +85,6 @@ func AssessEvidenceWithProvider(result *SearchResult, provider EvidenceTextProvi
 	return out
 }
 
-// IsWeakEvidence 判断首位原始 BM25 候选是否缺少足以支持回答的查询覆盖。
-// 规则与评测期冻结候选一致：至少两个词、覆盖率至少达到 85%，并且不能漏掉两类
-// 高信息词：数字/版本片段，以及正文中不在首尾的实义词。首尾虚词由查询自然语言带来，
-// 单凭覆盖率容易让“同一产品、不同故障”的无答案样本通过。
 func IsWeakEvidence(evidence EvidenceAssessment) bool {
 	if !evidence.HasBM25Hit {
 		return true
@@ -143,10 +128,6 @@ func IsWeakEvidence(evidence EvidenceAssessment) bool {
 	return misses > maxMisses
 }
 
-// exactHTTPStatusCovered is a narrow exception for a concrete HTTP status
-// failure. The status term must match exactly, and at least one other term must
-// also match. It does not relax the general coverage threshold for product
-// names, versions, ports, or ordinary partial matches.
 func exactHTTPStatusCovered(evidence EvidenceAssessment) bool {
 	if len(evidence.MatchedQueryTerms) < 2 {
 		return false
@@ -181,8 +162,6 @@ func containsTerm(values []string, target string) bool {
 	return false
 }
 
-// ShouldWithholdHits 说明是否应把本次 OR 兜底结果从答案证据中撤下。
-// 严格 AND 命中不受这条规则影响；没有关键词命中时也没有可撤下的对象。
 func ShouldWithholdHits(result *SearchResult) bool {
 	if result == nil || result.MatchMode != SearchMatchAnyTerms || len(result.KeywordHits) == 0 {
 		return false
@@ -280,11 +259,6 @@ func morphologicalPolicyVariant(term string, candidate string) bool {
 	return false
 }
 
-// morphologicalVariant recognizes conservative English inflectional differences
-// such as distributed/distribution and received/receiver. Prefixes must agree;
-// matching then requires either compatible suffixes or the same suffix-normalized
-// root of at least four characters. It never falls back to arbitrary substrings,
-// so unresolved cannot cover resolved and thread cannot cover read.
 func morphologicalVariant(term string, candidate string) bool {
 	if containsDigitRune(term) || containsDigitRune(candidate) ||
 		strings.ContainsRune(term, '_') || strings.ContainsRune(candidate, '_') ||

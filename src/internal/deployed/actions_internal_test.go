@@ -11,12 +11,7 @@ import (
 	"deployfix/src/internal/proc"
 )
 
-// 不经过金标的那几条（金标注入掉了、或者属于"常数/小工具"）在这里钉住：
-// 退出码语义、删目录、文件名归一化、Python 字符串语义、以及 compose 候选顺序。
-
 func TestSpawnProbeSecondsIsPinned(t *testing.T) {
-	// 这个数字会出现在界面文案里（"命令执行了，但 1.2s 内就退出了"），也决定"点启动"要等多久。
-	// 太短会把正常服务误判成秒死，太长则每次都多等 —— 改动必须是有意的。
 	if SpawnProbeSeconds != 1.2 {
 		t.Fatalf("SpawnProbeSeconds 变了：%v（Python `_SPAWN_PROBE_S` 是 1.2）", SpawnProbeSeconds)
 	}
@@ -31,17 +26,14 @@ func TestDefaultRunnerExitCodeSemantics(t *testing.T) {
 	if code != 0 || out != "hi" {
 		t.Fatalf("成功路径不对：(%d, %q)", code, out)
 	}
-	// 非零退出码**不算错**（与 Python 一致：调用方自己看 returncode）
 	code, _ = defaultRunner([]string{"sh", "-c", "exit 3"}, "", 10*time.Second)
 	if code != 3 {
 		t.Fatalf("退出码应为 3，实得 %d", code)
 	}
-	// 找不到命令 → -1 + 人话
 	code, out = defaultRunner([]string{"definitely-not-a-real-binary-42"}, "", 10*time.Second)
 	if code != -1 || !strings.HasPrefix(out, "找不到命令：definitely-not-a-real-binary-42") {
 		t.Fatalf("找不到命令的分支不对：(%d, %q)", code, out)
 	}
-	// 超时 → -2
 	code, out = defaultRunner([]string{"sh", "-c", "sleep 5"}, "", time.Second)
 	if code != -2 || out != "命令超时（1s）" {
 		t.Fatalf("超时分支不对：(%d, %q)", code, out)
@@ -142,7 +134,6 @@ func TestLooksLikeURLAndScriptArgv(t *testing.T) {
 }
 
 func TestComposeCandidateOrderIsContract(t *testing.T) {
-	// 顺序即优先级（`services/compose.py` 的 `_candidates()`）：探到第一个能用的就用它。
 	want := []string{"docker compose", "docker-compose", "podman compose", "nerdctl compose"}
 	got := []string{}
 	for _, base := range ComposeCandidates {

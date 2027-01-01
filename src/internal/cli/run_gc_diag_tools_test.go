@@ -1,7 +1,5 @@
 package cli_test
 
-// 第十一批 · H 轨：`gc` / `diag` / `tools install` / `tools remove` 四条命令体的判据。
-
 import (
 	"errors"
 	"strings"
@@ -11,8 +9,6 @@ import (
 	"deployfix/src/internal/diag"
 	"deployfix/src/internal/toolchain"
 )
-
-// ── `gc` ────────────────────────────────────────────────────────────────────
 
 // gcFake 是一套可控的 `gc` 钩子（记下 `--kill-stale` 真的调了哪几个会话）。
 type gcFake struct {
@@ -48,7 +44,6 @@ func gcDeps(t *testing.T, fake *gcFake) cli.Deps {
 	return deps
 }
 
-// TestGCEveryStageIsPrintedInOrder 五件事的**顺序**与三档文案（有/没有各一句）。
 func TestGCEveryStageIsPrintedInOrder(t *testing.T) {
 	fake := &gcFake{
 		toolsRemoved: []string{"maven", "gradle"},
@@ -110,7 +105,6 @@ func TestGCEmptyStagesUseTheDimWording(t *testing.T) {
 	}
 }
 
-// TestGCStageErrorIsLoudAndStops 某一档失败 → 响亮 + 退出码 1（绝不继续往下打"看起来正常"的行）。
 func TestGCStageErrorIsLoudAndStops(t *testing.T) {
 	deps := gcDeps(t, &gcFake{})
 	deps.GCPruneSessions = func(int, int) ([]string, error) {
@@ -127,7 +121,6 @@ func TestGCStageErrorIsLoudAndStops(t *testing.T) {
 
 // ── `diag` ──────────────────────────────────────────────────────────────────
 
-// TestDiagBundlesEvenWhenConfigIsBroken 配置坏了**仍然出包**（这一条最容易接错）。
 func TestDiagBundlesEvenWhenConfigIsBroken(t *testing.T) {
 	deps := systemForTest(t)
 	deps.LoadConfig = func() (map[string]any, error) {
@@ -166,7 +159,6 @@ func TestDiagBundlesEvenWhenConfigIsBroken(t *testing.T) {
 	}
 }
 
-// TestDiagMissingItemsAreCappedAtSix 缺席项**最多 6 条**（参考实现 `bundle.missing[:6]`）。
 func TestDiagMissingItemsAreCappedAtSix(t *testing.T) {
 	deps := systemForTest(t)
 	deps.DiagCollect = func(diag.CollectOptions) *diag.Bundle {
@@ -186,7 +178,6 @@ func TestDiagMissingItemsAreCappedAtSix(t *testing.T) {
 	}
 }
 
-// TestDiagWriteFailureIsLoud 落盘失败 → 响亮 + 1（不许回一个不存在的路径）。
 func TestDiagWriteFailureIsLoud(t *testing.T) {
 	deps := systemForTest(t)
 	deps.DiagCollect = func(diag.CollectOptions) *diag.Bundle { return diag.NewBundle() }
@@ -212,8 +203,6 @@ func toolsDeps(t *testing.T, spec *toolchain.Spec, versions []string) (cli.Deps,
 		}
 		return spec, true
 	}
-	// 表里有什么就说什么（v0.56.171）：这里故意给一份**多出 rust** 的键序，
-	// 证明那句话是现取的，不是又抄了一遍。
 	deps.ToolKeys = func() []string { return []string{"maven", "gradle", "java", "rust"} }
 	deps.ToolVersions = func(*toolchain.Spec) []string { return versions }
 	deps.ToolInstall = func(_ *toolchain.Spec, config map[string]any,
@@ -236,7 +225,6 @@ func valueText(value any) string {
 	return value.(string)
 }
 
-// TestToolsInstallUnknownKeyFailsFirst ① 未知 key → 红字 + 退出码 1（**不进**安装那条路）。
 func TestToolsInstallUnknownKeyFailsFirst(t *testing.T) {
 	spec := &toolchain.Spec{Key: "maven", Title: "Apache Maven", Version: "3.9.9"}
 	deps, installed := toolsDeps(t, spec, nil)
@@ -252,12 +240,10 @@ func TestToolsInstallUnknownKeyFailsFirst(t *testing.T) {
 	}
 }
 
-// TestToolsInstallMultiVersionAdviceAndRejectsUnknownVersion ② 多版本提示两行；③ 版本不支持 → 1。
 func TestToolsInstallMultiVersionAdviceAndRejectsUnknownVersion(t *testing.T) {
 	spec := &toolchain.Spec{Key: "java", Title: "Eclipse Temurin JDK", Version: "17"}
 	deps, installed := toolsDeps(t, spec, []string{"8", "11", "17", "21"})
 
-	// ② **不带 `--version`** 才有多版本提示（参考实现那两行的条件是 `versions and not version`）。
 	code, out, _ := runCommandForTest(t, deps, "tools", "install", "java", "--offline-dir",
 		"/tmp/offline")
 	if code != cli.ExitOK {
@@ -273,12 +259,10 @@ func TestToolsInstallMultiVersionAdviceAndRejectsUnknownVersion(t *testing.T) {
 			t.Errorf("输出里没有 %q：\n%s", want, out)
 		}
 	}
-	// 参考实现是**就地改内存里的 config**（`offline_dir` / `java_version`）。
 	if len(*installed) != 1 || (*installed)[0] != "version= offline=/tmp/offline java=<nil>" {
 		t.Errorf("config 的那处就地改没生效：%v", *installed)
 	}
 
-	// 指定版本时**不再**打那两行提示，且把 `java_version` 也写进配置。
 	code, out, _ = runCommandForTest(t, deps, "tools", "install", "java", "--version", "17")
 	if code != cli.ExitOK {
 		t.Fatalf("退出码 %d：%q", code, out)
@@ -290,7 +274,6 @@ func TestToolsInstallMultiVersionAdviceAndRejectsUnknownVersion(t *testing.T) {
 		t.Errorf("`java_version` 没写进配置：%v", *installed)
 	}
 
-	// ③ 给了不支持的版本 → 红字 + 退出码 1（**不进**安装）。
 	code, out, _ = runCommandForTest(t, deps, "tools", "install", "java", "--version", "9")
 	if code != cli.ExitBusiness {
 		t.Fatalf("不支持的版本应当退出码 1，实际 %d", code)
@@ -303,7 +286,6 @@ func TestToolsInstallMultiVersionAdviceAndRejectsUnknownVersion(t *testing.T) {
 	}
 }
 
-// TestToolsRemoveWording ④ remove 的两档文案（**不带 key**，与参考实现逐字一致）。
 func TestToolsRemoveWording(t *testing.T) {
 	spec := &toolchain.Spec{Key: "maven", Title: "Apache Maven", Version: "3.9.9"}
 	deps, _ := toolsDeps(t, spec, nil)

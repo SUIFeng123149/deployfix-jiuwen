@@ -5,17 +5,6 @@ import (
 	"strings"
 )
 
-// 本文件是 v0.56.144 的「私有仓库」那一层（CURRENT.md 产品能力缺口审查 P4 第一步）。
-//
-// 它解决两件事：
-//  1. 认得出：git clone 失败时，私有仓库的典型表现（could not read Username / terminal prompts
-//     disabled、Repository not found）与「网络不通」完全不同，用户看到后者会去折腾代理。
-//  2. 不泄漏：用户常把令牌写进地址（https://user:token@host/...），那句 stderr 会原样进日志、
-//     界面与模型上下文 —— D41/D47 明令密钥永不落盘。这里在出口处统一脱敏。
-//
-// 边界（第二步才做）：本轮不存凭据、不注入令牌，只做「认得出 + 指得清 + 不泄漏」。
-
-// CloneFailure 是「克隆为什么失败」的分类。只分类，不猜修复。
 type CloneFailure string
 
 const (
@@ -92,16 +81,8 @@ func withCloneGuidance(detail string) string {
 // redactUserinfo 匹配 https://user:secret@host 里那段用户信息。
 var redactUserinfo = regexp.MustCompile(`https?://[^/@\s:]+:[^/@\s]+@`)
 
-// redactTokens 覆盖常见平台令牌前缀。
-//
-// 为什么只认这几个：它们有固定前缀（误伤低）。云厂商的长期密钥没有固定前缀，硬匹配只会把
-// 正常文本打成星号 —— 那条边界登记在 handoff/CURRENT.md（P4 第二步一起做）。
 var redactTokens = regexp.MustCompile(`(gh[pousr]_[A-Za-z0-9]{16,}|glpat-[A-Za-z0-9_-]{16,}|xox[abposr]-[A-Za-z0-9-]{10,})`)
 
-// RedactCloneText 是克隆这一层的唯一出口脱敏（stderr / stdout / 日志 / 回执都走它）。
-//
-// 为什么在 netproxy 而不是在打印的地方做：这份输出会去三个地方（界面、日志、模型上下文），
-// 逐个打印点脱敏迟早漏一处；在产生它的地方脱敏，只漏一次就等于没脱。
 func RedactCloneText(text string) string {
 	if text == "" {
 		return text

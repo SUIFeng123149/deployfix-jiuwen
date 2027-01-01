@@ -5,10 +5,6 @@ import (
 	"testing"
 )
 
-// v0.56.141：`Degraded` 的判据。三条真机原话 + 三条反证。
-//
-// 反证那三条同样重要：把「真答了 Pod Ready」「空输出」「只有空行」判成降级，
-// 等于给每一次正常验证都盖一个「未验证」的章 —— 那是另一种假话。
 func TestDegradedRecognisesTheDegradedConclusions(t *testing.T) {
 	cases := []struct {
 		name   string

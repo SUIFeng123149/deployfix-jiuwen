@@ -14,17 +14,6 @@ import (
 	"deployfix/src/internal/toolchain"
 )
 
-// `doctor` 金标重放（P4 第九块 · C 轨）。
-//
-// 冻的是【逐 provider 结论的**行序与三种 detail 形状** + `ms` 的截断口径 +
-// Ollama 前置检查的"不发 chat" + 两档异常文案 + embedding 四档 +
-// `calls`（发出去的 messages / temperature / timeout / retries / 时钟值 / 目录清单）】。
-//
-// **注入面与 regen.py 一一对应**：假 provider 链、假网关（构造与 chat 各记一条）、
-// 假时钟、假 environ/home、假目录清单、假 `Path`（`is_dir`/`iterdir` 进 `calls`）。
-// 假 `IsOllamaProvider` **转调真实现**（判定只有一份）。
-// `GateEnv` 一律"全开"—— 金标重放走的是**注入的假件**，生产闸门由 `assembly_test.go`
-// 的哨兵单测单独钉（别在金标里验闸门）。
 func TestGoldenDoctor(t *testing.T) {
 	const wantCases = 31
 
@@ -157,7 +146,6 @@ func (f *doctorFake) providersFromConfig(config map[string]any) ([]llm.ProviderC
 
 func (f *doctorFake) isOllama(provider llm.ProviderConfig) bool {
 	f.record("is_ollama_provider", []any{provider.Name, provider.BaseURL})
-	// 判定**转调真实现**（这一层不重造第二份子串规则）。
 	return llm.IsOllamaProvider(provider)
 }
 
@@ -194,9 +182,6 @@ func (f *doctorFake) listDir(path string) []string {
 
 func (f *doctorFake) modelCacheDir() string {
 	f.record("model_cache_dir", true)
-	// 假件按**参考实现那条规则**给值（`rag/store.py::model_cache_dir`）：
-	// 环境变量优先、否则 `home/deployfix-data/models`。**生产那一份规则的覆盖**
-	// 靠 `assembly_test.go` 的 `TestProductionModelCacheDirFollowsReference`（真 setenv）。
 	if value := f.environ[doctor.EmbedCacheEnv]; value != "" {
 		return value
 	}
@@ -263,7 +248,6 @@ func providerOf(row *pyjson.Object) llm.ProviderConfig {
 	}
 }
 
-// providerBrief 摘要 —— **没有 `api_key`**（与 regen 侧的 provider_brief 逐字同形）。
 func providerBrief(provider llm.ProviderConfig) *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("name", provider.Name), pyjson.F("base_url", provider.BaseURL),
@@ -327,7 +311,6 @@ func newDoctorFake(c *pyjson.Object) *doctorFake {
 	return fake
 }
 
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
 func runDoctorCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
 	fake := newDoctorFake(c)
@@ -342,7 +325,6 @@ func runDoctorCase(t *testing.T, c *pyjson.Object) any {
 		}
 		rows, err := doctor.Run(fake.deps(), fake.config, timeout)
 		if err != nil {
-			// 参考实现在这条路上一路冒泡（金标掩码成 `<EXC>`）—— Go 侧同样如实回错。
 			result = pyjson.NewObjectFrom(pyjson.F("error", "<EXC>"))
 		} else {
 			result = doctor.RowsToAny(rows)

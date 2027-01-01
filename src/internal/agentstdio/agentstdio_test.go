@@ -16,21 +16,7 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// ── 流的主循环：与 `internal/protocol` 的**同一处口径** ─────────────────────────
-
-// TestOversizeTextUsesProtocolConstants 超长/半帧的报错必须**补齐**参考实现那一整句。
-//
-// 为什么要有这一条：本包**自己拥有行读取**（协议包的 `ReadMessage` 把"读到半帧就断了"
-// 折成 `io.EOF`，而参考实现把它判成"已拒绝"—— agent 会因此少回一帧然后退出）。
-// 副作用：协议包在超长这条路上**只回哨兵那一句**（它把读到的字节数丢在 `readLine` 里了），
-// 而参考实现的文案是**带字节数**的 —— 本包必须补齐，且常量部分仍取协议包那一份
-// （`ErrOversize` / `MaxLineBytes` 是这两件事的单一事实来源）。
-//
-// 逐字节的完整文案由金标 `frame_oversize_is_rejected` / `frame_half_frame_is_not_eof` 钉住；
-// 这里钉的是"常量来自协议包 + 报的是 `readline(limit)` 的口径"。
 func TestOversizeTextUsesProtocolConstants(t *testing.T) {
-	// ① 协议包：给它**超过**上限一个缓冲粒度，它才回 `ErrOversize`（正好等于上限时它会
-	// 回 `io.EOF` —— 那正是本包不直接用它读帧的理由）。
 	_, err := protocol.ReadMessage(bufio.NewReader(bytes.NewReader(
 		bytes.Repeat([]byte("a"), protocol.MaxLineBytes+4096))))
 	if err == nil || !errors.Is(err, protocol.ErrOversize) {
@@ -41,18 +27,12 @@ func TestOversizeTextUsesProtocolConstants(t *testing.T) {
 	want := "帧无法解析: " + protocol.ErrOversize.Error() +
 		"（读到 " + strconv.Itoa(protocol.MaxLineBytes+1) + tail
 
-	// ② 本包：恰好 `limit` 个字节 ⇒ 一帧 `-32700`（多一个字节就会在下一轮再报一帧 ——
-	// 那是参考实现的行为：`readline(limit)` 只吃掉 limit 个字节，剩下的还算"下一帧"）。
 	out := runOnce(t, bytes.Repeat([]byte("a"), protocol.MaxLineBytes+1), nil)
 	if !strings.Contains(out, pyjson.Quote(want)) {
 		t.Errorf("超长帧文案与参考实现的口径不一致\n  期望: %s\n  agent: %s", want, out)
 	}
 }
 
-// TestHalfFrameIsRejectedNotEOF 半帧（没有换行结尾）**不是** EOF：必须回一帧 `-32700` 并继续。
-//
-// 这是本轮最要紧的一条边界（参考实现的 `_oversize_message` 注释写明"半帧是错误而不是 EOF"）：
-// 若把它当 EOF，客户端会看到"没有任何回应就断了"，而真实原因是那半帧写坏了。
 func TestHalfFrameIsRejectedNotEOF(t *testing.T) {
 	out := runOnce(t, []byte(`{"jsonrpc": "2.0", "id": 1, "method": "ping"}`), nil)
 	if !strings.Contains(out, `"code": -32700`) {
@@ -69,10 +49,6 @@ func TestHalfFrameIsRejectedNotEOF(t *testing.T) {
 	}
 }
 
-// TestReadIOFailureStopsLoopWithoutParseFrame 读通道坏了 → **不回 -32700**，记一条 stderr 后收尾。
-//
-// 这是"三类交回值必须挑对形状"的那一条（§10.4 第 72 条）：把 IO 故障伪装成"帧解析失败"
-// 会让用户去查客户端发了什么，而真正的问题是管道断了。
 func TestReadIOFailureStopsLoopWithoutParseFrame(t *testing.T) {
 	world := newAgentstdioWorld(pyjson.NewObject(), pyjson.NewObjectFrom())
 	deps := world.deps(nil)
@@ -95,11 +71,6 @@ func (brokenReader) Read([]byte) (int, error) { return 0, io.ErrClosedPipe }
 
 // ── 版本协商那一帧的 message（Python repr 词法）───────────────────────────────
 
-// TestUnsupportedProtocolMessageMatchesProtocolError 整数入径上两者必须**逐字节相同**。
-//
-// 本包在帧里**重建**这句 message（`pyRepr(required)` 而不是 `%v`），因为参考实现用的是
-// `{required!r}`：`true` / `"1"` / `null` 三种入径的文本必须是 `True` / `'1'` / `None`。
-// 整数入径是两边**唯一**能直接对账的地方 —— 这条守卫钉的就是"重建的那句没漂移"。
 func TestUnsupportedProtocolMessageMatchesProtocolError(t *testing.T) {
 	want := (&protocol.UnsupportedProtocol{
 		Required:  json.Number("2"),
@@ -125,15 +96,6 @@ func TestUnsupportedProtocolMessageMatchesProtocolError(t *testing.T) {
 	}
 }
 
-// ── 审批：**不在通道里自动应答** ─────────────────────────────────────────────
-
-// TestApprovalIsNeverAutoAnswered 审批只以**无 id 的通知**出去，agent 从不替客户端点头。
-//
-// 判据三条（都是 v0.20.0 那个真实 bug 的形状）：
-//  1. 输出里有 `approval.request` 通知，且它**没有 `id`**（请求/响应语义靠客户端自己回
-//     `approval.resolve`）；
-//  2. 整段输出里**没有** `resolved`（agent 没伪造一个应答）；
-//  3. worker 的 `resolve_approval` **一次都没被调到**（calls 里没有它）。
 func TestApprovalIsNeverAutoAnswered(t *testing.T) {
 	payload := pyjson.NewObjectFrom(
 		pyjson.F("request_id", "req-1"),
@@ -180,14 +142,10 @@ func TestApprovalIsNeverAutoAnswered(t *testing.T) {
 
 // ── 会话上限 ────────────────────────────────────────────────────────────────
 
-// TestMaxSessionsLimitReached 第 33 个会话被拒（`MaxSessions` = 32）。
-//
-// 为什么不进金标：金标里事件泵是**就地跑**的，而"未结束"的假 worker 会让泵空转
-// （真实现里它靠 50ms 轮询等待）—— 所以上限这条走单测：`Spawn` 只登记、不跑。
 func TestMaxSessionsLimitReached(t *testing.T) {
 	world := newAgentstdioWorld(pyjson.NewObject(), pyjson.NewObjectFrom())
 	deps := world.deps(nil)
-	deps.Spawn = func(func()) {} // 只登记：本用例只验上限，不验事件泵
+	deps.Spawn = func(func()) {}
 	deps.WorkerFactory = func(sessionID, location, mission string, autoDeploy bool) (agentstdio.Worker, error) {
 		return &neverDoneWorker{sid: sessionID}, nil
 	}
@@ -254,7 +212,6 @@ func TestFrameKeyOrder(t *testing.T) {
 	if got := frameKeys(okFrame); got != "jsonrpc,id,result" {
 		t.Errorf("成功帧键序变了：%s", got)
 	}
-	// `params` 内部：审批的 `session_id` / `request_id` 恒在**末尾**（字段按字典序在前面）。
 	approval := protocol.ApprovalRequest("s1", "r1", pyjson.F("tier", 2), pyjson.F("kind", "command"))
 	if got := frameKeys(goldenObjAt(approval, "params")); got != "tier,kind,session_id,request_id" {
 		t.Errorf("approval.request 的 params 键序变了：%s", got)
@@ -264,7 +221,6 @@ func TestFrameKeyOrder(t *testing.T) {
 	}
 }
 
-// TestMinimalCapabilitiesKeepsEveryField 降级能力表**字段一个不少**（客户端 UI 靠骨架存活）。
 func TestMinimalCapabilitiesKeepsEveryField(t *testing.T) {
 	out := runOnce(t, []byte(`{"jsonrpc": "2.0", "id": 1, "method": "capabilities"}`+"\n"),
 		func(world *agentstdioWorld) { world.capsMode = "non_object" })
@@ -284,13 +240,6 @@ func TestMinimalCapabilitiesKeepsEveryField(t *testing.T) {
 	}
 }
 
-// TestProductionSeamsAreLoudNotSilent 剩下的**一个**未迁移上游缝必须响亮回错（点名模块），
-// 而 **W7 已接线的会话执行器必须真的造得出**（不再是"只回错"的桩）。
-//
-// 两条判据（P3 第十五块翻转过第一条）：
-//   - `WorkerFactory`：**真的**回一条会话执行器（`internal/web` 那一份，参考实现
-//     `_default_worker_factory` 就是惰性 import 它）——错误里不再出现"未迁移"；
-//   - `Selfcheck`：仍未迁移 ⇒ 只回错、点名模块、**不返回**一个看起来成功的值。
 func TestProductionSeamsAreLoudNotSilent(t *testing.T) {
 	home := t.TempDir()
 	deps := agentstdio.System(agentstdio.SystemOptions{
@@ -302,7 +251,6 @@ func TestProductionSeamsAreLoudNotSilent(t *testing.T) {
 		Stderr:     io.Discard,
 		GateEnv:    func(string) string { return "" },
 	})
-	// W7：真造一条会话执行器（**不 Start** ⇒ 一条真会话都不会跑：Runner 只有被 Start 才起）。
 	worker, err := deps.WorkerFactory("s1", "/proj", "", false)
 	if err != nil || worker == nil {
 		t.Fatalf("W7 已接线 ⇒ 必须造得出会话执行器：worker=%v err=%v", worker, err)
@@ -316,10 +264,6 @@ func TestProductionSeamsAreLoudNotSilent(t *testing.T) {
 	if worker.Queue() == nil {
 		t.Error("执行器的事件队列必须就位（nil 会让 relay 静默丢事件）")
 	}
-	// P3 第十块：意图判定**已接上真实现**（`intake.ClassifyIntent` + `LooksLikeProject`）
-	// —— 它不再回 NotMigratedError。这里钉两件事：**不报错**，以及"路径不像工程就丢掉"
-	// （`/nonexistent-xyz` 在这台机器上不存在 ⇒ location 必须是 nil）。
-	// LLM 那一层**必然**走关键词兜底：`GateEnv` 全空 ⇒ 出网闸门关着（不会真发请求）。
 	intent, location, err := deps.Classify("部署 /nonexistent-xyz",
 		map[string]any{"llm": map[string]any{"providers": []any{map[string]any{"name": "api"}}}})
 	if err != nil {

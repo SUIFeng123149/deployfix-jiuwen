@@ -1,15 +1,5 @@
 package web_test
 
-// 装配守卫（P3 第十一块后半）：`/api/ask` 那条链**最危险的错误不是"某条分支算错"**，
-// 而是**装配悄悄缺一块** —— 缺 `RegisterDeployed` 用户确认部署后「我的项目」静默少一条、
-// 缺 `ProbePortInUse` 确认卡永远说"端口没被占用"、缺 `ReuseInspect` 复用事实全丢。
-//
-// 判据分三类（与其它包同一套）：
-//  1. **逐项非 nil** + 与 `AskInjectionPointCount()` 对账（少一条 = 清单漏了一个）；
-//  2. **逐项 drop → `Require()` 必须 panic 且点名那一个**（**直接置 nil 再判**，
-//     不许过 `any` 中转 —— §10.4 第 69 / 80 条）。
-//  3. **成功响应的键序**（`*pyjson.Object` 保序：`writeJSONOrdered` 打出来的就是它）。
-
 import (
 	"strings"
 	"testing"
@@ -20,21 +10,14 @@ import (
 	"deployfix/src/internal/web"
 )
 
-// askWiredDeps 造一份**每一项都接上**的 `AskDeps`（复用金标重放的假件装置 ——
-// 它们本身就是"注入的假件"，不是静默成功的桩）。
 func askWiredDeps(t *testing.T) web.AskDeps {
 	t.Helper()
 	fixture := newAskFixture(t, pyjson.NewObject(), &rec{})
 	return fixture.deps(t)
 }
 
-// TestAskDepsWiresEveryInjectionPoint 逐项非 nil + 与包自报的条数对账。
 func TestAskDepsWiresEveryInjectionPoint(t *testing.T) {
 	deps := askWiredDeps(t)
-	// ⚠ 这张表**只列可 nil 的 Kind**（`func` / interface / `map` / `slice` / `chan` / `ptr`）。
-	// `Home` 是 `string` —— **不可能为 nil**，装进 `any` 之后 `== nil` 恒假（§10.4 第 69 条），
-	// 所以它**不在**这张表里：它的"缺"是**空串**，单独用零值判据（见下；drops 那圈也是
-	// `d.Home = ""`，两处口径一致）。
 	checks := []struct {
 		name  string
 		value any
@@ -74,8 +57,6 @@ func TestAskDepsWiresEveryInjectionPoint(t *testing.T) {
 			t.Errorf("装配漏了注入点：%s", check.name)
 		}
 	}
-	// `Home` 的零值判据（空串 = 缺）。
-	// 顺带钉住"它的类型没有被改成可 nil 的" —— 类型一变，这行就该删、上面那张表就该多一行。
 	if assemblyguard.Nilable(deps.Home) {
 		t.Error("Home 竟然成了可 nil 的类型 —— 判据与字段类型脱节了（上面那张表该多一行）")
 	}
@@ -88,7 +69,6 @@ func TestAskDepsWiresEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestAskRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
 func TestAskRequireNamesEveryMissingPoint(t *testing.T) {
 	base := askWiredDeps(t)
 	drops := []struct {
@@ -150,8 +130,6 @@ func TestAskRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestAskResponseKeepsKeyOrder 成功响应的**键序**是契约（`*pyjson.Object` + `writeJSONOrdered`）：
-// 金标 `body_text` 逐字节冻了 29 条，这里再钉一条"第一屏"的键序（改了赋值顺序当场红）。
 func TestAskResponseKeepsKeyOrder(t *testing.T) {
 	cases, _, err := golden.Load("ask")
 	if err != nil {

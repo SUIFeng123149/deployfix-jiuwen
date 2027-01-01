@@ -1,12 +1,5 @@
 package cli_test
 
-// 第十一批 · H 轨：`init` / 裸 `config` / `check` / `eval run` 四条命令体的判据。
-//
-// 这一批的 23 条命令**都不在** `testdata/golden/cli` 的 34 条 invocation 里（那一屏是
-// 活的机器探测 + rich 表格，没法在 click 的进程内重放）—— 与 `setup` / `doctor` /
-// `pick-folder` 同一档。所以每一条的判据在这里：**注入钩子 → 断言退出码 + 用户可见文案**。
-// 判据本体在金标域里（`checker` 46 / `evalrun` 66 / …），真机装配在 `acceptance/60`。
-
 import (
 	"bytes"
 	"errors"
@@ -20,10 +13,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// runCommandForTest 跑一条命令并回（退出码, stdout）。
-//
-// `stderr` 也收下来：`init` 那类"业务失败"在参考实现里走 `console.print`（stdout），
-// 而"未迁移/用法错误"走 stderr —— 两条流分着断言才分得清"没做"与"做了但失败"。
 func runCommandForTest(t *testing.T, deps cli.Deps, argv ...string) (int, string, string) {
 	t.Helper()
 	stdout, stderr := &bytes.Buffer{}, &bytes.Buffer{}
@@ -34,7 +23,6 @@ func runCommandForTest(t *testing.T, deps cli.Deps, argv ...string) (int, string
 
 // ── `init` ──────────────────────────────────────────────────────────────────
 
-// TestInitWritesDefaultConfigAndShowsPanel ① 成功那一档：写配置 + 面板（四行正文）。
 func TestInitWritesDefaultConfigAndShowsPanel(t *testing.T) {
 	deps := systemForTest(t)
 	forced := []bool{}
@@ -64,10 +52,6 @@ func TestInitWritesDefaultConfigAndShowsPanel(t *testing.T) {
 	}
 }
 
-// TestInitExistingConfigIsBusinessFailure ② 已存在且没 `--force`：那句**原话** + 退出码 1。
-//
-// 参考实现：`console.print(f"[yellow]{exc}[/yellow]")` + `raise typer.Exit(code=1)`，
-// `exc` 的原文就是 `<path> 已存在，使用 --force 覆盖`。
 func TestInitExistingConfigIsBusinessFailure(t *testing.T) {
 	deps := systemForTest(t)
 	deps.InitConfig = func(bool) (string, error) {
@@ -82,9 +66,6 @@ func TestInitExistingConfigIsBusinessFailure(t *testing.T) {
 	}
 }
 
-// TestInitWiringUsesWriteDefaultConfig ③ 生产那条闭包**真的**落到 `config.WriteDefaultConfig`
-// （不是自己拼一份默认 TOML）—— 判据：写出来的文件与 `DefaultConfigTOML()` 逐字节相同，
-// 且第二次不带 `--force` 会拿到那句原话。
 func TestInitWiringUsesWriteDefaultConfig(t *testing.T) {
 	home := t.TempDir()
 	configFile := home + "/config.toml"
@@ -101,8 +82,6 @@ func TestInitWiringUsesWriteDefaultConfig(t *testing.T) {
 	if code != cli.ExitBusiness {
 		t.Fatalf("第二次 init 应当是业务失败，实际 %d：%q", code, out)
 	}
-	// rich 在 80 列上会把这句话折成两行（`已存在，使用` / `--force 覆盖`）—— 逐字口径按
-	// **折行前**那句话判（分段断言）；关键是**不许**带 Go 的包装前缀。
 	if !strings.Contains(out, "已存在，使用") || !strings.Contains(out, "--force 覆盖") ||
 		strings.Contains(out, "配置文件已存在") {
 		t.Errorf("文案应当与参考实现逐字一致（不带 Go 的包装前缀）：%q", out)
@@ -111,7 +90,6 @@ func TestInitWiringUsesWriteDefaultConfig(t *testing.T) {
 
 // ── 裸 `config` ─────────────────────────────────────────────────────────────
 
-// TestBareConfigPrintsUserFileOrMerged ① 文件在 → 打**用户文件**；文件不在 → 打合并后的配置。
 func TestBareConfigPrintsUserFileOrMerged(t *testing.T) {
 	deps := systemForTest(t)
 	deps.LoadConfig = func() (map[string]any, error) {
@@ -135,7 +113,6 @@ func TestBareConfigPrintsUserFileOrMerged(t *testing.T) {
 	}
 }
 
-// TestBareConfigWithAllPrintsMergedAndParseErrorFails ② `--all` 直接打合并；用户文件解析失败 → 1。
 func TestBareConfigWithAllPrintsMergedAndParseErrorFails(t *testing.T) {
 	deps := systemForTest(t)
 	deps.LoadConfig = func() (map[string]any, error) {
@@ -157,7 +134,6 @@ func TestBareConfigWithAllPrintsMergedAndParseErrorFails(t *testing.T) {
 	}
 }
 
-// TestBareConfigLoadFailureExitsFirst ③ `load_config()` 失败**先于**两条分支（顺序是契约）。
 func TestBareConfigLoadFailureExitsFirst(t *testing.T) {
 	deps := systemForTest(t)
 	deps.LoadConfig = func() (map[string]any, error) { return nil, errors.New("读配置失败: x") }
@@ -177,7 +153,6 @@ func TestBareConfigLoadFailureExitsFirst(t *testing.T) {
 
 // ── `check` ─────────────────────────────────────────────────────────────────
 
-// TestCheckForwardsFlagsAndExitCode flag 逐项转发 + `Messages` 逐行 + `ExitCode` 原样回。
 func TestCheckForwardsFlagsAndExitCode(t *testing.T) {
 	deps := systemForTest(t)
 	seen := checker.CommandOptions{}
@@ -201,7 +176,6 @@ func TestCheckForwardsFlagsAndExitCode(t *testing.T) {
 	}
 }
 
-// TestCheckRunErrorIsLoudAndNotSilentSuccess 判据层交回错误（写盘闸门关着那条路）→ 响亮 + 1。
 func TestCheckRunErrorIsLoudAndNotSilentSuccess(t *testing.T) {
 	deps := systemForTest(t)
 	deps.CheckRun = func(checker.CommandOptions) (checker.CommandResult, error) {
@@ -282,7 +256,6 @@ func evalSuccessResult(id string) *pyjson.Object {
 	)
 }
 
-// TestEvalRunNoScenarioIsBusinessFailure `--filter` 筛空 → 红字 + 退出码 1（参考实现的原话）。
 func TestEvalRunNoScenarioIsBusinessFailure(t *testing.T) {
 	fake := &evalFake{specs: []eval.ScenarioSpec{{ID: "alpha"}}}
 	deps := evalDeps(t, fake)
@@ -359,10 +332,6 @@ func TestEvalRunRetriesLLMWaveOnce(t *testing.T) {
 	}
 }
 
-// TestEvalRunScenarioErrorIsHonest 单场景**抛错**（不是返回失败结果）→ 折成 8 键 dict（ERROR）。
-//
-// 这是 `RunAgent` 还没装配那条路的形状：每一轮都会走到这里，命令体必须**如实**打 `✗ ERROR`，
-// 不许静默跳过、也不许算成"通过"。
 func TestEvalRunScenarioErrorIsHonest(t *testing.T) {
 	fake := &evalFake{specs: []eval.ScenarioSpec{{ID: "s1"}}}
 	deps := evalDeps(t, fake)
@@ -371,7 +340,6 @@ func TestEvalRunScenarioErrorIsHonest(t *testing.T) {
 		fake.runCalls++
 		return nil, errors.New("eval: Agent 全链路**未装配**（`SystemOptions.RunAgent` 没注入）")
 	}
-	// 参考实现的聚合读的是**那一轮的结果**：全 ERROR ⇒ 全通过率 0%。
 	deps.EvalAggregate = func([]*pyjson.Object, int) (*pyjson.Object, error) {
 		return pyjson.NewObjectFrom(
 			pyjson.F("scenarios", int64(1)),
@@ -400,7 +368,6 @@ func TestEvalRunScenarioErrorIsHonest(t *testing.T) {
 	}
 }
 
-// TestEvalRunKeepWorkdirErrorIsLoud 收尾那一步失败 → 响亮（不是静默成功）。
 func TestEvalRunKeepWorkdirErrorIsLoud(t *testing.T) {
 	fake := &evalFake{specs: []eval.ScenarioSpec{{ID: "s1"}},
 		results:   []*pyjson.Object{evalSuccessResult("s1")},

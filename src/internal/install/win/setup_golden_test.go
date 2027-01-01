@@ -15,18 +15,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// `winsetup` 金标重放（P4 第七块：`win_setup.py` 的**入口面**）。
-//
-// 冻的是：`win_setup.main` 的五档分支（向导 / 预演 / 卸载 / 内嵌产物 / GUI / 控制台安装）
-// 与三个退出码、五次 `_write_result` 各写哪一份 payload、`--json` 覆盖环境变量、
-// 以及 `attach_parent_console` 的两条短路。
-//
-// **不重复冻下层**：`perform_install` 在本域是一条**记录形参的假件**（它内部的行为由金标域
-// `wininstall` 的 91 例逐条冻住）—— 判据只有一份，与 `Deps.ClientInstall` 同一条口径。
-//
-// `winFake` / `newWinFake` / 取值守卫（`cval` / `cstr` / `cbool` / `clist`）与
-// `<LIVE_HOME>` 替换都**复用 `golden_test.go` 里那一份**（同一包的另一个测试文件），
-// 本文件只补"入口面"多出来的六条注入点。
 func TestGoldenWinsetup(t *testing.T) {
 	const wantCases = 29
 
@@ -66,8 +54,6 @@ func TestGoldenWinsetup(t *testing.T) {
 		t.Errorf("金标里共有 %d 条用例，实际遍历到 %d 条", wantCases, seen)
 	}
 }
-
-// ── 入口面的六条注入点（`winFake` 是没有它们的 —— 那 23 条属 P4 第五块）────────
 
 type setupFake struct {
 	winFake
@@ -118,9 +104,6 @@ func (f *setupFake) entryDeps() win.Deps {
 	return deps
 }
 
-// clientUninstall 比 `wininstall` 域那一份**多记一个字段**：参考实现 `main` 那一句是
-// `uninstall(root or None, purge=…, say=safe_print)` —— `say=` 是个**函数对象**，
-// 与本域的 `run_gui` 同一条口径（口径 ⑤：只记 `"<callable>"`，不把函数塞进金标）。
 func (f *setupFake) clientUninstall(opts install.ClientUninstallOptions) (*pyjson.Object, error) {
 	f.recN("client_uninstall", opts.Root, opts.Purge, "<callable>")
 	if msg := cstr(f.client, "uninstall_error"); msg != "" {
@@ -132,7 +115,6 @@ func (f *setupFake) clientUninstall(opts install.ClientUninstallOptions) (*pyjso
 	return pyjson.NewObjectFrom(pyjson.F("removed", true)), nil
 }
 
-// performInstall 复刻 `perform_install` 的**形参**（内部行为由 `wininstall` 域冻）。
 func (f *setupFake) performInstall(payload string, opts win.PerformInstallOptions) (*pyjson.Object, error) {
 	f.recN("perform_install", payload, opts.Root, opts.Shortcut, opts.Docker, opts.DryRun)
 	if msg := cstr(f.perform, "error"); msg != "" {
@@ -155,7 +137,6 @@ func (f *setupFake) guiAvailable() (bool, error) {
 	return cbool(f.gui, "available"), nil
 }
 
-// runGUI 复刻 `win_setup_gui.run_gui` 的**六个实参**（口径 ⑤：`installer=` 只记 `<callable>`）。
 func (f *setupFake) runGUI(payload string, opts win.GUIRunOptions) (*pyjson.Object, error) {
 	defaults := any(opts.Defaults)
 	if opts.Defaults == nil {
@@ -181,7 +162,6 @@ func (f *setupFake) attachConsole() bool {
 	return f.attachOK
 }
 
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
 func runWinsetupCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
 	f := newSetupFake(t, c)
@@ -207,12 +187,6 @@ func runWinsetupCase(t *testing.T, c *pyjson.Object) any {
 	return pyjson.NewObjectFrom(pyjson.F("result", value), pyjson.F("calls", f.callsAny()))
 }
 
-// ── 单测（金标冻不住的那几条：结构面 + 生产装配的响亮答复）───────────────────
-
-// TestAttachParentConsoleShortCircuits 两条短路的**次序**，以及"短路了就别碰原语"。
-//
-// 为什么不在金标里：金标两侧都是从**结果**看；这里要的是"原语**一次都没被问到**"
-// 这条机械证据（参考实现的 `or` 短路语义在 Go 里同样是短路的）。
 func TestAttachParentConsoleShortCircuits(t *testing.T) {
 	asked := 0
 	posix := win.Deps{
@@ -258,11 +232,6 @@ func TestAttachParentConsoleShortCircuits(t *testing.T) {
 	}
 }
 
-// TestRunDoesNotSilentlyFallBackWhenGUIFails `--gui` 起不来时**不许**退到控制台。
-//
-// 这是本层最要紧的一条"不许静默降级"（任务书第 1 条）：用户显式要界面，
-// 结果既没开界面、也没告诉他 —— 那就成了"看起来做过了"。判据是**机械的**：
-// `perform_install` 一次都没被叫到、也没写出成功那一份结果 JSON。
 func TestRunDoesNotSilentlyFallBackWhenGUIFails(t *testing.T) {
 	const raw = `{
 	  "id": "unit_gui_loud", "fn": "main",
@@ -306,7 +275,6 @@ func TestRunDoesNotSilentlyFallBackWhenGUIFails(t *testing.T) {
 	}
 }
 
-// TestSystemEntrySeamsAreLoud 生产装配里那两条未迁移的缝**响亮**（不是"本机没有界面"）。
 func TestSystemEntrySeamsAreLoud(t *testing.T) {
 	deps := win.System(win.SystemOptions{GateEnv: func(string) string { return "1" }})
 	available, err := deps.GUIAvailable()
@@ -319,17 +287,11 @@ func TestSystemEntrySeamsAreLoud(t *testing.T) {
 	if _, err := deps.RunGUI("x", win.GUIRunOptions{}); err == nil || !win.IsNotMigrated(err) {
 		t.Errorf("RunGUI 必须回未迁移错误：%v", err)
 	}
-	// 入口那条 `PerformInstall` 缝**不是**未迁移：它是本包真实现的薄转发。
 	if deps.PerformInstall == nil {
 		t.Fatal("PerformInstall 没接上")
 	}
 }
 
-// TestRunForwardsToTheLowerLayers `Run` 只做编排：不许自己写第二条安装 / 卸载 / 界面路。
-//
-// 与 `TestNoSecondInstallImplementation` 同一条口径（`go/parser`，**只扫代码不扫注释**）：
-// 这几条调用**必须在场**（少一条就是"入口自己写了一份"），
-// 而 `Run` 里**不许**出现注册表 / 子进程原语的直接调用（那些都在下层）。
 func TestRunForwardsToTheLowerLayers(t *testing.T) {
 	file := filepath.Join(winPackageDir(t), "setup_main.go")
 	parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
@@ -343,11 +305,11 @@ func TestRunForwardsToTheLowerLayers(t *testing.T) {
 		"PayloadZip",          // 内嵌产物
 		"WriteResult",         // 结果 JSON
 		"RunGUI",              // 界面（缝）
-		"PerformInstall",      // 安装编排（缝 → 本包真实现）
-		"ClientUninstall",     // 卸载（父层薄转发）
-		"UnregisterARP",       // ARP 清理
-		"DockerPlan",          // Docker 计划（未迁移 ⇒ 响亮）
-		"GUIAvailable",        // 界面可用性（未迁移 ⇒ 响亮）
+		"PerformInstall",
+		"ClientUninstall", // 卸载（父层薄转发）
+		"UnregisterARP",   // ARP 清理
+		"DockerPlan",
+		"GUIAvailable",
 	}
 	seen := map[string]bool{}
 	forbidden := map[string]bool{
@@ -370,8 +332,6 @@ func TestRunForwardsToTheLowerLayers(t *testing.T) {
 		if !ok {
 			return true
 		}
-		// 包级函数是 `Ident`（`WriteResult(...)`）、缝与薄转发是 `SelectorExpr`
-		// （`deps.PerformInstall(...)` / `install.ClientUninstall(...)`）—— 两种都要看。
 		switch callee := call.Fun.(type) {
 		case *ast.Ident:
 			record(callee.Name)

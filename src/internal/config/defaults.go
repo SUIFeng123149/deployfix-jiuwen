@@ -51,7 +51,6 @@ func withoutRemovedLimits(table map[string]any) map[string]any {
 	return table
 }
 
-// Defaults 返回默认配置（深拷贝 —— 调用方可能就地改，别污染包级状态）。
 func Defaults() map[string]any { return DeepCopyMap(defaults) }
 
 // DefaultsCanonical 便于自检/对账：默认配置的规范化文本。

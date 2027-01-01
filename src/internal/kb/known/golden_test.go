@@ -8,14 +8,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 已知故障模式库金标对账（阶段二）。
-//
-// 两层判据：
-//  1. **数据层**：`internal/kb/known/issues.json`（Go `//go:embed` 的那份）必须与参考实现
-//     导出的**逐字节**相同（sha256 在 expected.json 里）—— 13 条模式的长文案是内容不是逻辑，
-//     手抄必然漂移（⚠ v0.56.107 起比参考实现多第 13 条 `db_charset_double_encoded`，
-//     它是有意追加的排障知识：参考实现冻结在 12 条，见 docs/dev/golden-snapshots.md §5.2）；
-//  2. **行为层**：match / render / checklist 的输出**逐字**相同（它们直接进给 LLM 的提示词）。
 func TestGoldenKnownIssues(t *testing.T) {
 	cases, expected, err := golden.Load("known_issues")
 	if err != nil {
@@ -100,7 +92,6 @@ func TestGoldenKnownIssues(t *testing.T) {
 	})
 }
 
-// limitOf 复刻 regen 的 `case.get("limit", 3)`。
 func limitOf(c *pyjson.Object) int {
 	if golden.Has(c, "limit") {
 		return int(golden.Int(c, "limit"))
@@ -108,7 +99,6 @@ func limitOf(c *pyjson.Object) int {
 	return 3
 }
 
-// matchResult 复刻 regen 的 case_match 形状（groups 折成 [[k, v], ...] 保序）。
 func matchResult(matches []known.IssueMatch) any {
 	list := make([]any, 0, len(matches))
 	for _, m := range matches {

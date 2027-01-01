@@ -14,29 +14,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// `agentstdio` 金标重放（P3 第五块）。
-//
-// 冻的是什么（判据 → 冻住的到底是什么）：
-//
-//   - **帧边界**：8 MiB 单帧上限 / "必须换行结尾" / 坏 JSON / 顶层不是对象 → 一律回 `-32700`
-//   - `kind=protocol`，而且**继续服务**（半帧**不是** EOF —— 这正是本包自己拥有行读取的理由）；
-//   - **握手**：`env_report` 的字段顺序、`client` 只进能力表不改行为、`-32003` 的
-//     `required`/`supported`/`hint` 三格与它的 message 词法（Python repr：`True`/`'1'`/`None`）；
-//   - **会话**：会话 id 形状、`template`/`params` 被显式拒、`auto_deploy → mission` 折算、
-//     会话清单五键恒在、`limit` 的 clamp 与类型判定；
-//   - **事件与 seq**：事件帧形状、`seq > last_seq` 严格过滤、payload 非对象折成 `{}`、
-//     队列乱序**不重排**（保持参考实现的行为）、写失败即停（单行不变量在写出前兜底）；
-//   - **审批**：`approval.request` 是**无 id 的通知**、`request_id or req_id` 的 `or` 口径、
-//     `detail = description or command`、未知请求回 `{"resolved": false}` **不报错**；
-//   - **回放**：`since_seq` 按**会话内 seq** 过滤、无缓冲时给 `note` 而不是报错。
-//
-// **注入面与 regen.py 一一对应**：假 stdin/stdout（内存流，喂字节序列 → 逐字节断言输出帧）、
-// 假时钟（`time()` 记 `time_time`、`sleep()` 只记参数）、假 uuid（计数器 → 会话 id 可复现）、
-// 假 `Spawn`（**就地跑** ⇒ 整条链单线程、确定性）、假能力表、假自检、假意图判定、假配置、
-// 假会话执行器、假 `Store`；机器事实（版本 / pid / 运行时版本）由用例给。
-//
-// `GateEnv` 一律"全空"—— 金标重放走的是**注入的假件**；"本层没有危险原语 ⇒ 不新增闸门"
-// 由 `assembly_test.go` 的守卫单独钉（别在金标里验闸门）。
 func TestGoldenAgentstdio(t *testing.T) {
 	const wantCases = 99 // 与 cases.json 的 cases 条数对账（少一条 = 用例被静默丢掉）
 
@@ -86,14 +63,6 @@ func shortenAgentstdio(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧：`<LIVE_HOME>` → 固定 home、`<REAL_HOME>` → **跑 regen 那台机器**的真 home，
-// 掩码之后两者都变成 `<HOME>`。Go 侧把两个占位符都换成 `<HOME>`（**键与值都要换** ——
-// 用例的 `normalize` 表就是拿路径当键），于是两侧比的是**掩码之后**的文本。
-//
-// 为什么必须真有一条用例喂真 home：那是唯一能证明"掩码真的生效过"的办法 ——
-// 否则"掩码坏了"与"没有敏感值"长得一模一样（`build()` 的泄漏自查只能证明后者）。
 func replaceAgentstdioHome(cases *pyjson.Object) *pyjson.Object {
 	return replaceAgentstdioObject(cases, 0)
 }
@@ -134,10 +103,6 @@ func replaceAgentstdioAny(value any, depth int) any {
 	return value
 }
 
-// ── 解码器措辞的掩码（与 regen.py 的 `_mask_parse_error` **同一处口径**）──────
-//
-// `json.JSONDecodeError` 的措辞是 CPython 的实现细节，Go 的 `encoding/json` 必然不同；
-// 冻的是"回 `-32700` + `kind=protocol` + 继续服务"这条语义，不是解码器文案。
 var agentstdioParseError = regexp.MustCompile(`帧无法解析: [^"]*`)
 
 func maskAgentstdioParseError(value any) any {
@@ -239,7 +204,6 @@ func toFloat(value any) float64 {
 	return 0
 }
 
-// deps 按用例建一整套假件（**一次真机器读都没有**）。
 func (w *agentstdioWorld) deps(stdin []byte) agentstdio.Deps {
 	return agentstdio.Deps{
 		Stdin:  bytes.NewReader(stdin),
@@ -320,7 +284,6 @@ func (w *agentstdioWorld) deps(stdin []byte) agentstdio.Deps {
 	}
 }
 
-// objectAsMap 把金标里的对象折成 map（值保持原始形状）。
 func objectAsMap(value any) map[string]any {
 	out := map[string]any{}
 	obj := golden.Obj(value)
@@ -428,7 +391,6 @@ func (s *agentstdioFakeStore) List(limit int) ([]*pyjson.Object, error) {
 	return out, nil
 }
 
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
 func runAgentstdioCase(t *testing.T, cases *pyjson.Object, c *pyjson.Object) any {
 	t.Helper()
 	world := newAgentstdioWorld(c, cases)
@@ -448,7 +410,6 @@ func runAgentstdioCase(t *testing.T, cases *pyjson.Object, c *pyjson.Object) any
 			pyjson.F("calls", world.calls))
 
 	case "constants":
-		// 常量表不碰机器 → `calls` 必须为空表（与 regen 侧 `_c_constants` 对齐）。
 		return pyjson.NewObjectFrom(
 			pyjson.F("result", agentstdio.Constants()),
 			pyjson.F("calls", []any{}))
@@ -459,8 +420,6 @@ func runAgentstdioCase(t *testing.T, cases *pyjson.Object, c *pyjson.Object) any
 	}
 }
 
-// agentstdioStdin 拼出与 regen 侧**逐字节相同**的输入：frames（用参考实现自己的编解码器
-// 序列化）→ raw → stdin_fill。
 func agentstdioStdin(t *testing.T, c *pyjson.Object) []byte {
 	t.Helper()
 	var out bytes.Buffer

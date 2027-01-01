@@ -1,8 +1,3 @@
-"""白名单判据（N1-b）。
-
-四张表必须与 spec 逐条一致，并且**合起来覆盖全部工具** —— 少一个说明有工具没人能用，
-多一个说明有 Agent 拿到了它不该有的能力。
-"""
 from __future__ import annotations
 
 import json

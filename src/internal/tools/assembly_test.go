@@ -16,20 +16,8 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// 生产装配的**守卫单测**（照 `internal/intake` / `internal/sandbox` / `internal/compose` 的模式）：
-//
-//	① 逐项非 nil —— 少一个注入点就是静默的假结论；
-//	② 逐项 drop → `Require()` 必须点它的名 panic（**值类型装箱进 `any` 后 ≠ nil** 那条坑：
-//	   所以 `Require()` 里每一项都写 `== nil`，这里的"逐项 drop"就是证明）；
-//	③ **落痕哨兵**：闸门关着时 `ExternalCalls()==0` / `NetworkCalls()==0` ——
-//	   这是"闸门被绕开"的唯一观测点（§10.4 第 55/105 条）；
-//	④ 闸门**开着**时走真原语（这里用注入的假件证明"闸门不是写死的"）；
-//	⑤ 五处子进程闸门常量**逐字节相等**（§10.4 第 119 条）。
-
 func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 	deps := tools.System(tools.SystemOptions{GateEnv: emptyEnv})
-	// **逐项写 `== nil`**（不许装进 `any` 再判空 —— 值类型装箱进 `any` 之后永远不等于 nil，
-	// docs §10.4 第 69 条）。
 	missing := []string{}
 	if deps.FS == nil {
 		missing = append(missing, "FS")
@@ -94,7 +82,6 @@ func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 }
 
 func TestSystemRequiresEveryInjectionPoint(t *testing.T) {
-	// 逐项 drop：把某一项设成 nil，`Require()` 必须 panic 并且**点它的名**。
 	drops := []struct {
 		name string
 		drop func(*tools.Deps)
@@ -137,14 +124,12 @@ func TestSystemRequiresEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverStartsProcessOrConnects 闸门关着时：**一个进程都不起、一个字节都不出网**。
 func TestGateClosedNeverStartsProcessOrConnects(t *testing.T) {
 	deps := tools.System(tools.SystemOptions{GateEnv: emptyEnv})
 	tools.ResetSentinels()
 	root := t.TempDir()
 	ctx := tools.NewToolContext(models.NewProjectProfile(root), models.NewEnvFingerprint(), root)
 
-	// exec_command：进门之后在**生产原语**上被闸门挡住。
 	result := tools.ExecCommand(deps, pyjson.NewObjectFrom(
 		pyjson.F("argv", []any{"echo", "hi"}),
 		pyjson.F("justification", "j")), ctx)
@@ -179,8 +164,6 @@ func TestGateClosedNeverStartsProcessOrConnects(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesPrimitives 闸门**开着**时走的是注入的真原语（证明闸门不是写死的）：
-// 这里注入假原语（真起进程会出网/写盘，验收纪律见 §10.4 第 55 条），断言"原语被调到了"。
 func TestGateOpenUsesPrimitives(t *testing.T) {
 	openEnv := func(name string) string { return "1" }
 	deps := tools.Deps{
@@ -232,15 +215,8 @@ func TestGateOpenUsesPrimitives(t *testing.T) {
 	if !strings.Contains(probe.Output, "HTTP 200 http://h/x") {
 		t.Errorf("http_probe 输出不对：%s", probe.Output)
 	}
-	// 注意：`tools.System()` 的闸门在生产原语上；这里注入的是**自己的**原语，
-	// 所以哨兵不会被碰 —— 这条用例证明的是"处理器真的会去调原语"。
 }
 
-// TestVerifyToolsGateClosedSayNotExecuted 三个验证类工具在闸门关着时**如实说"未验证/未等待"**，
-// 措辞点名闸门（**不返回**"端口 CLOSED / 命令跑过但失败"那个形状），落痕哨兵恒 0。
-//
-// 这是"闸门挂在生产原语上"在**工具层**的出口：`internal/verify` 自己的哨兵单测钉了原语那一层，
-// 这一条钉"用户看到的字"（§10.4 第 55 条）。
 func TestVerifyToolsGateClosedSayNotExecuted(t *testing.T) {
 	deps := tools.System(tools.SystemOptions{GateEnv: emptyEnv})
 	tools.ResetSentinels()
@@ -273,9 +249,6 @@ func TestVerifyToolsGateClosedSayNotExecuted(t *testing.T) {
 	if !events.OK && !strings.Contains(events.Output, "当前支持 k8s/helm 形态") {
 		t.Errorf("compose 形态下 service_events 该提示换 logs_fetch：%s", events.Output)
 	}
-	// k8s 形态才会走到事件查询原语（同样被闸门挡住 → 如实"未执行"）。
-	// 注意：这台机器上没装 kubectl 时参考实现**本来就**在闸门之前返回"仅检测"（ok=true）——
-	// 两种结果都是诚实的，不许出现的是"看起来查过了"。
 	k8sCtx := tools.NewToolContext(func() models.ProjectProfile {
 		profile := models.NewProjectProfile(root)
 		profile.DeployMethod = "k8s"
@@ -290,22 +263,11 @@ func TestVerifyToolsGateClosedSayNotExecuted(t *testing.T) {
 		t.Errorf("闸门关着时 service_events 不该成功：%s", events.Output)
 	}
 
-	// `env_plan` 的 k8s/helm 分支要**上抛**闸门（不返回"像跑过了"的规划）。
-	//
-	// ⚠ **前提必须显式造出来**（v0.56.80 修）：k8s 分支只在 `Which("kind")` 非空时才会走到
-	// 子进程原语（`k8senv.Which` 只读 PATH、**有意不挂闸门**；`kind` 为空时 `cluster_plan`
-	// 不碰任何进程就能给出建议）。于是"这台机器装没装 kind"会**直接决定这条判据有没有被考到**
-	// ——新导入的发行版一个工具链都没装 ⇒ `cluster_plan` 成功 ⇒ `env_plan.OK == true` ⇒
-	// 判据当场垮（而代码一行没动）。这正是"判据依赖宿主恰好装了什么"的典型形态。
-	//
-	// 修法：**只换 `Which` 的答案**（说"这台机器上有 kind"），`Run` / `GateEnv` 仍是
-	// `k8senv.System(…)` 那对**真**的生产原语（真挂闸门、真关着）⇒ 前提与判据都在，
-	// 但不再随宿主的 PATH 漂移。
 	premiseK8s := k8senv.System(k8senv.SystemOptions{GateEnv: emptyEnv})
 	realWhich := premiseK8s.Which
 	premiseK8s.Which = func(name string) string {
 		if name == "kind" {
-			return "/usr/local/bin/kind" // 只造前提；这个文件**不必存在** —— 闸门先于任何进程拦下
+			return "/usr/local/bin/kind"
 		}
 		return realWhich(name)
 	}
@@ -335,8 +297,6 @@ func TestVerifyToolsGateClosedSayNotExecuted(t *testing.T) {
 	}
 }
 
-// TestT3NeverAutoApprovedThroughToolPath 把"**T3 永不自动放行**"钉在**工具路径**上
-// （sandbox 那一域已有一条；这里证明"经过 tools 这一层也没被放宽"）。
 func TestT3NeverAutoApprovedThroughToolPath(t *testing.T) {
 	settings := []any{"auto", "confirm-once", "confirm-always", "danger", "", nil}
 	for _, setting := range settings {
@@ -353,8 +313,6 @@ func TestT3NeverAutoApprovedThroughToolPath(t *testing.T) {
 	}
 }
 
-// TestSubprocessGateConstantIsIdenticalEverywhere 五处子进程闸门常量**逐字节相等**
-// （§10.4 第 119 条：重复的常量要么收口、要么加守卫）。
 func TestSubprocessGateConstantIsIdenticalEverywhere(t *testing.T) {
 	if tools.EnvAllowSubprocess != "DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS" {
 		t.Fatalf("tools 的子进程闸门常量变了：%s", tools.EnvAllowSubprocess)
@@ -367,13 +325,6 @@ func TestSubprocessGateConstantIsIdenticalEverywhere(t *testing.T) {
 	}
 }
 
-// TestNotMigratedToolsAreLoudAndNamed 未迁移登记：**P2 第二十四块起这张表空了**
-// （`internal/tools` 的未迁移清单**归零** —— `kb_search` 接上了 `internal/kb` 的真实现）。
-//
-// 这条测试同时钉住"机制还在、而且是真的空的"：
-//   - 14 个工具一个都不许再出现在未迁移清单里；
-//   - `kb_search` 必须**不是**"响亮失败"回执（它是真实现）；
-//   - 顺带钉住"闸门关着时的 kb_search 形状"（见下一条测试）。
 func TestNotMigratedToolsAreLoudAndNamed(t *testing.T) {
 	registry := tools.DefaultRegistry()
 	if rest := tools.NotMigratedTools(); len(rest) != 0 {
@@ -400,14 +351,6 @@ func TestNotMigratedToolsAreLoudAndNamed(t *testing.T) {
 	}
 }
 
-// TestKBSearchNamesTheGateWhenClosed `kb_search` 在**出网闸门关着**时如实说"未执行"
-// （点名环境变量），**不是**参考实现里"静默跳过这一段"那个形状。
-//
-// 三条判据：
-//   - 本地面照样工作（签名行 + 参考来源都在）—— 闸门只挡出网那一半；
-//   - Issue 那一段是**"未执行（闸门未开：DEPLOYFIX_KB_ALLOW_NETWORK=1）"**；
-//   - 落痕哨兵 `kb.NetworkCalls()==0`（**一次连接都没发**；这里走的是生产原生链路，
-//     `internal/kb` 的"进门第一步"在 HTTP 原语之前就拦下了 —— 所以这条测试**不会出网**）。
 func TestKBSearchNamesTheGateWhenClosed(t *testing.T) {
 	tools.ResetSentinels()
 	kb.ResetSentinels()
@@ -446,7 +389,6 @@ func TestKBSearchNamesTheGateWhenClosed(t *testing.T) {
 		t.Errorf("闸门关着却记到了 %d 次工具层出网（落痕哨兵）", calls)
 	}
 
-	// 闸门关着时 `query` 为空仍然是一句"query 不能为空"（与参考实现同形）。
 	empty := tools.KBSearch(deps, pyjson.NewObjectFrom(), ctx)
 	if empty.OK || !strings.Contains(empty.Output, "query 不能为空") {
 		t.Errorf("空 query 的回执不对：%+v", empty)
@@ -477,8 +419,6 @@ func emptyEnv(string) string { return "" }
 
 func strPtr(text string) *string { return &text }
 
-// gateProbeEngine 是"假 verify 引擎"（`TestGateOpenUsesPrimitives` 只关心原语被调到）。
-// `internal/verify` 自己的闸门由它那一包的哨兵单测钉；这里只证明**工具层会去调引擎**。
 type gateProbeEngine struct{}
 
 func (gateProbeEngine) Compose(root string, targets []models.HealthTarget, cfg map[string]any,

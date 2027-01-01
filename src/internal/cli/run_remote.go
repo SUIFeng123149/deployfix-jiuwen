@@ -13,20 +13,6 @@ import (
 	"deployfix/src/internal/shellenv"
 )
 
-// ── `remote *`（`cli/main.py` 1796–2113）──────────────────────────────────────
-//
-// 本批接的是**四条不需要真 ssh 也能走完装配链**的：`add` / `remove` / `probe` /
-// `capabilities`。三条**如实留在册**（`secret` / `doctor` / `deploy`）：
-// 它们要的是凭据库的三个动作 + 本机 SSH/askpass 体检 + 远程部署链（真 ssh + 事件直播 +
-// 审批策略），`internal/connections` 那一侧**判据层是齐的**（金标域 `remotedeploy` 27 例、
-// `acceptance/36` 真机跑过），欠的是**本轨的时间预算**，不是判据层缺东西 ——
-// 详见 docs_section 的"如实留档"一节（**不许**写成"等哪条轨的哪块"）。
-//
-// 一处**如实差异（登记在 docs_section）**：`--json` 那一档参考实现走 `json.dumps` 的
-// **插入序**，Go 侧 `HealthResult.ToDict()` 交回 `map[string]any`（没有插入序）⇒
-// 本层按**字段声明序**现拼保序对象（嵌套的 `probe` 仍是 map，按 `pyjson.Indent` 的
-// 键排序输出）。这样同一台机器两次跑的输出**逐字节一致**。
-
 // commandRemoteAdd `cli/main.py::remote_add`（1796–1824）。
 func commandRemoteAdd(deps Deps, values map[string][]string) int {
 	password := flagValue(values, "password")
@@ -73,10 +59,6 @@ func commandRemoteRemove(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// commandRemoteProbe `cli/main.py::remote_probe`（2051–2082）。
-//
-// 退出码是这一条的要点：**全部目标可达 = 0，否则 1**（`all([])` 也是 True ⇒ 一个目标都没有
-// 时回 0，并多打一句"（没有可体检的目标）"）。
 func commandRemoteProbe(deps Deps, values map[string][]string) int {
 	name := firstValue(values, "name")
 	timeout := intValue(values, "timeout", 30)
@@ -136,11 +118,6 @@ func commandRemoteProbe(deps Deps, values map[string][]string) int {
 	return ExitBusiness
 }
 
-// healthOrdered 按 `HealthResult.ToDict()` 的**字段声明序**折成保序对象（`--json` 那一档）。
-//
-// 参考实现是 `r.to_dict()` → `json.dumps`（Python dict 的插入序）；Go 侧
-// `HealthResult.ToDict()` 交回 `map[string]any`（没有插入序）⇒ 这里按同一份字段序现拼，
-// 保证同一台机器两次跑的输出**逐字节一致**（嵌套的 `probe` 仍是 map，按排序输出）。
 func healthOrdered(result connections.HealthResult) any {
 	probe := any(map[string]any{})
 	if result.Probe != nil {
@@ -158,7 +135,6 @@ func healthOrdered(result connections.HealthResult) any {
 
 // commandRemoteCapabilities `cli/main.py::remote_capabilities`（2085–2113）。
 func commandRemoteCapabilities(deps Deps, values map[string][]string) int {
-	// `local: bool = typer.Option(True, "--local/--no-local")` ⇒ **不给就是 True**。
 	merged, err := deps.RemoteCapabilities(flagValueDefault(values, "local", true),
 		intValue(values, "timeout", 30), values["name"])
 	if err != nil {
@@ -199,8 +175,6 @@ func commandRemoteCapabilities(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// sortedErrorKeys 按**键排序**遍历能力矩阵的 `errors`（Python `dict` 是插入序；
-// Go 的 map 没有插入序 ⇒ 排序是唯一确定的口径，登记在 docs_section）。
 func sortedErrorKeys(errors map[string]string) []string {
 	out := make([]string, 0, len(errors))
 	for key := range errors {
@@ -210,12 +184,6 @@ func sortedErrorKeys(errors map[string]string) []string {
 	return out
 }
 
-// systemRemote 装配 `remote add|remove|probe|capabilities` 的八条钩子
-// （判据层 `internal/connections`）。
-//
-// 三处口径与 `System()` 里那条既有的 `ListRemotes` **同源**：同一个 `connections.System()`
-// （纯构造、无副作用）、同一份 `Options{Environ: ConnectionsEnv}` ——
-// 分开造两份就会出现"`remote list` 看得见、`remote probe` 看不见"这种最难查的错。
 func systemRemote(deps *Deps, ctx systemFacts) {
 	connectionDeps := connections.System()
 	options := connections.Options{Environ: ctx.ConnectionsEnv}
@@ -250,8 +218,6 @@ func systemRemote(deps *Deps, ctx systemFacts) {
 		})
 	}
 	deps.RemoteUpdateProbe = func(name string, probe remote.ProbeResult) error {
-		// 参考实现：`cx.update_probe(entry.name, cx.probe_from_dict(results[0].probe))`
-		// —— `UpdateProbe` 交回 `(Entry, error)`，本层只关心错误。
 		_, err := connectionDeps.UpdateProbe(name, probe, options)
 		return err
 	}
@@ -262,10 +228,6 @@ func systemRemote(deps *Deps, ctx systemFacts) {
 		})
 	}
 
-	// ── 第十二批 · S 轨：`remote secret` / `remote doctor` / `remote deploy` ─────────
-	//
-	// **同一份** `connectionDeps` / `options`（上面那两行）—— 分开造第二份就会出现
-	// "`remote list` 看得见、`remote secret status` 看不见"这种最难查的错。
 	deps.RemoteSecretStatus = func(entry connections.Entry) map[string]any {
 		return entry.SecretStatus(connectionDeps.KeychainImpl())
 	}
@@ -276,33 +238,15 @@ func systemRemote(deps *Deps, ctx systemFacts) {
 		return connectionDeps.KeychainImpl().PurgeRef(ref)
 	}
 	deps.RemoteSetSecret = func(name string, secret string) (secrets.Backend, error) {
-		// `keychain.set_secret(account, secret, service=SERVICE)`：**同一份生产原语**
-		//（`connections.systemKeychain` 就是这三行的包装）—— 这里直接用它的下层是为了
-		// 拿回 `Backend`（"存进了哪个后端"那句用户可见文案要用它）。
 		return secrets.SystemKeychain().SetSecret(name, secret, secrets.KeychainService,
 			secrets.CurrentPlatform())
 	}
 
-	// `remote doctor` 的体检面：凭据库那一层的 `KeychainEnv`。
-	//
-	// ⚠ 必须把 `Which` 接上（`secrets.SystemKeychain()` 交回的那一份是 **nil**）：
-	// `Backend()` 靠它问"这台机器有没有 `secret-tool` / `security`"，缺了就会把
-	// **有 keyring 的 Linux 机器**误报成 `libsecret 不可用`（见 `run_remote_doctor.go` 文件头）。
 	keychainEnv := secrets.SystemKeychain()
 	keychainEnv.Which = shellenv.LookPath
 	deps.RemoteKeychain = func() secrets.KeychainEnv { return keychainEnv }
 	deps.WhichCommand = shellenv.LookPath
 	deps.EngineBundlePath = func() (string, bool) {
-		// ⚠ **2026-10-08 修**：这里原来**逐字照抄**参考实现那句
-		// `Path("dist/build/engine") if Path("dist/build/engine").exists() else None`
-		// —— 于是 Go 发行链**永远找不到自己的产物**：
-		//   · `internal/packaging.FindEngineBundle` 的默认搜索只覆盖
-		//     `dist/artifacts/deployfix-engine-<版本>.zip` 与老布局 `dist/engine[.zip]`
-		//     （**该默认搜索被金标域 `packaging` 24 条用例逐字冻结，不能动**）；
-		//   · 而 Go 链的产物落在 **`dist/gobuild/deployfix-engine-<版本>.zip`**
-		//     （`_scratch/round_batch16/blockD/build_engine_release.sh`）。
-		// 正确做法是用那条**已存在的扩展缝** `FindOptions.Extra`（它的语义就是
-		// "再加几个候选"，且 `UseRoots=false` 时默认搜索照常跑）—— 不去改被冻结的默认搜索。
 		pkg := packaging.System()
 		extra := append([]string{},
 			pkg.GlobDescending("dist/artifacts", "deployfix-engine-*.zip")...)
@@ -321,13 +265,6 @@ func systemRemote(deps *Deps, ctx systemFacts) {
 	// 环境与标准输入（`--from-env` / `--stdin`）。
 	deps.EnvValue = func(name string) string { return ctx.Environ(name) }
 	deps.ReadStdin = func() string {
-		// `sys.stdin.read()`：读**进程标准输入**。本层不许 import `os`（源码守卫），
-		// 所以借 `internal/agentstdio` 的 `Deps.Stdin`（**全树唯一**一处把标准输入
-		// 交出来的地方：它那一层就是 `os.Stdin`）。
-		//
-		// ⚠ 两处如实登记（docs_section）：① 它是"借"来的原语（语义上属于凭据层）；
-		// ② `agentstdio.System` 要求 `Version`（**实测踩到**：不传就当场 panic，
-		// 那条 panic 是 `acceptance/61` ⑤.7 抓到的）⇒ 这里把机器事实传进去。
 		reader := agentstdio.System(agentstdio.SystemOptions{Version: ctx.Version}).Stdin
 		if reader == nil {
 			return ""
@@ -339,8 +276,6 @@ func systemRemote(deps *Deps, ctx systemFacts) {
 		return string(raw)
 	}
 
-	// `remote deploy`：`DeployEntry` 自己做 `entry.target(with_secret=True)` 那一步
-	//（凭据库的注入面在 connections 上）；`DeployWiring` 留空 = **真 ssh** 那条路。
 	deps.RemoteDeploy = func(entry connections.Entry,
 		deployOptions connections.DeployOptions) connections.RemoteDeployResult {
 		return connectionDeps.DeployEntry(entry, deployOptions, connections.DeployWiring{})

@@ -5,15 +5,6 @@ import (
 	"testing"
 )
 
-// 这一组钉的是 `wellKnownPowerShell`（`Which` 的**第三档**，v0.56.115）。
-//
-// 为什么必须有（用户 2026-10-21 的现场 + 它没修完的另一半）：
-// v0.56.111 给**安装器**补了"PATH 里没有 PowerShell 就按 Windows 固定落点再找一次"，
-// 但**客户端**那条路（`ClientMakeShortcut` → `deps.Which`）没跟着改 ⇒ 同一台机器上
-// 桌面/开始菜单图标会**静默**少掉两条（只留一句"可手动把入口拖到桌面"）。
-//
-// 判据不碰真文件系统：`isFile` 是注入的（否则判据就被钉死在"跑测试那台机器"上）。
-
 // fakeIsFile 造一份"这些路径存在"的假文件系统。
 func fakeIsFile(existing ...string) func(string) bool {
 	set := make(map[string]bool, len(existing))
@@ -62,7 +53,6 @@ func TestWellKnownPowerShellPrefersPowerShell7ForPwsh(t *testing.T) {
 }
 
 func TestWellKnownPowerShellNeverFallsBackForOtherTools(t *testing.T) {
-	// ⚠ 只有 PowerShell 有"固定落点"这回事：别的工具硬兜会把"没装"说成"装了"。
 	for _, name := range []string{"winget", "git", "taskkill.exe", ""} {
 		if got := wellKnownPowerShell(name, fakeGetenv(map[string]string{}), fakeIsFile(ps5)); got != "" {
 			t.Fatalf("%q 不该走这一档（只有 PowerShell 有固定落点）：got=%q", name, got)

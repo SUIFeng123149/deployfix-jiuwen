@@ -12,31 +12,8 @@ import (
 	"testing"
 )
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 冻结契约快照守卫（2026-10-07 起取代"跨语言金标对账"）
-//
-// 背景：迁移期（strangler）要求"同一个行为用 Python 和 Go 各写一遍、逐字节对账"。
-// Python 参考实现已归档（`python-reference/`），Go 是唯一实现 ⇒ 再要求"每个新功能
-// 都用 Python 写一遍"就成了纯重复劳动（用户 2026-10-07 明确点名这件事）。
-//
-// 现在这套的语义：
-//   · `testdata/golden/<域>/{cases,expected}.json` 是**冻结的契约快照**（唯一准据）；
-//   · 每个域有一份 `snapshot.json` = 该域**非 .py 文件**的逐文件 sha256；
-//   · 本测试钉住"数据没被偷偷改"：改了数据却没重算指纹 ⇒ **红**。
-//
-// 要**有意**改契约时（改行为）：跑一次重算、看 diff、把 diff 写进提交 ——
-//
-//	python3 _scratch/round_src/make_snapshots.py
-//
-// ⚠ 纪律：**不许**为了让测试变绿而重算指纹却不说清为什么；提交信息里要写"哪一域、
-// 为什么变、变更前后的关键差异"。
-//
-// 为什么不把 `regen.py` 一起进指纹：它已退役（只留档）。改它不影响任何契约。
-// ─────────────────────────────────────────────────────────────────────────────
-
 const snapshotName = "snapshot.json"
 
-// 不进指纹的扩展名（与 `_scratch/round_src/make_snapshots.py` 保持同一口径）。
 var snapshotSkipExt = map[string]bool{".py": true, ".pyc": true}
 
 type snapshotFile struct {
@@ -117,7 +94,6 @@ func TestGoldenSnapshots(t *testing.T) {
 	}
 }
 
-// hashDomain 算出域目录下所有"进指纹"文件的 sha256（相对路径 → hex）。
 func hashDomain(dir string) (map[string]string, error) {
 	out := map[string]string{}
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {

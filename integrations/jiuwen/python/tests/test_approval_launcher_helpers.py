@@ -1,4 +1,3 @@
-"""Small cross-language receipt builder used only by launcher tests."""
 from __future__ import annotations
 
 import hashlib

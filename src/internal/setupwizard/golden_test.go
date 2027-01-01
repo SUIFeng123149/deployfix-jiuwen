@@ -1,30 +1,5 @@
 package setupwizard_test
 
-// `setupwizard` 金标重放（P5 —— `setup_wizard.py` 整模块迁移）。
-//
-// 冻的是：`os_key` 的平台归一、**数据表真身**（`BackendSpec`）与 `BackendRow`、
-// `provisioning_plan` 的三条件与逐字 detail、`start_plan`（含 **Windows+docker 只认真实 exe**）、
-// `llm_step` 的三档 + 交互写 key、`container_step` 的五档 + 交互确认四档、
-// `selfcheck_step` 交给引擎的 kwargs 与 `extra` 三键、`run_setup` 的编排与 `next` 前 6 条、
-// `run_provision` 的两种入径与末 3 行。
-//
-// **注入面与 regen.py 一一对应**（每一条都是"读机器 / 写盘 / 起子进程"）：
-//
-//	`LookPath`   ← 假 which（只认用例列出的名字；**被查的名字**进 `calls`）
-//	`DesktopPath`/`IsFile` ← 假容器环境探测 + 假 `os.path.isfile`
-//	`SetLLMAPIKey`         ← 假 `config.set_llm_api_key`
-//	`RunSelfcheck`         ← 假 `run_selfcheck`，**喂真 `Report`**
-//	`Run`                  ← 假 `proc.run_text`
-//	`BuildCaps` / `LoadConfig` / `ConfigPath` ← 用例里的 `caps` / `load_config` / 假路径
-//
-// ⚠ **一处按长度掩码对齐**：参考侧的 `config_file` 与写 key 的落点被掩成
-// `<HOME>/.config/deployfix/config.toml`（那台机器上的真 home 不进金标）⇒ Go 侧的
-// `ConfigPath` / `SetLLMAPIKey` 假件也回**同一个掩码后的字面量**（与 `folderpick` 域
-// 的 `replaceFolderpickHome` 同一条口径）。
-//
-// **闸门不在本文件里**：重放走的永远是注入的假件；"闸门关着时零落痕"由
-// `assembly_test.go` 的哨兵单测与真机 `acceptance/50` 单独钉。
-
 import (
 	"errors"
 	"io"
@@ -96,7 +71,6 @@ func replaceSetupHome(text string) string {
 		"/home/tester", "<HOME>").Replace(text)
 }
 
-// goldenConfigFile 是参考侧那一份假配置路径（**掩码后的形状**）。
 func goldenConfigFile(c *pyjson.Object) string {
 	path := golden.Str(c, "config_file")
 	if path == "" {
@@ -104,8 +78,6 @@ func goldenConfigFile(c *pyjson.Object) string {
 	}
 	return replaceSetupHome(path)
 }
-
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
 
 func runSetupWizardCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
@@ -154,7 +126,6 @@ func runSetupWizardCase(t *testing.T, c *pyjson.Object) any {
 			System:      systemOf(c),
 		})
 		if err != nil {
-			// 参考实现里 `provisioner` 抛出的异常会冒出 `container_step` ⇒ regen 折 `<EXC>`。
 			return goldenRow(&calls, pyjson.NewObjectFrom(pyjson.F("error", "<EXC>")))
 		}
 		return goldenRow(&calls, result.ToObject())
@@ -168,12 +139,6 @@ func runSetupWizardCase(t *testing.T, c *pyjson.Object) any {
 		return goldenRow(&calls, result.ToObject())
 
 	case "run_setup":
-		// ⚠ `run_setup` → `container_step` 在参考实现里用的是 `which` 形参的**默认值**
-		// （`shutil.which`，在 `def` 那一刻就绑定好了）⇒ regen **顶不动**它，
-		// `which` 的调用**不进**这几条用例的 `calls` 契约（不是放宽：那一支本来就不在注入面里）。
-		// Go 侧的 `LookPath` 一直是注入点，所以这里照着参考侧的口径做成"静默"。
-		// **结果面一个字没改**：这几条分支的 detail / actions 不读 `available`
-		// （非交互那一条直接返回；`container_missing` 那条的 detail 只用 title/licensing/command）。
 		runDeps := deps
 		runDeps.LookPath = silentLookPathOf(c)
 		result, err := setupwizard.RunSetup(runDeps, setupwizard.RunSetupOptions{
@@ -256,7 +221,6 @@ func depsForGolden(c *pyjson.Object, calls *[]any) setupwizard.Deps {
 	}
 }
 
-// whichFake 复刻 regen 的假 which：只认用例列出的名字，**被查的名字**进 `calls`。
 func whichFake(c *pyjson.Object, calls *[]any) func(string) (string, bool) {
 	found := map[string]bool{}
 	for _, name := range golden.StrList(c, "which") {
@@ -275,8 +239,6 @@ func probeSpec(c *pyjson.Object) *pyjson.Object {
 	return golden.Obj(golden.Value(c, "probe"))
 }
 
-// silentLookPathOf 与 `whichFake` 判同样的"在不在"，但**不记账**（专给 `run_setup` 那几条用，
-// 理由见那一段注释）。
 func silentLookPathOf(c *pyjson.Object) func(string) (string, bool) {
 	found := map[string]bool{}
 	for _, name := range golden.StrList(c, "which") {
@@ -298,7 +260,6 @@ func probePath(c *pyjson.Object) string {
 	return golden.Str(probeSpec(c), "desktop_path")
 }
 
-// probeIsFile 是 `os.path.isfile` 那一格（**缺省 true**：Python 侧 `case.get("isfile", True)`）。
 func probeIsFile(c *pyjson.Object) bool {
 	if spec := probeSpec(c); spec != nil && golden.Has(spec, "isfile") {
 		return golden.Bool(spec, "isfile")
@@ -306,7 +267,6 @@ func probeIsFile(c *pyjson.Object) bool {
 	return true
 }
 
-// setKeyFake 复刻假 `config.set_llm_api_key`（回**掩码后**的落点；`set_key_raises` 档抛）。
 func setKeyFake(c *pyjson.Object, calls *[]any) func(string) (string, error) {
 	return func(key string) (string, error) {
 		record(calls, "set_key", key)
@@ -317,8 +277,6 @@ func setKeyFake(c *pyjson.Object, calls *[]any) func(string) (string, error) {
 	}
 }
 
-// selfcheckFake 复刻假 `run_selfcheck`：记 kwargs，**喂真 `Report`**（counts/fixed/manual/blocked
-// 走的都是 `internal/selfcheck` 的真实现）。
 func selfcheckFake(c *pyjson.Object, calls *[]any) func(map[string]any, bool, func(string)) *selfcheck.Report {
 	spec := golden.Obj(golden.Value(c, "report"))
 	report := &selfcheck.Report{}
@@ -350,7 +308,6 @@ func selfcheckFake(c *pyjson.Object, calls *[]any) func(map[string]any, bool, fu
 	}
 }
 
-// runTextFake 复刻假 `proc.run_text`（`argv` 与 `timeout` 逐字进 `calls`）。
 func runTextFake(c *pyjson.Object, calls *[]any) func([]string, int) (*proc.Result, error) {
 	spec := golden.Obj(golden.Value(c, "proc"))
 	return func(argv []string, timeoutSeconds int) (*proc.Result, error) {
@@ -386,7 +343,6 @@ func stepRunnerOf(c *pyjson.Object, calls *[]any) func([]string, int) error {
 	}
 }
 
-// provisionerOf 是 `container_step` 的 `provisioner` 形参（第三个返回值 = 参考实现冒出的异常）。
 func provisionerOf(c *pyjson.Object, calls *[]any) setupwizard.Provisioner {
 	if !golden.Has(c, "provisioner") || golden.Value(c, "provisioner") == nil {
 		return nil
@@ -403,7 +359,6 @@ func provisionerOf(c *pyjson.Object, calls *[]any) setupwizard.Provisioner {
 	}
 }
 
-// provisionRunnerOf 是 `run_provision` 的 `runner` 形参（参考实现会**捕**这里的异常）。
 func provisionRunnerOf(c *pyjson.Object, calls *[]any) setupwizard.ProvisionRunner {
 	if !golden.Has(c, "runner") || golden.Value(c, "runner") == nil {
 		return nil
@@ -421,9 +376,6 @@ func provisionRunnerOf(c *pyjson.Object, calls *[]any) setupwizard.ProvisionRunn
 	}
 }
 
-// ── 用例字段 → 入参 ─────────────────────────────────────────────────────────
-
-// systemOf 取 `system`（缺失 / null → 空串 = 参考实现的 `system=None`）。
 func systemOf(c *pyjson.Object) string {
 	if text, ok := golden.Value(c, "system").(string); ok {
 		return text
@@ -435,7 +387,6 @@ func capsOf(c *pyjson.Object) *pyjson.Object {
 	return golden.Obj(golden.Value(c, "caps"))
 }
 
-// configOf 取 `config`（null / 缺失 → nil = 参考实现的 `config=None`）。
 func configOf(c *pyjson.Object) map[string]any {
 	return mapOfObject(golden.Obj(golden.Value(c, "config")))
 }
@@ -467,7 +418,6 @@ func sayOf(calls *[]any) func(string) {
 	return func(message string) { record(calls, "say", message) }
 }
 
-// fixOf 复刻 `bool(case.get("fix", True))`（**缺省 True**）。
 func fixOf(c *pyjson.Object) bool {
 	if !golden.Has(c, "fix") {
 		return true
@@ -475,7 +425,6 @@ func fixOf(c *pyjson.Object) bool {
 	return golden.Bool(c, "fix")
 }
 
-// withSelfcheckOf 复刻 `bool(case.get("with_selfcheck", True))`（**缺省 True**）。
 func withSelfcheckOf(c *pyjson.Object) bool {
 	if !golden.Has(c, "with_selfcheck") {
 		return true

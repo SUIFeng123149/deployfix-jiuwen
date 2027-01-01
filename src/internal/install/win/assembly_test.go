@@ -15,13 +15,6 @@ import (
 	"deployfix/src/internal/install/win"
 )
 
-// 装配守卫（每个新包两条，逐项点名）——
-// 一个注入点没接上就是**假判据**（缺一个原语 = 那一步悄悄不做，而调用方以为做了），
-// 所以这里既钉"全接上"，也钉"少一个必须点名 panic"。
-//
-// **注入点 29 个**，与 `win.InjectionPointCount()` 逐个对账；条数必须一致。
-
-// TestSystemHasEveryInjectionPoint 生产装配逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := win.System(win.SystemOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -69,10 +62,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
-//
-// **值类型装箱进 `any` 之后不等于 nil** —— 所以这里必须在 `Deps` 上直接置 nil 再判，
-// 不能走 `any` 中转（中转过的 nil 判不出来，这条守卫会退化成永远绿的摆设）。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := win.System(win.SystemOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -138,17 +127,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// ── 闸门守卫 ────────────────────────────────────────────────────────────────
-//
-// 本层**新增一道**闸门（注册表），另外两道**刻意复用**父层/同族那两个名字。
-// 这一组钉四件事：① 家族命名；② 新增那道与**既有每一道都不同名**（撞名 = 两道联动）；
-// ③ 复用的两道**逐字节相同**（不是"又造了一个同义名"）；④ 关着时**零落痕**，
-// 且文案是"未执行"而不是"试过了但失败"。
-
-// otherGates 是仓库里**别的**闸门名（逐个抄在这里，作为"不撞名"的对照面）。
-//
-// 抄错/漂移不会让这条断言变成假绿：它只做"新增那道不许等于清单里任何一个"这一件事，
-// 而清单里的名字真伪由各自的包自己钉（这里抄的是 `internal/*/gates.go` 的常量值）。
 func otherGates() []string {
 	return []string{
 		"DEPLOYFIX_AGENT_ALLOW_WRITE",
@@ -186,7 +164,6 @@ func TestGateNamesAreFamilyDistinctAndReusedOnPurpose(t *testing.T) {
 	if len(win.GateNames()) != 3 || len(win.NewGateNames()) != 1 {
 		t.Fatalf("闸门账变了：GateNames=%d、NewGateNames=%d", len(win.GateNames()), len(win.NewGateNames()))
 	}
-	// ① 新增的那道与既有每一道都不同名。
 	novel := win.NewGateNames()[0]
 	if novel != win.EnvAllowRegistry {
 		t.Fatalf("新增的闸门不是注册表那道：%s", novel)
@@ -196,7 +173,6 @@ func TestGateNamesAreFamilyDistinctAndReusedOnPurpose(t *testing.T) {
 			t.Errorf("新增的闸门与既有闸门撞名：%s（撞名 = 用户开一道连带开了另一道）", novel)
 		}
 	}
-	// ② 复用的两道**逐字节相同**（不是造了个同义名）。
 	if win.EnvAllowWrite != install.EnvAllowWrite {
 		t.Errorf("写盘闸门必须与父层逐字节相同：win=%s install=%s", win.EnvAllowWrite, install.EnvAllowWrite)
 	}
@@ -204,7 +180,6 @@ func TestGateNamesAreFamilyDistinctAndReusedOnPurpose(t *testing.T) {
 		t.Errorf("子进程闸门必须与父层逐字节相同：win=%s install=%s",
 			win.EnvAllowSubprocess, install.EnvAllowSubprocess)
 	}
-	// ③ 三道互不相同（否则一道闸门管两件事）。
 	seen := map[string]bool{}
 	for _, name := range win.GateNames() {
 		if seen[name] {
@@ -214,7 +189,6 @@ func TestGateNamesAreFamilyDistinctAndReusedOnPurpose(t *testing.T) {
 	}
 }
 
-// TestClosedGatesNeverTouchPrimitives 闸门关着时**零落痕**，且原语如实回错。
 func TestClosedGatesNeverTouchPrimitives(t *testing.T) {
 	win.ResetSentinels()
 	system := win.System(win.SystemOptions{GateEnv: func(string) string { return "" }})
@@ -268,9 +242,6 @@ func TestClosedGatesNeverTouchPrimitives(t *testing.T) {
 	}
 }
 
-// TestOpenGatesUseRealPrimitives 闸门开着时走的是**真原语**（证明闸门不是写死的）。
-//
-// 只碰 `t.TempDir()`（临时目录）—— **绝不碰真安装根 / 真注册表 / PATH**。
 func TestOpenGatesUseRealPrimitives(t *testing.T) {
 	win.ResetSentinels()
 	system := win.System(win.SystemOptions{GateEnv: func(string) string { return "1" }})
@@ -292,11 +263,6 @@ func TestOpenGatesUseRealPrimitives(t *testing.T) {
 	}
 }
 
-// TestRegistryPrimitiveRefusesNonWindowsAndStaysSilentOnTheRealMachine
-// 非 Windows 上**注册表原语如实回错**，而且**不落痕**（一次注册表调用都没发生）。
-//
-// 这条是"验收绝不在真机上改注册表"的机械证据：生产 `System()` 的注册表原语
-// 在 Linux 上恒回 `errRegistryNotWindows`，`RegistryCalls()` 恒 0。
 func TestRegistryPrimitiveRefusesNonWindowsAndStaysSilentOnTheRealMachine(t *testing.T) {
 	win.ResetSentinels()
 	system := win.System(win.SystemOptions{GateEnv: func(string) string { return "1" }})
@@ -310,7 +276,6 @@ func TestRegistryPrimitiveRefusesNonWindowsAndStaysSilentOnTheRealMachine(t *tes
 	if win.RegistryCalls() != 0 {
 		t.Errorf("非 Windows 上注册表哨兵必须恒 0：%d", win.RegistryCalls())
 	}
-	// 而且**不是**闸门那一类错误（闸门开着）——是"这台机器没有注册表"。
 	if win.IsGateClosed(err) {
 		t.Errorf("闸门开着，回的不该是闸门错误：%v", err)
 	}
@@ -318,8 +283,6 @@ func TestRegistryPrimitiveRefusesNonWindowsAndStaysSilentOnTheRealMachine(t *tes
 
 // TestRegisterARPIsHonestAboutWhy 三条短路的措辞与次序逐个钉住（用户会看到的那句话）。
 func TestRegisterARPIsHonestAboutWhy(t *testing.T) {
-	// ① 不是 Windows：**在闸门之前**短掉 —— 所以就算闸门关着，用户看到的也是实话。
-	// （把 `OSName` 钉成 `posix`，让这条断言在两平台上都走同一条分支。）
 	deps := win.System(win.SystemOptions{GateEnv: func(string) string { return "" }})
 	deps.OSName = func() string { return "posix" }
 	res := win.RegisterARP(deps, win.ARPOptions{Root: "/tmp/x"})
@@ -375,10 +338,6 @@ func (fakeFSWithScript) RemoveAll(string) error                 { return nil }
 
 // ── 有意差异 / 未迁移 / 常量 ───────────────────────────────────────────────
 
-// TestAskYesNoRepromptsOnGarbage 冻"不认的输入 → 再问一次，别自己猜"。
-//
-// **为什么不在金标里**：参考实现那一句提示走的是内建 `print`（不是传进来的 `say`），
-// 而 Go 侧走 `say` —— 两侧的 `calls` 会差一条（见 `regen.py` 文件头的"有意差异"）。
 func TestAskYesNoRepromptsOnGarbage(t *testing.T) {
 	answers := []string{"maybe", "Y"}
 	said := []string{}
@@ -395,12 +354,6 @@ func TestAskYesNoRepromptsOnGarbage(t *testing.T) {
 	}
 }
 
-// TestVersionRegexIsASCIIOnPurpose 登记一条**有意差异**：Go 的版本号正则用 ASCII `[0-9]`。
-//
-// Python 的 `\d` 是 Unicode Nd（`re.findall(r"\d+", "０")` 会命中），Go 的 `[0-9]` 不会。
-// 这条差异是**刻意**的：版本号来自 `artifacts.ArtifactName`（恒 ASCII），
-// 而"照抄 Unicode `\d`"要连 `int("０")` 的 Unicode 十进制一起复刻（Go 没有）。
-// 断言在这里，是为了让"哪天有人顺手改成 `\d`"变成一次**可见的决定**。
 func TestVersionRegexIsASCIIOnPurpose(t *testing.T) {
 	if got := win.VersionMatchesAll("v０.５６.５"); len(got) != 0 {
 		t.Errorf("ASCII 口径下全角数字不该命中：%v", got)
@@ -416,7 +369,6 @@ func TestVersionRegexIsASCIIOnPurpose(t *testing.T) {
 	}
 }
 
-// TestNotMigratedAndNotNeededAreLoud 两张登记表都**响亮**、逐项有理由。
 func TestNotMigratedAndNotNeededAreLoud(t *testing.T) {
 	if win.NotMigratedIsEmpty() {
 		t.Error("NotMigratedModules 被清空了 —— 归零必须是一次可断言的账")
@@ -434,12 +386,6 @@ func TestNotMigratedAndNotNeededAreLoud(t *testing.T) {
 			t.Errorf("「不需要」登记写不全：%+v", item)
 		}
 	}
-	// **销账必须是可断言的**（P4 第八块：`docker_setup.py` 迁完，那三条登记必须消失）。
-	// 判据两条，缺一不可：
-	//   ① 登记表里**不再**出现 `docker_setup.plan_docker / detect_docker / install_docker`
-	//      （逐个**精确**比对函数名里的那三个名字 —— 不能用"整个 `docker_setup` 前缀"，
-	//      因为提权那一支 `relaunch_as_admin` 仍在册，见 `notmigrated.go`）；
-	//   ② 三条生产缝**不再回未迁移**（这是"销账"的行为面证据）。
 	for _, name := range win.NotMigratedFunctions() {
 		for _, retired := range []string{
 			"docker_setup.plan_docker", "docker_setup.detect_docker", "docker_setup.install_docker"} {
@@ -459,8 +405,6 @@ func TestNotMigratedAndNotNeededAreLoud(t *testing.T) {
 		if win.IsNotMigrated(err) {
 			t.Errorf("%s 已经迁完（销账），却仍回未迁移错误：%v", name, err)
 		}
-		// 闸门全关 ⇒ 走的必须是**真实现**那条路（响亮回"未执行"），不是别的什么错误：
-		// 这一条同时钉住"销账之后那三条缝真的接到了 `docker.go` 上"。
 		if !win.IsGateClosed(err) {
 			t.Errorf("%s 闸门全关时应当响亮回闸门错误（证明接上了真实现）：%v", name, err)
 		}
@@ -469,7 +413,6 @@ func TestNotMigratedAndNotNeededAreLoud(t *testing.T) {
 		t.Errorf("闸门全关时 docker 那三条缝必须零落痕：external=%d write=%d net=%d",
 			win.ExternalCalls(), win.WriteCalls(), win.NetCalls())
 	}
-	// 提权那一支**仍在册**（D4：提权步骤永不代跑）—— 销账不许顺手把这条也删掉。
 	if !strings.Contains(win.NotMigratedNames(), "relaunch_as_admin") {
 		t.Errorf("`docker_setup.relaunch_as_admin`（提权）必须仍在册：%s", win.NotMigratedNames())
 	}
@@ -502,7 +445,6 @@ func TestConstantsKeysAreStable(t *testing.T) {
 	}
 }
 
-// TestARPValuesOrderAndTypes 八个值的**键名 / 类型 / 次序**（EstimatedSize 追加在最后）。
 func TestARPValuesOrderAndTypes(t *testing.T) {
 	deps := win.Deps{FS: fakeFSWithScript{has: true}}
 	values := win.ARPValues(deps, win.ARPOptions{Root: "C:/Apps/DeployFix", Version: "0.56.55"})
@@ -527,17 +469,6 @@ func TestARPValuesOrderAndTypes(t *testing.T) {
 		t.Fatalf("size_kb 非零时 EstimatedSize 必须**追加在最后**：%+v", withSize)
 	}
 }
-
-// ── 结构守卫：**别建第二实现** + D4（本层不写 PATH / 不碰系统级注册表）────────
-//
-// 这三条是"代码里根本没有这条路"的机械证据（与 `internal/install` 的
-// `TestNoPathOrRegistryWrites` 同一口径）：
-//
-//	① 安装 / 校验 / 卸载 / 回滚**薄转发**给 `internal/install`（`deps.ClientInstall` 等），
-//	   本层**没有**自己删安装根的那一段（"验不过回滚"只有一份实现）；
-//	② 本层源码里**没有** `install.json` 的字面量（清单的字节契约只有父层那一份）；
-//	③ 本层源码里**没有** `setx` / `PATH=` / `reg add` / `HKEY_LOCAL_MACHINE` /
-//	   `os.Setenv` —— D4：提权 / 改环境只给可复制的命令，**永不代跑**。
 
 func winPackageDir(t *testing.T) string {
 	t.Helper()
@@ -572,19 +503,6 @@ func TestNoSecondInstallImplementation(t *testing.T) {
 	}
 }
 
-// TestSourceHasNoPathOrRegistryEscalation 是"代码里根本没有这条路"的机械证据。
-//
-// **只扫代码，不扫注释**（用 `go/parser` 解析，不带 `ParseComments`）：注释里解释这些
-// 名字是**允许的、也是必要的**（"为什么不写 PATH / 为什么不碰系统级注册表"必须写清楚），
-// 源码守卫要抓的是"真的调用了"，不是"提到了"。
-//
-// 抓三样：
-//
-//	① 字符串字面量 —— `import "os/exec"` 的**导入路径**就是字面量，所以这一条同时
-//	   覆盖"没引 exec 包"；以及 `"install.json"`（清单的字节契约只在父层）；
-//	② 标识符 —— `HKEY_LOCAL_MACHINE` / `HKEY_CLASSES_ROOT` / `HKEY_USERS`
-//	   （本层只许 `HKEY_CURRENT_USER`，D4 免提权）；
-//	③ 选择器名 —— `Setenv`（`os.Setenv`）/ `Command` / `CommandContext`（起进程）。
 func TestSourceHasNoPathOrRegistryEscalation(t *testing.T) {
 	entries, err := os.ReadDir(winPackageDir(t))
 	if err != nil {
@@ -594,7 +512,6 @@ func TestSourceHasNoPathOrRegistryEscalation(t *testing.T) {
 		"os/exec",      // 导入路径（本层不起进程；`which` 走 shellenv.LookPath）
 		"install.json", // 清单那一份字节契约只在 internal/install
 		"setx ", "PATH=%PATH%", "reg add",
-		// 只认 HKCU：别的根**连名字都不许出现**（字面量与标识符两条都查）。
 		"HKEY_LOCAL_MACHINE", "HKEY_CLASSES_ROOT", "HKEY_USERS",
 		"HKEY_PERFORMANCE_DATA", "HKEY_DYN_DATA",
 	}

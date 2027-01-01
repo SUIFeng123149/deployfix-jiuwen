@@ -8,13 +8,6 @@ import (
 	"deployfix/src/internal/install/linux"
 )
 
-// linux/main.go（`linux_package.main` 的**包内命令体**）的守卫单测。
-//
-// 与 `install/main_internal_test.go` / `release/main_internal_test.go` 同一口径：
-// 子命令分派 / 旗标 / 退出码 / **闸门不是后门**（命令体走的是生产原语）。
-// 三条成功分支的**文案逐字**对齐 `python-reference/src/deployfix/linux_package.py:798-877`，
-// 那部分由金标域 `linux_package`（91 条判据用例）与真机验收兜底。
-
 func closedLinuxDeps() linux.Deps {
 	return linux.System(linux.SystemOptions{GateEnv: func(string) string { return "" }})
 }
@@ -46,7 +39,6 @@ func TestRunMainDispatch(t *testing.T) {
 	}
 }
 
-// 闸门关着时 `build` / `appimage` 必须**响亮**回"未执行"，不许静默假成功。
 func TestRunMainBuildAndAppImageStayLoud(t *testing.T) {
 	deps := closedLinuxDeps()
 	payload := t.TempDir()

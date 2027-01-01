@@ -9,8 +9,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 「缺前置」的判据在这一层收口：跳过的行不进汇总的分母，也不许被说成通过（v0.56.166）。
-
 func evalSkippedResult(id string, reason string) *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("scenario", id), pyjson.F("state", eval.StateSkipped), pyjson.F("success", false),

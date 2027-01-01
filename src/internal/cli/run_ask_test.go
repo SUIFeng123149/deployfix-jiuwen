@@ -14,21 +14,6 @@ import (
 	"deployfix/src/internal/secrets"
 )
 
-// ── `ask` 的接线单测（第十三批 · S3 轨）───────────────────────────────────────
-//
-// 这一组钉的是**命令体那一半**（判据层 `internal/intake` 早已迁完，本轨一个字都没发明）：
-//
-//	① 四段对话框**逐段**走到（提示形状逐字 + 答案是按顺序被吃掉的那一行）；
-//	② **EOF 立刻收场、不重问** —— 这一条是本轨存在的全部理由：`_scaffold_flow` 的
-//	   `while True` 在"EOF 折成空串"的旧形状下会把 EOF 当成"再问一次"⇒ 在管道 / CI
-//	   里**死循环**。所以每个"问"的地方都断言**提示次数**（不是"跑完了"）；
-//	③ `--yes` 非交互档**一次都不问**；
-//	④ 三条意图分支各自落到哪条命令体上（`deploy` / `preflight` / `debug`）。
-//
-// 假件口径：`ReadLineEOF` / `ReadSecretHidden` 是**脚本化的答案队列**（耗尽 = **EOF**，
-// 不是空行）；其余七缝只在被调用时记一笔（`touched`）—— "某段没走到"与"它走了但不该走"
-// 都看得见。会话那两条回"没接上"的错误 ⇒ 用例能断言"意图分支真的落到了会话命令体上"。
-
 // errHarnessNotWired 是"这一格在本用例里不代跑真动作"的哨兵错误。
 var errHarnessNotWired = errors.New("harness: 会话那一格不代跑（本用例只钉 ask 的命令体）")
 
@@ -67,7 +52,6 @@ func (h *askHarness) deps(t *testing.T) cli.Deps {
 	deps.ReadLineEOF = func(prompt string) secrets.LineResult {
 		h.prompts = append(h.prompts, prompt)
 		if len(h.answers) == 0 {
-			// 脚本耗尽 = **输入流关了**（`LineEOF`）—— 不是"回了空行"。
 			return secrets.LineResult{Kind: secrets.LineEOF}
 		}
 		answer := h.answers[0]
@@ -164,11 +148,6 @@ func fakeScaffold() *intake.ScaffoldResult {
 	}
 }
 
-// ── ② EOF：立刻收场、不重问（本轨的核心判据）────────────────────────────────
-
-// TestAskEOFStopsWithoutReasking 输入流一关：**只问一次**就收场（退出码非 0）。
-//
-// 旧形状（EOF 折成空串）在这里会无限重问 ⇒ 测试挂死；新形状下 `prompts` **恰好 1 条**。
 func TestAskEOFStopsWithoutReasking(t *testing.T) {
 	harness := &askHarness{decision: intake.IntentDecision{Intent: "deploy",
 		Confidence: "rules"}}
@@ -185,9 +164,6 @@ func TestAskEOFStopsWithoutReasking(t *testing.T) {
 	}
 }
 
-// TestAskSecretEOFStopsWithoutReasking 密值那一档同样：**必填项**上的 EOF 也只问一次。
-//
-// 参考实现的密值 `while True` 里"留空 → 必填 → 重问"就是死循环的入口。
 func TestAskSecretEOFStopsWithoutReasking(t *testing.T) {
 	tpl := intake.NewTemplate("demo", "Demo", nil, []intake.Param{
 		{Key: "password", Label: "管理员密码", Secret: true, Required: true},
@@ -212,9 +188,6 @@ func TestAskSecretEOFStopsWithoutReasking(t *testing.T) {
 	}
 }
 
-// ── ①③② 四段对话框逐段走到 ─────────────────────────────────────────────────
-
-// TestAskPromptProjectPathTakesGitURL **对话框 ①**：提示形状 + 喂进来的 URL 被接住。
 func TestAskPromptProjectPathTakesGitURL(t *testing.T) {
 	harness := &askHarness{decision: intake.IntentDecision{Intent: "deploy",
 		Confidence: "rules"}, answers: []string{"https://github.com/a/b"}}
@@ -233,12 +206,10 @@ func TestAskPromptProjectPathTakesGitURL(t *testing.T) {
 	}
 }
 
-// TestAskParamsAndConfirmScaffold **对话框 ②③**：模板参数回车取默认 + 落盘 + 确认。
 func TestAskParamsAndConfirmScaffold(t *testing.T) {
 	harness := &askHarness{
 		decision: intake.IntentDecision{Intent: "deploy", Confidence: "rules"},
 		registry: intake.SystemRegistry(), // 真注册表：redis 有一个 `port` 参数（默认 6379）
-		// ② 参数回车 → ③ 生成目录回车 → ③ 确认卡答 y
 		answers:  []string{"", "", "y"},
 		generate: fakeScaffold(),
 	}
@@ -275,7 +246,6 @@ func TestAskParamsAndConfirmScaffold(t *testing.T) {
 	}
 }
 
-// TestAskSecretParamReadsHidden 密值那一档走的是**不回显**那条路（提示形状逐字）。
 func TestAskSecretParamReadsHidden(t *testing.T) {
 	tpl := intake.NewTemplate("demo", "Demo", nil, []intake.Param{
 		{Key: "password", Label: "管理员密码", Secret: true, Required: true,
@@ -306,12 +276,10 @@ func TestAskSecretParamReadsHidden(t *testing.T) {
 	}
 }
 
-// TestAskAutoDeployDialogue **对话框 ④**：preflight 之后问「是否自动部署」。
 func TestAskAutoDeployDialogue(t *testing.T) {
 	profile := models.NewProjectProfile("/tmp/demo")
 	profile.DeployMethod = "compose"
 
-	// 回车 = 用默认值（是）⇒ 真的进部署托底。
 	yes := &askHarness{
 		decision: intake.IntentDecision{Intent: "preflight", Confidence: "rules"},
 		answers:  []string{""},
@@ -336,7 +304,6 @@ func TestAskAutoDeployDialogue(t *testing.T) {
 		t.Fatalf("preflight 的链路没走全：touched=%v", yes.touched)
 	}
 
-	// EOF = **不自动部署**（fail-safe 方向：宁可只体检，不擅自部署）+ 退出码 0。
 	eof := &askHarness{
 		decision: intake.IntentDecision{Intent: "preflight", Confidence: "rules"},
 		profile:  &profile,
@@ -357,9 +324,6 @@ func TestAskAutoDeployDialogue(t *testing.T) {
 	}
 }
 
-// ── ③ `--yes` / `other` 两档：一个提示都不该问 ───────────────────────────────
-
-// TestAskYesNeverPrompts `--yes` 非交互档：读行钩子**一次都没调**。
 func TestAskYesNeverPrompts(t *testing.T) {
 	harness := &askHarness{decision: intake.IntentDecision{Intent: "deploy",
 		Confidence: "rules"}}
@@ -375,8 +339,6 @@ func TestAskYesNeverPrompts(t *testing.T) {
 	}
 }
 
-// TestAskOtherIntentWithoutProjectExitsOne 看不清诉求 + 没给 `--project`：
-// 打那句黄字 + 退出码 1，**一个问题都不问**（参考实现的形状）。
 func TestAskOtherIntentWithoutProjectExitsOne(t *testing.T) {
 	harness := &askHarness{decision: intake.IntentDecision{Intent: "other",
 		Confidence: "rules"}}
@@ -401,8 +363,6 @@ func TestAskDebugIntentAddsNote(t *testing.T) {
 	if code == cli.ExitOK {
 		t.Fatalf("会话那一格回错 ⇒ 应当非 0：out=%q", out)
 	}
-	// ⚠ `writeConsole` 会按终端宽度**折行**（rich 的 `overflow=fold`）：把换行去掉再比，
-	// 否则断的是"折行"而不是"截断到 200 码点"。
 	flat := strings.ReplaceAll(out, "\n", "")
 	if !strings.Contains(flat, "用户诉求注释："+strings.Repeat("卡", 200)) {
 		t.Fatalf("debug 分支没有打诉求注释（或没有按 200 码点截断）：out=%q", flat)
@@ -412,7 +372,6 @@ func TestAskDebugIntentAddsNote(t *testing.T) {
 	}
 }
 
-// TestAskUnknownTemplateIsLoud `--template` 给了一个不存在的 key：**响亮**（不是静默建工程）。
 func TestAskUnknownTemplateIsLoud(t *testing.T) {
 	harness := &askHarness{
 		decision: intake.IntentDecision{Intent: "deploy", Confidence: "rules"},

@@ -6,10 +6,6 @@ import (
 	"testing"
 )
 
-// 闸门只给「人敲的部署类命令」补：stdin 不是终端就一个都不补。
-//
-// 判据与 `internal/setupwizard` 的 `IsTTY` 同一条（`Stat()` 的字符设备位），所以这里用**管道**造
-// 「非终端」：`/dev/null` 同样是字符设备，喂它会被当成终端（那条口径写进 main.go 的注释了）。
 func TestEngineGateDefaultsStaysShutForPipes(t *testing.T) {
 	reader, writer, err := os.Pipe()
 	if err != nil {
@@ -24,8 +20,6 @@ func TestEngineGateDefaultsStaysShutForPipes(t *testing.T) {
 	}
 }
 
-// 非部署类命令即使有终端也不补：`eval` 真起 Docker 占端口、`service install` 写注册表、
-// `kb sync` 大批出网 —— 替用户顺手同意那么多件事，就是伪造的同意。
 func TestEngineGateDefaultsIgnoresNonDeployVerbs(t *testing.T) {
 	// 这里用 `/dev/null`（字符设备）：先把「是终端」这一半坐实，剩下的只能由命令名决定。
 	devnull, err := os.Open(os.DevNull)

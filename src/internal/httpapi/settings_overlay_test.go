@@ -1,16 +1,5 @@
 package httpapi_test
 
-// v0.56.66（用户第 3 条）：设置页那一项 —— Go 侧 overlay 新增的 `client.close_action`
-// 必须**端到端**可用：`GET /api/v1/settings` 里能看到它（默认值 / 两个可选值 / 生效范围），
-// `PATCH` 改它要真的落进 `config.toml`（`[client] close_action`），再读回就是新值。
-//
-// 为什么这条判据不能只留在 `internal/settings` 的单测里：用户点的是**页面上的下拉框**，
-// 页面走的正是这两条 HTTP 路由（`loadSettings()` 与保存按钮）—— 中间任何一处把 overlay 组
-// 过滤掉、或 PATCH 认不出这个 path，设置页就会"看得到、改不了"。
-//
-// 注入面（与真装配同一条路）：`SettingsSnapshot` / `SettingsApply` 直接接
-// `internal/settings` 的真实现，配置路径落在 `t.TempDir()`（**绝不碰用户的真配置**）。
-
 import (
 	"encoding/json"
 	"net/http"
@@ -30,8 +19,6 @@ func overlayBackend(t *testing.T) (http.Handler, string) {
 	home := t.TempDir()
 	configPath := filepath.Join(home, "config.toml")
 	config := map[string]any{}
-	// 与真装配同一份 Deps（`internal/cli/system.go` 就是这几格）；写盘用真实现
-	// ⇒ "改完落成 `[client] close_action`"这一条是真的读写盘，不是打桩。
 	deps := settings.Deps{
 		LoadConfig: func() map[string]any { return config },
 		Defaults:   map[string]any{},
@@ -164,7 +151,6 @@ func TestSettingsOverlayItemIsVisibleAndWritable(t *testing.T) {
 	}
 }
 
-// 反证：认不出的值必须**响亮**（界面把这句原话端出来），且不许写进配置。
 func TestSettingsOverlayRejectsAnUnknownValue(t *testing.T) {
 	handler, configPath := overlayBackend(t)
 	status, body := callSettings(t, handler, "PATCH",

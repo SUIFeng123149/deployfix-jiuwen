@@ -8,8 +8,6 @@ import (
 	"deployfix/src/internal/engine"
 )
 
-// netshOutput 是本机真实输出的形状（中文表头 + 右对齐两个整数），
-// 单位是**真的**从 `netsh interface ipv4 show excludedportrange protocol=tcp` 抄下来的。
 const netshOutput = "已启动端口排除范围\r\n" +
 	"\r\n" +
 	"----------       -------\r\n" +
@@ -32,8 +30,6 @@ func TestParseExcludedRangesReadsTheRealShape(t *testing.T) {
 	}
 }
 
-// TestParseExcludedRangesIgnoresGarbage 解析不出就回空表 —— 调用方据此退回上一版措辞，
-// 不拿空表说「没有任何段被保留」。
 func TestParseExcludedRangesIgnoresGarbage(t *testing.T) {
 	for _, garbage := range []string{"", "Protocol tcp Port Exclusion Ranges", "1 2 3", "9000", "0 0", "9038 8939"} {
 		if got := engine.ParseExcludedRanges(garbage); len(got) != 0 {
@@ -60,8 +56,6 @@ func TestDescribeRangesMergesAdjacent(t *testing.T) {
 	}
 }
 
-// TestSuggestPortOutsideSkipsReservedRanges 候选端口**必须**查过表 —— 硬编码 19188 在别的机器上
-// 可能也在保留段里（本机只是恰好不在）。
 func TestSuggestPortOutsideSkipsReservedRanges(t *testing.T) {
 	port, ok := engine.SuggestPortOutside([]engine.PortRange{{Start: 19000, End: 19500}}, 600)
 	if !ok {
@@ -75,8 +69,6 @@ func TestSuggestPortOutsideSkipsReservedRanges(t *testing.T) {
 	}
 }
 
-// TestDeniedMessageListsRangesAndAFreePort 确认版在**读得到区间表**时要把表摊开，
-// 并给一个确实在段外的端口；读不到则保持原样（不许多说一句）。
 func TestDeniedMessageListsRangesAndAFreePort(t *testing.T) {
 	home := t.TempDir()
 	system := engine.System(engine.SystemOptions{
@@ -100,8 +92,6 @@ func TestDeniedMessageListsRangesAndAFreePort(t *testing.T) {
 	}
 }
 
-// TestDeniedMessageStaysQuietWhenRangesAreUnknown 读不到区间表（命令不存在/非 Windows/出错）时
-// **一个字都不许多**：不知道就说不知道，别让用户以为查过。
 func TestDeniedMessageStaysQuietWhenRangesAreUnknown(t *testing.T) {
 	home := t.TempDir()
 	for name, ranges := range map[string]func() ([]engine.PortRange, error){

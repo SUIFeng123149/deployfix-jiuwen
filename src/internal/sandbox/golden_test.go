@@ -10,17 +10,6 @@ import (
 	"deployfix/src/internal/sandbox"
 )
 
-// `sandbox/{analyzer,policy,snapshot}.py` 金标重放（P2 第十九块）。
-//
-// 这一层冻的是**安全判据的全部**：T0–T3 真值表（**T3 永不自动放行**）、危险命令真值表、
-// `sudo`/`su` 直接拒绝、会话级族记忆的适用范围、项目根外绝对路径的升档、
-// 复合命令取最高级、以及快照/回滚的落点与顺序。
-//
-// **注入面**（与 regen 侧一一对应）：假 `Platform`（只影响 `shellenv` 切词）、假文件树
-// （读**写**两面：`mkdir`/`exists`/`is_file`/`read`/`open("a")`/`copy2`/`unlink`）、
-// 假 `Run`（两支 `git` 的 argv + 整数秒超时逐字进 `calls`）、假 `Now`。
-// **一次真写盘、一次真子进程都没有** —— 生产的 `Run` 原语自己挂
-// `DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS`，由 `assembly_test.go` 的哨兵单测单独钉。
 func TestGoldenSandbox(t *testing.T) {
 	cases, expected, err := golden.Load("sandbox")
 	if err != nil {
@@ -61,20 +50,11 @@ func TestGoldenSandbox(t *testing.T) {
 				sandboxShorten(gotCanon, 900))
 		}
 	}
-	// ⚠ v0.56.104：105 → 108。加的三条是 T2 审批契约的正面判据
-	// （`t2_confirm_once_first_asks` / `t2_confirm_always_asks` / `t2_default_without_cfg_asks`），
-	// 另有两条旧用例在**同名形状**下换了 id 与期望
-	// （`t2_always_user_even_with_auto` → `t2_auto_allows`、
-	//  `approved_types_do_not_affect_t2` → `t2_confirm_once_approved_allows`）——
-	// 原因写在 `deployfix/src/internal/sandbox/policy.go` 文件头：设置页的 `approval.tier2`
-	// 以前是个假下拉框（改完保存、新会话照样每条系统级命令都弹卡）。
 	if seen != 108 {
 		t.Errorf("金标里共有 108 条用例，实际遍历到 %d 条", seen)
 	}
 }
 
-// TestSandboxConstants 常量表也是契约：规则表（**保序**：在前者先命中）、危险模式表、
-// 复合分隔符、Windows 开关、Windows 命令族、设备文件豁免、策略常量。
 func TestSandboxConstants(t *testing.T) {
 	_, expected, err := golden.Load("sandbox")
 	if err != nil {
@@ -103,11 +83,6 @@ func TestSandboxConstants(t *testing.T) {
 	}
 }
 
-// TestT3IsNeverAutoApproved 把"**T3 永不自动放行**"钉成一条独立单测。
-//
-// 金标那一条（`t3_no_snapshot_denies` / `t3_with_snapshot_needs_explicit_confirm`）已经覆盖了
-// 两个形状，这里再把**所有档位设置 × 有无快照**的笛卡尔积走一遍 —— 是"放宽一条就红"的正面判据：
-// 任何 `auto` 都不该让 T3 变成自动放行。
 func TestT3IsNeverAutoApproved(t *testing.T) {
 	analysis := &sandbox.CommandAnalysis{Argv: []string{"rm", "-rf", "/"}, Tier: 3, Danger: true,
 		Family: "rm -rf"}
@@ -128,7 +103,6 @@ func TestT3IsNeverAutoApproved(t *testing.T) {
 			}
 		}
 	}
-	// 会话级族记忆**也不能**放过 T3（哪怕族名已经被批准过）。
 	decision := sandbox.DecideApproval(analysis, map[string]any{"tier3": "auto"}, nil, true,
 		[]string{"rm -rf"})
 	if decision.Action == sandbox.Auto {
@@ -136,8 +110,6 @@ func TestT3IsNeverAutoApproved(t *testing.T) {
 	}
 }
 
-// TestHostPathStrFollowsPathlib 路径代数**本身就是契约**（docs §10.4 第 109 条）：
-// `""` → `.`、`a//b/` → `a/b`、`a/../b` **原样保留**（`filepath.Clean` 会吃掉 `..`）。
 func TestHostPathStrFollowsPathlib(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"", "."},
@@ -162,8 +134,6 @@ func TestHostPathStrFollowsPathlib(t *testing.T) {
 		t.Errorf("HostPathParents(\"/proj\") 不对：%v", got)
 	}
 }
-
-// ── 逐条用例分发（与 regen 的 `dispatch` 一一对应）──────────────────────────
 
 func runSandboxCase(t *testing.T, c *pyjson.Object) (any, []*pyjson.Object) {
 	t.Helper()
@@ -222,7 +192,6 @@ func dispatchSandbox(t *testing.T, fake *sandboxFake, c *pyjson.Object) any {
 	return nil
 }
 
-// sandboxCommand 复刻 regen 的"命令可以是 list 也可以是 str"。
 func sandboxCommand(c *pyjson.Object) any {
 	value := golden.Value(c, "command")
 	switch item := value.(type) {
@@ -271,7 +240,6 @@ func analysisDict(analysis *sandbox.CommandAnalysis) *pyjson.Object {
 	)
 }
 
-// analysisFromCase 复刻 regen 的 `_analysis`（用例直接给一份分析结果时）。
 func analysisFromCase(t *testing.T, c *pyjson.Object) *sandbox.CommandAnalysis {
 	t.Helper()
 	spec := golden.Obj(golden.Value(c, "analysis"))
@@ -312,7 +280,6 @@ func sandboxApprovalCfg(c *pyjson.Object) map[string]any {
 	return out
 }
 
-// snapshotScenario 复刻 regen 的 `_snapshot_scenario`：一串操作 → 每步的结果。
 func snapshotScenario(t *testing.T, fake *sandboxFake, c *pyjson.Object) any {
 	t.Helper()
 	manager, err := sandbox.NewSnapshotManager(fake.snapshotDeps(), golden.Str(c, "session_dir"),
@@ -445,8 +412,6 @@ func (f *sandboxFake) runFn(argv []string, timeoutSeconds int) (*sandbox.RunResu
 	}
 	spec, present := f.runs[key]
 	if !present {
-		// regen 的假件是 `RUN.get(key) or {"rc": 1}` —— **没声明的命令回 rc 1**
-		// （"git 说不上来"那条既有分支；回 rc 0 会让 `git_head` 变成空串而不是 None）。
 		spec = sandboxRunSpec{code: 1}
 	}
 	return &sandbox.RunResult{Code: spec.code, Stdout: spec.stdout}, nil
@@ -509,7 +474,6 @@ func (f *sandboxFake) Unlink(path string) error {
 	return nil
 }
 
-// appendsObject 复刻 regen 的 `dict(TREE.appends)`（**按首次出现的顺序**）。
 func (f *sandboxFake) appendsObject() *pyjson.Object {
 	fields := []pyjson.Field{}
 	seen := map[string]bool{}

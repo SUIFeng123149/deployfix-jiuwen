@@ -1,16 +1,5 @@
 package setupwizard_test
 
-// 装配守卫（P5）：这一层最危险的错误不是"某一句话术算错"，而是**注入点悄悄缺一个** ——
-// 缺 `Run` 就永远装不上东西（用户看到"装失败了"，其实是装配缺了一块）、缺 `SetLLMAPIKey`
-// 用户粘的 key 一个字都不落盘、缺 `DesktopPath` 永远找不到 Docker Desktop。
-//
-// 四条判据：① 生产装配逐项非 nil（且与 `InjectionPointCount` 对账）；
-// ② 逐项 drop → `Require()` 必须 **panic 且点名那一个**；③ 闸门关着时**零落痕**；
-// ④ 判据文件里没有 `DEPLOYFIX_` 字面量（闸门只许声明在 `gates.go`、只许挂在 `system.go` 的原语上）。
-//
-// ⚠ **值类型装箱进 `any` 之后不等于 nil**（§10.4 第 69 条）：所以 drop 那一条必须在
-// `Deps` 上**直接置 nil**，不能走 `any` 中转 —— 中转过的 nil 判不出来，守卫会退化成摆设。
-
 import (
 	"errors"
 	"go/ast"
@@ -36,7 +25,6 @@ func systemForTest(t *testing.T) setupwizard.Deps {
 	})
 }
 
-// TestSystemHasEveryInjectionPoint 生产装配逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := systemForTest(t)
 	checks := []struct {
@@ -67,8 +55,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestInjectionPointCountMatchesStruct 是**清单自己的锚**：`Deps` 的函数字段数必须等于
-// `InjectionPointCount`（`reflect` 按结构现算 —— "加了钩子忘了改那个数"当场红）。
 func TestInjectionPointCountMatchesStruct(t *testing.T) {
 	typ := reflect.TypeOf(setupwizard.Deps{})
 	funcFields := []string{}
@@ -84,7 +70,6 @@ func TestInjectionPointCountMatchesStruct(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := systemForTest(t)
 	drops := []struct {
@@ -155,9 +140,6 @@ func TestSystemPanicsOnMissingMachineFacts(t *testing.T) {
 	}
 }
 
-// ── 闸门守卫（本层**新增一道**写盘闸门 + **复用**子进程闸门）────────────────────
-
-// existingWriteGates 是**既有**的每一道写盘闸门（第 176 / 193 条：先数原语、再定闸门数）。
 var existingWriteGates = []string{
 	"DEPLOYFIX_AGENT_ALLOW_WRITE",
 	"DEPLOYFIX_DEPS_ALLOW_WRITE",
@@ -170,10 +152,6 @@ var existingWriteGates = []string{
 	"DEPLOYFIX_WINSERVICE_ALLOW_WRITE",
 }
 
-// TestGateNamesAreFamilyAndDistinct ① 名字属于家族；② 与**既有每一道**都不同名。
-//
-// 撞名 = 两道闸门联动，用户开一道连带开了另一道。子进程那道**刻意**逐字节同名
-// （共用的原语只有一套，重写一个名字就是判据分叉）—— 所以它单列一条断言。
 func TestGateNamesAreFamilyAndDistinct(t *testing.T) {
 	if setupwizard.EnvAllowWrite != "DEPLOYFIX_SETUPWIZARD_ALLOW_WRITE" {
 		t.Errorf("写盘闸门改名了：%s", setupwizard.EnvAllowWrite)
@@ -197,10 +175,6 @@ func TestGateNamesAreFamilyAndDistinct(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverTouchesPrimitives ③ 关着时**零落痕**、文案是"未执行"且点名环境变量。
-//
-// 哨兵在真写盘 / 真起进程**之前** +1；关着闸门时它们恒 0 —— 这是"闸门挂在生产原语上、
-// 而不是挂在业务层"的机械证据（§10.4 第 108 条）。
 func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	dir := t.TempDir()
 	configFile := filepath.Join(dir, "config.toml")
@@ -214,7 +188,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	})
 	setupwizard.ResetSentinels()
 
-	// ① 子进程原语：如实回闸门错，且**一个进程都不起**。
 	if _, err := deps.Run([]string{"echo", "x"}, 5); !errors.Is(err, setupwizard.ErrSubprocessGateClosed) {
 		t.Errorf("子进程闸门关着时必须回 ErrSubprocessGateClosed，实际 %v", err)
 	}
@@ -224,7 +197,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 		t.Errorf("子进程闸门文案必须点名环境变量 + 说「未执行」：%s", message)
 	}
 
-	// ② 写盘原语：如实回闸门错，且**一个字节都不落盘**（连 `.bak` 都不许出现）。
 	if _, err := deps.SetLLMAPIKey("sk-should-not-land"); !errors.Is(err, setupwizard.ErrWriteGateClosed) {
 		t.Errorf("写盘闸门关着时必须回 ErrWriteGateClosed，实际 %v", err)
 	}
@@ -239,7 +211,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 		t.Errorf("写盘闸门关着时连备份都不该出现：%s.bak", configFile)
 	}
 
-	// ③ 容器环境探测原语：复用 capabilities 那道闸门，同样零落痕。
 	if _, err := deps.DesktopPath(); err == nil {
 		t.Error("容器探测闸门关着时 DesktopPath 必须如实回 error")
 	} else if !strings.Contains(err.Error(), "DEPLOYFIX_CAPS_ALLOW_CONTAINER") {
@@ -254,8 +225,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesPrimitives ④ 开着时**真的**走到生产原语（否则"闸门关着零落痕"可能只是
-// 因为那条路根本不通 —— 一条恒真的判据）。
 func TestGateOpenUsesPrimitives(t *testing.T) {
 	dir := t.TempDir()
 	configFile := filepath.Join(dir, "config.toml")
@@ -269,8 +238,6 @@ func TestGateOpenUsesPrimitives(t *testing.T) {
 	})
 	setupwizard.ResetSentinels()
 
-	// 子进程：用一个**必然起不来**的 argv（`proc.RunText` 会回 error），
-	// 但哨兵必须 +1 —— 那证明"真的走到了生产原语"，而不是被某处静默兜住了。
 	if _, err := deps.Run([]string{"deployfix-绝对不存在的二进制-9f3c"}, 5); err == nil {
 		t.Error("起不来的 argv 应当回 error")
 	}
@@ -302,14 +269,6 @@ func TestGateOpenUsesPrimitives(t *testing.T) {
 	}
 }
 
-// TestNoBareGateLiteralInJudgementFiles：**闸门只许声明在 `gates.go`、只许挂在 `system.go`
-// 的生产原语上** —— 判据文件（`setupwizard.go`）里出现 `DEPLOYFIX_` 字面量就是"闸门挂在了业务层"。
-//
-// `system.go` 里只许**引用常量**（`GateClosedSubprocess(getenv)` / `capabilities.EnvAllowContainer`），
-// 不许出现裸字面量 —— 所以这两个文件一起扫。
-//
-// 判据走 `go/parser` 的**字符串字面量**扫描（与 `acceptance/40` ⑫.7 同一口径）：
-// 注释里提到 `DEPLOYFIX_` 不算（那是说明），代码里出现才算。
 func TestNoBareGateLiteralInJudgementFiles(t *testing.T) {
 	dir := filepath.Dir(sourceFile(t))
 	for _, name := range []string{"setupwizard.go", "system.go"} {

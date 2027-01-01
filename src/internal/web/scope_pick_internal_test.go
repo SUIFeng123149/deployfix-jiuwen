@@ -1,16 +1,5 @@
 package web
 
-// v0.56.77：「本次要部署哪些」从**只声明**改成**真的要你勾选**。
-//
-// 起因（用户原话）：「为什么部署时没有给我弹出选项选择装哪个，前端一个都没选择」。
-// 实测两条根因：① 探测只在**会话起跑**时跑一次，而真实形状是"用户给空目录、源码由 agent 在
-// **会话里** clone" ⇒ 起跑那一刻目录是空的（2026-10-01：`dir D:\yudao-test` = 0 个文件），
-// 探测一无所获；② 界面上**根本没有可勾的控件** —— 只是在计划卡上"声明"了一句「⏸ 未纳入
-// （用户未选择）」，而那句在没有询问交互时**是假话**。
-//
-// 这一组钉三件事：探针（时机与缓存）、勾选（取走语义）、以及**没有探针时一个字节都不加**
-// （既有金标与 CLI / agentstdio 路径逐字节不变）。
-
 import (
 	"strings"
 	"testing"
@@ -28,17 +17,13 @@ func scopeUnit(label string, source string) *pyjson.Object {
 	return item
 }
 
-// TestScopeProbeIsLazyAndCached 探针**只在需要时调一次**（起跑时目录还空着，所以要等到
-// 计划审批那一刻才探），而且结果缓存（别每次审批都真读一遍盘）。
 func TestScopeProbeIsLazyAndCached(t *testing.T) {
 	session := NewLiveSession("s1", "/proj", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 
-	// ① 没装探针 ⇒ 回 nil（**一次都不调**）：CLI / 金标 / 单测走这条。
 	if got := session.scopeUnitsOrNil(); got != nil {
 		t.Errorf("没装探针时应当是 nil，实际 %#v", got)
 	}
 
-	// ② 装上之后：调一次、拿到候选、结果被缓存。
 	calls := 0
 	session.SetScopeProbe(func() []*pyjson.Object {
 		calls++
@@ -57,11 +42,9 @@ func TestScopeProbeIsLazyAndCached(t *testing.T) {
 	}
 }
 
-// TestApprovalSelectionIsTakenOnceAndOnlyWhenNonEmpty 勾选的**取走语义**与"空不记"。
 func TestApprovalSelectionIsTakenOnceAndOnlyWhenNonEmpty(t *testing.T) {
 	session := NewLiveSession("s1", "/proj", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 
-	// 空 / 空 req_id ⇒ 一个字都不记（老客户端与 agentstdio 走这条 ⇒ 协议面零变化）。
 	session.SetApprovalSelection("r1", nil)
 	session.SetApprovalSelection("", []string{"x"})
 	if got := session.takeApprovalSelection("r1"); len(got) != 0 {
@@ -79,10 +62,6 @@ func TestApprovalSelectionIsTakenOnceAndOnlyWhenNonEmpty(t *testing.T) {
 	}
 }
 
-// TestApprovalSelectionMessageNamesWhatWasNotChosen 喂给模型的那条消息必须**两头都点名**。
-//
-// 只说"勾了哪些"，模型极可能按自己原来的想法把剩下的也做掉 —— 而这次事故的教训正是
-// "范围必须由用户拍板"。
 func TestApprovalSelectionMessageNamesWhatWasNotChosen(t *testing.T) {
 	units := []*pyjson.Object{
 		scopeUnit("后端服务", ""),
@@ -102,7 +81,6 @@ func TestApprovalSelectionMessageNamesWhatWasNotChosen(t *testing.T) {
 	}
 }
 
-// TestPlanApprovalCardCarriesScopeUnits 端到端（进程内）：计划审批卡上**真的**多出那一格。
 func TestPlanApprovalCardCarriesScopeUnits(t *testing.T) {
 	session := NewLiveSession("s1", "/proj", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 	session.SetScopeProbe(func() []*pyjson.Object {
@@ -133,16 +111,12 @@ func TestPlanApprovalCardCarriesScopeUnits(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("RequestApproval 没在 5 秒内返回")
 	}
-	// 勾选要**传到模型手上**（走既有的"中途插话"队列）。
 	msgs := session.TakeUserMessages()
 	if len(msgs) != 1 || !strings.Contains(msgs[0], "确认了**本次部署范围**") {
 		t.Errorf("勾选必须进待喂队列，实际 %#v", msgs)
 	}
 }
 
-// TestPlanApprovalCardHasNoScopeKeyWithoutProbe 反证：**没装探针**时那一格根本不出现。
-//
-// 这条是既有金标（审批卡 8 键）与 CLI / agentstdio 路径"逐字节不变"的落点。
 func TestPlanApprovalCardHasNoScopeKeyWithoutProbe(t *testing.T) {
 	session := NewLiveSession("s1", "/proj", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 	done := make(chan bool, 1)

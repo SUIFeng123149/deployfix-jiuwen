@@ -1,43 +1,3 @@
-r"""YAML 解析面（`PyYAML yaml.safe_load` 的语义）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/yaml/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/yaml
-
-**这一域的"参考实现"就是 PyYAML 本身**（与别的域不同：别的域跑 `src/deployfix/...`，
-本域跑 `yaml.safe_load`）—— 因为参考实现的三条链都直接调它：
-
-| 参考实现的调用点 | 用途 |
-|---|---|
-| `intake/deploy_detect.derive_health_targets` | compose 的 `services` → 健康目标（`ports`/`expose`/`healthcheck`） |
-| `intake/k8s_parse.parse_workloads` / `read_ns_override` | k8s/helm 清单的工作负载名与命名空间 |
-| `intake/scaffold.generate_with_llm` | LLM 生成的 compose 文本 |
-
-Go 侧对位的包是 `internal/pyyaml`（唯一入口 `SafeLoad`）。
-
-**期望值的形状**：每条用例的结果是那棵值的**形状树**（`shape()`）—— 类型 + 值 + 键序
-三件事一次说清。为什么不用 JSON 值直接比：`pyjson.CanonicalString` 会按 key 排序、
-按值归一数字（`1` 与 `1.0` 都成 `1`），于是"类型"与"顺序"两类判据在金标里是隐形的
-（docs §10.4 第 107 条的同族）。形状树把它们显式化：
-
-    ["none"] / ["bool", "true"] / ["int", "90"] / ["float", "1.0"] / ["str", "yes"]
-    ["list", …] / ["dict", ["k", …], ["k2", …]]   ← dict 按**声明序**展开
-
-**注入面：无**。本域一次机器都不读（纯文本 → 值），所以 `calls` 恒为空
-（这不是"忘了记"，而是没有可记的读）。`_assert_restored()` 的自检内容因此是"本域
-**没有**碰过 PyYAML 的任何表"（真 PyYAML 就是被测面，改它等于改参考实现）。
-
-**报错只冻类名**（掩码成 `<EXC>`，不带正文）：三条调用链**都把解析异常吞掉**
-（`derive_health_targets` 回到空表、`k8s_parse` 跳过这一份、`generate_with_llm` 回 `None`），
-而 PyYAML 的报错正文（行列号 + `unicode string` 措辞）是 CPython 实现细节 ——
-冻它只会把噪声写成契约。**"会不会抛"才是契约**（那是"这一份清单算不算数"的判据）。
-
-**登记在案的差异**（见 `allowed_differences.json` 与 docs §12.17）：
-`!!timestamp`（PyYAML → `datetime`）、`!!binary`（PyYAML → `bytes`）、
-`!!set` / `!!omap` / `!!pairs`（PyYAML → Python 专有对象、Go 侧报错）、
-非法日期（PyYAML 的 `datetime.date()` 抛 ValueError）、
-`1` 与 `true` 在 Python dict 里是同一个键（Go 侧按 `str(key)` 分开存）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -50,12 +10,11 @@ import yaml
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# 收尾自检要用的"原装身份"（本域**不注入任何东西**，所以自检的是"没被改过"）。
 _ORIGINALS = {
     "safe_load": yaml.safe_load,
     "SafeLoader": yaml.SafeLoader,
@@ -73,7 +32,7 @@ def shape(value):
     """把一个 Python 值折成"形状树"（与 Go 侧 `pyyaml.ShapeOf` 一一对应）。"""
     if value is None:
         return ["none"]
-    if isinstance(value, bool):                      # **必须在 int 之前**（bool 是 int 的子类）
+    if isinstance(value, bool):
         return ["bool", "true" if value else "false"]
     if isinstance(value, int):
         return ["int", str(value)]
@@ -95,7 +54,6 @@ def shape(value):
 
 
 def error_shape(exc: BaseException) -> dict:
-    """异常分支：**只冻类名**（掩码成 `<EXC>`），不冻正文（见文件头）。"""
     return {"error": "<EXC>"}
 
 
@@ -103,12 +61,11 @@ def dispatch(case: dict) -> object:
     text = str(case.get("text") or "")
     try:
         return shape(yaml.safe_load(text))
-    except Exception as exc:                          # noqa: BLE001 —— 冻结"会不会抛"
+    except Exception as exc:
         return error_shape(exc)
 
 
 def constants() -> dict:
-    """照抄 PyYAML 的常量表（Go 侧 `pyyaml.Constants()` 逐条对账）。"""
     return {
         "TAG_PREFIX": TAG_PREFIX,
         "IMPLICIT_PATTERNS": dict(_implicit_patterns()),
@@ -118,13 +75,6 @@ def constants() -> dict:
 
 
 def _implicit_patterns() -> dict:
-    """PyYAML 的隐式解析器表：短标签 → 正则**归一后的原文**。
-
-    PyYAML 的正则是 `re.X` 多行写法（模式里的空白被正则忽略），而 `[ \\t]` 这类
-    **字符类里的空格是语义**。所以不能无脑 `"".join(split())` —— 按**字符类深度**
-    归一是唯一同时保住"无意义空白被丢掉"与"类内空格留住"的做法（Go 侧的常量表是
-    单行写法，两侧就此逐字节可比）。
-    """
     found: dict[str, str] = {}
     for resolvers in yaml.resolver.Resolver.yaml_implicit_resolvers.values():
         for tag, regexp in resolvers:
@@ -134,7 +84,6 @@ def _implicit_patterns() -> dict:
 
 
 def _collapse(pattern: str) -> str:
-    """丢掉字符类外的一切空白（字符类内原样保留 —— 那里的空格是语义）。"""
     out: list[str] = []
     depth = 0
     escaped = False
@@ -173,7 +122,6 @@ def build(cases: dict) -> dict:
 
 
 def _assert_restored() -> None:
-    """收尾自检：本域**没有**碰过 PyYAML 的任何表/函数（真 PyYAML 就是被测面）。"""
     leaked = []
     if yaml.safe_load is not _ORIGINALS["safe_load"]:
         leaked.append("yaml.safe_load")

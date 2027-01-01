@@ -11,8 +11,6 @@ import (
 	"deployfix/src/internal/proc"
 )
 
-// 金标覆盖"参考实现观测到的行为"；这里补的是**边界与不变量**（金标用例之外的保证）。
-
 func TestDecodeOutputNeverPanics(t *testing.T) {
 	samples := [][]byte{
 		nil, {}, {0x00}, {0xff}, {0xfe, 0xff}, {0xd3, 0xff, 0xfe, 0x00, 0x67},
@@ -32,8 +30,6 @@ func TestDecodeOutputNeverPanics(t *testing.T) {
 }
 
 func TestDecodeOutputReplaceGranularityIsPerByte(t *testing.T) {
-	// Python 的 errors="replace" 是**每个非法字节**一个 U+FFFD；Go 的 strings.ToValidUTF8 是每段一个。
-	// 这里钉住我们的实现是"逐字节"（否则两侧文本会差出替换字符个数）。
 	got := proc.DecodeOutput([]byte{0xd3, 0xff, 0xfe})
 	if want := "\ufffd\ufffd\ufffd"; got != want {
 		t.Errorf("逐字节替换被破坏：got %q want %q", got, want)
@@ -41,7 +37,6 @@ func TestDecodeOutputReplaceGranularityIsPerByte(t *testing.T) {
 }
 
 func TestDecodeOutputKeepsLatin1Doppelganger(t *testing.T) {
-	// e9 e8 是合法 GBK（殍）—— 所以 UTF-8 失败后应当**被 GBK 接住**，而不是走替换。
 	if got := proc.DecodeOutput([]byte{0xe9, 0xe8}); got != "殍" {
 		t.Errorf("got %q，期望 GBK 解出的 殍", got)
 	}
@@ -92,14 +87,6 @@ func TestRunTextTimeoutKillsChild(t *testing.T) {
 	_ = res
 }
 
-// TestRunTextTimeoutIsBoundedWhenGrandchildHoldsPipe 钉的是 go-lessons #281 那条：
-// **kill 一个进程 ≠ 它的子孙都死**。RunText 把子进程输出接到 bytes.Buffer 上，
-// `cmd.Wait()` 要等**所有**写端关闭才回来 —— 而 kill 掉的只是直接子进程。
-//
-// 样例为什么必须这么写：`sh -c "sleep 30"` 在多数 shell 里会被优化成 exec（没有孙进程），
-// 照不出问题；`sh -c "sleep 10; echo done"` 会 fork 出 sleep —— kill 掉 sh 之后，
-// sleep 仍攥着同一个管道写端。真机现场（se12c916940）是同一形状：`docker.exe` + 插件
-// `docker-compose.exe` ⇒ 300s 的 compose up 到 **878s** 才回来。
 func TestRunTextTimeoutIsBoundedWhenGrandchildHoldsPipe(t *testing.T) {
 	if proc.NativeWindows {
 		t.Skip("这条用 POSIX shell 造孙进程")
@@ -117,9 +104,6 @@ func TestRunTextTimeoutIsBoundedWhenGrandchildHoldsPipe(t *testing.T) {
 	}
 }
 
-// TestRunTextSuccessPathToleratesOrphanWriters：直接子进程**自己**正常退出了，
-// 但后台还留着写管道的孙进程 —— 有界收尾不该把它变成"失败"（退出码仍是 0，
-// 调用方不该因为一句迟到的日志而把一次成功的部署判成异常）。
 func TestRunTextSuccessPathToleratesOrphanWriters(t *testing.T) {
 	if proc.NativeWindows {
 		t.Skip("这条用 POSIX shell 造孙进程")
@@ -170,7 +154,6 @@ func TestRunTextCwdAndEnv(t *testing.T) {
 	if strings.TrimSpace(res.Stdout) != "42" {
 		t.Fatalf("env 覆盖没生效：%q", res.Stdout)
 	}
-	// EnvironWith 必须**替换**而不是追加同名键（否则子进程读到哪个取决于顺序）
 	env := proc.EnvironWith(map[string]string{"PATH": "/df-probe-path"})
 	count := 0
 	for _, item := range env {
@@ -187,7 +170,6 @@ func TestRunTextCwdAndEnv(t *testing.T) {
 }
 
 func TestRunTextShowWindowFlagDoesNotBreakOnThisPlatform(t *testing.T) {
-	// Linux 上 show_window=true 也要能跑（不能去设 creationflags —— 那会直接报错）。
 	if proc.NativeWindows {
 		t.Skip("只在非原生 Windows 上验证这个分支")
 	}

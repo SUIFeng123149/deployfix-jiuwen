@@ -7,13 +7,6 @@ import (
 	"testing"
 )
 
-// ── E2 离线镜像包：判据 ───────────────────────────────────────────────────
-//
-//	命中 load        ← 去掉 OfflineImageTarFor → pullFromOfflineImage 那条链就红
-//	未命中回落      ← 把"没找到"当成失败就红
-//	坏 tar 如实报错 ← 去掉 docker load 的失败分支 / 改成静默回落联网就红
-//	目录为空不启用  ← 把空目录当成"找一找"就红（会多起一次子进程）
-
 // offlineTestDeps 装配 PullImage 用到的原语并把调用序列记下来。
 func offlineTestDeps(t *testing.T, script map[string]*ProcResult, calls *[]string) Deps {
 	t.Helper()
@@ -31,8 +24,6 @@ func offlineTestDeps(t *testing.T, script map[string]*ProcResult, calls *[]strin
 	}
 }
 
-// writeTar 造一个"像 tar 的"文件（内容不重要：本层只判文件存在/非空，
-// 真伪由 docker load 自己判 —— 这正是"坏 tar 如实报错"那条判据的入口）。
 func writeTar(t *testing.T, directory string, name string, content string) string {
 	t.Helper()
 	path := filepath.Join(directory, name)
@@ -62,7 +53,6 @@ func TestPullImageLoadsTheOfflineTarWhenItHits(t *testing.T) {
 	if !strings.Contains(why, "离线镜像包") || !strings.Contains(why, "未联网") {
 		t.Errorf("结论要如实说清走的是离线包：%s", why)
 	}
-	// 关键：**一个 docker pull 都没有**（离线环境里联网那条路根本不该碰）。
 	for _, call := range calls {
 		if strings.HasPrefix(call, "docker pull") {
 			t.Fatalf("离线包命中了却还去联网拉取：%v", calls)
@@ -76,11 +66,8 @@ func TestPullImageLoadsTheOfflineTarWhenItHits(t *testing.T) {
 	}
 }
 
-// TestPullImageTagsBackTheOfflineImageWhenTheTarNameDiffers 钉"load 装出来的名字不对 ⇒ 打回原引用"。
 func TestPullImageTagsBackTheOfflineImageWhenTheTarNameDiffers(t *testing.T) {
 	directory := t.TempDir()
-	// 包名按产品约定（app-1.0.tar 对应 team/app:1.0），但 tar 里存的是 web:latest ——
-	// 正是「文件名对上了、标签对不上」那一档，必须打回原引用。
 	tarPath := writeTar(t, directory, "app-1.0.tar", "fake tar bytes")
 	calls := []string{}
 	deps := offlineTestDeps(t, map[string]*ProcResult{
@@ -103,7 +90,6 @@ func TestPullImageTagsBackTheOfflineImageWhenTheTarNameDiffers(t *testing.T) {
 	}
 }
 
-// TestPullImageFallsBackToTheNetworkWhenNoOfflineTarMatches 钉"未命中 ⇒ 回落老路"。
 func TestPullImageFallsBackToTheNetworkWhenNoOfflineTarMatches(t *testing.T) {
 	directory := t.TempDir()
 	writeTar(t, directory, "redis-7.tar", "other image")
@@ -127,10 +113,6 @@ func TestPullImageFallsBackToTheNetworkWhenNoOfflineTarMatches(t *testing.T) {
 	}
 }
 
-// TestPullImageReportsABrokenOfflineTarInsteadOfQuietlyGoingOnline 钉"坏 tar 如实报错"。
-//
-// 两档都试：① docker load 自己失败；② 找到了文件但文件是空的。
-// 两档都**不许**出现 docker pull —— 静默联网会把离线环境的失败伪装成网络问题。
 func TestPullImageReportsABrokenOfflineTarInsteadOfQuietlyGoingOnline(t *testing.T) {
 	t.Run("docker load 失败", func(t *testing.T) {
 		directory := t.TempDir()
@@ -207,11 +189,6 @@ func TestPullImageDoesNothingExtraWhenTheOfflineDirectoryIsUnset(t *testing.T) {
 	}
 }
 
-// TestOfflineImagesStaysOffWhenTheDirectoryIsBlank 钉「目录为空 = 整段不启用」。
-//
-// 为什么单独钉这条：PullImage 里那道 if 与 OfflineImageTarFor 里的空串早退是**双保险**，
-// 只挖掉其中一处时外面看不出差别（两个都没了才会真去 cwd 里瞎找包）。所以这里把
-// 空值语义本身钉死：改成"空串当已启用"就红。
 func TestOfflineImagesStaysOffWhenTheDirectoryIsBlank(t *testing.T) {
 	for _, blank := range []string{"", "   ", " 	 ", "  "} {
 		if offlineImagesEnabled(blank) {
@@ -226,7 +203,6 @@ func TestOfflineImagesStaysOffWhenTheDirectoryIsBlank(t *testing.T) {
 	if !offlineImagesEnabled("/srv/offline-images") {
 		t.Error("非空目录应当算已启用")
 	}
-	// 目录不存在 ⇒ 不启用（配置了还没拷包是"还没准备好"，不该报错也不该联网兜底）。
 	missing := filepath.Join(t.TempDir(), "not-created")
 	tarFile, problem, err := OfflineImageTarFor(missing, "nginx:1.25")
 	if err != nil || problem != "" || tarFile.Path != "" {

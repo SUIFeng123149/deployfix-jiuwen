@@ -14,22 +14,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 这一份是**源码守卫**（`go/parser`，**只扫代码不扫注释**）—— 也就是 D4 的**结构面**。
-//
-// D4（提权步骤永不代跑）在本层是**结构性事实**：`ServicePlan.ElevatedSteps` 在整棵源码树里
-// 只有一处被引用 —— `apply.go` 里那条 `append(result.Blocked, plan.ElevatedSteps...)`。
-// 它从不被交给 `runner` / `writeFile` / `Deps.Run`。这条守卫就是"代码里不存在代跑那条路"
-// 的机械证据（注释里写一百遍都不算）。
-//
-// 还有两条同族的结构断言：
-//
-//	① 不许出现 `sudo` / `runas` / `Start-Process -Verb RunAs` / `ShellExecute` 这类**代跑提权**
-//	   的入口（连字符串都不许有 —— 有字符串就有下一步有人把它接上）；
-//	② `Runner` / `Deps.Run` **没有 error 通道**（`testdata/golden/winservice/allowed_differences.json`
-//	   里那条差异的断言点：参考实现里 runner 抛 OSError 会直接冒出 `apply_plan`，
-//	   Go 侧折成 `(1, 文本)` —— 这是**有意的**，不是漏了）。
-
-// packageSources 读本包的**生产**源码（排除 `_test.go`）。
 func packageSources(t *testing.T) map[string]*ast.File {
 	t.Helper()
 	_, file, _, ok := runtime.Caller(0)
@@ -74,15 +58,6 @@ func referencesElevated(node ast.Node) bool {
 	return found
 }
 
-// TestElevatedStepsAreNeverExecuted 是本轮的**核心守卫**（D4）：
-//
-//	① 任何 `CallExpr` 的实参里出现 `…ElevatedSteps` ⇒ 那个被调用的函数**必须**在那张
-//	   "只许列出来 / 只许拼成文本"的白名单里（`append` / `argvList` / `Join` / `len` …）；
-//	② 任何"执行原语"的调用（`X.Run(...)` / `run(...)` / `runner(...)`）的实参里
-//	   都不许出现 `Elevated`。
-//
-// 白名单外的任何调用都算违规 —— 例如 `run(plan.ElevatedSteps[0])` 或
-// `deps.Run(plan.ElevatedSteps[0], 120)` 会当场红。
 func TestElevatedStepsAreNeverExecuted(t *testing.T) {
 	allowed := map[string]bool{
 		"append": true, "argvList": true, "Join": true, "JoinText": true,
@@ -106,8 +81,6 @@ func TestElevatedStepsAreNeverExecuted(t *testing.T) {
 						" 提权步骤被交给了 "+engineName+"（白名单外）")
 					continue
 				}
-				// **只列出来**还要求落点是 `result.Blocked`：
-				// `append(result.Ran, plan.ElevatedSteps...)` 同样是 append，却是 D4 违规。
 				if engineName == "append" && !appendsToBlocked(call) {
 					offenders = append(offenders, fileLine+":"+position(call)+
 						" 提权步骤被 append 到了 Blocked 以外的地方（D4 违规）")
@@ -142,9 +115,6 @@ func appendsToBlocked(call *ast.CallExpr) bool {
 	return ok && selector.Sel.Name == "Blocked"
 }
 
-// elevatedBeyondAllowedCall 判断一棵实参子树里有没有 `…ElevatedSteps`，
-// **但不在白名单函数的内部继续往下看**（`argvList(p.ElevatedSteps)` 是"已经被
-// 白名单函数包住了"，那一层由它自己的调用点负责）。
 func elevatedBeyondAllowedCall(node ast.Node, allowed map[string]bool) bool {
 	found := false
 	var visit func(ast.Node) bool
@@ -165,7 +135,6 @@ func elevatedBeyondAllowedCall(node ast.Node, allowed map[string]bool) bool {
 	return found
 }
 
-// calledName 取被调用者的名字（`f(x)` → `f`；`p.M(x)` → `M`）。
 func calledName(fun ast.Expr) string {
 	switch typed := fun.(type) {
 	case *ast.Ident:
@@ -199,11 +168,6 @@ func mentionsElevatedIdentifier(node ast.Node) bool {
 	return found
 }
 
-// TestNoEscalationHelperIsCalled 是 D4 的第二半：**代码里不存在"代跑提权"的入口**。
-//
-// 连字符串都不许有：`sudo` / `runas` / `Start-Process … -Verb RunAs` / `ShellExecute` /
-// `pkexec` / `gksudo`。本层唯一允许出现的提权相关字面量是**计划里的 argv**
-// （`sc` / `schtasks` / `nssm`）—— 那是给用户复制的文本。
 func TestNoEscalationHelperIsCalled(t *testing.T) {
 	forbidden := []string{"sudo", "runas", "RunAs", "Start-Process", "ShellExecute",
 		"pkexec", "gksudo", "Verb RunAs", "CreateProcessAsUser", "ShellExecuteEx"}
@@ -225,13 +189,6 @@ func TestNoEscalationHelperIsCalled(t *testing.T) {
 	}
 }
 
-// TestRunnerAndProcRunHaveNoErrorChannel 钉住那条**已登记的差异**
-// （`testdata/golden/winservice/allowed_differences.json` 的 `apply_step_raises`）：
-//
-// 参考实现里 runner 抛 OSError 会**直接冒出 `apply_plan`**；Go 的 `Runner` 是
-// `func(argv []string) (int, string)`、`Deps.Run` 是 `func([]string, int) (int, string)`
-// —— **都没有 error 通道**，起不来折成 `(1, 文本)`。硬加一个 error 通道就是给参考实现里
-// 不存在的接缝发明判据（D29）。这条守卫保证"差异是**有意的**，而不是有人顺手补了一刀"。
 func TestRunnerAndProcRunHaveNoErrorChannel(t *testing.T) {
 	checked := 0
 	for name, parsed := range packageSources(t) {
@@ -285,10 +242,6 @@ func assertNoErrorResult(t *testing.T, file string, what string, signature *ast.
 	}
 }
 
-// ── 保序守卫（`CanonicalString` 会按键排序，值级金标看不见顺序）─────────────────
-
-// TestPlanToDictKeepsDeclarationOrder `ServicePlan.ToDict()` 的键序 = 参考实现
-// `to_dict()` 的**字面量顺序**（`json.dumps` 保插入序），`files` 内部也要保插入序。
 func TestPlanToDictKeepsDeclarationOrder(t *testing.T) {
 	plan := ServicePlan{Name: "web", Command: "cmd /c run.cmd", Mechanism: MechanismStartup,
 		Reason: "（单测）", Files: pyjson.NewObject()}
@@ -330,7 +283,5 @@ func position(node ast.Node) string {
 	if node == nil {
 		return "?"
 	}
-	// 位置只用于**报错信息**（守卫的判据是"有没有"，不是"在哪一行"）——
-	// 没有共用的 FileSet 时给一个稳定的序号就够了。
 	return "offset=" + strconv.Itoa(int(node.Pos()))
 }

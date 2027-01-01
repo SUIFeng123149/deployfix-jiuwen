@@ -10,19 +10,6 @@ import (
 	"deployfix/src/internal/winservice"
 )
 
-// `winservice` 金标重放（P4 第六块）。
-//
-// 冻的是：机制选择（含 `prefer` 六档与"不认识的机制"）、计划全貌（`to_dict` + `display` +
-// `ok` + `requires_elevation`）、**D4：提权步骤永不代跑**（只进 `blocked`）、执行面的
-// 写盘两步 / removals / 失败即停、现状查询两平台各几格、能力自述的三态 `elevated` 与
-// `tools` 查找次序、五个路径构造器与三个正文、`shlex(posix=False)` 的分词语义、9 项常量。
-//
-// **注入面与 `testdata/golden/winservice/regen.py` 一一对应**：假文件系统（读写两面）、
-// 假 `os`（environ + cwd，**不记**）、假 `sys`（platform）、假 `shutil.which`、
-// 假 `deployfix.proc.run_text`（记 `(argv, timeout)`）、假 `deployfix.winhost.service_state`、
-// 假 `ctypes`（三态 token，**不记**）、假 runner（记 `argv`）、假 writer（记 path+content）。
-// `GateEnv` 一律"全开"—— 金标重放走的是**注入的假件**，生产闸门由 `assembly_test.go`
-// 的哨兵单测单独钉（别在金标里验闸门）。
 func TestGoldenWinservice(t *testing.T) {
 	const wantCases = 108
 
@@ -74,11 +61,6 @@ func shortenWinservice(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧：`<LIVE_HOME>` → 固定 home、`<REAL_HOME>` → **跑 regen 那台机器**的真 home，
-// 掩码之后两者都变成 `<HOME>`。Go 侧把两个占位符都换成 `<HOME>`（**键与值都要换** ——
-// 假文件系统的键就是路径本身），于是两侧比的是**掩码之后**的文本。
 func replaceWinserviceHome(cases *pyjson.Object) *pyjson.Object {
 	return replaceWinserviceObject(cases, 0)
 }
@@ -118,11 +100,6 @@ func replaceWinserviceAny(value any, depth int) any {
 	}
 	return value
 }
-
-// ── 假件 ────────────────────────────────────────────────────────────────────
-//
-// 每一个假件都在 `calls` 里留**与 regen 侧同样的形状**（字段名与顺序以 regen 为准；
-// Go 侧多记一个字段 = 每条用例都红）。
 
 type winserviceRunSpec struct {
 	code   int
@@ -253,7 +230,6 @@ func (f *winserviceFake) deps() winservice.Deps {
 	}
 }
 
-// winserviceOSError 是假 `Path` 三个写面报出来的 OSError（**只冻文本**）。
 type winserviceOSError struct{ message string }
 
 func (e *winserviceOSError) Error() string { return e.message }
@@ -284,12 +260,6 @@ func (f *winserviceFake) writer() winservice.WriteFileFunc {
 		return nil
 	}
 }
-
-// ── 取值守卫 ────────────────────────────────────────────────────────────────
-//
-// `golden.Value/Arr/Str/Bool/Has` 直接在 **nil 对象**上取字段会 panic，而这一域的用例是
-// "按需给字段"的（没有 `fs` / 没有 `which` 都是常态）。这一层薄封装把"字段缺了"与
-// "整块缺了"折成同一个答案（空值），**不放宽任何断言**：真值仍然只能来自 `cases.json`。
 
 func cval(obj *pyjson.Object, key string) any {
 	if obj == nil {
@@ -339,8 +309,6 @@ func cint(obj *pyjson.Object, key string) int64 {
 	}
 	return golden.Int(obj, key)
 }
-
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
 
 func runWinserviceCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
@@ -477,9 +445,6 @@ func elevatedPtr(c *pyjson.Object) *bool {
 }
 
 func planFromCase(c *pyjson.Object) winservice.ServicePlan {
-	// **键"在不在"与"值空不空"是两件事**：参考实现写的是 `case.get("plan_name", "web")`
-	// —— 默认值只在**键缺席**时生效（写了空串就是空串）。用 `orDefaultString` 会把
-	// `apply_plan_incomplete` 那条（显式 `plan_name: ""`）判成 `web`。
 	plan := winservice.ServicePlan{
 		Name:      cstrPresent(c, "plan_name", "web"),
 		Command:   cstrPresent(c, "plan_command", "cmd /c run.cmd"),
@@ -507,8 +472,6 @@ func orDefaultString(value string, fallback string) string {
 	return fallback
 }
 
-// cstrPresent 复刻 Python 的 `case.get(key, fallback)`：**键缺席才用默认值**
-// （与 `case.get(key) or fallback` 的 `or` 语义不同 —— 后者空串也吃默认值）。
 func cstrPresent(obj *pyjson.Object, key string, fallback string) string {
 	if !chas(obj, key) {
 		return fallback
@@ -535,7 +498,6 @@ func str(value any) string {
 	return text
 }
 
-// wrap 把 `result` 与**假件累计的 `calls`** 拼成金标行（顺序：result 在前，与 regen 一致）。
 func (f *winserviceFake) wrap(result *pyjson.Object) *pyjson.Object {
 	calls := make([]any, 0, len(f.calls))
 	for _, call := range f.calls {
@@ -545,7 +507,6 @@ func (f *winserviceFake) wrap(result *pyjson.Object) *pyjson.Object {
 		pyjson.F("result", result), pyjson.F("calls", calls))
 }
 
-// newWinserviceFake 按用例的假件声明装一台假机器（**一次真操作都不做**）。
 func newWinserviceFake(t *testing.T, c *pyjson.Object) *winserviceFake {
 	t.Helper()
 	fake := &winserviceFake{

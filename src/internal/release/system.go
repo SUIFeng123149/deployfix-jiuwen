@@ -12,33 +12,12 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 生产装配 —— 把 `Deps` 的 15 个注入点接上**真实现**（照 `internal/deps` /
-// `internal/selfcheck` / `internal/verify` 的模式：装配集中在一处 + `Require()` 逐项点名 +
-// 两个守卫单测）。
-//
-// **闸门挂在生产原语上**：
-//
-//	HTTPGet / HTTPDownload          DEPLOYFIX_RELEASE_ALLOW_NETWORK
-//	FS 的**写面**                   DEPLOYFIX_RELEASE_ALLOW_WRITE
-//	Run                             DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS
-//
-// 关着时原语自己也不许被绕过（第二道保险）：`HTTPGet`/`HTTPDownload` 回
-// `ErrNetworkGateClosed`、写面回 `ErrWriteGateClosed`、`Run` 回 `ErrSubprocessGateClosed`。
-// 业务层的"进门第一步"另有一道（`CheckUpdate` / `DownloadPackage` 里的 `GateClosedX` 判定），
-// 保证用户看到的是"这一步没做"而不是"没查到更新"。
-//
-// 落痕哨兵 `ExternalCalls()` / `NetworkCalls()` / `WriteCalls()` 关着时恒 0。
-
 // SystemOptions 是生产装配里"由调用方决定"的部分。
 type SystemOptions struct {
-	// GateEnv 读闸门环境（nil → `os.Getenv`）。单测/验收传"全空"以**只跑闸门关着的那条路**。
-	GateEnv func(string) string
-	// HTTPClient 是出网用的客户端（nil → 一个**不信任环境代理**的默认客户端）。
-	// 显式摆出来是为了让"代理 / 超时 / 重定向"这些策略一眼可查，也让验收能整条换掉。
+	GateEnv    func(string) string
 	HTTPClient *http.Client
 }
 
-// System 是**生产用**的 `Deps`（16 个注入点全部接上真实现）。
 func System(opts SystemOptions) Deps {
 	getenv := opts.GateEnv
 	if getenv == nil {
@@ -72,20 +51,9 @@ func System(opts SystemOptions) Deps {
 	}.Require()
 }
 
-// newHTTPClient 造出网客户端。
-//
-// **三处刻意选择**（对应 `_http_get` / `_http_download` 的 `trust_env=False` /
-// `follow_redirects=True`）：
-//
-//   - `Proxy = nil`：**不读环境代理**（shell 里那个指向未启动 Clash 的 `http_proxy`
-//     正是本工作区反复踩的坑）；
-//   - 默认的 `CheckRedirect` 就是"跟最多 10 次重定向"（`follow_redirects=True`）；
-//   - 超时**逐次请求传**（`httpx.get(url, timeout=timeout)`），不在客户端上写死。
 func newHTTPClient() *http.Client {
 	return &http.Client{Transport: &http.Transport{Proxy: nil}}
 }
-
-// ── 网络原语（生产实现；**闸门挂在它身上**）────────────────────────────────
 
 // gatedHTTPGet 生产"取清单"原语（`_http_get(url, timeout)`）。
 func gatedHTTPGet(getenv func(string) string, client *http.Client) func(string, float64) (string, error) {
@@ -146,8 +114,6 @@ func gatedHTTPDownload(getenv func(string) string, client *http.Client) func(str
 	}
 }
 
-// doWithTimeout 复刻 `httpx.get(url, timeout=timeout)`：**超时逐次请求传**
-// （不在客户端上写死 —— 同一份 Deps 会被不同调用方用不同超时复用）。
 func doWithTimeout(client *http.Client, request *http.Request, timeoutSeconds float64) (*http.Response, error) {
 	if timeoutSeconds <= 0 {
 		return client.Do(request)
@@ -178,7 +144,6 @@ func (c *cancelOnClose) Close() error {
 
 // ── 进程自身信息 ────────────────────────────────────────────────────────────
 
-// osExecutable 复刻 `sys.executable`。
 func osExecutable() string {
 	path, err := os.Executable()
 	if err != nil {
@@ -187,7 +152,6 @@ func osExecutable() string {
 	return path
 }
 
-// osArgv0 复刻 `sys.argv[0]`。
 func osArgv0() string {
 	if len(os.Args) == 0 {
 		return ""
@@ -195,13 +159,8 @@ func osArgv0() string {
 	return os.Args[0]
 }
 
-// ExecutablePath 是给调用方（CLI / 验收）用的 `sys.executable`（**别名，不重造**）。
 func ExecutablePath() string { return osExecutable() }
 
-// PathsFor 是给验收用的"这一层会碰到的几个目录"（**只读，不写**）。
-//
-// 为什么要它：真机验收要能断言"闸门关着时一个字节都没落到这些地方"——
-// 那些地方必须由**生产代码**算出来（不能由验收脚本自己拼，否则测的是脚本的假设）。
 func PathsFor(config *pyjson.Object) map[string]string {
 	root := DataRoot(config)
 	return map[string]string{
@@ -227,13 +186,8 @@ func (s systemDpkgLookup) Run(argv []string, options RunOptions) (*RunResult, er
 	return systemRun(s.getenv)(argv, options)
 }
 
-// lookupInstallRootInputs 是 `running_install_root()` 那三处"读机器"的生产实现：
-// 把 `sys.executable` / `sys.argv[0]` / `DEPLOYFIX_ROOT` 三个候选做 `Path(...).resolve()`
-// 之后返回（**去重、保序**；空串跳过 —— 与参考实现那句 `if not raw: continue` 一致）。
 func lookupInstallRootInputs(inputs []string, environ func(string) string) []string {
 	out := []string{}
-	// **不去重**：参考实现是 `for raw in (sys.executable, sys.argv[0], environ.get(...))`
-	// 逐个 `seen.extend(...)` —— 同一个路径写三次就展开三次（金标里的重复就是它）。
 	for _, raw := range append(append([]string{}, inputs...), environ("DEPLOYFIX_ROOT")) {
 		if raw == "" {
 			continue

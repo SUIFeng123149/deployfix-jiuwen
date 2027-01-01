@@ -1,23 +1,5 @@
 package web_test
 
-// `backfill` 金标重放（P3 第十三块 · W3 `_backfill_deployed`）。
-//
-// 冻的是：交给 `register` 的那一份 **kwargs**（`ports` / `port` / `start_cmds` / `start_cwd` /
-// `entry` / `log_hint` / `env_patches` / `last_result` / `last_message` / `url` / `source` /
-// `commit` / `session_id`，以及 `form` 的**唯一分支**）、七处调用的**次序**与实参、
-// 以及最后那笔"清掉老版本假登记"的**逐条 remove**。
-//
-// **注入面与 regen.py 一一对应**（本文件用的全是假件 —— 真原语/真 IO 那条路由
-// `backfill_test.go` 单独钉）：
-//
-//	`facts_of` / `procs.for_root` / `find_run_script` / `store.commands` /
-//	`deployed.register` / `deployed.load` / `deployed.remove`
-//
-// 唯一"真"的两处与 regen 侧一致：`deployed.looks_like_url`（纯正则）与 `reuse` 的三个函数
-// （`env_patches_from_scripts` 真读临时目录里的真脚本 —— 见 `writeBackfillScripts`）。
-//
-// ⚠ 本域**不验闸门**（这一层没有闸门 —— 一个机器原语都不新起）。
-
 import (
 	"encoding/json"
 	"os"
@@ -87,11 +69,6 @@ func shortenBackfill(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧：`<LIVE_HOME>` → 固定 home、`<REAL_HOME>` → **跑 regen 那台机器**的真 home，
-// 掩码之后两者都变成 `<HOME>`。Go 侧把两个占位符都换成 `<HOME>`，于是两侧比的是**掩码之后**
-// 的文本（`<TMP>` 不在这里换：它由 `writeBackfillScripts` 按用例真建一个临时目录）。
 func replaceBackfillHome(cases *pyjson.Object) *pyjson.Object {
 	return replaceBackfillObject(cases, 0)
 }
@@ -131,7 +108,6 @@ func replaceBackfillAny(value any, depth int) any {
 	return value
 }
 
-// backfillRecorder 是这一域的重放装置：记下每一次注入点调用（形状与 regen 侧的假件逐条相同）。
 type backfillRecorder struct {
 	calls []*pyjson.Object
 }
@@ -151,8 +127,6 @@ func runBackfillCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	if profileRoot == "" {
 		profileRoot = root
 	}
-	// `<TMP>` 已经是"这一条用例的工程目录"（regen 侧真建了它）—— Go 侧同样**真建一个临时目录**
-	// 并把用例声明的启动脚本写进去（`env_patches_from_scripts` 真读盘；判据与 regen 同源）。
 	liveRoot := writeBackfillScripts(t, c)
 
 	facts := golden.Obj(golden.Value(c, "facts"))
@@ -183,7 +157,6 @@ func runBackfillCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 
 	deps := web.BackfillDeps{
 		Register: func(options deployed.RegisterOptions) error {
-			// **先记账、再抛**（regen 侧的假件就是这个次序：`rec(...)` 之后才 `raise`）。
 			recorder.record("register", registerOptionsPayload(options))
 			if registerRaises(c) {
 				return errBackfillRegister
@@ -221,7 +194,6 @@ func runBackfillCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 			return &script
 		},
 		EnvPatchesFromScripts: func(forRoot string) []any {
-			// **真实现 + 真 IO**：reuse 去读临时目录里那些真脚本（与 regen 侧同一个函数）。
 			return patchesAsAny(reuse.System(reuse.SystemOptions{
 				GateEnv: func(string) string { return "" },
 			}).EnvPatchesFromScripts(scriptRoot(root, forRoot, liveRoot)))
@@ -295,7 +267,6 @@ func useStore(c *pyjson.Object) bool {
 	return !ok || flag
 }
 
-// liveSummary 复刻用例里的 `summary` / `summary_repeat`（`[:400]` 那一手由被测代码做）。
 func liveSummary(c *pyjson.Object) string {
 	if repeat := golden.Arr(c, "summary_repeat"); len(repeat) == 2 {
 		if char, ok := repeat[0].(string); ok {
@@ -305,7 +276,6 @@ func liveSummary(c *pyjson.Object) string {
 	return golden.Str(c, "summary")
 }
 
-// registerOptionsPayload 把 `RegisterOptions` 折成**参考实现 kwargs 的键序**（排序后）。
 func registerOptionsPayload(options deployed.RegisterOptions) *pyjson.Object {
 	startCmds := []any{}
 	for _, cmd := range options.StartCmds {
@@ -319,7 +289,6 @@ func registerOptionsPayload(options deployed.RegisterOptions) *pyjson.Object {
 	for _, patch := range options.EnvPatches {
 		patches = append(patches, patch)
 	}
-	// **键按字典序**（regen 侧是 `sorted(kwargs.items())`）—— 用保序对象显式给出。
 	fields := map[string]any{
 		"commit": options.Commit, "entry": options.Entry, "env_patches": patches,
 		"form": options.Form, "last_message": options.LastMessage,
@@ -341,7 +310,6 @@ func registerOptionsPayload(options deployed.RegisterOptions) *pyjson.Object {
 	return out
 }
 
-// procsItem 把用例里的一条进程折成 `*registry.Item`（**字段与 `procs.Proc` 同名**）。
 func procsItem(row *pyjson.Object) *registry.Item {
 	item := registry.NewItem(registry.Procs)
 	for _, field := range row.Fields() {
@@ -350,7 +318,6 @@ func procsItem(row *pyjson.Object) *registry.Item {
 	return item
 }
 
-// rowsItem 把用例里的一条登记折成 `*registry.Item`（清理那一段只读 id/root/source）。
 func rowsItem(row *pyjson.Object) *registry.Item {
 	item := registry.NewItem(registry.Deployed)
 	for _, field := range row.Fields() {
@@ -402,10 +369,6 @@ func asCount(value any) int {
 	return 0
 }
 
-// writeBackfillScripts 把用例声明的启动脚本**真写**进一个临时目录，并返回它的路径。
-//
-// 两侧的口径完全一致：regen 侧用 `tempfile.TemporaryDirectory` + `<TMP>` 占位符；
-// Go 侧同样真写盘、真读回（`env_patches_from_scripts` 走的是**生产的那个函数**）。
 func writeBackfillScripts(t *testing.T, c *pyjson.Object) string {
 	t.Helper()
 	root := t.TempDir()
@@ -426,8 +389,6 @@ func writeBackfillScripts(t *testing.T, c *pyjson.Object) string {
 	return root
 }
 
-// scriptRoot 把"逻辑 root"（用例里的 `<TMP>`）映射到真临时目录：只有它一致时才换成真目录
-// （其余 root —— 例如"进程属于别的项目"那种 —— 原样传下去，于是真实现找不到目录、如实回空）。
 func scriptRoot(root string, forRoot string, liveRoot string) string {
 	if forRoot == root {
 		return liveRoot

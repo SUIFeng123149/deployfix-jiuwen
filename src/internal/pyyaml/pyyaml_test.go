@@ -6,7 +6,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// shapeJSON 把一次解析结果折成形状树的 JSON 文本（单测里逐字节比，**紧凑分隔符**）。
 func shapeJSON(t *testing.T, text string) string {
 	t.Helper()
 	value, err := SafeLoad(text)
@@ -20,9 +19,6 @@ func shapeJSON(t *testing.T, text string) string {
 	return out
 }
 
-// TestSafeLoadFollowsPyYAMLImplicitTyping 钉住**隐式类型解析**（PyYAML 的 YAML 1.1 口径，
-// 与 yaml.v3 自己的 YAML 1.2 结论**故意不同**：`yes`/`no`/`on`/`off` 是布尔、`1e3` 是字符串、
-// `1:30` 是 90、`0o17` 是字符串、`017` 是 15）。
 func TestSafeLoadFollowsPyYAMLImplicitTyping(t *testing.T) {
 	cases := map[string]string{
 		"yes":                     `["bool","true"]`,
@@ -45,7 +41,7 @@ func TestSafeLoadFollowsPyYAMLImplicitTyping(t *testing.T) {
 		"1:30":                    `["int","90"]`,
 		"+1":                      `["int","1"]`,
 		"-7":                      `["int","-7"]`,
-		"1e3":                     `["str","1e3"]`, // PyYAML 的指数**必须带符号**、而且必须有小圆点
+		"1e3":                     `["str","1e3"]`,
 		"1E+3":                    `["str","1E+3"]`,
 		"1.0E+3":                  `["float","1000.0"]`,
 		"1.0":                     `["float","1.0"]`,
@@ -91,9 +87,6 @@ func TestSafeLoadQuotingAndTags(t *testing.T) {
 	}
 }
 
-// TestSafeLoadStructureAndOrder 结构、键序、重复键、锚点/别名、合并键。
-//
-// **键序是契约**：`derive_health_targets` 按 compose 里服务的声明顺序出健康目标。
 func TestSafeLoadStructureAndOrder(t *testing.T) {
 	cases := map[string]string{
 		"zeta: 1\nalpha: 2\n": `["dict",["zeta",["int","1"]],["alpha",["int","2"]]]`,
@@ -101,15 +94,12 @@ func TestSafeLoadStructureAndOrder(t *testing.T) {
 		"a: [1, two, 3.5]\n":  `["dict",["a",["list",["int","1"],["str","two"],["float","3.5"]]]]`,
 		"a:\n  b: c\n":        `["dict",["a",["dict",["b",["str","c"]]]]]`,
 		"- x\n- y\n":          `["list",["str","x"],["str","y"]]`,
-		"base: &b\n  x: 1\nchild:\n  <<: *b\n  y: 2\n": `["dict",["base",["dict",["x",["int","1"]]]],["child",["dict",["x",["int","1"]],["y",["int","2"]]]]]`,
-		"one: &a\n  x: 1\ntwo: *a\n":                   `["dict",["one",["dict",["x",["int","1"]]]],["two",["dict",["x",["int","1"]]]]]`,
-		// 合并键列表：PyYAML 先 `submerge.reverse()`，所以**列表里靠前的映射优先**
-		// （参考实现实测：`[*a, *b]` 里 a 的 v 赢、`[*b, *a]` 里 b 的 v 赢）
+		"base: &b\n  x: 1\nchild:\n  <<: *b\n  y: 2\n":       `["dict",["base",["dict",["x",["int","1"]]]],["child",["dict",["x",["int","1"]],["y",["int","2"]]]]]`,
+		"one: &a\n  x: 1\ntwo: *a\n":                         `["dict",["one",["dict",["x",["int","1"]]]],["two",["dict",["x",["int","1"]]]]]`,
 		"a: &a\n  v: 1\nb: &b\n  v: 2\nc:\n  <<: [*a, *b]\n": `["dict",["a",["dict",["v",["int","1"]]]],["b",["dict",["v",["int","2"]]]],["c",["dict",["v",["int","1"]]]]]`,
 		// 自己的键覆盖合并来的（值取自己、位置取合并那一次）
 		"a: &a\n  v: 1\nb:\n  <<: *a\n  v: 9\n": `["dict",["a",["dict",["v",["int","1"]]]],["b",["dict",["v",["int","9"]]]]]`,
-		// 非字符串键按 str(key) 折（金标 regen 的 jsonable 同口径）
-		"1: a\ntrue: b\n": `["dict",["1",["str","a"]],["True",["str","b"]]]`,
+		"1: a\ntrue: b\n":                       `["dict",["1",["str","a"]],["True",["str","b"]]]`,
 	}
 	for text, want := range cases {
 		if got := shapeJSON(t, text); got != want {
@@ -118,7 +108,6 @@ func TestSafeLoadStructureAndOrder(t *testing.T) {
 	}
 }
 
-// TestSafeLoadErrors 与 PyYAML 同口径的几条失败路径。
 func TestSafeLoadErrors(t *testing.T) {
 	cases := []string{
 		"a: b\n---\nc: d\n",   // 多文档：safe_load 只接受单文档
@@ -139,7 +128,6 @@ func TestSafeLoadErrors(t *testing.T) {
 	}
 }
 
-// TestSafeLoadEmptyAndSingleDoc 空输入与"只有分隔符"的文档都回 None（PyYAML 口径）。
 func TestSafeLoadEmptyAndSingleDoc(t *testing.T) {
 	for _, text := range []string{"", "---\n", "# 只有注释\n"} {
 		value, err := SafeLoad(text)
@@ -154,8 +142,6 @@ func TestSafeLoadEmptyAndSingleDoc(t *testing.T) {
 
 // TestPyFloatStrFollowsCPython 钉住 CPython `str(float)` 的定点/科学计数切换阈值。
 func TestPyFloatStrFollowsCPython(t *testing.T) {
-	// `0.1 + 0.2` 必须**运行时**算：Go 的常量算术是精确的（`0.1 + 0.2` 常量 == 0.3），
-	// 而 CPython 与 Go 的 float64 运行时加法都给 0.30000000000000004（`%g` 会给 0.3）。
 	sum := 0.1
 	sum += 0.2
 	cases := map[float64]string{

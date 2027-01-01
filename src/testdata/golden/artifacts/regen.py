@@ -1,9 +1,3 @@
-"""产物命名金标的参考侧生成器：跑真实 `src/deployfix/artifacts.py`，产出 expected.json。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/artifacts/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/artifacts
-  python3 testdata/golden/artifacts/regen.py --check --out-dir <同上>
-"""
 from __future__ import annotations
 
 import argparse
@@ -14,7 +8,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -55,7 +49,6 @@ def run_artifacts_dir(case: dict, roots: dict) -> dict:
 
 
 def relative_or_absolute(path: pathlib.Path, roots: dict) -> str:
-    """把结果折成**可复现**的字符串：落在临时根里就记相对路径，否则记绝对路径。"""
     for name, root in sorted(roots.items(), key=lambda kv: -len(str(kv[1]))):
         try:
             return f"<{name}>/{path.relative_to(root)}"
@@ -65,7 +58,6 @@ def relative_or_absolute(path: pathlib.Path, roots: dict) -> str:
 
 
 def dispatch(case: dict, roots: dict) -> dict:
-    """path_cases 里混了三种调用（产物路径 / 中间目录 / 交付物目录）——按 id 前缀分派。"""
     if case["id"].startswith("path_build"):
         return run_build_dir(case, roots)
     if case["id"] == "path_artifacts_dir":

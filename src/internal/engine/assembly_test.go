@@ -21,13 +21,6 @@ import (
 	"deployfix/src/internal/verify"
 )
 
-// 装配守卫（每个新包两条，逐项点名）——
-// 一个注入点没接上就是**假判据**（缺 `Spawn` 引擎永远起不来、缺 `PidAlive` 会把活着的引擎
-// 判成死的（随后"幂等 start"就变成"每次新起一个"）、缺 `FS` 的写面等于 `engine.json` 静默不落盘、
-// 缺 `PortFree` 会把占用端口当空闲 —— 全是假结论），所以这里既钉"全接上"，
-// 也钉"少一个必须点名 panic"（§10.4 第 69 条）。
-
-// TestSystemHasEveryInjectionPoint 生产装配逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := engine.System(engine.SystemOptions{
 		Version: "0.56.55",
@@ -86,10 +79,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
-//
-// **值类型装箱进 `any` 之后不等于 nil** —— 所以这里必须在 `Deps` 上直接置 nil 再判，
-// 不能走 `any` 中转（§10.4 第 69 条）。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := engine.System(engine.SystemOptions{
 		Version: "0.56.55",
@@ -152,13 +141,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestGateConstantsAreByteIdentical 闸门常量**逐字节相同 / 不撞名**。
-//
-// 子进程那道挂**十三处**（intake / compose / reuse / envfingerprint / sandbox /
-// tools ×3 / verify / k8senv / selfcheck / deps / **engine**）；
-// 端口与写盘两道是**本层新增的同类命名**（`DEPLOYFIX_ENGINE_ALLOW_*`）：
-// 参考实现这里的探测原语是 `socket.bind` + `httpx`（不是 `verify` 的 TCP connect），
-// 写的是引擎目录（不是项目目录）—— 所以**不能**借用别人的闸门名（借了就是"开一道连带开另一道"）。
 func TestGateConstantsAreByteIdentical(t *testing.T) {
 	pairs := []struct {
 		what string
@@ -187,7 +169,6 @@ func TestGateConstantsAreByteIdentical(t *testing.T) {
 			t.Errorf("闸门名不在家族里：%q（应为 DEPLOYFIX_*_ALLOW_*）", name)
 		}
 	}
-	// 与**既有每一道**都不同名（撞名 = 两道闸门联动，用户开一道连带开了另一道）。
 	others := map[string]string{
 		"verify网络":    verify.EnvAllowNetwork,
 		"deps写":       deps.EnvAllowWrite,
@@ -211,12 +192,6 @@ func TestGateConstantsAreByteIdentical(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverTouchesPrimitives 闸门关着时**一个进程都不起、一次连接都不发、
-// 一个字节都不写盘**，而且措辞是"这一步没做"（点名环境变量）——
-// **不是**参考实现里"引擎启动超时 / 端口被占用"那个形状。
-//
-// **判据是落痕哨兵**：把闸门判定从生产原语上摘掉，这条立刻红；而它红的时候
-// **不会真的碰到机器**（哨兵在真起进程 / 真发连接 / 真写盘之前就 +1）。
 func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	engine.ResetSentinels()
 	home := t.TempDir()
@@ -226,7 +201,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 		AppDir:  func() string { return home },
 	})
 
-	// ① 子进程原语：如实回错 + 点名环境变量。
 	handle, err := system.FS.OpenDevNull()
 	if err != nil {
 		t.Fatalf("OpenDevNull 不该被闸门挡住（它不写盘）：%v", err)
@@ -239,7 +213,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 	_ = handle.Close()
 
-	// ② 端口探测 / HTTP：不发起任何连接。
 	if system.PortFree("127.0.0.1", 8988) {
 		t.Error("闸门关着时 PortFree 竟然回了 true（会把已占端口当空闲）")
 	}
@@ -249,7 +222,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 		t.Errorf("端口/连接闸门关着的错误没有点名环境变量：%v", err)
 	}
 
-	// ③ 写盘原语：一个字节都不写。
 	target := filepath.Join(home, "engine", "engine.json")
 	if err := system.FS.WriteText(target, "{}"); err == nil {
 		t.Error("闸门关着时 FS.WriteText 没有如实回错")
@@ -269,8 +241,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 		t.Error("写闸门关着却真的建了目录")
 	}
 
-	// ④ 整条 start：闸门关着时**零外部调用**，且措辞是"未执行（闸门未开：…=1）"，
-	//    **不是**参考实现里"端口全被占用 / 引擎启动超时 / 引擎进程拉起失败"那个形状。
 	_, startErr := system.Start(map[string]any{"home": home}, engine.StartOptions{})
 	if startErr == nil {
 		t.Fatal("闸门关着时 Start 不该成功")
@@ -297,7 +267,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 		t.Error("闸门关着却建了 engine 目录（BootstrapHome 也没被拦住）")
 	}
 
-	// ⑤ status / serve 也不许碰机器。
 	if info := system.Status(map[string]any{"home": home}); info != nil {
 		t.Error("闸门关着时 status 竟然报了一个可用实例")
 	}
@@ -316,12 +285,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestGateClosedPickPortWalksTheRealBranch 闸门关着时**下层的端口选择**走的是
-// "11 个候选全被占用"那条**真实分支**（不是"凭空成功"）：端口探测本身被闸门折成 false，
-// 于是顺延到 8998 之后报错 —— 这正是"闸门挂在生产原语上"的可观测证据。
-//
-// 业务入口（`Start`）另有**进门第一步**的闸门判定（见上一条），所以这里直接打
-// `PickPort`（参考实现里 `_pick_port` 就是那个层次）。
 func TestGateClosedPickPortWalksTheRealBranch(t *testing.T) {
 	engine.ResetSentinels()
 	home := t.TempDir()
@@ -348,10 +311,6 @@ func TestGateClosedPickPortWalksTheRealBranch(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesPrimitives 闸门**开着**时走的是注入的真原语（证明闸门不是写死的）。
-//
-// 这里注入**自己的假原语**（真起引擎 / 真探端口会碰机器，验收纪律见 §10.4 第 55 条），
-// 断言"原语被调到了" —— 与 `internal/deps` / `internal/verify` 的同名单测同一手法。
 func TestGateOpenUsesPrimitives(t *testing.T) {
 	openEnv := func(string) string { return "1" }
 	if engine.GateClosedSubprocess(openEnv) || engine.GateClosedNetwork(openEnv) ||
@@ -373,8 +332,6 @@ func TestGateOpenUsesPrimitives(t *testing.T) {
 	})
 	home := t.TempDir()
 	reached := map[string]bool{}
-	// `BootstrapHome` 换成记录器：**生产实现会真去建数据目录**（`config.BootstrapHome`），
-	// 单测里不该碰用户目录 —— 这正是"注入点"的用途（金标里它也是假件）。
 	system.BootstrapHome = func() { reached["bootstrap"] = true }
 	system.PortFree = func(host string, port int) bool { reached["port"] = true; return port != 8988 }
 	system.HTTPGet = func(url string, timeout float64, trustEnv bool,
@@ -406,16 +363,11 @@ func TestGateOpenUsesPrimitives(t *testing.T) {
 			t.Errorf("闸门开着时原语 %s 没被走到", name)
 		}
 	}
-	// 落痕哨兵只在**生产**原语里 +1：这里用的是假件，所以仍然恒 0。
 	if calls := engine.ExternalCalls(); calls != 0 {
 		t.Errorf("假件不该动生产哨兵：%d", calls)
 	}
 }
 
-// TestEngineOwnsThePrimitives 这一层**必须自己持有**那几个机器原语（否则闸门挂不住）。
-//
-// 反向守卫：读源码，确认 `internal/engine` 里真的出现了 `os.MkdirAll` / `net.Listen`
-// / `proc.Start` / `syscall.Kill`（平台文件）—— 防止有人把生产原语改成打桩。
 func TestEngineOwnsThePrimitives(t *testing.T) {
 	root := repoRootForEngine(t)
 	expectations := map[string][]string{

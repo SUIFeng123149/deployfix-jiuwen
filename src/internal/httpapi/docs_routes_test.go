@@ -9,41 +9,14 @@ import (
 	"testing"
 )
 
-// 本文件是 `docs/dev/web-api.md` 的**文档守卫**（2026-10-08 新增）。
-//
-// ## 为什么要有它
-//
-// 这一层有 55 条路由，注册散在 `httpapi.go` 的 `routes()` 里（每条还包在
-// `if s.deps.X != nil` 里，见 `wiring_test.go`）。"加了接口忘了写文档"或"删了接口文档还留着"
-// 都只有使用者会撞到 —— 让它变成红灯，而不是靠人记得。
-//
-// ⚠ 在这条守卫之前，`tests/test_docs_web_api.py` 的注释**声称**存在一条
-// `TestRoutesMatchTheDocumentedTable` 在比 Go 路由与本文档 —— **它并不存在**（全仓零命中）。
-// 于是文档那时候比的是**已归档的 Python 参考实现** `web/app.py`（按 D52 留在 `python-reference/`），
-// 结果是"文档 51 条 / 真正在跑的 Go 55 条"长期不一致，**而且两边都没人管**。
-// 本文件就是把那句声明兑现：**比的是真正注册路由的那段 Go 代码**。
-//
-// ## 比什么（三条）
-//
-//  1. `routes()` 注册的每条 (方法, 路径) 文档里必须有；
-//  2. 文档里的每条 (方法, 路径) 必须真的注册（防"幽灵路由"把人带沟里）；
-//  3. 文档 §2 标题那句"**N 条路由里 M 条在这**"必须与真实数量一致（数字最容易过期）。
-//
-// 读源码而不用 `Server` 实例枚举，是**故意的**：`New(Deps{})` 传零值 Deps 时几乎所有路由
-// 都不注册（全 nil），枚举不出完整表；而这里要守的正是"**全部可能注册的路由**"这份契约。
-
 var (
 	// `s.mux.HandleFunc("GET /api/v1/health", s.health)`
 	reHandleFunc = regexp.MustCompile(`HandleFunc\(\s*"([A-Z]+)\s+([^"]+)"`)
 	// 文档表格行：`| GET | \`/api/v1/health\` | …`
-	reDocRow = regexp.MustCompile("(?m)^\\|\\s*(GET|POST|PATCH|DELETE|PUT)\\s*\\|\\s*`([^`]+)`")
-	// 文档 §2 标题里的数量说明
+	reDocRow    = regexp.MustCompile("(?m)^\\|\\s*(GET|POST|PATCH|DELETE|PUT)\\s*\\|\\s*`([^`]+)`")
 	reDocCounts = regexp.MustCompile(`\*\*(\d+) 条路由里 (\d+) 条在这\*\*`)
 )
 
-// docsWebAPIPath 定位 `docs/dev/web-api.md`。
-//
-// 目录形状：`<repo>/src/internal/httpapi` ⇒ 从包目录往上数三层到仓库根。
 func docsWebAPIPath(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
@@ -57,7 +30,6 @@ func docsWebAPIPath(t *testing.T) string {
 	return p
 }
 
-// codeRoutes 从**生产源码**里读出全部可能注册的 (方法, 路径)。
 func codeRoutes(t *testing.T) map[string]bool {
 	t.Helper()
 	entries, err := os.ReadDir(".")
@@ -85,7 +57,6 @@ func codeRoutes(t *testing.T) map[string]bool {
 	return out
 }
 
-// docRoutes 读出文档表格里登记的全部 (方法, 路径)。
 func docRoutes(t *testing.T) map[string]bool {
 	t.Helper()
 	raw, err := os.ReadFile(docsWebAPIPath(t))
@@ -111,7 +82,6 @@ func sortedKeys(set map[string]bool) []string {
 	return keys
 }
 
-// TestDocsCoverEveryRoute —— 代码里注册的路由，文档必须都写。
 func TestDocsCoverEveryRoute(t *testing.T) {
 	code, doc := codeRoutes(t), docRoutes(t)
 	var missing []string
@@ -126,7 +96,6 @@ func TestDocsCoverEveryRoute(t *testing.T) {
 	}
 }
 
-// TestDocsHaveNoGhostRoutes —— 文档里写的路由必须真的注册。
 func TestDocsHaveNoGhostRoutes(t *testing.T) {
 	code, doc := codeRoutes(t), docRoutes(t)
 	var ghost []string
@@ -141,7 +110,6 @@ func TestDocsHaveNoGhostRoutes(t *testing.T) {
 	}
 }
 
-// TestDocsCountsMatch —— 文档 §2 标题那句数量说明必须与真实数量一致。
 func TestDocsCountsMatch(t *testing.T) {
 	raw, err := os.ReadFile(docsWebAPIPath(t))
 	if err != nil {

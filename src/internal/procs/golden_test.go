@@ -12,10 +12,6 @@ import (
 	"deployfix/src/internal/registry"
 )
 
-// 后台进程登记与归属金标（P1 第二包）。
-//
-// 平台原语全部注入 → "pid 复用两道锁"与"谁占着这个目录"这两件真机上反复出事的事，
-// 在 Linux 上也能逐条对账。**没跑真进程**：真机行为在 P1 出口用真机验收（§5）。
 func TestGoldenProcs(t *testing.T) {
 	cases, expected, err := golden.Load("procs")
 	if err != nil {
@@ -95,7 +91,6 @@ func TestGoldenProcs(t *testing.T) {
 	})
 }
 
-// depsFrom 把金标 facts 折成注入版 Deps。
 func depsFrom(facts *pyjson.Object) procs.Deps {
 	alive := map[int]bool{}
 	for _, item := range golden.Arr(facts, "alive") {
@@ -140,7 +135,6 @@ func depsFrom(facts *pyjson.Object) procs.Deps {
 	return deps
 }
 
-// registryResult 复刻 regen 的 `registry_case`：跑完再 dump 一遍表。
 func registryResult(home string, c *pyjson.Object, deps procs.Deps) map[string]any {
 	args := golden.Obj(golden.Value(c, "args"))
 	fn := golden.Str(c, "fn")

@@ -1,32 +1,3 @@
-r"""compose 命令解析面（`services/compose.py`）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/compose/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/compose
-
-Go 侧对位的包是 `internal/compose`（入口 `Deps.ResolveCompose`）。
-
-**这一层会真起子进程**（`docker compose version` / `docker-compose version` / …），
-所以参考侧把它们全换成假件：假 `shutil.which`、假 `proc.run_text`（**argv 与 timeout 逐字进
-`calls`**）、假 `time.monotonic`（TTL 缓存要能把"过期重探"冻进契约）、假 `_cache`（每个用例
-开跑前清空）。**一次真子进程、一次真出网都没有。**
-
-**生产闸门不进本域契约**：Go 侧 `internal/compose` 的生产原语挂
-`DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS`（默认关着），而金标重放走的是**注入的假件**
-（= "开着时走真原语（假件）"那一档）；"闸门关着时一个进程都不起"由
-`internal/compose` 的单测与真机验收单独钉（`ProbeCalls()==0`）。
-
-**四条纪律**：
-
-1. **`calls` 是"读了哪些机器"的清单**：`which(name)` 每次问都记一笔（参考实现的 `_run`
-   第一条就是它）；`run(argv, timeout)` 记 argv 与**整数秒**超时。
-2. **`which` 落空 → 不跑命令**（参考实现：`if shutil.which(argv[0]) is None: return -1, ""`）——
-   这条顺序也是契约（少问一次 which、多跑一条命令都会红）。
-3. **缓存是模块级状态**：每个用例开跑前 `invalidate_cache()`，收尾 `finally` 里还原
-   `_cache` / `time.monotonic` / `shutil.which` / `run_text` + `_assert_restored()` 自检。
-4. **报错不冻正文**：参考实现的 `_run` 把 OSError / TimeoutExpired 折成 `(-1, "")`，
-   异常正文**进不了任何结果**；所以本域没有 `<EXC>` 掩码，只有"折没折进去"。
-"""
 from __future__ import annotations
 
 import argparse
@@ -39,7 +10,7 @@ import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -86,12 +57,6 @@ def _record_run(argv, timeout):
 
 
 def fake_run_text(argv, timeout=None, **kwargs):
-    """假 `proc.run_text`（`_run` 那条路）：回 `CompletedProcess` 子集。
-
-    注意参考实现的两种调法：`_run` 走 `run_text(argv, timeout=timeout)` 且**读属性**
-    （`proc.returncode` / `proc.stdout`），而注入的 `runner` 是**位置**调用且**要求元组**
-    （`probe_compose` 里 `rc, out = run(probe, timeout)`）—— 所以这里有两个假件。
-    """
     code, out = _record_run(argv, timeout)
     return _FakeCompleted(rc=code, out=out)
 
@@ -128,7 +93,6 @@ ORIGINALS = _snapshot()
 
 @contextlib.contextmanager
 def injected(case: dict):
-    """把"读这台机器"的输入全换掉，**finally 里逐项还原**（docs §11.1 / §10.4 第 47 条）。"""
     global WHICH, RUN, RUN_RAISE, RUN_DEFAULT, CLOCK
     saved = _snapshot()
     WHICH = {str(k): str(v) for k, v in (case.get("which") or {}).items()}
@@ -156,7 +120,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：**四个模块级名字 + 缓存**必须都回到开跑前的身份。"""
     now = _snapshot()
     leaked = [name for name, value in ORIGINALS.items() if now[name] != value]
     if WHICH or RUN or RUN_RAISE or RUN_DEFAULT:
@@ -167,7 +130,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ─────────────────────────────────────────────────────────────────
 def _probe_kwargs(case: dict) -> dict:
     kwargs: dict = {"timeout": int(case.get("timeout") or 20),
                     "use_cache": bool(case.get("use_cache"))}
@@ -202,7 +164,6 @@ def dispatch(case: dict):
 
 
 def _cache_scenario(case: dict) -> list:
-    """一串操作（resolve / probe / reason / advance / invalidate）→ 每步的结果。"""
     global CLOCK
     out: list = []
     for step in case.get("steps") or []:

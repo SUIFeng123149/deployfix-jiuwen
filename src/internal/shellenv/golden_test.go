@@ -12,14 +12,6 @@ import (
 	"deployfix/src/internal/shellenv"
 )
 
-// Shell 语义分流金标对账（阶段二）。
-//
-// 这一层的输出**直接进 CreateProcess/execve**，所以判据是"与参考实现逐字相同"（§10.2 构造方向）。
-// 平台判定全靠注入的 which 表 → 金标不依赖跑测试的机器装了什么。
-//
-// 两处归一（与 regen.py 一一对应）：临时目录 → `<TMP>`；Python 解释器 → `<PYTHON>`
-// （Python 用 `sys.executable` 跑 `.py`，Go 用可注入的 `shellenv.SysExecutable` —— **有意差异**，
-// 真实的解释器由宿主注入，见 docs/dev/go-architecture.md §10.1(i) 的说明）。
 func TestGoldenShellenv(t *testing.T) {
 	cases, expected, err := golden.Load("shellenv")
 	if err != nil {
@@ -70,7 +62,6 @@ func expectedKinds() []string {
 		"script_display", "encoding_hint", "script_names", "describe"}
 }
 
-// buildGo 复刻 regen.py 的 build()：同一批输入 → 同一套形状。
 func buildGo(cases *pyjson.Object, tmp string, fixtures map[string]string) map[string]any {
 	// constants：写进命令里的那几个字符串是契约，逐字对。
 	posixSuffixes := make([]any, len(shellenv.PosixScriptSuffixes))
@@ -211,7 +202,6 @@ func buildGo(cases *pyjson.Object, tmp string, fixtures map[string]string) map[s
 	return out
 }
 
-// caseText 复刻 regen 的 case_text（text 或 text_repeat）。
 func caseText(c *pyjson.Object) string {
 	if golden.Has(c, "text") {
 		return golden.Str(c, "text")
@@ -238,7 +228,6 @@ func whichFor(cases *pyjson.Object, c *pyjson.Object) shellenv.Which {
 	return func(name string) string { return table[name] }
 }
 
-// existsFor 复刻 regen 的 `exists=lambda p, allowed=set(case["existing"]): p in allowed`。
 func existsFor(c *pyjson.Object) func(string) bool {
 	allowed := map[string]bool{}
 	for _, item := range golden.StrList(c, "existing") {
@@ -247,7 +236,6 @@ func existsFor(c *pyjson.Object) func(string) bool {
 	return func(path string) bool { return allowed[path] }
 }
 
-// callResult 复刻 regen 的 call()：列表 → {"result":"list",...}，报错 → {"result":"error",...}。
 func callResult(value []string, err error) any {
 	if err != nil {
 		return errorResult(err)
@@ -255,7 +243,6 @@ func callResult(value []string, err error) any {
 	return map[string]any{"result": "list", "value": stringsToAny(value)}
 }
 
-// errorResult 只保留**语义类型**：Python 的 ValueError ↔ Go 的两个 shlex 错误（文案不进契约）。
 func errorResult(err error) any {
 	name := "error"
 	if err == shellenv.ErrNoClosingQuotation || err == shellenv.ErrNoEscapedCharacter {

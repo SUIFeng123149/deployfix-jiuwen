@@ -1,20 +1,3 @@
-// Package storage 是「存储位置」的行为等价迁移（`src/deployfix/storage.py`，v0.56.43）。
-//
-// **用户报的**：「部署过程中的很多输出都输出到了 C 盘，看一下都是哪些文件输出到了 C 盘，
-// 当前是否支持用户更改输出位置」。真机实测（Windows）答案分三类：
-//
-//	| 位置 | 谁写的 | 正常部署会不会写 |
-//	| %LOCALAPPDATA%\Temp\_MEI* | PyInstaller onefile 安装器解包目录（进程被强杀就留下） | ❌ |
-//	| %TEMP%\deployfix-update-* | 更新通道的 staging（成功自清，失败残留） | ✅ 偶尔 |
-//	| %LOCALAPPDATA%\DeployFix | 客户端安装根（app + engine.zip） | ✅ 安装/更新 |
-//	| ~/.deployfix（**可改**） | 引擎数据：会话日志/库/克隆的项目/知识库/凭据引用 | ✅ 主要就是它 |
-//
-// 这个包做三件事（都**如实回报**，不假装）：
-//
-//  1. `Footprint()`：列出每个位置 + 现算大小 + "谁写的/正常部署会不会写"；
-//  2. `Migrate(target)`：**复制 → 校验 → 改指针 →（成功后）删旧**，失败**一步不动**；
-//  3. `CleanupTemp()`：只删妙手能确认的垃圾（`_MEI*`（无进程占用时）、`deployfix-*` 残留），
-//     返回释放了多少字节，删不掉的逐个说原因。**绝不碰**第三方目录。
 package storage
 
 import (
@@ -46,8 +29,7 @@ type Deps struct {
 	BusyNames func() map[string]string
 	// SetHomePointer 改数据目录指针（成功后才会调用）。
 	SetHomePointer func(target string) error
-	// AppDir 数据目录（对应 `config.APP_DIR`）—— **调用时解析**（§10.4 第 18 条）。
-	AppDir func() string
+	AppDir         func() string
 	// HomePointer / DefaultHome 指针文件与默认数据目录（展示用）。
 	HomePointer string
 	DefaultHome string
@@ -122,7 +104,6 @@ func environMap() map[string]string {
 	return out
 }
 
-// DirSize 现算目录大小（走不动的项**忽略**，与 Python 的 `onerror=lambda _e: None` 同口径）。
 func DirSize(path string) int64 {
 	total := int64(0)
 	_ = filepath.Walk(path, func(_ string, info os.FileInfo, err error) error {
@@ -135,7 +116,6 @@ func DirSize(path string) int64 {
 	return total
 }
 
-// Human 人类可读大小（`0 B` / `1 KB` / `2 MB` / `5 GB`；**B 那一档也是整数**）。
 func Human(size int64) string {
 	units := []string{"B", "KB", "MB", "GB"}
 	value := float64(size)
@@ -188,7 +168,6 @@ func systemBusyNames() map[string]string {
 		"-Command", "Get-CimInstance Win32_Process | Select-Object ProcessId,Name,ExecutablePath," +
 			"CommandLine | ConvertTo-Json -Compress"}, proc.Options{Timeout: 90 * time.Second})
 	if err != nil && result == nil {
-		// 查不到就**不删**（保守）
 		return map[string]string{"*": "占用检查失败"}
 	}
 	text := ""
@@ -198,7 +177,6 @@ func systemBusyNames() map[string]string {
 	return busyNamesFromCIM(text)
 }
 
-// ParseBusyNames 解析 CIM JSON，列出"哪些残留正被进程使用"（金标用的可注入形态）。
 func ParseBusyNames(cimText string) map[string]string { return busyNamesFromCIM(cimText) }
 
 // busyNamesFromCIM 解析 CIM JSON（`ParseBusyNames` 的内部实现）。
@@ -270,9 +248,6 @@ func (d Deps) Footprint() map[string]any {
 		"key": "data", "title": "引擎数据目录（可改）", "path": home,
 		"size": homeSize, "children": children,
 		"writable": true, "kind": "ours",
-		// v0.56.191（去 AI 味）：原来一句话里塞了四样东西 + 一个「可以改到别的盘」的兜底
-		// （那一句下面就有「搬到别的盘…」按钮）。这里只说这格是什么、为什么会变大。
-		// 不留句号：下面会拼上「；当前约 X」。
 		"note": "会话日志、克隆的项目、知识库都在这里，长期增长就是它",
 	})
 	if info, err := os.Stat(InstallRoot(environ)); err == nil && info.IsDir() {
@@ -300,16 +275,11 @@ func (d Deps) Footprint() map[string]any {
 		"key": "temp", "title": "临时残留（可清）", "path": tempDir,
 		"size": junkSize, "children": junkChildren,
 		"writable": false, "kind": "junk",
-		// v0.56.191（去 AI 味）：原来括号里说一遍「安装器解包目录」、下一句再说一遍「解包目录」。
 		"note": fmt.Sprintf("%d 个妙手相关残留：安装器被强杀时留下的解包目录、更新 staging。",
 			len(junk)),
 	})
 
-	// `with suppress(OSError): rows[0]["note"] += …` —— 那一段**只做字符串拼接**（碰不到文件系统），
-	// 所以是**无条件**加这一句（金标 `footprint/default_source` 钉住：home 不存在时也加）。
 	data := rows[0].(map[string]any)
-	// v0.56.191（去 AI 味）：括号里那句「sessions 占大头时点「清理」前先看会话历史」说的是
-	// 另一件事（清会话历史在哪、要注意什么），而这张卡上根本没有「清理」按钮 —— 删掉。
 	data["note"] = asString(data["note"]) + "；当前约 " + Human(homeSize)
 
 	source := "default"
@@ -325,7 +295,6 @@ func (d Deps) Footprint() map[string]any {
 	}
 }
 
-// CleanupTemp 清掉妙手可确认的临时残留（**不碰**第三方目录）。
 func (d Deps) CleanupTemp(dryRun bool) map[string]any {
 	busy := d.busyNames()
 	freed := int64(0)
@@ -372,10 +341,6 @@ func (d Deps) CleanupTemp(dryRun bool) map[string]any {
 		"removed": removed, "skipped": skipped, "dry_run": dryRun, "message": message}
 }
 
-// Migrate 把数据目录搬到 `target`：**复制 → 校验 → 改指针 →（成功后）删旧**。
-//
-// 纪律：失败**一步不动**（指针不改、旧数据不删）；目标必须为空目录或不存在
-// （避免覆盖用户别的东西）；搬完提示"需要重启引擎/客户端"。
 func (d Deps) Migrate(target string, move, dryRun bool) map[string]any {
 	src := d.appDir()
 	if strings.TrimSpace(target) == "" {
@@ -461,7 +426,6 @@ func (d Deps) Migrate(target string, move, dryRun bool) map[string]any {
 		}
 		return out
 	}
-	// sessions.db 用 SQLite 的备份语义已经由 copy2 覆盖不到 WAL —— 复制 -wal/-shm 一起搬
 	for _, suffix := range []string{"-wal", "-shm"} {
 		side := filepath.Join(src, "sessions.db"+suffix)
 		if pathExists(side) {

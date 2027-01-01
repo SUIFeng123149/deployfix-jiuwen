@@ -10,7 +10,6 @@ import (
 	"deployfix/src/internal/packaging"
 )
 
-// 生产装配守卫（金标冻不住装配：金标里的注入点永远是注入的，见 docs §10.4 第 33/43 条）。
 func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 	deps := packaging.System()
 	points := []struct {
@@ -34,7 +33,6 @@ func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequirePanicsNamingEveryMissingPoint 逐项 drop → panic 并**点名那一项**。
 func TestRequirePanicsNamingEveryMissingPoint(t *testing.T) {
 	base := packaging.Deps{
 		FS:         emptyFS{},
@@ -77,9 +75,6 @@ func TestRequirePanicsNamingEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestSystemFindsRealBundleInTempTree 真文件系统那一半（**只用临时目录**，不碰仓库）。
-//
-// 这一条同时是"只读"的判据：跑完临时目录里**一个字节都没变**（除了测试自己建的那三样）。
 func TestSystemFindsRealBundleInTempTree(t *testing.T) {
 	root := t.TempDir()
 	zipPath := filepath.Join(root, "deployfix-engine-9.9.9.zip")

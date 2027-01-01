@@ -1,79 +1,3 @@
-r"""`clientshell` 金标的参考侧生成器（P4 第四块）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    # 一致性检查（内循环最常用 —— 走 inner.sh；别手敲 uv run：那会去校验/同步依赖）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen clientshell
-
-    # 重新生成（改完 cases.json 或参考实现之后）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen clientshell \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/clientshell
-
-Go 侧对位的包是 `internal/clientshell`（`client.py`）与 `internal/packaging`
-（`client_packaging.py` 那一面）：守卫在各自的 `*assembly_test.go`，重放在
-`internal/clientshell/golden_test.go`（一个文件里重放**两个模块** —— 它们共用同一份假件）。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| **降级链三档** | `client.ClientShell.open_ui` / `run` | 原生窗（pywebview）→ 系统浏览器 → **只打印 URL**：三档各自的**判据与产物**（`session.window` 的取值、`say` 的措辞、哪一档之后不再尝试下一档） |
-| **引擎 URL 发现** | `client.ui_url` / `engine_health_ok` / `ClientShell.start_engine` / `_run_windowed._swap` | token 查询参数的拼法、health 探活（200 + JSON）、**切进界面时用的那个 URL** |
-| **启动器流程** | `ClientShell.run` / `_run_windowed` / `_open_window` / `_force_foreground` / `_ensure_window_shown` | 窗口优先流程的四条出口（缺 webview / 建窗失败 / 就绪 / 超时）、`splash` 轮询与 `min_show_s`、前台化的**调用次序**（含 Windows 那一段） |
-| **客户端产物** | `client_packaging.tree_assets/render_spec/find_pyinstaller/default_icon/build_client/_find_exe/_tree_stats/smoke_test/zip_client` | `client.spec` 全文、`client-bundle.json` 的**键序与字节**、资产遍历口径、PyInstaller argv、冒烟两条命令与 env、zip 落点 |
-| **产物命名矩阵** | `artifacts.artifact_name/artifact_path/build_dir/normalize_platform/platform_candidates` + `client_packaging.platform_key` | `deployfix-client-<平台>-<架构>-<版本>.zip` 一族、`dist/artifacts/` vs `dist/build/`、**老键别名读取侧仍认**（`darwin-*` / `*-aarch64`） |
-| **平台分支** | `client._force_foreground`（`os.name`）、`client_packaging.default_icon`（`os.name`）、`platform_key` | 哪些行为只在 Windows 上发生 |
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `client.webbrowser` | 假 `open(url)`（返回 `browser_ok` 或按 `browser_raise` 抛） |
-| `client.threading` | 假 `Thread(name=…, kwargs=…)`：`.start()` **同步**跑 target 并记 `thread`（否则线程时序不可复现） |
-| `client.winhost` | 假 `ensure_hidden_console()` / `show_hidden_gui_window(title=…)` / `native_windows()`（**取值原语不进 calls**） |
-| `client.os` | 假 `os.name`（其余转发真 `os`） |
-| `client._load_config` | 假件（返回用例给的配置 / 按 `load_config_raises` 抛 `ConfigError`） |
-| `client.engine_health_ok` | 假件（记 `urlopen(url, timeout)`；结果由 `health` 决定）—— `open_ui` 的 `ready` 闭包与 `_open_window` 都走它 |
-| `sys.modules["webview"]` | 假模块（`create_window` / `start`；**不真建窗**） |
-| `sys.modules["time"]` | 假时钟（`sleep(s)` **进 calls**、`monotonic()` 是取值原语**不进 calls**） |
-| `sys.modules["ctypes"]` | 假 `WinDLL` → 假 `user32`（`ShowWindow` / `SetForegroundWindow` 进 calls） |
-| `sys.modules["urllib.request"]` / `urllib.error` | 假 `urlopen`（URL + timeout 进 calls；**一次真连接都没有**） |
-| `client_packaging.Path` | 假 `Path`（读**写**两面：`is_file`/`is_dir`/`exists`/`stat`/`read_text`/`write_text`/`mkdir`/`rglob`/`glob`/`resolve`/`cwd`） |
-| `client_packaging.shutil` | 假 `which`（其余转发真 `shutil`） |
-| `client_packaging.subprocess` | 假 `run`（argv + timeout + env 逐字进 `calls`；`TimeoutExpired` 照真类留着） |
-| `client_packaging.os` | 假 `os.name` / `environ` / `access`（其余转发真 `os`） |
-| `client_packaging.sys` | 假 `sys.executable`（其余转发真 `sys`） |
-| `client_packaging.time` | 假时钟（`gmtime` / `strftime` → 固定 stamp） |
-| `client_packaging.__file__` | **固定路径**（否则它会顺着真仓库走 ⇒ 金标跟着机器变） |
-| `deployfix.__version__` | 固定版本号（用例给） |
-| `artifacts._platform` | 假 `system()` / `machine()`（`platform_key` 的平台分支） |
-| `deployfix.packaging.zip_bundle` | 假件（记 `zip_bundle(src, dst)`，**不真打包**） |
-
-**一次真子进程、一次真连接、一次真写盘、一次真打包、一次真建窗都没有。**
-生产闸门（默认关着的那几道）**不进本域契约**：重放走的永远是**注入的假件**；
-"闸门关着时一次都不碰机器 + 措辞是'这一步没做'而不是'试过了但失败'"
-由 `internal/clientshell` / `internal/packaging` 的哨兵单测（`*assembly_test.go`）与真机验收
-`acceptance/44` 单独钉。
-
-**三条记账口径（写在这里，Go 侧假件逐条对齐）**：
-
-1. **取值原语不进 `calls`**：`native_windows` / `os.name` / `os.environ` / `sys.executable` /
-   `Path.cwd()` / `time.monotonic()` / `__file__` / `__version__` / `_platform` 是**输入**
-   （由 `cases.json` 喂），契约由**结果**证明；进 `calls` 的只有"动作"。
-2. **线程是同步跑的**：假 `Thread.start()` 先记 `thread`、再**当场**跑 target —— 真线程的
-   交错顺序不可复现，而"哪几个动作被放进后台"这一条仍然被 `thread` 记账冻住。
-3. **`Path` 的纯词法方法不进 `calls`**（`parts` / `suffix` / `name` / `parent` / `relative_to` /
-   `as_posix` / `expanduser` / `__truediv__`）：它们是构造，不是 I/O。进 `calls` 的是
-   `is_file` / `is_dir` / `exists` / `stat` / `read_text` / `write_text` / `mkdir` / `rglob` /
-   `glob` / `resolve`。
-
-**异常分支只冻类名**（掩码成 `<EXC>`，不带正文）：Go 的 `error` 文本本来就不该逐字对齐
-Python 的异常形状；金标冻的是"这一条会**响亮报错**，而不是静默返回一个成功值"。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查（掩码必须被真值喂过，
-否则"掩码坏了"与"没有敏感值"长得一模一样）—— 本域有一条用例把 `<REAL_HOME>` 真喂进
-`__file__` 与假文件系统。
-"""
 from __future__ import annotations
 
 import argparse
@@ -90,13 +14,12 @@ import urllib.error as real_urllib_error
 import urllib.request as real_urllib_request
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# ── 参考实现（**逐文件 import**，不许 `import deployfix`）──────────────────────
 from deployfix import artifacts as A  # noqa: E402
 from deployfix import client as CL  # noqa: E402
 from deployfix import client_packaging as CP  # noqa: E402
@@ -146,7 +69,6 @@ def rec(op: str, *payload) -> None:
         CALLS.append({op: [jsonable(item) for item in payload]})
 
 
-# ── 通用小工具（照抄已有域，别改口径）────────────────────────────────────────
 def jsonable(value):
     if isinstance(value, FakePath):
         return str(value)
@@ -204,7 +126,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, home: str):
-    """`<LIVE_HOME>` → 固定 home；`<REAL_HOME>` → 跑 regen 这台机器的真 home（掩码被真值喂过）。"""
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", PYHOME)
     if isinstance(value, dict):
@@ -232,7 +153,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -240,7 +160,6 @@ def _put(table: dict, key: str, value) -> None:
 
 # ── 假路径（`pathlib.Path` 的读写两面）──────────────────────────────────────
 def _norm(value: str) -> str:
-    """构造期归一（照 pathlib：去掉重复分隔符与 `.`，**保留 `..`**）。"""
     text = str(value)
     if not text:
         return "."
@@ -293,7 +212,6 @@ def _parent(value: str) -> str:
 
 
 def _dir_chain(path: str) -> list:
-    """`mkdir(parents=True)` 会建出整条父链 —— 假件的 `dirs` 声明按同一条口径展开。"""
     out: list = []
     current = _norm(path)
     while True:
@@ -525,7 +443,6 @@ class _FakeTime:
         return getattr(real_time, name)
 
     def monotonic(self):
-        # 取值原语：**不进 calls**（见文件头口径 ①）；只有 `sleep` 是动作。
         return float(CLOCK["now"])
 
     def sleep(self, seconds):
@@ -576,7 +493,6 @@ def fake_show_hidden_gui_window(title=""):
 
 
 def fake_native_windows():
-    # 取值原语：**不进 calls**（见文件头口径 ①）。
     return bool(MACHINE["native_windows"])
 
 
@@ -713,12 +629,6 @@ def fake_urlopen(url, timeout=None, **kwargs):
 
 
 class _FakeUrllibRequestModule:
-    """假 `urllib.request`：只顶掉 `urlopen`，其余转发真模块。
-
-    **做成实例**（不是类）：`urllib.request.urlopen` 是**属性查找**，而类的 `__getattr__`
-    只对实例生效 —— 用类的话，未顶掉的属性会直接 AttributeError，把"假件没盖住"
-    伪装成"参考实现抛异常"。
-    """
 
     def __init__(self, real):
         self._real = real
@@ -832,7 +742,6 @@ def fake_tray_runner(session, shell, **kwargs):
 
 # ── 注入 / 还原 ──────────────────────────────────────────────────────────────
 def _snapshot() -> dict:
-    """开跑前把**这一域要顶掉的每一个模块级名字**存下来（身份比对用）。"""
     saved: dict = {}
     _put(saved, "CL_webbrowser", CL.webbrowser)
     _put(saved, "CL_threading", CL.threading)
@@ -850,19 +759,12 @@ def _snapshot() -> dict:
     _put(saved, "PK_zip_bundle", PK.zip_bundle)
     _put(saved, "A_platform", A._platform)
     _put(saved, "PKG_version", sys.modules["deployfix"].__version__)
-    # `client.run()` 里写的是 `from deployfix import winhost`（**不是**模块顶层的那个名字）
-    # ⇒ 只顶 `CL.winhost` 的话，那次 `ensure_hidden_console()` 打的是**真** winhost
-    # （第一版金标实测：`cl_run_*` 的 `calls` 里没有 `ensure_hidden_console`）。
     _put(saved, "PKG_winhost", sys.modules["deployfix"].winhost)
     _put(saved, "SYS_time", sys.modules.get("time", _Missing))
     _put(saved, "SYS_webview", sys.modules.get("webview", _Missing))
     _put(saved, "SYS_ctypes", sys.modules.get("ctypes", _Missing))
     _put(saved, "SYS_urllib_request", sys.modules.get("urllib.request", _Missing))
     _put(saved, "SYS_urllib_error", sys.modules.get("urllib.error", _Missing))
-    # **`import urllib.request` 绑的是父包上的属性，不是 `sys.modules` 那张表** ——
-    # 只顶掉 `sys.modules["urllib.request"]` 的话，参考实现里的 `urllib.request.urlopen`
-    # 照样打到**真** urllib（第一版金标实测：`cl_engine_health_ok_200` 的 `calls` 是空的、
-    # 结果是 false —— 它真的去连了一次 `127.0.0.1:8988`，而那儿什么都没在听）。
     _put(saved, "UL_request_attr", urllib.request)
     _put(saved, "UL_error_attr", urllib.error)
     return saved
@@ -996,11 +898,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**，同域全局也必须清空。
-
-    `sys.modules["time"]` / `threading` / `ctypes` 这类名字**pytest 自己也会用**，所以这一条是
-    **同一次运行里唯一**能把矛头指向泄漏者的警报 —— **不许省，也不许为了让它变绿而放宽**。
-    """
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -1021,7 +918,6 @@ class _FakeWebbrowser:
     open = staticmethod(fake_browser_open)
 
 
-# ── 逐条用例（`fn` 分派）────────────────────────────────────────────────────
 DISPATCH: dict = {}
 
 
@@ -1038,11 +934,6 @@ def _say_capture() -> tuple:
 
 
 class _Shell(CL.ClientShell):
-    """`client.py` 的壳 + 一个**只记账**的 `stop_engine`。
-
-    `ClientShell.__init__` 没有 `stop_engine` 这个注入点（参考实现里它直接调
-    `deployfix.engine.stop`）—— 金标里**绝不能**真去停引擎，所以用子类覆盖它。
-    """
 
     def stop_engine(self):
         rec("stop_engine")
@@ -1117,7 +1008,6 @@ def _c_cl_run(case):
 
 @_register("cl_run_windowed")
 def _c_cl_run_windowed(case):
-    """窗口优先流程（`webview` 假件 + **同步**线程 + 假时钟）。"""
     shell, said = _make_shell(case)
     shell._window_opener = None            # 让 `_run_windowed` 那条分支真的走到
     session = shell.run(**_run_options(case))
@@ -1126,7 +1016,6 @@ def _c_cl_run_windowed(case):
 
 @_register("cl_open_ui_real")
 def _c_cl_open_ui_real(case):
-    """打 `open_ui` 的**真**后端（`self._window_opener` 为空 → 走 `_open_window`）。"""
     shell, said = _make_shell(case)
     shell._window_opener = None
     session = CL.ClientSession(base_url=str(case.get("base") or ""),
@@ -1223,7 +1112,6 @@ def _c_cp_platform_key(case):
 
 @_register("cp_artifact_matrix")
 def _c_cp_artifact_matrix(case):
-    """产物命名矩阵（含**老键别名读取侧仍认** —— 与 `artifacts` 域同一份口径）。"""
     version = str(case.get("version") or "0.56.55")
     return {
         "client_win": A.artifact_name("client", version=version, platform="windows-x86_64"),
@@ -1301,7 +1189,6 @@ def _c_cp_build_client(case):
 
 @_register("constants")
 def _c_constants(case):
-    """常量表：把这一层所有会被用户看见的口径常量逐个列出来（缺一个就是一个漂移入口）。"""
     return {
         "WINDOW_TITLE": CL.WINDOW_TITLE,
         "TRAY_ICON_NAME": CL.TRAY_ICON_NAME,
@@ -1329,7 +1216,7 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])
     CALLS.clear()
@@ -1384,7 +1271,6 @@ def artifacts(cases: dict, *, out_dir: pathlib.Path | None = None) -> dict:
 
 
 def _require_reference() -> None:
-    """**默认红的闸门**：参考实现还没 import 就退出。"""
     if CL is None or CP is None or A is None or PK is None:
         raise SystemExit("【必须填】参考实现尚未 import：见 regen.py 文件头与 import 段")
 

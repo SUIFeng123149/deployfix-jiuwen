@@ -1,25 +1,5 @@
 package deployed
 
-// v0.56.83 **真机端到端探针**（默认跳过；`DEPLOYFIX_MW_PROBE=1` 才真跑）。
-//
-// 为什么要有它：单测证明"计划对不对"，证明不了"真机上那套容器真的被停掉/拉回来"。
-// 这一条走的是**产品自己的代码路径**（`SystemEnv` 的真 `Deps`：真 `docker`、真 `docker ps`
-// 解析、真项目 compose 文件读取），对象是现场那两条 `docker run` 容器。
-//
-// 跑法（WSL）：
-//
-//	DEPLOYFIX_MW_PROBE=1 DEPLOYFIX_HOME=/mnt/c/Users/22768/.deployfix \
-//	  go test -count=1 -run TestMiddlewareRealMachineProbe -v ./internal/deployed/
-//
-// ⚠ 它**只做 `docker stop` / `docker start`**（用户 2026-10-02 明确：stop/start 安全；
-// **绝不 `down`，更绝不 `-v`** —— 那两个容器里是用户导入过的数据）。跑完把容器**停回原状**
-// （探针进去时它们是停着的）。
-//
-// ⚠ 判据机是 WSL，而登记行里的 `root` 是 `D:\yudao`（Windows 形态，WSL 里不存在）⇒
-// 这一条用 `DEPLOYFIX_MW_PROBE_ROOT`（默认 `/mnt/d/yudao`）把 root 换成**同一个目录的
-// WSL 视角**。这不是"放宽判据"：路径归一（`MiddlewarePathUnder`）本来就要把
-// `/mnt/d/yudao` 与 `D:\yudao` 看成同一个地方（真机上 docker 给的挂载源就是 `D:/yudao/…`）。
-
 import (
 	"os"
 	"strings"
@@ -59,14 +39,12 @@ func TestMiddlewareRealMachineProbe(t *testing.T) {
 	env := SystemEnv(home)
 	env.AppDir = home
 
-	// ① 项目名：必须**显式且稳定**（现场那份 compose 文件里写着 `name: yudao-system`）。
 	project := env.MiddlewareProjectForTest(item)
 	t.Logf("项目名 = %q（期望 yudao-system）", project)
 	if project != "yudao-system" {
 		t.Errorf("项目名必须是现场 compose 文件声明的 `yudao-system`，实际 %q", project)
 	}
 
-	// ② 停止：真的停掉（旧记录**没有** middleware.json，靠的是运行时发现）。
 	stopPlan := env.planMiddleware(item, "stop")
 	t.Logf("停止计划 %d 步：%v", len(stopPlan.steps), stopPlan.steps)
 	if len(stopPlan.steps) == 0 {
@@ -79,7 +57,6 @@ func TestMiddlewareRealMachineProbe(t *testing.T) {
 	}
 	assertDockerStatus(t, env, "yudao-mysql", false)
 
-	// ③ 启动：真的拉回来 + **幂等**（重复点不出错）。
 	first, failures, note := env.startMiddleware(item)
 	t.Logf("启动：成功 %d、失败 %d、说明 %q", len(first), len(failures), note)
 	if len(failures) != 0 {
@@ -94,7 +71,6 @@ func TestMiddlewareRealMachineProbe(t *testing.T) {
 		t.Error("启动之后 13306 必须有人应（否则后端照样连不上 MySQL）")
 	}
 
-	// ④ 收尾：把容器**停回原状**（探针进去时它们是停着的）。
 	t.Logf("复原（停回原状）：\n%s", env.stopMiddleware(item))
 	assertDockerStatus(t, env, "yudao-mysql", false)
 }

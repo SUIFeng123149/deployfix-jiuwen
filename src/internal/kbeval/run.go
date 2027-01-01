@@ -76,10 +76,6 @@ func Run(options Options) (*Report, error) {
 		ranked := CollapseHits(result.Hits)
 		score := ScoreQuery(query, ranked, options.TopK, result.MatchMode)
 		score.RetrievalSignals = ExplainRetrieval(result)
-		// RetrievalSignals intentionally describes the first raw BM25 document.
-		// In a no-vector run that is also the first fused hit; in hybrid mode a
-		// dense-only top result may differ. Report entry gating for the actual
-		// answer evidence rather than silently explaining a different document.
 		if engine.Vector == nil {
 			score.WouldAbstain = IsWeakEvidence(score.RetrievalSignals)
 		} else {

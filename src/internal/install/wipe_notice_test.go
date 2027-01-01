@@ -1,15 +1,5 @@
 package install_test
 
-// wipe_notice_test.go —— v0.56.183：**覆盖安装会删掉什么，必须在预演里说清楚**。
-//
-// 现场（2026-12-04，用户报「开始菜单和工具文件夹中的妙手还指向 .178」查下去撞到的）：
-// install-client 检测到既有安装会先清空整个安装根，用户放在根里的 DeployFix.exe.bak178
-// 被一并删掉，而 --dry-run 的计划里一个字都没提。
-//
-// 两条判据：
-//  ① 预演必须点名「整根清空 + 其中哪些不是本次安装铺的」（用户能在动手前停手）；
-//  ② 干净的目标目录**不许**凭空多一句（否则每台新装的机器都被吓一次）。
-
 import (
 	"os"
 	"path/filepath"
@@ -19,7 +9,6 @@ import (
 	"deployfix/src/internal/install"
 )
 
-// TestPlanWarnsAboutForeignFilesInExistingInstall 既有安装根里有用户自己的文件 ⇒ 计划里要指名。
 func TestPlanWarnsAboutForeignFilesInExistingInstall(t *testing.T) {
 	deps := openInstallDeps()
 	root := filepath.Join(t.TempDir(), "inst")
@@ -51,7 +40,6 @@ func TestPlanWarnsAboutForeignFilesInExistingInstall(t *testing.T) {
 	}
 }
 
-// TestPlanIsSilentForFreshTarget 没有既有安装 ⇒ 一句都不多说。
 func TestPlanIsSilentForFreshTarget(t *testing.T) {
 	deps := openInstallDeps()
 	root := filepath.Join(t.TempDir(), "fresh")

@@ -1,15 +1,5 @@
 package httpapi_test
 
-// `POST /api/v1/sessions/{session_id}/rollback` 与它的只读预览 `GET …/rollback/preview`
-// 的路由体判据（2026-10-23 R1 加了执行、同日补了预览）。
-//
-// 这一层只钉**接口面**的东西（业务判据在 `internal/web/sessionrollback.go`）：
-//
-//	① 它在 `/api/v1` ⇒ **必须带 token**（破坏性动作不走无鉴权的 `/api/*` 那一族）；
-//	② 「破坏性动作必须显式点名」⇒ 不给 `{"confirm": true}` 就 400，**钩子一次都不调**；
-//	③ 业务错误按自带状态码原样写出（`{"detail": …}`，FastAPI 形状）；
-//	④ 成功时按**键序**写载荷（界面按键序读）。
-
 import (
 	"encoding/json"
 	"net/http"
@@ -52,7 +42,6 @@ func postRollback(t *testing.T, server *httpapi.Server, sessionID string, body s
 	return recorder
 }
 
-// ① token：不带就 401，带上才进得来。
 func TestSessionRollbackRequiresTheToken(t *testing.T) {
 	called := 0
 	server := rollbackServer(t, func(string) (any, error) {
@@ -69,7 +58,6 @@ func TestSessionRollbackRequiresTheToken(t *testing.T) {
 	}
 }
 
-// ② 确认：不给 confirm 就 400，而且**钩子一次都不调**。
 func TestSessionRollbackNeedsAnExplicitConfirm(t *testing.T) {
 	called := 0
 	server := rollbackServer(t, func(string) (any, error) {
@@ -99,7 +87,6 @@ func TestSessionRollbackNeedsAnExplicitConfirm(t *testing.T) {
 	}
 }
 
-// ③ 成功：会话 id 从路径取、载荷按键序写。
 func TestSessionRollbackPassesTheSessionIDAndWritesOrderedPayload(t *testing.T) {
 	seen := ""
 	server := rollbackServer(t, func(sessionID string) (any, error) {
@@ -124,7 +111,6 @@ func TestSessionRollbackPassesTheSessionIDAndWritesOrderedPayload(t *testing.T) 
 	}
 }
 
-// ④ 业务错误：自带状态码 → 原样 409 + `{"detail": …}`（不是 500，也不是 `message`）。
 func TestSessionRollbackMapsTheBusinessStatus(t *testing.T) {
 	server := rollbackServer(t, func(string) (any, error) {
 		return nil, statusError{status: 409, message: "会话回滚未执行（闸门未开：DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS=1）"}
@@ -143,7 +129,6 @@ func TestSessionRollbackMapsTheBusinessStatus(t *testing.T) {
 	}
 }
 
-// ⑤ 预览：GET、不要 body、不改任何东西 —— 但同样要 token。
 func TestSessionRollbackPlanIsAReadOnlyGET(t *testing.T) {
 	seen := ""
 	server := httpapi.New(httpapi.Deps{

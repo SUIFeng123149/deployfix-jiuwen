@@ -9,10 +9,6 @@ import (
 	"time"
 )
 
-// `Start` 是**后台起进程**的唯一入口（已部署项目的本地启停走它）。
-// 这里用真进程钉住三件事：① 输出真的落到给定的文件；② `Poll()` 在跑时是 false、退出后给出**真实退出码**；
-// ③ 命令不存在时**报错**（调用方要把它翻成"启动失败：FileNotFoundError: …"）。
-
 func TestStartWritesOutputAndReportsExitCode(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("用 sh 造后台进程，Windows 上不跑")

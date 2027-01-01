@@ -1,19 +1,3 @@
-"""远程目标/传输层（`remote.py` 的数据与命令形态面）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/remote/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/remote
-
-**范围**：`remote.py` 的「探测 + 计划 + bootstrap + ssh 命令形态」这一段（第 1–450 行）。
-`AgentChannel`（ssh + stdio 协议通道）与 CLI 属于 P2，本轮不冻（见 docs §11.8）。
-
-注入点（`finally` 逐项还原 —— §11.1 的规矩）：
-  - `remote.shutil.which`（找 ssh）、`remote.run_text`（真跑命令的那一层）；
-  - `keychain.askpass_env`（密码交付的"秘密存活期"上下文管理器）；
-  - `remote.os`（**只**为 `ssh_env(base=None)` 那条路准备确定性的环境，替换成
-    只有 `environ` 的 SimpleNamespace，绝不去 patch 真的 `os` 模块）；
-  - 命令执行走**参数注入**的 runner：记录 **argv + timeout + env**（"argv 里永远没有密码"
-    是这一层的核心契约，密码只经 `SSH_ASKPASS`/`DEPLOYFIX_ASKPASS_FILE` 交付）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -30,7 +14,7 @@ import zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -40,10 +24,7 @@ from deployfix import remote as R  # noqa: E402
 
 TMP_TOKEN = "<TMP>"
 
-# 两侧的异常体系不同（Go 没有 Python 的异常类名）→ 「调用本身失败」的**细节**整段掩掉，
-# 只钉"哪一类失败"（§10.2 报错文案不进契约）。
 ERR_RE = re.compile(r"(SSH 调用失败：).*")
-# 通道组只掩**开头**的异常类名（那一组的 `error` 就是"起进程失败/握手失败"两类）。
 CHANNEL_EXC_RE = re.compile(r"^[A-Za-z_*][A-Za-z0-9_.*]*: ")
 
 
@@ -90,7 +71,6 @@ def frozen(value: dict) -> dict:
 
 @contextlib.contextmanager
 def patched(facts: dict):
-    """换掉 which / run_text / askpass_env / os（**全部还原**）。"""
     facts = facts or {}
     table = dict(facts.get("which") or {})
     real = {"which": R.shutil.which, "run_text": R.run_text,
@@ -98,8 +78,6 @@ def patched(facts: dict):
             "client_version": R._client_version}
 
     R.shutil.which = lambda name: table.get(name)
-    # 握手里的客户端版本**必须注入**：钉死真版本号会让金标跟着版本 bump 一起红
-    # （http/cli 域就吃过这个亏），这里固定成 `9.9.9`，Go 侧也注入同一个值。
     R._client_version = lambda: "9.9.9"
 
     if "run_text" in facts and facts["run_text"] is not None:
@@ -205,7 +183,6 @@ def call_probe(case: dict, tmp: str) -> dict:
         payload = jsonable(result.to_dict())
         raw = result.raw
     except R.RemoteError as exc:
-        # `RemoteError` 是**原样上抛**的（"本机没有 ssh"这类不该被当成"探测失败"吞掉）
         error = f"{type(exc).__name__}: {exc}"
     return {"probe": payload, "raw": raw, "calls": calls, "error": error}
 
@@ -216,7 +193,6 @@ def call_explain(case: dict) -> dict:
 
 
 def make_bundle(case: dict, case_root: pathlib.Path) -> pathlib.Path:
-    """按 case 的 `bundle` 规格**造真文件**（两侧造同一份，见 Go 侧同名函数）。"""
     spec = dict(case.get("bundle") or {})
     kind = spec.get("kind", "zip")
     path = case_root / spec.get("name", "bundle.zip")
@@ -323,7 +299,6 @@ class _FakeStdin:
 
 
 class _FakeStdout:
-    """读端：`protocol.read_message(stream)` 会调 `readline(limit)`（没有 `.buffer` → 文本分支）。"""
 
     def __init__(self, frames: list):
         self.frames = frames
@@ -338,11 +313,6 @@ class _FakeStdout:
 
 
 class FakeChannel:
-    """协议通道的替身：按脚本喂帧、记录写出去的帧（**不看真子进程**）。
-
-    `frames` 是"远端会回什么"（每项：`{"method": ..., "params": ..., "result": ..., "error": ...}`
-    或 `{"eof": true}`）；`spawn_error` 让"起进程"这一步失败。
-    """
 
     def __init__(self, case: dict, calls: list):
         self.case = case
@@ -367,11 +337,6 @@ class FakeChannel:
 
 
 def call_channel(case: dict, tmp: str) -> dict:
-    """通道组：握手 + 一次 `call` + `read_event` 序列 + 审批应答 + 关闭。
-
-    **argv 与 env 由 case 里的目标自己算**（`ssh_argv(...)` + `askpass_scope` + `ssh_env`），
-    与参考实现里 `AgentChannel.open` 那条默认路径逐字一致；spawn 只要把替身交回去。
-    """
     target = R.RemoteTarget.parse(case["spec"], **target_kwargs(case))
     calls: list = []
     fake = FakeChannel(case, calls)
@@ -493,8 +458,6 @@ def build(cases: dict) -> dict:
             os.makedirs(root, exist_ok=True)
             with patched(subst(case, root)):
                 payload = mask(jsonable(call_channel(case, root)), tmp)
-            # 异常类名不进契约（§10.2）：注入的 spawn 抛的是普通异常，Go 里类型名不同 →
-            # 只掩前缀（`RuntimeError: boom` → `<ERR>: boom`），消息本身照比。
             if payload.get("error"):
                 payload["error"] = CHANNEL_EXC_RE.sub("<ERR>: ", payload["error"])
             out["channel"][case["id"]] = payload

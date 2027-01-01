@@ -1,10 +1,9 @@
-"""对照报告生成器的判据：不许凭空造数字。"""
 from __future__ import annotations
 
 import importlib.util
 import pathlib
 
-HERE = pathlib.Path(__file__).resolve().parents[2]  # tests → python → integrations/jiuwen
+HERE = pathlib.Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("report", HERE / "verify" / "report.py")
 report = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(report)
@@ -40,7 +39,6 @@ def test_empty_usage_is_not_zero():
 
 
 def test_verdict_says_not_judgeable_when_one_tier_missing():
-    """只跑了一档就不许下结论 —— 「缺数据」不是「通过」。"""
     _, single = report.summarize({"runs": [{"success": True, "duration_s": 5}]}, "单体")
     lines = report.verdict(single, {"runs": 0})
     assert any("无法判定" in line for line in lines)

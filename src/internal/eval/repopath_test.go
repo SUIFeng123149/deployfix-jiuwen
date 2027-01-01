@@ -9,10 +9,6 @@ import (
 	"deployfix/src/internal/eval"
 )
 
-// 这条判据守的是「场景目录到底在哪」：Go 模块根是 `deployfix/src`，而场景在仓库根
-// 的 `tests/eval/scenarios`（参考实现 `parents[2]`）。2026-10-27 真机跑 `eval run`
-// 时打的是 `<仓库>/src/tests/eval/scenarios` —— 硬推两级只会推到 `src/`，于是永远
-// 「未找到场景」，评测一条都跑不起来。
 func TestDefaultScenarioDirPointsAtTheRealScenarios(t *testing.T) {
 	dir := eval.DefaultScenarioDir()
 	entries, err := os.ReadDir(dir)

@@ -1,23 +1,3 @@
-"""生成产品图标（产物进仓库 assets/ → 由它们派生 favicon、Windows 资源段）。
-
-# 设计（2026-12-16 定稿：「回春发芽」）
-
-灵感来自品牌语 —— **「部署翻车？妙手回春」**：
-「回春」画成**一株从白色花盆里长出来的嫩芽**，翻车之后重新活过来；花盆稳稳托住它，
-对应核心能力「部署托底」。配色沿用 `DESIGN.md` 的体系：
-
-  - **墨黑圆角方底**（#0b0d0f）：纯色平铺，无渐变、无投影、无发光；
-  - **两片叶**：后叶深绿（#2ba078）、前叶亮绿（#7ae2b4）+ 中绿叶脉/嫩茎（--ok #52c295）——
-    绿色在界面里就是「成功 / 健康」的语义色，同一个值；
-  - **白色花盆**（盆沿 #f3f4f5、盆身 #cfd5d7，中间一道底色暗缝）：把黑白纯色带回来压住画面，
-    也让图标在任务栏 / favicon 的 16–32px 下仍然一眼是个「活的芽」。
-
-小尺寸补偿（16 / 24px 实测）：嫩茎设像素下限（不然缩到 16px 只剩半像素）、
-叶脉与盆口暗缝只在大尺寸出现，免得细线糊掉。
-
-用法：`python make_icon.py <输出目录>` → `deployfix.png`（256）/ `deployfix.ico`（16–256 多尺寸）/
-`deployfix-512.png`（512，商店/文档用）。
-"""
 from __future__ import annotations
 
 import math
@@ -148,7 +128,6 @@ def make_icon(*, detail: bool = True, min_stem_px: float = 0.0) -> Image.Image:
         _stroke(d, _qbez((0.465 * s, 0.445 * s), (0.40 * s, 0.39 * s), (0.295 * s, 0.330 * s), 14),
                 0.012 * s, TILE)
 
-    # 花盆：盆身 → 盆沿 → 暗缝（压在嫩茎根部前面，像从盆里长出来）
     d.rounded_rectangle((POT_BODY[0] * s, POT_BODY[1] * s, POT_BODY[2] * s, POT_BODY[3] * s),
                         radius=POT_BODY_RADIUS * s, fill=POT)
     d.rounded_rectangle((POT_RIM[0] * s, POT_RIM[1] * s, POT_RIM[2] * s, POT_RIM[3] * s),
@@ -162,7 +141,6 @@ def make_icon(*, detail: bool = True, min_stem_px: float = 0.0) -> Image.Image:
 
 
 def _render(size: int) -> Image.Image:
-    """从 1024 母版缩到目标尺寸：小尺寸省细节、加粗嫩茎（16px 实测半像素会消失）。"""
     if size < DETAIL_MIN_SIZE:
         return make_icon(detail=False, min_stem_px=1.55 * DRAW / size) \
             .resize((size, size), Image.LANCZOS)

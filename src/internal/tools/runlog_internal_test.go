@@ -6,15 +6,6 @@ import (
 	"time"
 )
 
-// 本文件钉 **"边跑边落盘"** 的两条不变量（v0.56.58，P2 的 RC3）：
-//
-//  1. 运行期写的文件 == 收尾写的文件（编号口径必须同源，否则用户点开看到的是另一个文件）；
-//  2. **短命令零副作用**（不为"跑完就结束"的命令多写一个字节）—— 这条同时是 `tools` 金标
-//     能继续逐字绿的前提（那一域把每一次 FS 调用都记进 `calls`）。
-//
-// 这里的"打桩"只打 **FS 记账**（判的就是"写了几次、写到哪"）；真 IO 在
-// `internal/proc/stream_test.go`（真子进程 / 真管道 / 真时间）与真机探针里。
-
 type countingFS struct {
 	writes []string
 	mkdirs []string
@@ -46,7 +37,6 @@ func (f *countingFS) MkdirAll(path string) error {
 	return nil
 }
 
-// TestRunIOPathsMatchWritesNumbering：运行期算出来的两个文件必须与收尾写的是**同一个**。
 func TestRunIOPathsMatchWritesNumbering(t *testing.T) {
 	for _, toolIndex := range []int{0, 7} {
 		io := NewRunIO("/sess/s1", toolIndex)
@@ -71,7 +61,6 @@ func TestRunIOPathsMatchWritesNumbering(t *testing.T) {
 	}
 }
 
-// TestLiveRunLogShortCommandWritesNothing：短命令（十来行、跑完即结束）**一次盘都不写**。
 func TestLiveRunLogShortCommandWritesNothing(t *testing.T) {
 	fs := newCountingFS()
 	ctx := &ToolContext{IO: NewRunIO("/sess/s1", 3)}
@@ -92,8 +81,6 @@ func TestLiveRunLogShortCommandWritesNothing(t *testing.T) {
 	}
 }
 
-// TestLiveRunLogLongCommandFlushesDuringRun：长命令（≥ 一个 flush 阈值）**运行期就落了盘**，
-// 且 `.out` 保持空串、`.err` 是已收到的行（收尾时 writeRunLog 会按既有口径重写）。
 func TestLiveRunLogLongCommandFlushesDuringRun(t *testing.T) {
 	fs := newCountingFS()
 	ctx := &ToolContext{IO: NewRunIO("/sess/s1", 4)}
@@ -126,7 +113,6 @@ func TestLiveRunLogLongCommandFlushesDuringRun(t *testing.T) {
 	}
 }
 
-// TestLiveRunLogNilWithoutIO：没有落盘句柄（临时会话/无 IO）时**不建对象、不碰盘**。
 func TestLiveRunLogNilWithoutIO(t *testing.T) {
 	fs := newCountingFS()
 	if live := startLiveRunLog(Deps{FS: fs}, &ToolContext{}, nil, "/proj"); live != nil {
@@ -140,11 +126,6 @@ func TestLiveRunLogNilWithoutIO(t *testing.T) {
 	}
 }
 
-// TestLiveRunLogAnnouncesTheLaunchLine：命令卡住（一个字都不输出）时，运行期文件也必须
-// 已经存在，第一行写清「在跑什么、在哪个目录跑」。
-//
-// 这里**必须用真 FS，不能用 countingFS**：定时器在自己那条 goroutine 上写，测试同时在读，
-// 假件的 map 没有锁 ⇒ `-race` 下是数据竞争；真文件读天然安全。
 func TestLiveRunLogAnnouncesTheLaunchLine(t *testing.T) {
 	old := liveAnnounceAfter
 	liveAnnounceAfter = 20 * time.Millisecond

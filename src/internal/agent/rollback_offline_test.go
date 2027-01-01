@@ -1,23 +1,5 @@
 package agent_test
 
-// M3 · D2 判据：「回滚补卸 k8s / helm / systemd」。
-//
-// 两件事各一组：
-//
-//	① **Plan 文案**（纯函数 `PlanRollbackOffline` + 过程行 `PerformRollbackWith`）：
-//	   k8s ⇒ `kubectl delete -f <文件>`；helm ⇒ `helm uninstall <release> -n <ns>`；
-//	   systemd 用户级 ⇒ `systemctl --user stop <unit>`；系统级 ⇒ **只给命令**（D4）。
-//	② **「未确认 ⇒ 不执行」**：`RollbackOptions{}`（零值 = 默认档）时，
-//	   k8s / helm / systemd 的假 runner **一次都不许调**，且过程行与 v0.56.185 逐字节相同。
-//
-// 反证（挖空后必红）：
-//   - 把 `PlanRollbackOffline` 挖空成恒返回 nil ⇒ ①② 两组全红（没有命令、也没有文案）；
-//   - 把 `appendOfflineRollback` 里 `if !opts.Confirm { return append(lines, guidance) }`
-//     这行删掉 ⇒ ② 组红（未确认也跑了 runner）；
-//   - 把系统级那支的 `NeedsElevation: true` 删掉 ⇒ ② 组红（代跑了提权命令）。
-//
-// 这一层不起真子进程：`RunSubprocess` 是假件，每次调用记进 `calls`。
-
 import (
 	"strings"
 	"testing"
@@ -59,7 +41,6 @@ func offlineFacts() agent.RollbackFacts {
 	}
 }
 
-// ①-a Plan 文案：三种形态各给对命令（纯函数，零执行）。
 func TestPlanRollbackOfflineShapesEveryForm(t *testing.T) {
 	facts := offlineFacts()
 	cases := []struct {
@@ -98,7 +79,6 @@ func TestPlanRollbackOfflineShapesEveryForm(t *testing.T) {
 	}
 }
 
-// ①-b 系统级单元**只给命令**（NeedsElevation=true），用户级不是。
 func TestPlanRollbackOfflineNeverRunsElevatedUnits(t *testing.T) {
 	steps := agent.PlanRollbackOffline("systemd", offlineFacts())
 	if len(steps) != 2 {
@@ -112,7 +92,6 @@ func TestPlanRollbackOfflineNeverRunsElevatedUnits(t *testing.T) {
 	}
 }
 
-// ①-c 空事实 ⇒ 空计划（**不编命令**）。
 func TestPlanRollbackOfflineNeverGuessesWithoutFacts(t *testing.T) {
 	for _, method := range []string{"k8s", "helm", "systemd"} {
 		if steps := agent.PlanRollbackOffline(method, agent.RollbackFacts{}); len(steps) != 0 {
@@ -127,7 +106,6 @@ func TestPlanRollbackOfflineNeverGuessesWithoutFacts(t *testing.T) {
 	}
 }
 
-// ② 「未确认 ⇒ 不执行」：零值选项下三种形态**一次 runner 都不调**，且过程行与旧版本一致。
 func TestRollbackWithoutConfirmNeverRunsTheOfflineCommands(t *testing.T) {
 	guidance := map[string]string{
 		"systemd": "（systemd 服务单元未自动下线——请按项目部署方式 systemctl stop <unit>）",
@@ -157,7 +135,6 @@ func TestRollbackWithoutConfirmNeverRunsTheOfflineCommands(t *testing.T) {
 	}
 }
 
-// ② 老入口 PerformRollback 与零值 PerformRollbackWith **逐字节相同**（金标安全的基础）。
 func TestPerformRollbackIsTheUnconfirmedVariant(t *testing.T) {
 	for _, method := range []string{"compose", "dockerfile", "local", "systemd", "k8s", "helm", "script"} {
 		t.Run(method, func(t *testing.T) {
@@ -179,7 +156,6 @@ func TestPerformRollbackIsTheUnconfirmedVariant(t *testing.T) {
 	}
 }
 
-// ② 确认档**真的执行**（否则"未确认不执行"就可能是"永远不执行"的假绿）。
 func TestRollbackWithConfirmRunsTheOfflineCommands(t *testing.T) {
 	deps, calls := offlineDeps()
 	lines, err := agent.PerformRollbackWith(deps, "/proj/sessions/s1", "/proj", "helm",
@@ -196,7 +172,6 @@ func TestRollbackWithConfirmRunsTheOfflineCommands(t *testing.T) {
 	}
 }
 
-// ② 确认档 + 系统级单元 ⇒ **只印命令，不代跑**（D4）；子进程调用次数只算用户级那一条。
 func TestRollbackWithConfirmPrintsButNeverRunsElevatedUnits(t *testing.T) {
 	deps, calls := offlineDeps()
 	lines, err := agent.PerformRollbackWith(deps, "/proj/sessions/s1", "/proj", "systemd",
@@ -216,7 +191,6 @@ func TestRollbackWithConfirmPrintsButNeverRunsElevatedUnits(t *testing.T) {
 	}
 }
 
-// ② 确认档 + 空事实 ⇒ 明说「确认不了」，不许静默当"没有资源要收"。
 func TestRollbackWithConfirmWithoutFactsSaysItCannotTell(t *testing.T) {
 	deps, calls := offlineDeps()
 	lines, err := agent.PerformRollbackWith(deps, "/proj/sessions/s1", "/proj", "k8s",

@@ -9,11 +9,6 @@ import (
 	"time"
 )
 
-// TestReadLineReturnsBeforeTheWriterCloses —— 长连接上**不关 stdin 也必须回帧**。
-//
-// v0.56.150 用真 sshd 走 `remote deploy` 抓到的：旧实现用 `Peek(4096)` 去等一整块，
-// 而 stdio 通道对端发完一帧就在等回帧、不会再有第二批字节 —— 于是两边各等各的，
-// hello 发出去石沉大海，通道永远打不开（还伪装成「ssh 连不上」）。
 func TestReadLineReturnsBeforeTheWriterCloses(t *testing.T) {
 	reader, writer := io.Pipe()
 	defer writer.Close()
@@ -42,7 +37,6 @@ func TestReadLineReturnsBeforeTheWriterCloses(t *testing.T) {
 	}
 }
 
-// TestReadLineStillCountsOversizeBytes —— 收窄读取**不许**改变超长帧的字节计数口径。
 func TestReadLineStillCountsOversizeBytes(t *testing.T) {
 	payload := strings.Repeat("a", 64)
 	line, err := readLine(bufio.NewReaderSize(bytes.NewReader([]byte(payload)), readChunk), 16)
@@ -54,7 +48,6 @@ func TestReadLineStillCountsOversizeBytes(t *testing.T) {
 	}
 }
 
-// TestReadLineHandlesTwoFramesInOneBufferedChunk —— 一次写进两帧时不许吞掉第二帧。
 func TestReadLineHandlesTwoFramesInOneBufferedChunk(t *testing.T) {
 	r := bufio.NewReaderSize(bytes.NewReader([]byte("one\ntwo\n")), readChunk)
 	first, err := readLine(r, 8<<20)

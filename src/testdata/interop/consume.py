@@ -1,17 +1,3 @@
-#!/usr/bin/env python3
-"""Python 侧**消费者** —— `acceptance/65` 的 ③ 半（Go 写 → Python 读）。
-
-用法：`python consume.py <数据目录> [env-slug] [会话 id]`
-
-它把"Go 侧写出来的东西"用**参考实现自己的读取路径**读回来，并把结果打成一份 JSON：
-调用方（`acceptance/65`，Go）拿它逐字段对照"我刚写进去的是什么"。
-
-**为什么这半必须真的跑 Python**：只有用参考实现自己的读法读，才能发现"Go 写出来的字节
-Python 读不懂 / 读出来类型变了"这类缺陷 —— 拿 Go 自己读自己的结果当判据是**自证**（空转）。
-最典型的一条就是**类型**：Go 的 `map[string]any` 里整数常常是 `float64`，写进 JSON 就是
-`6380.0`，Python 读出来是 `float`（`isinstance(6380.0, int)` 为假）—— 这里专门把它标出来。
-"""
-
 from __future__ import annotations
 
 import json
@@ -96,8 +82,6 @@ def main() -> int:
     sessions = store.list(limit=50)
     out["sessions"] = {"count": len(sessions),
                        "ids": [str(row.get("id")) for row in sessions]}
-    # **按 id 取**（不能取 `list()[0]`）：两条会话的 `created_at` 只到秒，
-    # `ORDER BY created_at DESC` 在并列时顺序不定 —— 靠下标会偶发假红（真机上就是这么翻的）。
     target = session_id or str(sessions[0].get("id")) if sessions else ""
     if target:
         record = store.get(target) or {}
@@ -114,7 +98,7 @@ def main() -> int:
             "facts": record.get("facts"),
         }
     out["sessions"]["tables"] = sorted(
-        r[0] for r in store._conn.execute(  # 只读诊断，故意用私有连接（SLF001 本项目未启用 ⇒ 不写 noqa）
+        r[0] for r in store._conn.execute(
             "SELECT name FROM sqlite_master WHERE type='table'").fetchall())
     out["sessions"]["session_columns"] = [
         r[1] for r in store._conn.execute("PRAGMA table_info(sessions)").fetchall()]

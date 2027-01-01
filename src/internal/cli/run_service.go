@@ -9,16 +9,6 @@ import (
 	"deployfix/src/internal/winservice"
 )
 
-// ── `service *`（`cli/main.py` 2585–2684）─────────────────────────────────────
-//
-// 四条命令体都是"**先打计划、再决定要不要执行**"：
-//
-//	plan       只打印计划（`--json` 走 `plan.to_dict()`）；生成不了 → 红字 + 1
-//	install    先把计划打出来（**打计划与执行是两件事**）；`--dry-run` 只打"将要做什么"；
-//	           没有 `--yes` 要过一道 `typer.confirm`（默认 Yes）；执行失败 → 1
-//	uninstall  plan_uninstall 的计划 → 确认 → 执行（**不判 result.ok**，参考实现就是这样）
-//	status     本机能力（`describe`）+（给了名字时）这个自启项/服务在不在；`--json` 走一份
-//	           保序对象 `{"describe": …, "status": …}`
 var errAborted = errors.New("Aborted!")
 
 // commandServicePlan `cli/main.py::service_plan`（2585–2605）。
@@ -68,9 +58,6 @@ func commandServiceInstall(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// commandServiceUninstall `cli/main.py::service_uninstall`（2641–2655）。
-//
-// 参考实现**不判 `result.ok`**（卸载失败也只打计划 + 结果那一屏）—— 照抄，不"顺手加严"。
 func commandServiceUninstall(deps Deps, values map[string][]string) int {
 	plan := deps.ServicePlanUninstall(firstValue(values, "name"))
 	writeConsole(deps, plan.Display()+"\n")
@@ -125,7 +112,6 @@ func commandServiceStatus(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// elevatedText 复刻 `{True: "是", False: "否", None: "不适用"}[desc["elevated"]]`。
 func elevatedText(value any) string {
 	if value == nil {
 		return "不适用"
@@ -136,7 +122,6 @@ func elevatedText(value any) string {
 	return "否"
 }
 
-// toolFlagsText 复刻 `"、".join(f"{k}={'有' if v else '无'}" …)`（**按声明序**）。
 func toolFlagsText(value any) string {
 	object, ok := value.(*pyjson.Object)
 	if !ok {
@@ -160,7 +145,6 @@ func existsText(value any) string {
 	return "不在"
 }
 
-// stateSuffix 复刻 `(f"（{row.get('state')}）" if row.get("state") else "")`。
 func stateSuffix(value any) string {
 	text := pyStr(value)
 	if text == "" {
@@ -169,13 +153,6 @@ func stateSuffix(value any) string {
 	return "（" + text + "）"
 }
 
-// systemService 装配 `service *` 的六条钩子（判据层 `internal/winservice`）。
-//
-// `Confirm` 复用 `internal/setupwizard` 的**两个原语**（`IsTTY` + `Prompt`）——
-// 与 `setup` 命令体走的是同一份生产装配（这一层自己没有终端原语，也不许有）。
-// 一处**如实差异（登记在 docs_section）**：参考实现的 `typer.confirm` 在非法输入上会
-// **循环重问**，这里只问一次（非法输入按默认值处置）；非交互 stdin 仍然照 click 的口径
-// 回 `Aborted!` + 退出码 1。
 func systemService(deps *Deps, ctx systemFacts) {
 	serviceDeps := winservice.System(winservice.SystemOptions{
 		Environ: ctx.Environ,

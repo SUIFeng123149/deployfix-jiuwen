@@ -1,12 +1,5 @@
 package web
 
-// `ask_user` 的 Web 端判据（v0.56.190）：**提问卡真的能挂出去、真的等到答案、真的回到模型手上**。
-//
-// 这三条测的是"通道"，不是措辞（措辞在 `internal/agent` 的那一份白盒里）。
-// 它们必须存在的原因：`AskUser` 复用审批通道，而审批通道有一堆**只对审批成立**的语义
-// （勾选 = 交付范围 / 拒绝 = 不放行 / 超时 = 拒绝）。提问卡借了同一条路，只要有一处没分开，
-// 用户答一句"只能用 6300-6400"就会顺带在模型的上下文里长出一句"用户确认了本次部署范围"。
-
 import (
 	"strings"
 	"testing"
@@ -16,10 +9,6 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// TestAskUserCardCarriesTheQuestionAndTheOptions：卡片上要有问题原文与候选答案。
-//
-// 候选答案走 `plan_steps`（而不是新造一个键）：前端按 `kind == "question"` 把它渲染成
-// 可点的候选按钮，**不会**渲染成计划步骤的 <pre>。新造键等于改审批卡的冻结形状（8 键）。
 func TestAskUserCardCarriesTheQuestionAndTheOptions(t *testing.T) {
 	session := NewLiveSession("s1", "/proj", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 	answer := make(chan struct {
@@ -48,7 +37,6 @@ func TestAskUserCardCarriesTheQuestionAndTheOptions(t *testing.T) {
 	if _, present := card.Get("scope_units"); present {
 		t.Error("提问卡不许带 scope_units（那是计划卡的格子）")
 	}
-	// 卡片挂着的时候，提问闸门必须是关上的 —— 否则 agent 会一边等你答一边往下干。
 	session.questionMu.Lock()
 	open := session.questionOpen
 	session.questionMu.Unlock()
@@ -69,7 +57,6 @@ func TestAskUserCardCarriesTheQuestionAndTheOptions(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("AskUser 没在 5 秒内返回")
 	}
-	// **关键分叉**：这答案只走 AskUser 那条路，不许再喂给"用户确认了交付范围"。
 	if msgs := session.TakeUserMessages(); len(msgs) != 0 {
 		t.Errorf("提问的答案不许当成\"用户确认了范围\"再喂一遍，实际 %#v", msgs)
 	}
@@ -107,10 +94,6 @@ func TestAskUserSkipIsNotAnAnswer(t *testing.T) {
 	}
 }
 
-// TestAskUserTimeoutIsNotAnAnswer：没人答（超时）也是"没答"，而且闸门要放开。
-//
-// 闸门不放开 = 会话从此卡死（`TakeUserMessages` 永远等下去），这比"没问到"严重得多，
-// 所以这条同时钉 `questionOpen` 回到 false。
 func TestAskUserTimeoutIsNotAnAnswer(t *testing.T) {
 	session := NewLiveSession("s1", "/proj", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 	done := make(chan bool, 1)
@@ -135,17 +118,11 @@ func TestAskUserTimeoutIsNotAnAnswer(t *testing.T) {
 	}
 }
 
-// TestAskUserHandlerIsNilUnderLocalPolicy：**没有前端就没有提问这条路**。
-//
-// CLI / 远程宿主走本地策略，那里没人能答卡片；`askUserHandler` 必须回 nil（让 `onAskUser`
-// 如实告诉模型"问不到用户"），而不是推一张永远没人看的卡把会话挂死。
 func TestAskUserHandlerIsNilUnderLocalPolicy(t *testing.T) {
 	if askUserHandler(nil) != nil {
 		t.Error("nil 会话不该有提问通道")
 	}
 	local := NewLiveSession("s1", "/proj", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
-	// 装配不全会当场 panic（`LocalPolicy.Require`）—— 这里要的是"装上了"这个状态，
-	// 两个回调的内容与判据无关（它们一次都不会被调用）。
 	local.SetLocalPolicy(LocalPolicy{
 		Approver: func(tools.ApprovalRequest) (bool, error) { return false, nil },
 		Budget:   func(*pyjson.Object) (string, error) { return "continue", nil },

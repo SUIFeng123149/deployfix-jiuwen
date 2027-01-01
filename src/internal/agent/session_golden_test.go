@@ -1,26 +1,5 @@
 package agent_test
 
-// `session` 金标重放（F1：CLI 侧「起会话 / 续诊」装配面）。
-//
-// **判据面与 regen.py 一一对应**：
-//
-//	`session_id`     ← `f"s{uuid.uuid4().hex[:10]}"`（假随机源）
-//	`replay_entry`   ← `cli.main.replay` 进门的预检（`cfg.APP_DIR` 是假路径，`exists` 由用例给）
-//	`resume`         ← `cli.main.resume`（**真的** `core.session.SessionStore` 读面）
-//	`ask`            ← `cli.main.ask` 进门那一段 + 三条分支（假 `_run_diagnose` / `_run_preflight`）
-//	`diagnose`       ← **真的** `cli.main._run_diagnose`（装配 + 收尾；其余件全是假件）
-//	`constants`      ← 会话布局与回收的口径常量（参考侧从源码上量）
-//
-// **比对口径**：只逐条比 `result`。`calls` 是**参考实现侧的现场证据**（`SessionStore` /
-// `ToolContext` / `gc.*` / `console.print` 的实参）——那些调用属于 CLI 接线层
-// （`internal/cli`，H 轨独占），Go 侧这一层复现不了；但"证据里该出现的东西一个都不能少"
-// 用 `assertSessionEvidence` 钉住（**可达清单不变式**，教训 224）：少一条就红。
-//
-// 路径类用例（`diagnose` / `replay_entry`）在 Go 侧按**宿主分隔符**算路径，`expected.json`
-// 里是参考侧掩码后的 `<HOME>/sessions/...`（POSIX 形态）⇒ 本文件的路径比对**只在
-// `os.PathSeparator == '/'` 时逐字节比**，Windows 上由真机验收 `acceptance/58` ③ 按
-// 宿主语义现算（`agent.SessionDirOf == web.Workers.SessionDir`）。
-
 import (
 	"os"
 	"path/filepath"
@@ -36,7 +15,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 与 cases.json 逐条对账（少一条 = 用例被静默丢掉）。
 const wantSessionCases = 25
 
 func TestGoldenSession(t *testing.T) {
@@ -71,7 +49,6 @@ func TestGoldenSession(t *testing.T) {
 	}
 }
 
-// TestGoldenSessionCaseCounts 条数对账**不依赖子测试的执行**（`-run` 会筛掉别的用例）。
 func TestGoldenSessionCaseCounts(t *testing.T) {
 	cases, expected, err := golden.Load("session")
 	if err != nil {
@@ -101,7 +78,6 @@ func TestGoldenSessionCaseCounts(t *testing.T) {
 	}
 }
 
-// assertSessionEvidence 是**可达清单不变式**：证据里该出现的东西一个都不能少。
 func assertSessionEvidence(t *testing.T, id string, fn string, calls []any) {
 	t.Helper()
 	has := func(op string) bool {
@@ -124,7 +100,6 @@ func assertSessionEvidence(t *testing.T, id string, fn string, calls []any) {
 			t.Errorf("%s：证据里没有那句会话 id 表达式", id)
 		}
 	case "replay_entry":
-		// 轨迹不在 ⇒ 打红字；在 ⇒ 一个字都不打、交给回放本体（两条路都必须被走到）。
 		if !has("exists") {
 			t.Errorf("%s：证据里应当有 exists（那一句预检）", id)
 		}
@@ -163,8 +138,6 @@ func indexOfCall(calls []any, op string) int {
 	return -1
 }
 
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
-
 func runSessionCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
 	switch fn := golden.Str(c, "fn"); fn {
@@ -192,7 +165,6 @@ func runSessionCase(t *testing.T, c *pyjson.Object) any {
 	}
 }
 
-// appDirOf 复刻 regen 的 `app_dir` 缺省（用例没给就用本域的 `home`）。
 func appDirOf(c *pyjson.Object, home string) string {
 	if value := golden.Str(c, "app_dir"); value != "" {
 		return value
@@ -304,7 +276,6 @@ func sessionAsk(t *testing.T, c *pyjson.Object) any {
 	)
 }
 
-// sessionDiagnose 用**假件**跑装配 + 收尾（真的那一条在参考侧，见 regen.py）。
 func sessionDiagnose(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
 	row := golden.Obj(golden.Value(c, "row"))
@@ -334,7 +305,7 @@ func sessionDiagnose(t *testing.T, c *pyjson.Object) any {
 		Stat:    func(string) (bool, bool) { return false, false },
 		GateEnv: func(string) string { return "" },
 	}
-	_ = golden.Str(c, "mission") // 参考侧那一格进 calls（装配证据），Go 侧这一层不吃它
+	_ = golden.Str(c, "mission")
 	boot, err := agent.StartSession(deps, sessionHome(c), resumeID)
 	if err != nil {
 		t.Fatalf("StartSession 失败：%v", err)
@@ -403,8 +374,6 @@ func expandSessionValue(value any, home string) any {
 	}
 }
 
-// maskSessionText 与参考侧的掩码**同结果**：`<LIVE_HOME>` / `<REAL_HOME>` / 那一份固定的
-// `home` 都折成 `<HOME>`（真 home 由 `os.UserHomeDir` 现取）。
 func maskSessionText(text string, home string) string {
 	out := strings.NewReplacer("<LIVE_HOME>", "<HOME>", "<REAL_HOME>", "<HOME>").Replace(text)
 	for _, needle := range []string{home, sessionRealHome()} {
@@ -452,7 +421,6 @@ func sessionRepeatText(obj *pyjson.Object) (string, bool) {
 	return prefix + strings.Repeat(unit, times) + suffix, true
 }
 
-// sessionMaskPaths 在非 POSIX 宿主上把 `/` 换成宿主分隔符，让路径判据**按宿主语义**比。
 func sessionMaskPaths(value any) any {
 	if filepath.Separator == '/' {
 		return value

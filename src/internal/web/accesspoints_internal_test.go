@@ -1,15 +1,5 @@
 package web
 
-// v0.56.78：「打开应用」指向前端 —— **采集与发布**这两半的白盒判据。
-//
-// 为什么放在包内（黑盒测不到）：
-//   - 采集发生在 `portObserverRegistry.Execute`（工具注册中心的**外面一层**）里，
-//     观察到的端口进的是 `LiveSession` 的**会话级私有状态**；
-//   - 发布点是 `projectReadyPayload`（**未导出**），"空时键根本不出现"这条只有包内能钉。
-//
-// 造会话照 `localsession_internal_test.go:55` 的现成写法：
-// `NewLiveSession(...)` + `fastTimeoutConfig()`（不装本地策略、不等 Web 审批桥）。
-
 import (
 	"os"
 	"path/filepath"
@@ -24,11 +14,6 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// observingRegistry 造一个"注册表 + 观察器"的最小生产形状：
-// 真的 `tools.ToolRegistry`（注册假处理器，不碰机器）+ `portObserverRegistry` 包一层。
-//
-// 用真注册表而不是打桩 `agent.Registry`：这样"先调原方法、再观察、原样返回"这条
-// **包装语义**是真的跑过一遍（打桩会把被测的那一层绕掉）。
 func observingRegistry(t *testing.T, session *LiveSession, handler func(string, *pyjson.Object) tools.ToolResult) portObserverRegistry {
 	t.Helper()
 	registry := tools.DefaultRegistry()
@@ -48,8 +33,6 @@ func observingRegistry(t *testing.T, session *LiveSession, handler func(string, 
 	}
 }
 
-// argsOf 拼一份工具入参（`{"tag": ..., "port": 48080}` 这种）——
-// 走 `pyjson.Object.Set`，省得在测试里手抄保序字面量（键序在工具入参上不是契约）。
 func argsOf(pairs ...any) *pyjson.Object {
 	object := pyjson.NewObject()
 	for index := 0; index+1 < len(pairs); index += 2 {
@@ -58,9 +41,6 @@ func argsOf(pairs ...any) *pyjson.Object {
 	return object
 }
 
-// TestPortObserverPublishesWhenEnabled 是**判别性**主判据：被观察的那条会话收端口、
-// 同一条链上**没接过任何工具调用**的会话一个都没有 —— 说明那一格确实由**接线**决定，
-// 而且端口是**会话级**状态（不会串到别的会话上）。
 func TestPortObserverPublishesWhenEnabled(t *testing.T) {
 	handler := func(_ string, _ *pyjson.Object) tools.ToolResult {
 		return tools.ToolResult{OK: true, Output: "就绪"}
@@ -77,8 +57,6 @@ func TestPortObserverPublishesWhenEnabled(t *testing.T) {
 		t.Fatalf("接着观察器时应当收到 1 个端口，实际 %v", points)
 	}
 
-	// ② **没被观察的**会话：`Execute` 照旧能跑（包装层透明），但它的采集器是空的
-	//    —— 端口是**会话级**状态，不许串到别的会话上去。
 	other := NewLiveSession("s2", "/proj", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 	otherRegistry := observingRegistry(t, other, handler)
 	if result := otherRegistry.Execute("wait_service_ready", argsOf("port", 48080), ctx); !result.OK {
@@ -87,19 +65,12 @@ func TestPortObserverPublishesWhenEnabled(t *testing.T) {
 	if points := other.accessPointsOrNil(); len(points) != 1 {
 		t.Errorf("收端口的是被观察的那条会话，实际 %v", points)
 	}
-	// 判别性那一半：**别条**会话（同一条链上没接观察器的那一路）一个端口都不该有
 	untouched := NewLiveSession("s3", "/proj", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 	if points := untouched.accessPointsOrNil(); points != nil {
 		t.Errorf("没接过任何工具调用的会话不许有访问点，实际 %v", points)
 	}
 }
 
-// TestPortObserverSeedsHostSideHealthTargets 是**初始种子**（任务书 ① 的最后一条）：
-// 起跑时 `profile.HealthTargets` 里**宿主可达**的那批先放进采集器 —— 否则一个
-// `http_probe` 都没跑过的会话集合是空的（回到"只出一个按钮"）。
-//
-// 同时钉住 `hostSide` 的口径（照 `intake.accessPoints`）：`local` 全部收，
-// `compose` 只收 `Origin == "ports"`（`expose:` 是镜像内部端口 ⇒ 不收）。
 func TestPortObserverSeedsHostSideHealthTargets(t *testing.T) {
 	profile := &models.ProjectProfile{
 		DeployMethod: "compose",
@@ -137,11 +108,7 @@ func TestPortObserverSeedsHostSideHealthTargets(t *testing.T) {
 	}
 }
 
-// TestPortObserverTakesOnlySuccessfulAndHostReachable 是**判据 ④ 的第一条**：
-// 失败不收、非宿主地址不收、去重保序。
 func TestPortObserverTakesOnlySuccessfulAndHostReachable(t *testing.T) {
-	// **按目标地址给出结果**（不靠工具入参里的私有字段）：真机现场那条链就是
-	// "前端 8080 `http_probe` 探通、后端 48080 `wait_service_ready` 等通"。
 	scripts := map[string]tools.ToolResult{
 		"http://127.0.0.1:8080/": {OK: true, Output: "200 OK"},
 		"http://localhost:8080/": {OK: true, Output: "200 OK"},
@@ -160,15 +127,10 @@ func TestPortObserverTakesOnlySuccessfulAndHostReachable(t *testing.T) {
 	registry := observingRegistry(t, session, handler)
 	ctx := &agent.Context{}
 
-	// ① `http_probe` 成功 + 宿主可达 ⇒ 收
 	registry.Execute("http_probe", argsOf("url", "http://127.0.0.1:8080/"), ctx)
-	// ② 同一个端口再来一次 ⇒ **不重复**
 	registry.Execute("http_probe", argsOf("url", "http://localhost:8080/"), ctx)
-	// ③ 探失败（5xx）⇒ **不收**
 	registry.Execute("http_probe", argsOf("url", "http://127.0.0.1:9000/"), ctx)
-	// ④ 非宿主地址（compose 网络里的服务名）⇒ **不收**（收了就是给一个点不开的链接）
 	registry.Execute("http_probe", argsOf("url", "http://server:48080/"), ctx)
-	// ⑤ `wait_service_ready` 成功 ⇒ 收
 	registry.Execute("wait_service_ready", argsOf("port", 48080), ctx)
 
 	points := session.accessPointsOrNil()
@@ -183,23 +145,12 @@ func TestPortObserverTakesOnlySuccessfulAndHostReachable(t *testing.T) {
 	if text := pyjson.CanonicalString(points); strings.Contains(text, "9000") {
 		t.Errorf("失败的那次探测不许进集合：%s", text)
 	}
-	// 观察来的端口给的也是**真能从宿主打开**的地址（这条正是用户报的"点不开"）
 	first, _ := points[0].(*pyjson.Object)
 	if got := pyStrOr(objectField(first, "url")); got != "http://localhost:8080" {
 		t.Errorf("访问地址必须是前端 8080（不是后端 API），实际 %q", got)
 	}
 }
 
-// TestStaticShellIsNotAnAccessPointEvenWhenTheHTTPLayerMatches 是 P2-⑦ 判据③ 的**端到端**判据
-// （v0.56.103）：静态页外壳的 200 **不许**进「打开应用」的访问点集合。
-//
-// 真机事故（会话 `se10b382021`，RuoYi-Vue3）：4 个 200 全是 vite 开发页外壳，后端 8080 全程
-// `ECONNREFUSED`，可终局摘要写「【健康探针（全部 HTTP 200，非仅"端口通"）】… 证明前端工程
-// 可运行」⇒ 这次部署被判成功。v0.56.99 只在 `http_probe` 的输出里加了一句警告，
-// **OK 仍是 true**，于是这一层（`observe` 首句 `!result.OK` 就返回）照样把它收成访问点。
-//
-// 这里走的是**真 `HTTPProbe`**（不是假 handler）：判据要钉的是"工具自己算出来的 OK"，
-// 打桩就把被测的那一层绕掉了。
 func TestStaticShellIsNotAnAccessPointEvenWhenTheHTTPLayerMatches(t *testing.T) {
 	shell := "<!DOCTYPE html><html><body><div id=\"app\"></div>" +
 		"<script type=\"module\" src=\"/src/main.js\"></script></body></html>"
@@ -246,11 +197,6 @@ func TestStaticShellIsNotAnAccessPointEvenWhenTheHTTPLayerMatches(t *testing.T) 
 	}
 }
 
-// TestHostReachableURLCriterion 是"只收宿主可达地址"这条判据的**直接**判据（表驱动）。
-//
-// 为什么不靠上面那条链间接证：上面那一条里"非宿主地址不收"是被**去重后的总表**间接覆盖的
-// （`server:48080` 的 48080 恰好也被 `wait_service_ready` 收过）—— 证不明判据本身。
-// 这条直接喂地址，正反两边都钉住：只有"用户的浏览器真能打开"的地址才收。
 func TestHostReachableURLCriterion(t *testing.T) {
 	cases := []struct {
 		url      string
@@ -285,9 +231,6 @@ func TestHostReachableURLCriterion(t *testing.T) {
 	}
 }
 
-// TestProjectReadyPayloadOmitsEmptyAccessPoints 是**判据 ④ 的第二条**，也是
-// "既有路径零行为变化"的落点：一个端口都没有的会话（k8s / systemd 形态）产出的
-// `project_ready` **连 `access_points` 这个键都不出现**。
 func TestProjectReadyPayloadOmitsEmptyAccessPoints(t *testing.T) {
 	k8s := &models.ProjectProfile{
 		Root:          "D:/proj",
@@ -297,12 +240,10 @@ func TestProjectReadyPayloadOmitsEmptyAccessPoints(t *testing.T) {
 	}
 	ctx := tools.NewToolContext(*k8s, models.EnvFingerprint{}, "")
 
-	// ① 采集器**没启用**（CLI / 金标 / 单测那一路）⇒ 键不出现
 	plain := NewLiveSession("s1", "/proj", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 	if _, present := projectReadyPayload(plain, k8s, ctx, nil).Get("access_points"); present {
 		t.Error("没启用采集器时 `access_points` 不该出现")
 	}
-	// ② 启用了但**一个宿主可达端口都没有**（k8s / systemd 形态）⇒ 键照样不出现
 	empty := NewLiveSession("s2", "/proj", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 	empty.seedAccessPoints(k8s, "", nil)
 	if points := empty.accessPointsOrNil(); points != nil {
@@ -311,7 +252,6 @@ func TestProjectReadyPayloadOmitsEmptyAccessPoints(t *testing.T) {
 	if _, present := projectReadyPayload(empty, k8s, ctx, nil).Get("access_points"); present {
 		t.Error("空集合时 `access_points` 不该出现（既有 project_ready 逐字节不变）")
 	}
-	// ③ 有端口时**要在**，且与 `endpoints` 同形（`{label, port, url, kind}`）
 	compose := &models.ProjectProfile{
 		Root:         "D:/proj",
 		DeployMethod: "compose",
@@ -338,18 +278,11 @@ func TestProjectReadyPayloadOmitsEmptyAccessPoints(t *testing.T) {
 				key, pyjson.CanonicalString(items))
 		}
 	}
-	// `endpoints` 那一格**一个字都不动**（金标逐字节冻着的是它）
 	if _, present := payload.Get("endpoints"); !present {
 		t.Error("`endpoints` 必须照旧在（新键只是加法）")
 	}
 }
 
-// TestAccessPointsSidecarIsWritten 是 sidecar 那一条：`<sessionDir>/access_points.json`
-// 真的落盘（与 `attachments.json` 同一形状：`pyjson.Indent` + 2 空格），
-// 而**空集合时一个文件都不写**（别给"锦上添花"的文件制造假象）。
-//
-// ⚠ **v0.56.82 改了落盘时刻**：写盘从 `seedAccessPoints`（起跑，此刻"真跑通过的端口"一个
-// 都还没有）移到**会话收尾**的 `publishAccessPointsSidecar`。这条判据照着新契约钉。
 func TestAccessPointsSidecarIsWritten(t *testing.T) {
 	profile := &models.ProjectProfile{
 		DeployMethod: "compose",
@@ -360,8 +293,6 @@ func TestAccessPointsSidecarIsWritten(t *testing.T) {
 	dir := t.TempDir()
 	session := NewLiveSession("s1", "/proj", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 	session.seedAccessPoints(profile, dir, nil)
-	// 收尾那一笔（`writeFile = nil` 走的是**回落链**，与 `RunSession` 写 `bg_pids.json`
-	// 同一条：nil → `osWriteFile`）—— 于是这条判据同时钉住"本层不新造写盘原语"。
 	session.publishAccessPointsSidecar(dir, nil)
 
 	raw, err := os.ReadFile(filepath.Join(dir, AccessPointsFile))
@@ -375,7 +306,6 @@ func TestAccessPointsSidecarIsWritten(t *testing.T) {
 		}
 	}
 
-	// 空集合 ⇒ 不写文件（k8s 形态那一路）
 	emptyDir := t.TempDir()
 	empty := NewLiveSession("s2", "/proj", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 	empty.seedAccessPoints(&models.ProjectProfile{DeployMethod: "k8s"}, emptyDir, nil)
@@ -385,19 +315,6 @@ func TestAccessPointsSidecarIsWritten(t *testing.T) {
 	}
 }
 
-// TestAccessPointsSidecarCapturesObservedPorts 是 **v0.56.82 修的这条真机缺陷本体**
-// （判据 ①）：**起跑时种子为空、端口是后面才探到的** —— 那种会话的 sidecar 也必须落盘，
-// 且**内容里有那个后探到的端口**。
-//
-// 现场复刻（`~/.deployfix/sessions/s778e941daf/transcript.jsonl`）：
-//
-//	第 1 条    `dir D:\yudao` ⇒ `0 个文件`（起手空目录 ⇒ `intake.AccessPoints` 为空）
-//	第 119 条  `wait_service_ready(48080)` ok=true
-//	第 168 条  `http_probe http://127.0.0.1:80/` ok=true   ← 前端在 80
-//
-// v0.56.78 只在起跑写一次 ⇒ 那一刻集合为空 ⇒ **一个 sidecar 都没落过盘**
-// （实测 `~/.deployfix/sessions/*/access_points.json` = 0 个）。这条判据就是让那种会话
-// 在收尾把 80 落下来。
 func TestAccessPointsSidecarCapturesObservedPorts(t *testing.T) {
 	// 起手空目录：`PrepareProject` 只会给出一个"什么都没有"的 profile。
 	empty := &models.ProjectProfile{DeployMethod: "local", Root: "D:/yudao"}
@@ -405,7 +322,6 @@ func TestAccessPointsSidecarCapturesObservedPorts(t *testing.T) {
 	session := NewLiveSession("s1", "D:/yudao", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 	session.seedAccessPoints(empty, dir, nil)
 
-	// 起跑那一刻**确实没有** sidecar（这正是老实现唯一那次写盘的机会，而它什么都没写）。
 	if _, err := os.Stat(filepath.Join(dir, AccessPointsFile)); !os.IsNotExist(err) {
 		t.Fatalf("起跑时（还没探任何端口）不该有 sidecar，实际 err=%v", err)
 	}
@@ -438,7 +354,6 @@ func TestAccessPointsSidecarCapturesObservedPorts(t *testing.T) {
 			t.Errorf("sidecar 缺少后探到的端口 %s：%s", token, text)
 		}
 	}
-	// 前端类端口（80）必须在 —— 它正是"打开应用"该指向的那个。
 	points := session.accessPointsOrNil()
 	kinds := map[int]string{}
 	for _, entry := range points {
@@ -450,25 +365,14 @@ func TestAccessPointsSidecarCapturesObservedPorts(t *testing.T) {
 	}
 }
 
-// TestAccessPointsEndpointsForDeployedRow 是**判据 ③**：`GET /api/v1/deployed` 那个
-// **非空才出现**的顶层键由 sidecar 折出来。
-//
-// 三条都在这一条判据里：
-//  1. 有 sidecar ⇒ 折得出 `[{label,port,url,kind}]`，且前端类排得出来（`kind=frontend`）；
-//  2. **无 sidecar ⇒ nil**（⇒ 调用方根本不放那个键 ⇒ 既有 `deployed` 金标零变化）；
-//  3. **读回来时仍按"宿主可达"筛**（反证 ③ 的落点）：sidecar 是磁盘文件，可能被手改/被旧
-//     版本写坏 —— 里面混进一条 `http://server:48080/` 时，它**不许**出现在结果里
-//     （收了就是把一个点不开的链接摆到"打开应用"上）。
 func TestAccessPointsEndpointsForDeployedRow(t *testing.T) {
 	home := t.TempDir()
 	row := map[string]any{"session_id": "s778e941daf"}
 
-	// ① 没有 sidecar ⇒ nil（"非空才加键"的前提）。
 	if points := deployedRowEndpoints(home, row); points != nil {
 		t.Fatalf("没有 sidecar 时必须回 nil（否则空键会破坏既有 deployed 金标），实际 %v", points)
 	}
 
-	// ② 写一份 sidecar：一条宿主可达（80） + 一条**非宿主可达**（compose 网络里的服务名）。
 	dir := filepath.Join(home, "sessions", "s778e941daf")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("建会话目录失败：%v", err)
@@ -495,13 +399,10 @@ func TestAccessPointsEndpointsForDeployedRow(t *testing.T) {
 		t.Error("url 不能为空（界面拿它当「打开应用」的地址）")
 	}
 
-	// ③ `log_hint` 那条回落路也要认得出会话目录（老登记可能没有 session_id）。
-	//    绝对路径形态：原样用（真机那份 `log_hint` 就是 `~/.deployfix/...` 或绝对路径）。
 	hintRow := map[string]any{"log_hint": dir + "/logs"}
 	if got := deployedRowEndpoints(home, hintRow); got == nil {
 		t.Error("只有 log_hint（绝对路径）的登记也要能读回访问点")
 	}
-	// 两条路都认不出 ⇒ nil（不猜、不扫别的会话）。
 	if got := deployedRowEndpoints(home, map[string]any{}); got != nil {
 		t.Errorf("没有任何会话线索时必须回 nil，实际 %v", got)
 	}
@@ -510,12 +411,6 @@ func TestAccessPointsEndpointsForDeployedRow(t *testing.T) {
 	}
 }
 
-// TestSessionDirFromLogHint 是 `log_hint` 那两条形态的**直接**判据（纯字符串，不碰磁盘）。
-//
-// 为什么要单独钉：真机登记的 `log_hint` 写的是 `~/.deployfix/sessions/<id>/logs`，
-// 而 `~/.deployfix` 是**数据目录的默认位置**；本次调用注入的 `home` 可能不在那里
-// （`DEPLOYFIX_HOME` 指到别处、或单测的临时目录）⇒ 必须按**注入的 home** 重写，
-// 不能靠 `os.UserHomeDir` 猜（那读的是进程当前用户的家目录，两回事）。
 func TestSessionDirFromLogHint(t *testing.T) {
 	cases := []struct {
 		home string
@@ -548,15 +443,6 @@ func TestSessionDirFromLogHint(t *testing.T) {
 	}
 }
 
-// TestAccessPointsWiringIsInProductionPaths 是**源码级接线守卫**（照
-// `siblings_wiring_test.go` / `stackevidence_internal_test.go` 的风格）：
-// 上面那些单测只能证明"函数按入参算"，证明不了**生产路径真的接了**这一层 ——
-// 而这次事故正是"装了但没接"那一类（装了观察器却仍只读 `HealthTargets`）。
-//
-// 另外两条反向契约也一起钉住：
-//   - `project_ready` / 两个终态都必须是**条件加键**（`if ... present`）——
-//     无条件加就会让"空集合"那一路多出一个键（既有路径行为变化）；
-//   - 不去动 `stack_evidence` 那 2 处的计数（那是别条守卫的地盘）。
 func TestAccessPointsWiringIsInProductionPaths(t *testing.T) {
 	web, err := os.ReadFile("web.go")
 	if err != nil {
@@ -587,19 +473,15 @@ func TestAccessPointsWiringIsInProductionPaths(t *testing.T) {
 	if got := countText(runSource, `pyjson.F("endpoints", intake.AccessPoints(profile))`); got != 1 {
 		t.Errorf("`endpoints` 那一格只许有一个调用点且照旧，实际 %d 处", got)
 	}
-	// v0.56.82（判据 ④）：**落盘必须在收尾**（`RunSession` 的 `finally`，与 `bg_pids.json` 同一处）
-	// —— 这是那次真机缺陷的根因（只在起跑写 ⇒ 那一刻"真跑通过的端口"一个都还没有）。
 	if !strings.Contains(runSource, "session.publishAccessPointsSidecar(sessionDir, local.WriteFile)") {
 		t.Error("run.go 收尾必须落 `access_points` sidecar（起跑那刻还没有可探到的端口）")
 	}
-	// v0.56.82（第 2 件）：中间件的 sidecar 与项目内脚本同样在**收尾**写。
 	if !strings.Contains(runSource, "session.publishMiddlewareSidecar(sessionDir, local.WriteFile)") {
 		t.Error("run.go 收尾必须落中间件面（起跑那刻中间件命令还没跑过）")
 	}
 	if strings.Contains(runSource, "seedAccessPoints(profile, sessionDir, opts.WriteFile)") == false {
 		t.Error("起跑仍然要种一次初始访问点（种子 + 观察两条路都要有）")
 	}
-	// 接线守卫的反面：sidecar **不许**再在起跑那一刻写（老写法就是这次的缺陷）。
 	accessSource, err := os.ReadFile("accesspoints.go")
 	if err != nil {
 		t.Fatalf("读 accesspoints.go 失败：%v", err)

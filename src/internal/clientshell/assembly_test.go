@@ -17,17 +17,12 @@ import (
 	"deployfix/src/internal/verify"
 )
 
-// 装配守卫（金标冻不住装配：金标里的注入点永远是注入的，见 docs §10.4 第 33/43 条）——
-// 一个注入点没接上就是**假判据**（缺一个原语 = 那一步悄悄不做，而调用方以为做了），
-// 所以这里既钉"全接上"，也钉"少一个必须点名 panic"。
-
 // closedGates 是"闸门全关"的读环境（生产默认值）。
 func closedGates(string) string { return "" }
 
 // openGates 是"闸门全开"（只在"证明闸门不是写死的"那类用例里用）。
 func openGates(string) string { return "1" }
 
-// TestSystemHasEveryInjectionPoint 生产装配逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := clientshell.System(clientshell.SystemOptions{GateEnv: closedGates})
 	checks := []struct {
@@ -61,10 +56,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
-//
-// **值类型装箱进 `any` 之后不等于 nil** —— 所以这里必须在 `Deps` 上直接置 nil 再判，
-// 不能走 `any` 中转（中转过的 nil 判不出来，这条守卫会退化成永远绿的摆设）。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := clientshell.System(clientshell.SystemOptions{GateEnv: closedGates})
 	drops := []struct {
@@ -111,7 +102,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestClientSystemHasEveryInjectionPoint 客户端产物面的生产装配逐项非 nil。
 func TestClientSystemHasEveryInjectionPoint(t *testing.T) {
 	system := packaging.SystemClient(packaging.ClientSystemOptions{GateEnv: closedGates})
 	checks := []struct {
@@ -143,7 +133,6 @@ func TestClientSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestClientRequireNamesEveryMissingPoint 客户端产物面逐项 drop → 点名 panic。
 func TestClientRequireNamesEveryMissingPoint(t *testing.T) {
 	base := packaging.SystemClient(packaging.ClientSystemOptions{GateEnv: closedGates})
 	drops := []struct {
@@ -190,10 +179,6 @@ func TestClientRequireNamesEveryMissingPoint(t *testing.T) {
 
 // ── 闸门守卫 ────────────────────────────────────────────────────────────────
 
-// TestGateConstantsAreByteIdentical 两道闸门都**复用**既有的那一道（逐字节相同）。
-//
-// 撞名 = 两道闸门联动（用户开一道连带开了另一道）；本层**确实没有第三道**
-// （没有写盘原语 ⇒ 不新增写闸门，§10.4 第 176 条）。
 func TestGateConstantsAreByteIdentical(t *testing.T) {
 	if clientshell.EnvAllowSubprocess != engine.EnvAllowSubprocess {
 		t.Errorf("子进程闸门不是共享的那一个：%q vs %q",
@@ -227,8 +212,6 @@ func TestGateConstantsAreByteIdentical(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverTouchesPrimitives 闸门关着时**一次连接都不发、一个进程都不起**，
-// 而且措辞是"这一步没做"（**不是**"试过了但失败"）。
 func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	clientshell.ResetSentinels()
 	packaging.ResetSentinels()
@@ -265,7 +248,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 		t.Errorf("闸门关着时子进程哨兵该恒 0，实际 %d", clientshell.ExternalCalls())
 	}
 
-	// 客户端产物面：两道闸门都关着 ⇒ 写盘哨兵与子进程哨兵都恒 0。
 	client := packaging.SystemClient(packaging.ClientSystemOptions{GateEnv: closedGates})
 	if _, err := client.BuildClient(packaging.ClientBuildOptions{OutDir: "/nope/out",
 		SrcDir: "/nope/src"}); err == nil {
@@ -286,8 +268,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestGatesOpenWalkInjectedPrimitives 闸门**开着**时走的是注入的真原语
-// （证明闸门不是写死的、也不吃注入面）。
 func TestGatesOpenWalkInjectedPrimitives(t *testing.T) {
 	clientshell.ResetSentinels()
 	probed := 0
@@ -315,8 +295,6 @@ func TestGatesOpenWalkInjectedPrimitives(t *testing.T) {
 	}
 }
 
-// TestGateClosedDegradesToPrintedURL 闸门关着时降级链**照样走完三档**，
-// 最后那档把 URL 打出来（用户能自己点），而浏览器那一步如实说"未执行"。
 func TestGateClosedDegradesToPrintedURL(t *testing.T) {
 	system := clientshell.System(clientshell.SystemOptions{GateEnv: closedGates})
 	said := []string{}
@@ -341,8 +319,6 @@ func TestGateClosedDegradesToPrintedURL(t *testing.T) {
 	}
 }
 
-// TestWebviewUnavailableIsHonest 生产 `Webview` **如实回 false**（Go 没有 pywebview 绑定），
-// 而不是假装有一个原生窗。
 func TestWebviewUnavailableIsHonest(t *testing.T) {
 	system := clientshell.System(clientshell.SystemOptions{GateEnv: closedGates})
 	if system.Webview.Available() {
@@ -355,8 +331,6 @@ func TestWebviewUnavailableIsHonest(t *testing.T) {
 	}
 }
 
-// TestUpperHooksAreLoud 五个"上层钩子"的缺省实现必须**响亮**（未迁移），
-// **不是**静默返回成功值 —— 这是"不许有桩"那条纪律的可断言形态。
 func TestUpperHooksAreLoud(t *testing.T) {
 	system := clientshell.System(clientshell.SystemOptions{GateEnv: closedGates})
 	cases := []struct {
@@ -388,7 +362,6 @@ func TestUpperHooksAreLoud(t *testing.T) {
 	}
 }
 
-// TestClientZipTargetIsStandardLayout 交付物落点只有一处定义（DECISIONS **D18**）。
 func TestClientZipTargetIsStandardLayout(t *testing.T) {
 	target, err := packaging.ClientZipTarget("0.56.55", "windows-x86_64", "/repo")
 	if err != nil {

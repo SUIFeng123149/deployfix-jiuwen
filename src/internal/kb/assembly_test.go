@@ -16,12 +16,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 装配守卫（每个新包两条，逐项点名）——
-// 一个注入点没接上就是**假判据**（缺 SQLite 检索恒为空、缺 GateEnv 出网闸门判定失效、
-// 缺 NewVectorStore 向量降级分支永远走不到），所以这里既钉"全接上"，
-// 也钉"少一个必须点名 panic"（docs §10.4 第 69 条）。
-
-// TestSystemHasEveryInjectionPoint 生产装配 7 项逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := kb.System(kb.SystemOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -99,10 +93,6 @@ func TestProductionHTTPReachesGitHubSearch(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
-//
-// **值类型装箱进 `any` 之后不等于 nil**（§10.4 第 69 条）—— 所以这里必须在
-// `Deps` 上直接置 nil 再判，不能走 `any` 中转。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := kb.System(kb.SystemOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -146,9 +136,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestGateConstantsAreDistinctAndNamed 本层的出网闸门是**一道新闸门**：
-// 命名沿用家族（`DEPLOYFIX_<层>_ALLOW_NETWORK`），但**不能**与既有三道撞名
-// （工具层 http_probe / verify 探本机端口 / 子进程那道，各自探的目标不同）。
 func TestGateConstantsAreDistinctAndNamed(t *testing.T) {
 	if !strings.HasPrefix(kb.EnvAllowNetwork, "DEPLOYFIX_") ||
 		!strings.HasSuffix(kb.EnvAllowNetwork, "_ALLOW_NETWORK") {
@@ -171,13 +158,6 @@ func TestGateConstantsAreDistinctAndNamed(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverTouchesPrimitives 闸门关着时**一个请求都不发**，
-// 而且措辞是"这一步没做"（点名环境变量）——
-// **不是**参考实现里"试过了但没结果"那个形状。
-//
-// **判据是落痕哨兵**：把闸门判定从生产原语上摘掉，这条立刻红；
-// 而且它红的时候**不会真的出网**（下面那个 URL 是**畸形**的：`http.NewRequest` 直接失败，
-// 一次连接都不会尝试 —— 本机"真连一个 https 地址"是断网事故原型，docs §10.4 第 55 条）。
 func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	kb.ResetSentinels()
 	closed := func(string) string { return "" }
@@ -190,7 +170,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 		t.Fatal("闸门开着却仍报关着")
 	}
 
-	// ① 生产出网原语：畸形 URL + 闸门关着 → 回"闸门未开"且一次请求都不发。
 	_, err := system.HTTP(kb.HTTPGet{URL: "http://[::1", TimeoutSeconds: 1})
 	if err == nil {
 		t.Fatal("闸门关着时 HTTP 原语没有如实回错")
@@ -205,7 +184,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 		t.Errorf("闸门关着却记到了 %d 次出网（落痕哨兵）", calls)
 	}
 
-	// ② 业务层**进门第一步**：关着时连 HTTP 原语都不该被走到（假件被调用即失败）。
 	touched := false
 	guard := kb.Deps{
 		FS:             system.FS,
@@ -232,7 +210,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	if calls := kb.NetworkCalls(); calls != 0 {
 		t.Errorf("闸门关着却记到了 %d 次出网（落痕哨兵）", calls)
 	}
-	// ③ 没开闸但**本来就不会出网**的那条路（一个词都不剩）也不该被当成"闸门关着"。
 	open := kb.System(kb.SystemOptions{GateEnv: func(string) string { return "1" }})
 	empty, err := kb.SearchProjectIssues(open, "owner/repo", "a ab :: //", 3, nil)
 	if err != nil || len(empty) != 0 {
@@ -265,7 +242,6 @@ func TestProductionVectorBackendDegradesWithoutAPIKey(t *testing.T) {
 		t.Errorf("向量后端原语的调用计数不对：%d", calls)
 	}
 
-	// 整条链上的形态：`[kb] vector = true` → mode bm25 + vector_error 记原因（**不崩**）。
 	fake := &kbFake{env: map[string]string{}, vectorBackend: "missing"}
 	engine, err := kb.NewKnowledgeBase(fake.deps(), map[string]any{"kb": map[string]any{"vector": true}})
 	if err != nil {
@@ -286,10 +262,6 @@ func TestProductionVectorBackendDegradesWithoutAPIKey(t *testing.T) {
 	}
 }
 
-// TestReadOnlyDSNAndWritesRejected **只读底线**：真 sqlite 上"读得到、写不了"。
-//
-// 判据（换掉 DSN 就是另一个判据）：`ReadOnlyDSN` 的形状 + 真库上 `CREATE TABLE` 被拒。
-// 这是本层的**安全判据**：Go 版这一层绝不写知识库（写面根本没迁）。
 func TestReadOnlyDSNAndWritesRejected(t *testing.T) {
 	if got := kb.ReadOnlyDSN("/srv/kb/kb.db"); got != "file:/srv/kb/kb.db?mode=ro" {
 		t.Fatalf("只读 DSN 的形状变了：%q", got)
@@ -340,16 +312,6 @@ func TestReadOnlyDSNAndWritesRejected(t *testing.T) {
 	}
 }
 
-// TestNotMigratedModulesAreLoudAndNamed 缺口清单**响亮登记**（点名模块、写清为什么），
-// 而且不含"替身桩"：本层跑得到的部分全都迁完了。
-//
-// **P3 第十四块销账两条**（订正、不删历史）：`kb/db.py` 的建表 + `upsert_case` 与
-// `rag/bm25.py` 的整条写面（建表 / `_migrate_legacy_fts` / `add`）已经接上。
-//
-// **第十一批 G 轨再销账四条**：`set_case_status` / `add_vote`（`write.go`）、
-// `drop_docs` / `index_docs`（`write.go`）、`kb/ingest.py` 整条（`ingest.go`）、
-// `reindex`（`reindex.go`）—— 清单缩到 3 条，
-// 且每一条都必须是"参考实现里本来就有的那一档"（可选依赖 / 无调用方的死代码）。
 func TestNotMigratedModulesAreLoudAndNamed(t *testing.T) {
 	names := kb.NotMigratedNames()
 	if len(names) != 3 {
@@ -361,7 +323,6 @@ func TestNotMigratedModulesAreLoudAndNamed(t *testing.T) {
 			t.Errorf("缺口清单没有点名 %s", needle)
 		}
 	}
-	// 销账的四条**不许**再出现在清单里（登记销掉但代码没接 = 假账）。
 	for _, gone := range []string{"kb/harvest.py", "rag/bm25.py", "kb/ingest.py",
 		"set_case_status", "add_vote", "drop_docs", "index_docs"} {
 		if strings.Contains(joined, gone) {
@@ -386,10 +347,6 @@ func TestNotMigratedModulesAreLoudAndNamed(t *testing.T) {
 	}
 }
 
-// ── 写面（P3 第十四块）：`HarvestDeps` 10 项 + 写闸门 ─────────────────────────
-
-// TestHarvestSystemHasEveryInjectionPoint 写面生产装配 10 项逐项非 nil
-// （检索面 7 + 写面 3）。
 func TestHarvestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := kb.HarvestSystem(kb.SystemOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -410,13 +367,11 @@ func TestHarvestSystemHasEveryInjectionPoint(t *testing.T) {
 			t.Errorf("写面生产装配漏了注入点：%s", check.name)
 		}
 	}
-	// 检索面那份装配**一个点都没变**（`acceptance/p224` ①.1 逐项对账的是它）。
 	if kb.InjectionPointCount() != 7 {
 		t.Errorf("检索面注入点个数不该动（真机验收按 7 项对账）：%d", kb.InjectionPointCount())
 	}
 }
 
-// TestHarvestRequireNamesEveryMissingPoint 写面逐项 drop → 必须 panic 且**点名那一个**。
 func TestHarvestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := kb.HarvestSystem(kb.SystemOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -450,7 +405,6 @@ func TestHarvestRequireNamesEveryMissingPoint(t *testing.T) {
 			broken.Require()
 		}()
 	}
-	// 检索面那 7 项由**嵌入的那一份** `Deps.Require()` 点名（写面自己不再列一遍）。
 	broken := base
 	broken.FS = nil
 	func() {
@@ -468,8 +422,6 @@ func TestHarvestRequireNamesEveryMissingPoint(t *testing.T) {
 	}()
 }
 
-// TestWriteGateConstantsAreDistinctAndNamed 写面那道闸门是**一道新闸门**：
-// 命名沿用家族（`DEPLOYFIX_<层>_ALLOW_WRITE`），且与既有每一道写闸门都**不同名**。
 func TestWriteGateConstantsAreDistinctAndNamed(t *testing.T) {
 	if !strings.HasPrefix(kb.EnvAllowWrite, "DEPLOYFIX_") ||
 		!strings.HasSuffix(kb.EnvAllowWrite, "_ALLOW_WRITE") {
@@ -497,10 +449,6 @@ func TestWriteGateConstantsAreDistinctAndNamed(t *testing.T) {
 	}
 }
 
-// TestWriteGateClosedNeverTouchesPrimitives 写闸门关着时：**一个目录都不建、一个文件都不开**，
-// 落痕哨兵恒 0，措辞是"未执行"（不是"试过了但失败"）。
-//
-// 判别性：同一条调用在**闸门开着**时哨兵 +1、文件真的出现 —— 证明这道闸门不是"写死的永远关"。
 func TestWriteGateClosedNeverTouchesPrimitives(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "kb")
 	config := map[string]any{"kb": map[string]any{"path": root}}
@@ -527,7 +475,6 @@ func TestWriteGateClosedNeverTouchesPrimitives(t *testing.T) {
 		t.Errorf("闸门文案必须说「未执行」：%q", kb.ErrWriteGateClosed.Error())
 	}
 
-	// 判别性：闸门开着 → 哨兵 +1、目录与库文件真的出现（不是"写死的永远关"）。
 	open := func(name string) string {
 		if name == kb.EnvAllowWrite {
 			return "1"
@@ -554,7 +501,6 @@ func TestWriteGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestSearchResultKeepsKeyOrder 用户可见的返回体键序（`CanonicalString` 看不见顺序 → 单配一条）。
 func TestSearchResultKeepsKeyOrder(t *testing.T) {
 	signature := &kb.SignatureView{SigHash: "h", Kind: "text", Structured: map[string]any{}}
 	result := &kb.SearchResult{Signature: signature, Mode: "bm25"}

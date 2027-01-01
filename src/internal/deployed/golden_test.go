@@ -12,12 +12,6 @@ import (
 	"deployfix/src/internal/registry"
 )
 
-// 已部署项目登记 + 端口归属与冲突金标（P1 第三包）。
-//
-// 三件用户报过的真机问题在这里钉住：v0.56.52 的"两个项目端口重合要在列表页就看见"、
-// v0.56.53 的"起了 test，test2 也显示运行中"（端口归属 mine/others/unknown）、
-// v0.56.47 的"模型直接 taskkill 掉另一个已登记项目的服务"（占用者归属三层判据 + 不许静默 kill）。
-// 平台与探测（监听表/父链/命令行/端口是否有人应）全部注入 → Linux 上也能逐条对账。
 func TestGoldenDeployed(t *testing.T) {
 	cases, expected, err := golden.Load("deployed")
 	if err != nil {
@@ -44,9 +38,6 @@ func TestGoldenDeployed(t *testing.T) {
 				installRegistry(t, home, c)
 				deps := depsFor(home, golden.Obj(golden.Value(c, "facts")))
 				args := golden.Obj(golden.Value(c, "args"))
-				// 两个模块级缓存（"谁的端口"与监听表快照）在**同一个进程**里跨用例共享 ——
-				// 金标要求每个用例独立，所以每条用例开头都清一次（Python 侧 regen 直接注入，
-				// 没有缓存这回事）。
 				deployed.InvalidateTrackedCache()
 				deployed.InvalidateListenerCache()
 				var listeners []deployed.Listener
@@ -63,8 +54,6 @@ func TestGoldenDeployed(t *testing.T) {
 		}
 	})
 
-	// P3 第十一块：`register`（**写面**）—— 见 regen.py 那一组的文件头注释。
-	// 走**真** `registry.Deployed.Load/Save`（临时 HOME），只注入 `NewRowID` / `Now`。
 	t.Run("register", func(t *testing.T) {
 		want := golden.Obj(golden.Value(expected, "register"))
 		for _, raw := range golden.Arr(cases, "register_cases") {
@@ -79,11 +68,6 @@ func TestGoldenDeployed(t *testing.T) {
 	})
 }
 
-// seedRegisterRegistry 按 case 的 `initial` 预置 `deployed.json`（临时 HOME，**不碰真 home**）：
-//   - 缺席 / null → 文件不存在（空表）；
-//   - `"broken"`  → 坏 JSON（`load()` 必须降级成空表，不是抛）；
-//   - `"bare_list"` → 老格式的**裸列表**（不是 `{"schema":1,…}` 信封）也认；
-//   - 列表        → 正常信封（用**生产的** `Save` 写，与 regen 的 `D.save` 同源）。
 func seedRegisterRegistry(t *testing.T, home string, c *pyjson.Object) {
 	t.Helper()
 	initial, present := c.Get("initial")
@@ -128,8 +112,6 @@ func writeRawRegistry(t *testing.T, home string, text string) {
 	}
 }
 
-// runRegisterCase 逐次调 `deployed.Register`，把 `{ok,row}` / `{ok:false,error,message}`
-// 与**最终整张表**一起交回去比 —— 与 regen.py 的 `register_case` 一一对应。
 func runRegisterCase(t *testing.T, c *pyjson.Object, home string) *pyjson.Object {
 	t.Helper()
 	ids := []string{}
@@ -141,8 +123,6 @@ func runRegisterCase(t *testing.T, c *pyjson.Object, home string) *pyjson.Object
 		stamps = append(stamps, mustString(raw))
 	}
 	deps := deployed.RegisterSystem(home)
-	// `ExpandUser` **保持生产实现**（真实 `os.UserHomeDir`）—— 用例里的 root 全是字面量，
-	// 没有 `~`，所以这一条不进契约；反过来假掉它会让"`~` 展开"这条判据没人管。
 	deps.NewRowID = func() string {
 		if len(ids) == 0 {
 			return "d0000000000" // 与 regen 的 `"0" * 32` 兜底同形
@@ -164,8 +144,6 @@ func runRegisterCase(t *testing.T, c *pyjson.Object, home string) *pyjson.Object
 		opts := registerOptionsFrom(golden.Obj(raw))
 		row, err := deployed.Register(deps, opts)
 		if err != nil {
-			// 异常分支只冻类名（掩码成 `<EXC>`）+ **逐字文案**（那句"root 必须是本机目录…"
-			// 是用户看得见的），与 regen 的口径一致。
 			calls = append(calls, pyjson.NewObjectFrom(
 				pyjson.F("ok", false),
 				pyjson.F("error", "<EXC>"),
@@ -183,10 +161,6 @@ func runRegisterCase(t *testing.T, c *pyjson.Object, home string) *pyjson.Object
 	return pyjson.NewObjectFrom(pyjson.F("calls", calls), pyjson.F("table", table))
 }
 
-// registerOptionsFrom 把用例里的 Python 关键字参数映射成 `RegisterOptions`。
-//
-// **`form` 与 `last_result` 要补 Python 的默认值**（`"compose"` / `"ok"`）—— Go 的零值
-// 不是 Python 的默认值（`DeployedFields` 那一课，`internal/registry` 的注释写着）。
 func registerOptionsFrom(obj *pyjson.Object) deployed.RegisterOptions {
 	opts := deployed.RegisterOptions{Form: "compose", LastResult: "ok"}
 	if obj == nil {
@@ -275,7 +249,6 @@ func stringListsFrom(obj *pyjson.Object, key string) [][]string {
 	return out
 }
 
-// runCase 按金标里的 fn 名分派（与 regen 一一对应）。
 func runCase(c *pyjson.Object, deps deployed.Deps, rows []*registry.Item, item *registry.Item,
 	listeners []deployed.Listener, home string) any {
 	args := golden.Obj(golden.Value(c, "args"))
@@ -309,7 +282,6 @@ func runCase(c *pyjson.Object, deps deployed.Deps, rows []*registry.Item, item *
 	panic("未知 fn：" + golden.Str(c, "fn"))
 }
 
-// depsFor 用金标 facts 造注入版 Deps（监听表/父链/命令行/端口是否有人应）。
 func depsFor(home string, facts *pyjson.Object) deployed.Deps {
 	alive := map[int]bool{}
 	for _, item := range golden.Arr(facts, "alive") {

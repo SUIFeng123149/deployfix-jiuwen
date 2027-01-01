@@ -1,22 +1,3 @@
-"""N4-a 的真模型口径：写入 → 新会话召回 → 命中率。
-
-## 与离线口径的分工
-
-verify/memory-hitrate.sh 验的是「降级纪律」：给定一组 fixture，
-bridge 在 sqlite / jiuwen 两条路上各命中几条 —— 它不碰模型，可复现、有单测。
-
-本脚本验的是另一半：**真后端（LongTermMemory + 真 LLM + 真 embedding）到底记不记得住**。
-所以它必须显式报「没跑」而不是「0%」：没凭据、没装 openjiuwen、embedding 端点不通，
-三种情况都打 SKIP（退出码 0），绝不写成 0/3 —— 那是假数据。
-
-## 口径
-
-1. 清空记忆目录（否则上一轮的沉积会让本轮虚高）；
-2. 对每条案例调 memory_bridge.remember（走真后端，gen_mem=True）；
-3. **新实例**召回：reset() 后重连，确保不是内存里那份缓存；
-4. 判命中用「修复要点里的关键词是否出现在召回文本里」，不看分数
-   —— 分数随 embedding 版本漂，关键词才是人能复核的东西。
-"""
 from __future__ import annotations
 
 import argparse
@@ -28,8 +9,6 @@ import sys
 import time
 
 
-#: 三条案例：签名 / 根因 / 修复。第三条是「本来就召不回」的对照，
-#: 用来证明「全都命中」不是因为把什么都算命中。
 CASES = [
     {
         "signature": "docker compose 起不来：port is already allocated",

@@ -10,13 +10,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 本文件钉 v0.56.161 的空闲看门狗在**工具层**的两件事：
-//
-//  ① `agent.command_idle_timeout_s` 的读取口径（默认 180s、0 = 关、与 `command_timeout_s` 同一个上限）；
-//  ② 被砍之后模型看到的**是一段话**，不是"失败了"三个字 —— 它得知道卡在哪、怎么绕。
-//
-// 真子进程、真管道：`gatedRunner` 是生产原语，不经过它这条判据就没有意义。
-
 func openGate(string) string { return "1" }
 
 func TestCommandIdleTimeoutReadsTheConfig(t *testing.T) {

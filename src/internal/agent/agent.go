@@ -10,25 +10,6 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// Agent 主循环：状态机约束下的 ReAct（`core/agent.py` 1068 行）。
-//
-// 控制工具（由本层拦截，**不走注册中心**）：
-//
-//	submit_plan(steps)   DIAGNOSE→PLAN→APPROVE（用户批准计划）
-//	mark_done(summary)   →VERIFY（先跑 verify_probe）→SUCCESS
-//	mark_stuck(reason)   →ESCALATE
-//
-// 其余工具调用一律经注册中心执行（审批在工具内部完成）。
-//
-// **每轮顺序**（`prompt.md` §3.11，Go 里保持同一顺序）：
-// 取消检查 → 收口段心跳 → 预算闸门 → 状态重钉 DIAGNOSE → 上下文压缩 → LLM 调用 →
-// usage 事件 → 追加 assistant 消息 → 分发 tool_calls → 探索护栏 → 写偏航警示 →
-// 停滞护栏 → 预算闸门（二次）。
-//
-// **数值即契约**：护栏/预算/压缩的每一个阈值都来自 `[agent]` 配置段（默认值见
-// `config/default_config.toml`），改一位就改用户可感知行为 —— 金标 `constants`
-// 与各场景用例逐格钉住。
-
 // Options 是建 Agent 时的两个可选覆盖（其余全走 `ctx.Config`）。
 type Options struct {
 	// StreamLLM `stream_llm`：显式参数优先，其次 `[agent].stream_llm`，默认 false。
@@ -37,25 +18,17 @@ type Options struct {
 	SystemPrompt string
 }
 
-// Report 复刻 `AgentReport`（终局结论 + 用量 + 轨迹摘要）。
 type Report struct {
-	SessionID  string
-	FinalState State
-	Summary    string
-	Iterations int
-	ToolCalls  []string
-	Usage      *pyjson.Object
-	Transcript []any
-	// Undelivered v0.56.99（P0-②）：终局时**从未进过用户眼前**的交付单元
-	// （`undeliveredUnits()` 的原样快照；空 = 交付对账没话说）。
-	//
-	// ⚠ **刻意不进 `Object()`**：那一格喂的是金标 `run` 用例的 `result`（五个键，
-	// 逐字节冻结）—— 多一个键就打穿金标。它的消费方是 web 侧
-	// （`web::terminalIncomplete`），用来判"本次交付算不算完成"。
+	SessionID   string
+	FinalState  State
+	Summary     string
+	Iterations  int
+	ToolCalls   []string
+	Usage       *pyjson.Object
+	Transcript  []any
 	Undelivered []string
 }
 
-// Object 把报告折成保序对象（金标 `run` 用例的 `result` 就是它）。
 func (r Report) Object() *pyjson.Object {
 	toolCalls := make([]any, 0, len(r.ToolCalls))
 	for _, item := range r.ToolCalls {
@@ -99,14 +72,6 @@ type Agent struct {
 	exploreStreak int
 	exploreWarned bool
 
-	// v0.56.196（用户 m02385 第 1 条）：只读 exec_command 的**去重台账**。
-	//
-	// 为什么需要它：旧判据把成功的只读 exec_command 一律算「没推进」，而真实部署里
-	// docker ps / docker logs / curl 就是**主要取证手段**（纯 compose 工程甚至只有它）。
-	// 实测一次正常会话（s9f05720ef3）连续 11 轮被判空转，其中 9 轮是 exec_command。
-	//
-	// 但也不能一律算推进 —— 那会让历史金标里四个「空转」用例（同一命令反复跑）整体失效。
-	// 所以按**命令内容**去重：同一 argv 前 exploreReadRepeat 次算推进，之后不算。
 	exploreReadSeen map[string]int
 
 	writeWarn   int
@@ -134,27 +99,10 @@ type Agent struct {
 	verdictEnabled bool
 	toolCallCount  int
 
-	// approvedPlan 是**已获批**那份计划的步骤原文（v0.56.76）。
-	//
-	// 为什么要留住它：交付对账要看"**用户批过的范围里到底有没有提到**某个探测到的交付单元"
-	// —— 这是个纯字符串事实（计划里出现了那个标签/地址 ⇒ 用户看见过并批了），
-	// 不是让模型自己判"做完没有"。`onSubmitPlan` 的局部变量出了函数就没了，所以在此留一份。
-	// 没有它 ⇒ 交付对账退化成"探测到就算没做"（会把用户明确排除掉的单元也报成未完成）。
 	approvedPlan []string
 
-	// gotApprovedPlan 记"本会话到底**批过**计划没有"（v0.56.106）。
-	//
-	// 与 `len(approvedPlan) > 0` 的差别只在语义上、但决定一句用户可见的文案：
-	// 没批过计划的会话里，终局摘要不许说"详见计划里的「本次交付范围」"—— 那是空指向
-	// （真机 `s492ac7e53a`：49 条事件里一条 `submit_plan` 都没有，用户点过去什么都没有）。
-	// 与 `web/live.go::hasApprovedPlan` 同义、同赋值条件（驳回 / 空计划都不算）。
 	gotApprovedPlan bool
 
-	// serviceGapRefused 记"已经因为**外部服务交付面没到齐**拒过一次 mark_done"（v0.56.103 / P2-⑥）。
-	//
-	// 两级护栏，与 `fixAttemptWarned` 同族：第一次拒（推一条带缺口清单的消息让它接着干），
-	// 第二次仍带缺口 ⇒ 转人工。为什么不一次就转人工：用户的意图是"给我配上"，
-	// 直接转人工只是把"没配 MySQL"翻译成"请人工处理"，用户仍要再开一轮。
 	serviceGapRefused bool
 
 	maxContextChars   int
@@ -170,7 +118,6 @@ type Agent struct {
 	turnProgress bool
 }
 
-// New 建一个 Agent（逐项 `Require()`：缺一个注入点当场 panic 点名）。
 func New(deps Deps, ctx *Context, opts Options) *Agent {
 	deps.Require()
 	if ctx == nil {
@@ -195,9 +142,6 @@ func New(deps Deps, ctx *Context, opts Options) *Agent {
 		}
 	}
 
-	// `<= 0` 而不是 `== 0`：这一格的值直接进 `pytext.TruncateRunes(output, n)`，
-	// 而负数在那里是"不截"（2026-11-03 收敛后不会 panic，但会把**整段**工具输出塞进上下文，
-	// 预算当场爆掉）。配置写错时按"没配"处理，比按字面执行安全。
 	cfgChars := cfgInt(agentCfg, "tool_output_chars", 0)
 	toolOutputChars := cfgChars
 	if toolOutputChars <= 0 {
@@ -229,8 +173,6 @@ func New(deps Deps, ctx *Context, opts Options) *Agent {
 		usage:           map[string]int{"prompt_tokens": 0, "completion_tokens": 0},
 		exploreReadSeen: map[string]int{},
 	}
-	// 成本二期：压缩触发分任务默认 —— 部署托底更激进（40k 字符 / 保留 8 条）；
-	// 用户显式配置（≠默认模板值）优先。
 	defaultsSection, _ := config.Defaults()["agent"].(map[string]any)
 	dfMax := cfgInt(defaultsSection, "max_context_chars", 80000)
 	dfKeep := cfgInt(defaultsSection, "context_keep_messages", 12)
@@ -254,9 +196,6 @@ func New(deps Deps, ctx *Context, opts Options) *Agent {
 	// 告警必须发生在终止之前；轮次/续期上限已移除，不再参与阈值钳制。
 	a.clampGuards()
 
-	// v0.56.109（架构审查 §2.2）：起点从 DIAGNOSE 改成 INTAKE —— `Run` 一进门就补记
-	// INTAKE → FINGERPRINT → DIAGNOSE（见 `Run` 里那段注释）。原来直接以 DIAGNOSE 起步，
-	// 于是 INTAKE / FINGERPRINT 两态在整个生命周期里**一次都不会出现**。
 	a.flow = NewStateFlow(StateIntake, deps.Store, deps.Emit)
 	return a
 }
@@ -274,11 +213,6 @@ func (a *Agent) clampGuards() {
 
 // ── 主入口 ─────────────────────────────────────────────────────────────────
 
-// Run 复刻 `Agent.run()`：返回终局报告。
-//
-// **进门第一步是闸门**：两道闸门（LLM 出网 / 写会话目录）有一道关着 → 如实回
-// `GatesClosedError`（点名环境变量），**一个字节都不写、一次出网都不发**，
-// 也**不返回**参考实现里"LLM 网关连续失败 / 预算耗尽"那个形状（那是"试过了但失败"）。
 func (a *Agent) Run(sessionID string) (Report, error) {
 	if err := a.deps.requireGates("Agent 会话", EnvAllowNetwork, EnvAllowWrite); err != nil {
 		return Report{}, err
@@ -303,20 +237,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 		))
 	a.deps.EmitCtx("session_created", pyjson.NewObjectFrom(pyjson.F("session_id", sessionID)))
 
-	// v0.56.109（架构审查 §2.2）：**让 INTAKE / FINGERPRINT 真的有入口**。
-	//
-	// 审查发现 11 态里有 3 个（INTAKE / FINGERPRINT / OBSERVE）在全仓库**一次 `.Go` 都
-	// 没有**，于是时间线永远从 DIAGNOSE 开始 —— 用户看不到"接入中 → 采集指纹 → 诊断中"
-	// 这三步，状态机也就只剩一个状态名在闪。
-	//
-	// 这里补前两个（都是**已经发生过的事**的补记，不改变任何决策）：
-	//   ① INTAKE      会话行已落库、`session_created` 已发（= 接入完成）；
-	//   ② FINGERPRINT 首条上下文消息里带着 `env` 指纹（= 指纹已采集）。
-	// 初始态因此从 DIAGNOSE 改成 INTAKE（`NewStateFlow(StateIntake, ...)`）。
-	//
-	// **OBSERVE 仍然没有入口，这是有意的**：它是"执行后观察"的中间态，而本产品的观察
-	// 是**模型自己调工具**做的（`verify_probe` / `logs_fetch` / `service_events`），
-	// 没有一段"引擎在观察"的代码可以挂进去。硬造一个入口只会让时间线说谎。
 	a.flow.Go(StateFingerprint, sessionID, nil)
 
 	messages := []any{
@@ -327,7 +247,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 		return Report{}, err
 	}
 	messages = append(messages, contextMsg)
-	// 指纹已进上下文 ⇒ 补记 FINGERPRINT → DIAGNOSE（第一次真正的诊断从这里开始）。
 	a.flow.Go(StateDiagnose, sessionID, nil)
 
 	report := Report{SessionID: sessionID, FinalState: StateEscalate}
@@ -340,11 +259,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 				"会话已被用户取消；如需继续请 resume 或新建会话。", true), nil
 		}
 
-		// v0.56.60（第 2 条）：会话进行中用户在**同一个会话**里追加了仓库/要求 —— 抽干一次，
-		// 当作用户消息接到对话末尾，下一轮模型就能看见。
-		// **nil = 没这条通道**（CLI / 金标 / 单测 ⇒ 一次调用都没有）⇒ 老行为逐字不变。
-		// 这里**不发新事件**（事件种类表是前后端两面对账的契约，不为一句话去加一格）——
-		// 「我补了一句」这条气泡由发起的那个界面自己画（`POST …/attach` 的响应里带着回显文案）。
 		if a.ctx.ExtraMessages != nil {
 			for _, extra := range a.ctx.ExtraMessages() {
 				if strings.TrimSpace(extra) == "" {
@@ -355,8 +269,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 		}
 
 		a.iterationNow = iteration
-		// v0.56.42：收口段每轮发一次"在做什么"—— 收口段正是重活最密集的地方，
-		// 用户最需要看到"它在动"（以前这里只有一屏不动，看着就是卡死）。
 		if a.guardsSuspended() {
 			progress := pyjson.NewObjectFrom(
 				pyjson.F("stage", "closure"),
@@ -371,27 +283,7 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 			return *stop, nil
 		}
 
-		// v0.56.125（架构审查 R3）：这里**不再**每轮把状态压回 DIAGNOSE。
-		//
-		// 旧写法（迁移以来一直在）是：
-		//     if a.flow.State != StateApprove && a.flow.State != StateExecute {
-		//         a.flow.Go(StateDiagnose, sessionID, &iter)
-		//     }
-		// 后果是 PLAN / VERIFY 从来活不过一轮 —— 时间线永远弹回 DIAGNOSE，存进
-		// sessions.state 的那一格也就只有 DIAGNOSE；11 态里 PLAN / APPROVE / OBSERVE /
-		// VERIFY 实际上从没在时间线上「停住」过。
-		//
-		// 当初会这么写是因为：写操作要落到 EXECUTE，而**冻结的**转移表里 PLAN / VERIFY /
-		// OBSERVE 都没有 →EXECUTE 的边（只有 DIAGNOSE / APPROVE 有）。现在改成**在真正
-		// 要写之前搭桥**（`actions.go::enterExecute`：先回 DIAGNOSE 再进 EXECUTE，两步都是
-		// 合法边），而不是提前每轮把状态抹平。这样「没发生转移」就真的不发事件，
-		// 时间线才显示得出模型还停在 PLAN / VERIFY。
 		messages = a.MaybeCompress(messages, iteration)
-		// v0.56.106：**发送前的最后一次协议自检**（治的是"一处顺序写错 = 整个会话永久卡死"）。
-		// 真机事故 `s492ac7e53a`：`assistant(tool_calls)` 后面被插了一条 user 提醒，DeepSeek 回
-		// HTTP 400，而下面的重试分支只睡眠重发、消息数组一字不改 ⇒ 连发 4 次全 400、转人工。
-		// 顺序已经改对了（`actions.go::onToolCall`），这一格是兜底：任何未来的注入点再写错，
-		// 也只会让这一轮"修好再发 + 告警"，而不是把会话打死。
 		if fixed, note, changed := RepairToolPairing(messages); changed {
 			messages = fixed
 			a.deps.Emit("state_warning", pyjson.NewObjectFrom(pyjson.F("message", note)))
@@ -399,8 +291,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 
 		result, chatErr := a.chat(messages)
 		if chatErr != nil {
-			// v0.56.109（架构审查 P0-①）：取消不是"LLM 故障"，不该记一次失败再退避重试。
-			// 网关已经在途请求上掐掉之后回这一条，主循环立刻走取消出口。
 			if errors.Is(chatErr, llm.ErrCancelled) || a.cancelled() {
 				return *a.escalate(&report, &messages,
 					"会话已被用户取消；如需继续请 resume 或新建会话。", true), nil
@@ -412,10 +302,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 				a.deps.Emit("state_warning", pyjson.NewObjectFrom(pyjson.F("message",
 					"LLM 暂时不可用，"+itoa(int(backoff))+"s 后重试（"+itoa(a.llmFailures)+
 						"/4）: "+pytext.TruncateRunes(chatErr.Error(), 160))))
-				// v0.56.109（P0-①）：这一段等待原来是裸 Sleep，最长 80 秒不查取消
-				// （4 次重试的退避合计 150 秒）。现在让生产装配的 Clock 分片等待，
-				// 等待期间用户点停止即立刻返回；假时钟不设 SleepUnless ⇒ 金标照旧只记
-				// 一次 `sleep`，调用形状逐字节不变。
 				if !a.sleepUnlessCancelled(backoff) {
 					return *a.escalate(&report, &messages,
 						"会话已被用户取消；如需继续请 resume 或新建会话。", true), nil
@@ -431,7 +317,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 		lastCompletion := usageInt(result.Usage, "completion_tokens")
 		a.usage["prompt_tokens"] += lastPrompt
 		a.usage["completion_tokens"] += lastCompletion
-		// v0.56.17（用户要的"实时消耗的 token 卡片"）：每轮 LLM 调用后发一次用量快照。
 		usagePayload := pyjson.NewObjectFrom(
 			pyjson.F("kind", "usage"),
 			pyjson.F("prompt_tokens", a.usage["prompt_tokens"]),
@@ -482,10 +367,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 		stateBefore := a.flow.State
 		a.turnProgress = false
 		a.turnKind = ""
-		// v0.56.106：记下本轮开始前的长度 —— 分发完要把本回合追加的消息做一次稳定分区
-		// （见循环后的 `orderToolResultsFirst`）。真机事故 `s492ac7e53a` 同族：
-		// 一条 assistant 带多个 tool_calls 时，中间某个处理器插一条 `user` 提醒，
-		// 后面的 tool 响应就排到 user 之后 ⇒ DeepSeek 回 HTTP 400。
 		turnBase := len(messages)
 		for _, call := range result.ToolCalls {
 			switch call.Name {
@@ -496,7 +377,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 			case "mark_done":
 				a.turnProgress = true
 				a.turnKind = "control"
-				// mark_done 也是 1 次工具调用（原漏计 → 预算口径不一致）。
 				iteration++
 				if final := a.onMarkDone(call, &messages, iteration, &report); final != nil {
 					return *final, nil
@@ -511,12 +391,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 				return *a.escalate(&report, &messages,
 					withEvidenceGaps(reason, call.ParsedArguments), true), nil
 			case "ask_user":
-				// v0.56.190：**部署过程中问用户一句话**（用户第 2 条）。
-				//
-				// 它是**阻塞**的：`onAskUser` 推一张卡并等用户真答完（或超时/取消），
-				// 然后把答案写成一条 user 消息回到模型手上。所以这里它算 1 次工具调用、
-				// 算"有推进"（它拿到了本地机器上没有的信息），但**不算** write/verify 那两类
-				// 阶段转换 —— 与 submit_plan 同一档（`turnKind = "control"`）。
 				a.turnProgress = true
 				a.turnKind = "control"
 				iteration = a.onAskUser(call, &messages, iteration)
@@ -524,16 +398,8 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 				iteration = a.onToolCall(call, &messages, iteration, &report)
 			}
 		}
-		// v0.56.106：本回合追加的消息里，把 `tool` 响应整体提到 `user` 注入之前
-		// （两者各自内部**保序**，只做一次稳定分区）。为什么在**循环层**修而不是逐个
-		// 处理器修：一个 turn 里可能有多个 tool_calls，任何一个处理器插一条 `user`
-		// 提醒，排在它后面的 tool 响应就变成 `assistant(tool_calls) → user → tool`
-		// —— 协议要求 tool 响应紧跟 assistant，DeepSeek 直接回 HTTP 400。
 		messages = orderToolResultsFirst(messages, turnBase)
 
-		// ── 探索护栏：连续多轮"无推进"＝探索空转 ──
-		// v0.47.0：进入收口段后**只警告不终止** —— 真机教训：稳扎稳打的取证被判空转、
-		// 以及在收敛瞬间被砍掉修复。
 		progressed := a.turnProgress || stateBefore != a.flow.State
 		exploreN := a.recordExploration(progressed)
 		if exploreN >= a.exploreStop && !a.guardsSuspended() {
@@ -543,15 +409,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 		}
 		if exploreN >= a.exploreWarn && !a.exploreWarned {
 			a.exploreWarned = true
-			// v0.56.196（用户 m02385 第 1 条）：**这句是给用户看的，不是给模型的**。
-			//
-			// 旧文案「连续 6 轮探索未推进，已提醒模型收敛」有两个问题：
-			//  ① 它描述的是**实现细节**（"我提醒了模型"）—— 用户既不能操作，也不该负责；
-			//  ② 「未推进」在用户眼里等于"卡住了"，可实际常常是正常取证（见 actions.go 的
-			//     v0.56.196 说明：一次完全成功的部署被判了 11 轮空转）。
-			//
-			// 现在改成**说人话的三段**：正在做什么 / 我打算怎么办 / 用户可以不管。
-			// 真正驱动模型收敛的那句话仍然是下面那条 user 消息（一字未改），两件事分开。
 			a.deps.Emit("state_warning", pyjson.NewObjectFrom(pyjson.F("message",
 				"正在核对现场证据（已 "+itoa(exploreN)+" 轮），"+
 					"接下来我会给出判断和还缺什么")))
@@ -584,8 +441,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 					"③ 卡住则 mark_stuck 说明缺失证据。"))
 		}
 
-		// ── 无进展护栏：连续"相同工具 + 相同证据"＝空转 ──
-		// 收口段阈值翻倍（允许"改→验证→再改"的往复），但**绝不失效**。
 		stallN := a.recordAndMeasureStall(result, messages)
 		stallLimit := a.stallStop
 		if a.guardsSuspended() {
@@ -606,7 +461,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 					"或调用 mark_stuck 说明卡点与缺失证据。"))
 		}
 
-		// 预算闸门（token 阈值 / 强制收口）—— 每轮结束再判一次。
 		a.iterationNow = iteration
 		if stop := a.budgetGate(&report, &messages, iteration); stop != nil {
 			return *stop, nil
@@ -616,7 +470,6 @@ func (a *Agent) Run(sessionID string) (Report, error) {
 
 // ── 首条上下文消息 ─────────────────────────────────────────────────────────
 
-// contextObject 复刻 `run()` 里那个 context 字典（**键序 = 求值序 = 契约序**）。
 func (a *Agent) contextObject() *pyjson.Object {
 	project := a.ctx.Project
 	composeFile := ""
@@ -672,12 +525,8 @@ func (a *Agent) contextObject() *pyjson.Object {
 	components = append(components, a.ctx.Components...)
 	siblings := make([]any, 0, len(a.ctx.SiblingRepos))
 	siblings = append(siblings, a.ctx.SiblingRepos...)
-	// 待交付的外部服务（v0.56.103，P0-①）：与 `components` / `siblings` 同一套口径 ——
-	// **空就是空数组**，于是老会话与全部既有金标的首条用户消息逐字节不变。
 	required := make([]any, 0, len(a.ctx.RequiredServices))
 	required = append(required, a.ctx.RequiredServices...)
-	// v0.56.197：同一仓库里并列的多个交付单元（**空就是空数组**，老会话与既有金标
-	// 的首条用户消息因此逐字节不变）。
 	serviceUnits := make([]any, 0, len(a.ctx.ServiceUnits))
 	serviceUnits = append(serviceUnits, a.ctx.ServiceUnits...)
 	return pyjson.NewObjectFrom(
@@ -702,26 +551,11 @@ func (a *Agent) contextObject() *pyjson.Object {
 		pyjson.F("required_services", required),
 		pyjson.F("service_units", serviceUnits),
 		pyjson.F("env", a.ctx.envObject()),
-		// ⚠ v0.56.110（架构审查 P1-⑤）：这里**曾经**有一格 `pyjson.F("evidence", []any{})`。
-		//
-		// 它对应 `llm/prompts.go` 的「# 最近观察到的错误证据」整段渲染，但**永远是空数组**：
-		// `contextObject` 只在 `Run` 进门时被调用**一次**（`BuildContextMessage` 也只在那里调），
-		// 那一刻本会话还一次工具调用都没发生 ⇒ 把 `a.firstFailureOutput` 接进来也仍是空串。
-		// 审计里的建议（"只差没接"）在时序上不成立 —— 接了只会得到同一份空数组。
-		//
-		// 所以这一格删掉，而不是留一个"看起来有证据通道"的假接口：会话中途观察到的错误
-		// 证据走的是既有三条真通道（工具结果原文 / `MaybeCompress` 的 digest /
-		// `verdictSummary` 的事实清单）。`llm.BuildContextMessage` 的渲染分支保留
-		// （它是被 `llm` 域金标直接喂数据冻住的通用渲染器，将来真有前置证据的调用方可以传）。
 	)
 }
 
 // ── LLM 调用 ───────────────────────────────────────────────────────────────
 
-// chat 复刻 `_chat`：流式开启时逐段发 `llm_delta`（Web 打字机效果）。
-//
-// 网关不接受流式参数时（`ErrStreamUnsupported`）自动退回普通调用并**关闭流式**，
-// 保证既有行为与第三方 gateway 兼容。
 func (a *Agent) chat(messages []any) (llm.Result, error) {
 	schemas := append(a.deps.Registry.Schemas(), ControlToolSchemas()...)
 	if !a.streamLLM {
@@ -754,7 +588,6 @@ func (a *Agent) chat(messages []any) (llm.Result, error) {
 
 // ── 消息形状 ───────────────────────────────────────────────────────────────
 
-// assistantMsg 复刻 `_assistant_msg`（键序：role / content / tool_calls）。
 func (a *Agent) assistantMsg(result llm.Result) *pyjson.Object {
 	out := pyjson.NewObjectFrom(
 		pyjson.F("role", "assistant"),
@@ -777,7 +610,6 @@ func (a *Agent) assistantMsg(result llm.Result) *pyjson.Object {
 	return out
 }
 
-// toolResultMsg 复刻 `_tool_result_msg`（内容按 `tool_output_chars` 截断）。
 func (a *Agent) toolResultMsg(call llm.ToolCall, output string) *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("role", "tool"),
@@ -786,7 +618,6 @@ func (a *Agent) toolResultMsg(call llm.ToolCall, output string) *pyjson.Object {
 	)
 }
 
-// contentValue 复刻 `result.content`（None 保持 null，不折成空串）。
 func contentValue(content *string) any {
 	if content == nil {
 		return nil
@@ -796,9 +627,6 @@ func contentValue(content *string) any {
 
 // ── 停滞护栏 ───────────────────────────────────────────────────────────────
 
-// recordAndMeasureStall 复刻 `_record_and_measure_stall`：
-// 签名 = （状态 + 排序后的工具名集合 + 最后一条工具输出的末 300 字符）；
-// 返回"连续相同轮数"。历史窗口 12 条（deque maxlen=12）。
 func (a *Agent) recordAndMeasureStall(result llm.Result, messages []any) int {
 	marker := ""
 	for i := len(messages) - 1; i >= 0; i-- {
@@ -830,15 +658,7 @@ func (a *Agent) recordAndMeasureStall(result llm.Result, messages []any) int {
 
 // ── 轨迹落盘 ───────────────────────────────────────────────────────────────
 
-// logTurn 复刻 `_log_turn`：`transcript.jsonl` 追加，每条带 `ts`（UTC ISO）+
-// `t_ms`（距会话开始的毫秒）—— 用户报「卡住半天不动」时，没有时间信息就无法复盘。
-//
-// 参考实现**只吞 `OSError`**（落盘失败不打断会话）；Go 侧把 FS 的错误同样咽掉
-// （生产 FS 在写闸门关着时回错，而 `Run` 已经在进门第一步拦住了那一种情形）。
 func (a *Agent) logTurn(record *pyjson.Object) {
-	// v0.56.116：**尽力而为的旁路**不许把会话带走 —— 没装时钟 / 没装 FS 的单测装配
-	// （它们只调 `onMarkDone` 这类局部函数，不带整台虚拟机）原先会在这一行空指针崩掉。
-	// 参考实现那边同样是"落盘失败不打断会话"，这里把"没得落"也算进同一档。
 	if a.deps.Clock == nil || a.deps.Clock.Monotonic == nil || a.deps.FS == nil {
 		return
 	}
@@ -868,12 +688,6 @@ func (a *Agent) cancelled() bool {
 	return a.ctx.Cancelled != nil && a.ctx.Cancelled()
 }
 
-// sleepUnlessCancelled 等 `seconds` 秒，但期间一旦被取消就立刻返回 false
-// （v0.56.109，架构审查 P0-①）。
-//
-// 生产装配的 `Clock.SleepUnless` 按 200ms 分片轮询；假时钟（金标/验收）不设这个字段 ⇒
-// 退化成一次 `Clock.Sleep(seconds)`，记录的 `sleep` 调用与改动前逐字节相同 —— 这就是
-// 为什么这个能力挂在**新字段**上而不是改 `Sleep` 的语义（后者会让 4 条重试用例全红）。
 func (a *Agent) sleepUnlessCancelled(seconds float64) bool {
 	if a.deps.Clock == nil {
 		return true

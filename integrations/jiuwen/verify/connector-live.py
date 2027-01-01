@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Exercise a connector package through the official openJiuwen runtime."""
 from __future__ import annotations
 
 import argparse

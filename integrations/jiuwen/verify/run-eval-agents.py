@@ -1,30 +1,3 @@
-"""四 Agent 档位的评测驱动（N1 主判据的另一半）—— **真修、真验**。
-
-## 为什么要重写（2026-11-30）
-
-上一版把「四个 Agent 各回了一句话」记成 `ok=True`，于是 18 个场景全绿 ——
-但**一个文件都没改**（脚本场景的 `deploy.sh` 字节数不变）。
-那正是本仓库最忌讳的假绿：拿「跑完了」冒充「修好了」。
-
-现在每一档判的都是**同一件事**：项目是不是真的被修好并验过。
-单体档由引擎的 `mark_done → verify_probe` 判；本档由**同一个 `verify_probe`** 判
-（判定权不复制，只换「谁在决定调什么」）。
-
-## 闭环
-
-```
-INTAKE   侦察形态            IntakeScout      （只读）
-PLAN     给启动顺序          DependencyPlanner（只读）
-DIAGNOSE 定位根因 + 下补丁   Diagnoser        （唯一能动文件的角色）
-VERIFY   跑探针判定          Verifier         （只信证据）
-```
-
-VERIFY 不过就回 DIAGNOSE，**最多一次**（与引擎的 `max_loops` 同口径）。
-
-## 纪律
-
-缺 `DEPLOYFIX_API_KEY` ⇒ SKIP；缺写闸门 ⇒ SKIP（**不是**「跑了一遍全绿」）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -78,12 +51,6 @@ async def main(argv: list[str] | None = None) -> int:
         specs = [p for p in specs if p.name in wanted]
 
     os.environ[assembly.GATE_ENV] = "1"
-    # 工具自己的闸门也要开，否则「四 Agent 档」根本拿不到证据：
-    # `verify_probe` 回「网络探测未执行」、`http_probe` 回「HTTP 请求未发起」，
-    # Verifier 只能靠嘴说，控制环永远收不了口（2026-11-30 实测：整批 18 场景
-    # 跑到 compose-command-missing 就卡住打转，最后被叫停）。
-    # 这条与单体档 `run-eval.py` 的 `env[...]` 逐键对齐 —— 两档必须面对同一套闸门，
-    # 否则对照比的不是「谁编排得更好」，而是「谁恰好不用出网」。
     for _key in (
         "DEPLOYFIX_LLM_ALLOW_NETWORK",
         "DEPLOYFIX_AGENT_ALLOW_WRITE",
@@ -93,8 +60,6 @@ async def main(argv: list[str] | None = None) -> int:
         "DEPLOYFIX_DEPS_ALLOW_WRITE",
     ):
         os.environ.setdefault(_key, "1")
-    # 记下 llm.log 的起始偏移：llm.log 是**追加**写的，一整批跑完后里面还留着
-    # 之前几批的账。不记偏移就会把历史批次算进这一档的成本（假数据）。
     log_path = root / "logs" / "logs" / "llm.log"
     log_from = log_path.stat().st_size if log_path.is_file() else 0
     print(f"token log offset = {log_from} of {log_path}")
@@ -117,10 +82,6 @@ async def main(argv: list[str] | None = None) -> int:
                         shutil.copytree(item, workdir / item.name)
                 before = _snapshot(workdir)
 
-                # occupy_ports：与引擎 `RunScenario` 同一件事 —— 用容器真占宿主端口。
-                # 不占的话 `compose-port-conflict` 的「端口冲突」根本不成立：
-                # 项目能正常起来，Agent 无论改不改都算「通过」，这一档就白跑。
-                # 判定权不复制，环境准备也不该复制出另一套语义。
                 occupied = _occupy(_occupy_ports(spec_dir))
 
                 record = await _run_scenario(
@@ -251,8 +212,6 @@ async def _close_loop(assembled, workdir: pathlib.Path, record: dict) -> bool:
             "workflow result lacks actual attempts/passed metadata: "
             f"{type(result).__name__}"
         )
-    # Workflow 内部虽已运行探针，但评测档的判定权不能交给模型或 terminal 摘要。
-    # 在同一 workdir 上再取一次工具证据，且终端结论、越权记录和探针必须同时通过。
     probe_passed = _probe_ok(assembled)
     record["probe_passed"] = bool(probe_passed)
     return (
@@ -272,10 +231,6 @@ def _attempts(result) -> int | None:
 
 
 def _probe_ok(assembled) -> bool:
-    """判定权不复制：跑**同一个** `verify_probe`（MCP 工具），与单体档同源。
-
-    不看模型自己怎么说 —— 它说「通过了」不算数，探针说通过了才算。
-    """
     from ojw.mcp_client import MCPClient
 
     client = MCPClient(
@@ -296,15 +251,7 @@ def _snapshot(root: pathlib.Path) -> dict[str, int]:
             for p in root.rglob("*") if p.is_file()}
 
 
-
-
 def _occupy_ports(spec_dir: pathlib.Path) -> list[int]:
-    """从 `expected_fix.yaml` 的 `occupy_ports` 取要预占的宿主端口。
-
-    解析失败就返回空列表 —— 这与引擎的「响亮报错」刻意不同：
-    本脚本是**评测驱动**，读不到就少占一个端口，最坏是这一条场景失去意义；
-    而引擎是产品，宁可整场报错也不许悄悄少判一条判据。
-    """
     path = spec_dir / "expected_fix.yaml"
     if not path.is_file():
         return []
@@ -327,13 +274,6 @@ def _occupy_ports(spec_dir: pathlib.Path) -> list[int]:
 
 
 class _Listener:
-    """本机 socket 占位（`PortOccupier` 那条兜底路）。
-
-    为什么不用 docker 占：本 DEMO 的评测机不一定装 docker，
-    而「端口被占」这件事在**宿主**上就能造出来；引擎用 docker 是为了
-    「容器发布端口真的撞上」，本档只要「有个东西占着这个端口」。
-    这一点差异如实写进报告，不假装两档环境完全一致。
-    """
 
     def __init__(self, sock):
         self._sock = sock

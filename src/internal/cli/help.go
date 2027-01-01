@@ -4,32 +4,9 @@ import (
 	"strings"
 )
 
-// ── help 渲染（typer 的 rich_format_help 口径，逐字节）─────────────────────────
-//
-// 参考实现（`typer/rich_utils.py::rich_format_help`）的形状：
-//
-//	Padding(usage, 1)                       → 上/下各一行 80 空格，中间那一行两侧各 1 空格
-//	Padding(Align(help_text), (0,1,1,1))    → 帮助段落（左侧 1 空格 + 右侧补到 80）+ 一行空
-//	Panel(表格, title_align="left")         → Arguments / Options / Commands 三段
-//
-// 三张表都是 `Table(show_header=False, expand=True, box=None, padding=(0,1), pad_edge=False)`，
-// 内宽恒 = 终端宽 - 2（面板左右各 1 空格）。**最后一列是"吃剩余宽度"的那一列**
-// （rich 里它是 `Columns`/`ratio` 的弹性列）：实测列宽 = 内宽 - 其余列的实测宽之和，
-// 这条已用参考实现逐例量过（见 `_scratch/round_p3_2/probe_widths_all.sh` 的原始输出）。
-//
-// 单元格的换行/截断口径（rich 15）：
-//
-//	divide_line(text, w, fold=false) + 每行 rstrip + truncate(w, overflow)
-//
-// `overflow` 是"列级"的：Options/Commands 面板的列**没有**显式 overflow → rich 的默认
-// `ellipsis` → 中英混排里"没有空格的长串"**不折行、直接省略成 `…`**（金标里
-// `setup --yes` 的"不装任何东…"与 `remote doctor` 的"…东 …"就是这条）。
-// `templates` / `config list` 的表**显式**写了 `overflow="fold"` → 那种表才会折行。
-
-// helpLines 渲染某个节点的 `--help`，返回**物理行**（不含行尾换行）。
 func helpLines(deps Deps, node *treeNode, path []string) []string {
 	width := deps.width()
-	avail := width - 4 // 面板：`│ ` + 内宽 + ` │` → 内宽 = width-4
+	avail := width - 4
 	if avail < 8 {
 		avail = 8
 	}
@@ -73,8 +50,6 @@ func helpLines(deps Deps, node *treeNode, path []string) []string {
 	return lines
 }
 
-// helpTextLines 复刻 `_get_help_text`：首段**换行折成空格**，其余段落按 `\n\n` 分段保留换行，
-// 中间插一行空行（`yield Text("")`）。`\f` 之后的内容丢掉。
 func helpTextLines(help string) []string {
 	text := cleandoc(help)
 	if index := strings.Index(text, "\f"); index >= 0 {
@@ -89,7 +64,6 @@ func helpTextLines(help string) []string {
 	if len(paragraphs) > 1 {
 		out = append(out, "")
 		rest := strings.Join(paragraphs[1:], "\n\n")
-		// `\b` 前缀（"这一段不要折行"）在参考实现里只影响 markdown 模式，rich 模式下原样。
 		for _, line := range strings.Split(rest, "\n") {
 			out = append(out, StripMarkup(line))
 		}
@@ -97,7 +71,6 @@ func helpTextLines(help string) []string {
 	return out
 }
 
-// commandHelpLines 复刻 `_make_command_help`：**只取第一段**，rich 模式下单换行原样保留。
 func commandHelpLines(help string) []string {
 	text := cleandoc(help)
 	if text == "" {
@@ -120,10 +93,6 @@ func visibleParams(node *treeNode) []treeParam {
 	return out
 }
 
-// optionPanelLines 渲染一个参数面板（Arguments / Options）的**表格部分**（不含面板边框）。
-//
-// rows 的 6 个格子依次是：长选项 / 短选项 / 次要长选项 / 次要短选项 / 类型格 / 帮助格；
-// 只要有**一个**参数是必填的，参考实现会在**最前面**再插一列星号（`any(required_rows)`）。
 func optionPanelLines(deps Deps, params []treeParam, panelName, kind string, avail int) []string {
 	selected := make([]treeParam, 0, len(params))
 	for _, param := range params {
@@ -165,7 +134,6 @@ func optionPanelLines(deps Deps, params []treeParam, panelName, kind string, ava
 		cells = append(cells, row)
 	}
 
-	// 先量其余列（含 padding），最后一列（帮助格）吃剩余宽度 —— 与 rich 的弹性列同解。
 	widths := make([]int, columns)
 	prefix := 0
 	for index := 0; index < columns-1; index++ {
@@ -215,11 +183,6 @@ func optionPanelLines(deps Deps, params []treeParam, panelName, kind string, ava
 	return layoutTable(widths, rows, avail)
 }
 
-// commandsPanelLines 渲染 Commands 面板的表格部分。
-//
-// 第一列固定宽 `cmd_len`（**所有面板里最长的命令名**）+ 不折行；第二列 `ratio=10` 吃剩余宽度。
-// 描述文本 = `short_help or help` 的第一段；overflow 是 rich 的默认 `ellipsis`
-// （中文长句没有空格 → 不折行、直接 `…`，这是金标里逐字可见的形状）。
 func commandsPanelLines(node *treeNode, avail int) []string {
 	subs := make([]*treeNode, 0, len(node.Subs))
 	cmdLen := 0
@@ -237,7 +200,7 @@ func commandsPanelLines(node *treeNode, avail int) []string {
 	}
 	name := "Commands"
 	_ = name
-	col0 := cmdLen + 1 // 第一列无左 padding、右 padding 1
+	col0 := cmdLen + 1
 	col1 := avail - col0
 	if col1 < 2 {
 		col1 = 2
@@ -260,11 +223,6 @@ func commandsPanelLines(node *treeNode, avail int) []string {
 	return layoutTable([]int{col0, col1}, rows, avail)
 }
 
-// layoutTable 把"每列已量好宽度 + 每格已分好行"的表铺成物理行。
-//
-// 每列的左右 padding 与 rich 的 `Table(padding=(0,1), pad_edge=False)` 同解：
-// **首列没有左 padding、末列没有右 padding**，其余各 1；行内**顶对齐**
-// （rich 的 `Column.vertical` 默认 top）：短格子用空行补齐到本次行高。
 func layoutTable(widths []int, rows [][][]string, avail int) []string {
 	pads := make([][2]int, len(widths))
 	for index := range widths {
@@ -342,7 +300,6 @@ func padRightCells(text string, width int) string {
 	return text + strings.Repeat(" ", width-size)
 }
 
-// cleandoc 复刻 `inspect.cleandoc`：按非空行的最小缩进去缩进，再去掉首尾空行。
 func cleandoc(text string) string {
 	lines := strings.Split(text, "\n")
 	indent := -1

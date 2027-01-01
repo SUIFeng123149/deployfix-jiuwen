@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Validate the packaged connector and exercise its real stdio MCP runtime."""
 from __future__ import annotations
 
 import argparse

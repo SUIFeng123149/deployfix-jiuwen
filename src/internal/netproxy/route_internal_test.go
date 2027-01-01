@@ -6,14 +6,6 @@ import (
 	"time"
 )
 
-// `/proc/net/route` 解析的单测（P1 第十二包 · 第十二批 V 轨）。
-//
-// **为什么这几档进不了金标**：金标跑的是**参考实现**（`netproxy.py`），而参考实现
-// **没有**"默认路由"这条来源（`src/**` 冻结，D52）—— 换句话说，这些输入在 Python 侧
-// 根本走不到（它们只可能出现在 Go 侧的新分支里），所以只能由本包的单测直接钉。
-//
-// 覆盖的是"读不到 ≠ 读到一个能用的地址"这一族：畸形、`0.0.0.0`、非默认路由、
-// 小端字节序（`011018AC` → `172.24.16.1`：**这是最容易写反的一处**）。
 func TestParseDefaultRoute(t *testing.T) {
 	header := "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"
 	cases := []struct {
@@ -57,8 +49,6 @@ func TestParseDefaultRoute(t *testing.T) {
 	}
 }
 
-// 网关与解析出来的地址**同一条链上的去重口径**（先到先得）：网关等于回环 / 等于某个
-// nameserver 时不许在候选表里出现两次（`HostCandidates` 的"保序去重"那一半）。
 func TestHostCandidateSourcesDedupesGateway(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -102,9 +92,6 @@ func TestHostCandidateSourcesDedupesGateway(t *testing.T) {
 	}
 }
 
-// 只读原语**绝不起子进程**（本轨的设计判据，§10.4 第 108 / 176 条）：
-// `readDefaultRoute` 只读 `/proc/net/route` 一个文件 —— 这条判据把"改成 `ip route`"钉死，
-// 因为那会凭空多出一条子进程原语（并连带要求一道子进程闸门）。
 func TestDefaultRoutePrimitiveReadsFileOnly(t *testing.T) {
 	deps := System()
 	if deps.DefaultRoute == nil {

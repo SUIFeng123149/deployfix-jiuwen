@@ -1,37 +1,5 @@
 package deployed
 
-// M3 · D1：「我的项目」把 k8s / helm / systemd 三档从「明说不支持」升级成「**只读可看**」。
-//
-// # 边界（施工卡 docs/dev/deploy-coverage-plan.md §4.4 D1，逐条钉住）
-//
-//   - **只读三件**：状态 / 日志（+ 详情本来就走登记行本身）。
-//     k8s   → `kubectl get pods`（状态） / `kubectl logs`（日志）
-//     helm  → `helm list` + `kubectl get pods`（状态） / `kubectl logs`（日志）
-//     systemd → `systemctl --user is-active`（状态） / `journalctl --user -u`（日志）
-//   - **启停边界**：k8s / helm 的「停止」= **只给命令**（`kubectl delete` / `helm uninstall`
-//     属破坏性，必须 T3 + 显式确认，**默认不代跑**）；systemd **用户级**单元可直接
-//     `systemctl --user stop`（与既有 `service uninstall` 的免提权边界一致）。
-//   - **不加登记字段**：`registry.DeployedFields` 22 格冻结，形态仍然只从既有的 `form`
-//     这一格取（M0 · P3 已经把六种容器形态写成真实取值）。
-//   - **不新开远程路径**：所有命令都走 `internal/proc`（也就是本包既有的 `Env.Runner`
-//     注入点）—— 远程目标的这些命令仍由既有的 remote 通道在目标机执行。
-//   - **三态纪律（D93）**：工具不在 PATH（runner 返回 -1）/ 集群不可达 / 静态发现不到目标
-//     ⇒ 一律回「**确认不了**」并给出 CLI 出路，**绝不**回「已停止」「没有在跑」。
-//
-// # 为什么不改 ManageFaces
-//
-// `ManageFaces(k8s|helm|systemd) == FaceNone` 是 M0 · P3 的契约，`web` 的
-// `backfill_form_internal_test.go` 冻着它（写入侧与读取侧要对得上）。这一轮**不动它**：
-// 新的分流放在 `unsupportedFace` **之前**（见 Status / Start / Stop / Logs / Down 的开头），
-// 于是「form → 界面面」的映射语义一个字没变，而这三档在动作面上真的有了只读/启停结论。
-//
-// # 判据
-//
-// `backend_internal_test.go`：每个形态的状态 / 日志 / 启停各一条表驱动用例，用**注入的
-// 假 runner** 断言「真的调了哪条命令（argv 逐字）」；另有两条边界反证：
-//   - 工具不在 PATH ⇒ 回「确认不了」且**不含**「已停止」；
-//   - 把 k8s 的 Stop 改成「代跑 kubectl delete」⇒ 该用例必红（默认不代跑是硬边界）。
-
 import (
 	"encoding/json"
 	"fmt"
@@ -62,10 +30,6 @@ const (
 // backendMaxTargets 一次最多查几个工作负载 / 单元（状态是"看一眼"，不是巡检）。
 const backendMaxTargets = 5
 
-// BackendKind 回答「这条登记属于哪一档只读后端」（k8s / helm / systemd；别的形态回 ""）。
-//
-// 这是本卡的**唯一入口判据**：四个动作面（状态 / 日志 / 启动 / 停止）都先问它，
-// 认出来就走只读/启停边界，认不出来原路走 M0 的 `unsupportedFace`（dockerfile 等）。
 func BackendKind(form string) string {
 	switch form {
 	case BackendK8s, BackendHelm, BackendSystemd:
@@ -74,11 +38,6 @@ func BackendKind(form string) string {
 	return ""
 }
 
-// backendIntake 是静态发现（清单 / chart / 单元）用的只读 intake 面。
-//
-// 只读、零子进程：`intake.System` 的构造不碰网络也不起进程（它的 Runner 只在
-// `helm template` 预检里被调，而本卡一条都不走那条路）；这里把 `GateEnv` 传成"全空"，
-// 于是即便将来有人顺手接了会在闸门下起进程的原语，也只会**如实回闸门关着**。
 var (
 	backendDepsOnce sync.Once
 	backendDeps     intake.Deps
@@ -101,7 +60,6 @@ type backendTarget struct {
 	Unit      string
 }
 
-// k8sTargets 从工程目录里的清单静态解析工作负载（**不连集群**）。
 func k8sTargets(root string) []backendTarget {
 	if strings.TrimSpace(root) == "" || !isDir(root) {
 		return nil
@@ -126,7 +84,6 @@ func k8sTargets(root string) []backendTarget {
 	return out
 }
 
-// systemdTargets 从工程目录里静态扫 `*.service` 单元名（**不连宿主 systemd**）。
 func systemdTargets(root string) []backendTarget {
 	if strings.TrimSpace(root) == "" || !isDir(root) {
 		return nil
@@ -151,18 +108,10 @@ func backendRootCwd(root string) string {
 	return ""
 }
 
-// backendRun 是这一层**唯一**的起子进程出口：复用本包既有的 `Env.Runner` 注入点
-// （生产 = `defaultRunner` → `internal/proc`；判据 = 假 runner，argv 逐字进 calls）。
-//
-// 退出码语义照旧（`Runner` 的契约）：-1 找不到命令 / -2 超时 / -3 其它 OSError。
 func (e Env) backendRun(argv []string, root string, timeout time.Duration) (int, string) {
 	return e.runner()(argv, backendRootCwd(root), timeout)
 }
 
-// backendConfirmUnknown 是「确认不了」的统一话术（D93：不许折成通过或失败）。
-//
-// 每一句都必须同时含 `确认不了` 与一条 **CLI 出路** —— 前者是判据串，后者是用户真正
-// 需要的下一步（M0 的 `unsupportedManageMessage` 同一条纪律）。
 func backendConfirmUnknown(form, why string, argv []string) map[string]any {
 	hint := "请用 CLI：" + strings.Join(argv, " ")
 	return map[string]any{
@@ -172,9 +121,6 @@ func backendConfirmUnknown(form, why string, argv []string) map[string]any {
 	}
 }
 
-// backendToolMissing 是「工具不在 PATH」的如实结论（runner 返回 -1）。
-//
-// ⚠ 这一条是卡里的风险点：工具缺失时**绝不**能回「已停止 / 没在跑」。
 func backendToolMissing(name, form string, argv []string) map[string]any {
 	return map[string]any{
 		"state": "unknown",
@@ -209,10 +155,6 @@ func firstNonEmptyLine(text string) string {
 	return ""
 }
 
-// backendConnectProblem 判断一段 stderr 是不是「集群不可达 / 没配置 kubeconfig」。
-//
-// 与 `internal/verify` 的 `KubectlConnectErrors` / `HelmConnectErrors` **同一套片段**
-// （那一层是这三个工具的唯一事实来源；本卡不另抄一张表 —— 只取并集做包含判断）。
 func backendConnectProblem(out string) bool {
 	text := strings.ToLower(out)
 	for _, fragment := range []string{
@@ -229,7 +171,6 @@ func backendConnectProblem(out string) bool {
 
 // ── 状态 ─────────────────────────────────────────────────────────────────────
 
-// backendStatus 是三个只读后端的**状态**面；`handled=false` = 不是这三档。
 func (e Env) backendStatus(item *registry.Item) (map[string]any, bool) {
 	if item == nil {
 		return nil, false
@@ -251,8 +192,6 @@ type k8sPodRow struct {
 	Ready string
 }
 
-// parseKubectlPods 解析 `kubectl get pods`（无表头）的输出：
-// `web-1  1/1  Running  0  5m` → `{Name:"web-1", Ready:"1/1"}`。
 func parseKubectlPods(text string) []k8sPodRow {
 	out := []k8sPodRow{}
 	for _, line := range strings.Split(text, "\n") {
@@ -265,7 +204,6 @@ func parseKubectlPods(text string) []k8sPodRow {
 	return out
 }
 
-// readyFraction 解析 `1/2` → `(1, 2, true)`；不是这个形状 ⇒ `ok=false`。
 func readyFraction(text string) (int, int, bool) {
 	left, right, found := strings.Cut(text, "/")
 	if !found {
@@ -373,8 +311,6 @@ type helmRelease struct {
 	Status    string `json:"status"`
 }
 
-// helmCandidateNames 是本项目可能用的 release 名（**只用作"对得上就查"的线索**）：
-// 登记名、登记名的 slug 形态、chart 目录名。对不上就如实说「确认不了」，绝不硬套。
 func helmCandidateNames(item *registry.Item) []string {
 	out := []string{}
 	add := func(name string) {
@@ -416,9 +352,6 @@ func matchHelmRelease(releases []helmRelease, candidates []string) (helmRelease,
 // helmStatus 状态 = `helm list`（release 在不在、状态如何）+ `kubectl get pods`（真健康度）。
 func (e Env) helmStatus(item *registry.Item) map[string]any {
 	root := item.Str("root")
-	// **先有本地证据再问集群**：没有 Chart.yaml 就无从判断"哪个 release 是这个项目的"
-	// （凭项目名去套 release 名是猜，猜错就是把别人的 release 当成自己的）。
-	// 这一档与 k8s / systemd **同一形状**：静态发现不到目标 ⇒ 确认不了、一条命令都不跑。
 	if intake.FindChartDir(backendIntake(), root) == "" {
 		return backendConfirmUnknown(BackendHelm,
 			"工程目录里没有 chart（Chart.yaml / chart/Chart.yaml / charts/Chart.yaml 都没有），"+
@@ -471,7 +404,6 @@ func (e Env) helmStatus(item *registry.Item) map[string]any {
 			map[bool]string{true: "部署失败，点「日志」看 Pod 输出",
 				false: "不是最终态，现在确认不了结局（pending-* 会自己走完）"}[status == "failed"])}
 	}
-	// release deployed ≠ 应用健康：去查该命名空间的 Pod 就绪度（与 verify 的深检同一口径）。
 	podArgv := []string{"kubectl", "get", "pods", "-n", orDefault(release.Namespace, "default"),
 		"--no-headers"}
 	podCode, podOut := e.backendRun(podArgv, root, backendReadTimeout)
@@ -544,8 +476,6 @@ func (e Env) systemdUnitState(root, unit string) (string, string) {
 	if systemdState == "" {
 		systemdState = "unknown"
 	}
-	// `is-active` 的退出码：0=active，3=inactive 一类的"没在跑"。**输出才是判据**，
-	// 退出码只用来区分"命令跑通了但单元不活"与"命令本身出错"。
 	switch strings.ToLower(systemdState) {
 	case "active", "reloading":
 		return "running", systemdState
@@ -562,10 +492,6 @@ func (e Env) systemdUnitState(root, unit string) (string, string) {
 	return "unknown", "确认不了：" + backendExitDetail(code, out)
 }
 
-// mergeBackendStates 把多个目标的结论并成一个（只读面用的保守合成）。
-//
-// 规则刻意简单：全部一样 ⇒ 那一个；有 running 有别的 ⇒ partial；有 failed 且没有 running
-// ⇒ failed；其余 ⇒ unknown。**绝不**把「有的查不到」折成 running。
 func mergeBackendStates(states []string) string {
 	if len(states) == 0 {
 		return "unknown"
@@ -611,13 +537,12 @@ func orDefault(value, fallback string) string {
 
 // ── 日志 ─────────────────────────────────────────────────────────────────────
 
-// backendLogs 是三个只读后端的**日志**面；`handled=false` = 不是这三档。
 func (e Env) backendLogs(item *registry.Item, tail int) (map[string]any, bool) {
 	if item == nil {
 		return nil, false
 	}
 	if tail <= 0 {
-		tail = 80 // 与 `Action("logs")` 的既有默认值同口径
+		tail = 80
 	}
 	switch BackendKind(item.Str("form")) {
 	case BackendK8s:
@@ -630,12 +555,6 @@ func (e Env) backendLogs(item *registry.Item, tail int) (map[string]any, bool) {
 	return nil, false
 }
 
-// podLogs 拉某个命名空间里第一条匹配 Pod 的日志（k8s / helm 共用）。
-//
-// 两步（都可注入假 runner）：
-//  1. `kubectl get pods -n <ns> -o name` —— 拿 Pod 名（没有标签选择器可用：登记表里没有
-//     标签这一格，22 格冻结；工作负载名前缀是能静态拿到的最硬证据）；
-//  2. `kubectl logs -n <ns> <pod> --tail=<n>`。
 func (e Env) podLogs(root, namespace string, prefixes []string, tail int) map[string]any {
 	listArgv := []string{"kubectl", "get", "pods", "-n", namespace, "-o", "name"}
 	code, out := e.backendRun(listArgv, root, backendReadTimeout)
@@ -686,7 +605,6 @@ func (e Env) podLogs(root, namespace string, prefixes []string, tail int) map[st
 		"message": head + tailChars(out, 8000)}
 }
 
-// k8sLogs 日志 = 工作负载命名空间里第一条匹配 Pod 的 `kubectl logs`。
 func (e Env) k8sLogs(item *registry.Item, tail int) map[string]any {
 	root := item.Str("root")
 	targets := k8sTargets(root)
@@ -755,7 +673,6 @@ func (e Env) helmLogs(item *registry.Item, tail int) map[string]any {
 	return payload
 }
 
-// systemdLogs 日志 = `journalctl --user -u <单元> -n <tail> --no-pager`（取第一个单元）。
 func (e Env) systemdLogs(item *registry.Item, tail int) map[string]any {
 	root := item.Str("root")
 	targets := systemdTargets(root)
@@ -782,12 +699,6 @@ func (e Env) systemdLogs(item *registry.Item, tail int) map[string]any {
 
 // ── 启停边界（本卡最硬的一条）────────────────────────────────────────────────
 
-// backendCommandOnly 是 k8s / helm 的启停结论：**只给命令，默不代跑**。
-//
-// 卡里原话：「k8s/helm 的停止 = 只给命令（kubectl delete / helm uninstall 属破坏性，
-// 必须 T3 + 显式确认，默认不代跑）」。所以这里**一个子进程都不起**，
-// 返回里带 `default_run=false` / `destructive` / `requires_confirmation` 三个机器可读位，
-// 让上层（界面 / 模型）不必靠解析文案才知道"这条命令没跑"。
 func backendCommandOnly(form, action string, argv []string, destructive bool) map[string]any {
 	command := strings.Join(argv, " ")
 	why := "妙手默认不代跑"
@@ -805,11 +716,6 @@ func backendCommandOnly(form, action string, argv []string, destructive bool) ma
 	}
 }
 
-// backendConfirmUnavailable 是「界面里确实做不了这一步」的如实结论（systemd 找不到单元等）。
-//
-// 文案里同时保留 M0 的两个判据串（「不支持在界面」与「请用 CLI」）—— 那两条是
-// `manage_internal_test.go` 对这三档的既有断言，而这里说的也确实是实话：没有单元名，
-// 界面里就不该盲跑。
 func backendConfirmUnavailable(form, action, why, hint string) map[string]any {
 	return map[string]any{
 		"ok": false,
@@ -818,7 +724,6 @@ func backendConfirmUnavailable(form, action, why, hint string) map[string]any {
 	}
 }
 
-// backendStart 是三个后端的**启动**面；`handled=false` = 不是这三档。
 func (e Env) backendStart(item *registry.Item) (map[string]any, bool) {
 	if item == nil {
 		return nil, false
@@ -834,7 +739,6 @@ func (e Env) backendStart(item *registry.Item) (map[string]any, bool) {
 	return nil, false
 }
 
-// backendStop 是三个后端的**停止**面；`handled=false` = 不是这三档。
 func (e Env) backendStop(item *registry.Item) (map[string]any, bool) {
 	if item == nil {
 		return nil, false
@@ -850,7 +754,6 @@ func (e Env) backendStop(item *registry.Item) (map[string]any, bool) {
 	return nil, false
 }
 
-// k8sCommandOnly k8s 的启停：只给改动集群的命令（**不跑**）。
 func (e Env) k8sCommandOnly(item *registry.Item, action string, destructive bool) map[string]any {
 	root := item.Str("root")
 	if strings.TrimSpace(root) == "" || !isDir(root) {
@@ -865,10 +768,6 @@ func (e Env) k8sCommandOnly(item *registry.Item, action string, destructive bool
 	return backendCommandOnly(BackendK8s, action, []string{"kubectl", verb, "-f", root}, destructive)
 }
 
-// helmCommandOnly helm 的启停：只给 helm 命令（**不跑**）。
-//
-// release / namespace 只能从登记名与静态 chart 目录推断 —— 推断不出就写占位，
-// 并明确要求先 `helm list -A` 核对（不猜 namespace，猜错就是删别人的 release）。
 func (e Env) helmCommandOnly(item *registry.Item, action string, destructive bool) map[string]any {
 	name := orDefault(item.Str("name"), "<release>")
 	root := item.Str("root")
@@ -884,8 +783,6 @@ func (e Env) helmCommandOnly(item *registry.Item, action string, destructive boo
 		[]string{"helm", "upgrade", "--install", name, chartDir, "-n", "<命名空间>"}, false)
 }
 
-// systemdLifecycle systemd 用户级单元的启停（**真的跑**：免提权，与既有
-// `service uninstall` 的边界一致）。
 func (e Env) systemdLifecycle(item *registry.Item, verb string) map[string]any {
 	root := item.Str("root")
 	targets := systemdTargets(root)
@@ -925,7 +822,6 @@ func (e Env) systemdLifecycle(item *registry.Item, verb string) map[string]any {
 		lines = append(lines, "  "+flag+" "+strings.Join(argvStrings(entry["argv"]), " "))
 	}
 	if len(failed) > 0 {
-		// 三态：起不来就如实说，**不**回「已停止」。
 		lines = append(lines, "有失败项：命令没跑通就没发生 —— 别把它当成已完成；"+
 			"请按上面的 CLI 手工执行一次并核对 systemctl --user is-active <单元>")
 	}

@@ -2,13 +2,6 @@
 
 package tray
 
-// Windows 上的真实现（见 `tray.go` 文件头的形态与线程纪律）。
-//
-// ⚠ 这一份是"**自己拼 `NOTIFYICONDATAW`**"的那条路：`golang.org/x/sys/windows` 里**没有**
-// 托盘那一族 API，所以这里只用它的 `NewLazySystemDLL` 拿过程地址、自己声明结构体。
-// 结构体布局必须与 C 侧**逐字段同序**（`cbSize` 用 `unsafe.Sizeof` 现算 —— 手写常数会在
-// 32/64 位或字段增删时静默错位，而错位的表现是"图标根本不出来"）。
-
 import (
 	"fmt"
 	"os"
@@ -24,7 +17,6 @@ import (
 const (
 	trayLogName = "tray.log"
 
-	// 窗口消息：`WM_APP` 之后的第一个（托盘回调都发到这个窗口上）。
 	wmApp      = 0x8000
 	wmTrayIcon = wmApp + 1
 
@@ -68,12 +60,6 @@ type notifyIconData struct {
 	BalloonIcon      uintptr
 }
 
-// logf 把一行诊断写进 `<dataPath>/tray.log`（`dataPath` 是**目录**，与
-// `internal/nativewindow.logf` 同一口径、也与 `Options.DataPath` 的注释一致）。
-//
-// ⚠ v0.56.65 真机探针抓到过一处**不一致**：这里原先写的是 `filepath.Dir(dataPath)` ⇒
-// 壳把 `<数据目录>/webview2` 传进来时，日志落到了 `<数据目录>/tray.log`（少一层），
-// 于是"托盘挂上了吗"在真机上根本查不到（探针 D1/D2 当场红）。现在两者同一口径。
 func logf(dataPath string, format string, args ...any) {
 	if dataPath == "" {
 		return
@@ -92,7 +78,6 @@ func logf(dataPath string, format string, args ...any) {
 
 func (i *Icon) log(format string, args ...any) { logf(i.DataPath, format, args...) }
 
-// Start 挂一个托盘图标（**非阻塞**：消息循环在它自己的 OS 线程上跑）。
 func Start(opts Options) (*Icon, error) {
 	icon := newIcon(opts.DataPath, opts.Actions)
 	ready := make(chan error, 1)
@@ -137,7 +122,6 @@ func (i *Icon) run(opts Options, ready chan<- error) error {
 	if iconHandle := loadIcon(opts.IconID); iconHandle != 0 {
 		data.Icon = iconHandle
 	} else {
-		// 拿不到 exe 图标 ⇒ 至少把提示挂上（图标会是缺省的那个，但功能可用）。
 		i.log("LoadIconW(id=%d) 拿不到 ⇒ 用缺省图标", opts.IconID)
 	}
 	if ok, _, callErr := shellNotifyIcon.Call(nimAdd, uintptr(unsafe.Pointer(&data))); ok == 0 {
@@ -159,8 +143,6 @@ func (i *Icon) run(opts Options, ready chan<- error) error {
 		_, _, _ = dispatchMessage.Call(uintptr(unsafe.Pointer(&msg)))
 	}
 	i.log("消息循环结束")
-	// ★ 这一格是给客户端壳的（`clientshell.closeToTray`）：图标没了 ⇒ 壳必须能收尾，
-	// 否则它会卡在"等用户点退出"上，变成一个**看不见也退不出**的进程。
 	i.markDone()
 	return nil
 }
@@ -196,7 +178,7 @@ type msgStruct struct {
 }
 
 var (
-	windowProcOf sync.Map // hwnd → *Icon
+	windowProcOf sync.Map
 
 	shellNotifyIcon = windows.NewLazySystemDLL("shell32.dll").NewProc("Shell_NotifyIconW")
 	getMessage      = windows.NewLazySystemDLL("user32.dll").NewProc("GetMessageW")

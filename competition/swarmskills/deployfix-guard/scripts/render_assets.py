@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Render DeployFix Guard marketplace avatar and preview assets."""
 from __future__ import annotations
 
 import pathlib

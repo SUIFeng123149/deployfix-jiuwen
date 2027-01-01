@@ -9,8 +9,6 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// v0.56.172（`CURRENT.md` 下一轮候选 ③）：四条「结束了但拿不到退出码」的路下一步完全不同，
-// 报告那一格得按 `end_reason` 说清楚；没有原因时退回笼统那句（宁缺勿编）。
 func TestExitCodeTextWithReasonSpeaksByCause(t *testing.T) {
 	cases := []struct {
 		name   string

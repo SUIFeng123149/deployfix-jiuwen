@@ -1,18 +1,3 @@
-// Package capabilities 是「能力表」的第一块（`src/deployfix/capabilities.py`，1077 行）。
-//
-// **本包只做"纯派生"那一半**：从一张 `caps` 表算出
-//   - `Missing`：§2.4 的 `capabilities_missing` —— **只放"可行动的缺口"**（`block` 做不下去 /
-//     `warn` 能继续但会疼 / k8s 未安装这类可装可跳过的 `info`），按 **block → warn → info** 稳定排序；
-//   - `Advisories`：**非阻断提示**（k8s 已就绪、提权被禁、只有本地 Ollama 兜底、工具链走容器…）。
-//
-// 为什么先做这两个：它们是**纯函数**（只读 caps、不做任何探测），也正是用户看得见的部分 ——
-// `deployfix setup` 的"缺项（N）"、`/api/v1/capabilities` 的 `capabilities_missing`、
-// `summarize()` 的"提示"段都出自这里。探侧面（`build_capabilities`：容器后端 / 工具链 / LLM /
-// KB / 平台）是下一批，注入点最多，按"每张探测面一张注入表"分小批做。
-//
-// **入参为什么是 `any` 而不是 `map[string]any`**：参考实现按**字典插入序**遍历 `toolchains`
-// （顺序是用户可见的：缺项与提示的排列），而 Go 的 map 无序 —— 所以这里接受 `*pyjson.Object`
-// （保序）并按字段序遍历，普通 map 则退化成按键排序（记录在案的有意差异，§10.4 第 49 条的同一件事）。
 package capabilities
 
 import (
@@ -22,10 +7,8 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 严重度：block（做不下去）→ warn（能继续但会疼）→ info（可装可跳过）。
 var severityRank = map[string]int{"block": 0, "warn": 1, "info": 2}
 
-// SeverityRank 严重度排序表（金标 `constants` 比它）。
 func SeverityRank() map[string]int { return severityRank }
 
 // Missing 从能力表派生「缺什么 + 怎么办」。
@@ -53,7 +36,6 @@ func Missing(caps any) []any {
 	return items
 }
 
-// Advisories 非阻断提示（info）：此刻**没有缺口**，但 UI 值得提前告知的事实。
 func Advisories(caps any) []any {
 	root := asTable(caps)
 	notes := []any{}
@@ -170,7 +152,6 @@ func composeMissing(root table) any {
 	}
 }
 
-// llmMissing LLM 缺口：没有可用 provider = **block**（Agent 循环起不来）。
 func llmMissing(root table) []any {
 	llm := asTable(root.get("llm"))
 	providers := tableList(llm.get("providers"))
@@ -225,7 +206,6 @@ func toolchainMissing(root table) []any {
 	return items
 }
 
-// platformMissing 容器环境缺口（v0.45.0 起只报"真的缺什么"：能不能跑 Linux 容器）。
 func platformMissing(root table) []any {
 	env := asTable(root.get("container_env"))
 	if truthy(env.get("ready")) {
@@ -247,7 +227,6 @@ func platformMissing(root table) []any {
 	}}
 }
 
-// k8sAbsent kubectl/helm 都没有 → info（可行动：可装；k8s 对多数用户只是可选形态）。
 func k8sAbsent(root table) any {
 	forms := asTable(root.get("forms"))
 	if truthy(forms.get("k8s")) || truthy(forms.get("helm")) {
@@ -276,7 +255,6 @@ func kbVectorMissing(root table) any {
 	}
 }
 
-// installPick 无容器后端时"推荐装哪个"：优先 podman（许可干净），否则第一个没装的本地后端。
 func installPick(candidates []table) string {
 	absent := []string{}
 	for _, candidate := range candidates {
@@ -340,12 +318,6 @@ func (t table) keys() []string {
 	return out
 }
 
-// tableList 复刻 Python 的 `for item in (x or []) if isinstance(item, dict)`。
-//
-// ⚠ **必须认 TOML 的数组表形状**（`[]map[string]any`）：真 `config.toml` 的
-// `[[llm.providers]]` 解出来就是它（金标喂的是手写 `[]any`）。只认后者的话，
-// 能力表里的 `llm.providers` 与"LLM 缺口"在**真机上**看到的都是空表 ——
-// 用户存了 api_key，界面照样报「LLM 未配置」（第十九条轨道，教训第 169 条）。
 func tableList(value any) []table {
 	list := pyjson.AsList(value)
 	if list == nil {
@@ -400,11 +372,6 @@ func strOf(value any) string {
 	return ""
 }
 
-// truthy 等价 Python 的 `bool(x)`（空串 / 0 / 空容器 / None 都是假值）。
-//
-// `json.Number` 必须**按数值**判（金标里的数字一律走 json.Number）：`bool(json.loads("0"))`
-// 是 False —— 少了这一支，`0` 会被当成本批的 "有个值"（金标 `row_dict_kind_zero_is_none`
-// 就是这么抓到第一版的）。
 func truthy(value any) bool {
 	switch item := value.(type) {
 	case nil:

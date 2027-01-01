@@ -14,12 +14,6 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// 这一文件是 `linux_package.py` 的 AppImage 半边。
-//
-// 两条硬要求如实写在代码里：**要一个 runtime**（从 GitHub 取，sha256 钉死在代码里，
-// 不做"下了就用"）与**要一个图标**（`assets/deployfix.png`）。
-
-// AppImageResult 一次 AppImage 构建的事实（给 CLI / 测试 / 验收脚本看）。
 type AppImageResult struct {
 	Path      string
 	Version   string
@@ -31,7 +25,6 @@ type AppImageResult struct {
 	Steps     []string
 }
 
-// ToDict 复刻 `AppImageResult.to_dict()`（**键序照抄**；`ok` 会真去问文件系统）。
 func (r *AppImageResult) ToDict(d Deps) *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("package", PackageName),
@@ -47,10 +40,8 @@ func (r *AppImageResult) ToDict(d Deps) *pyjson.Object {
 	)
 }
 
-// OK 复刻 `AppImageResult.ok`。
 func (r *AppImageResult) OK(d Deps) bool { return d.FS.IsFile(r.Path) && r.Files > 0 }
 
-// AppImageArch 是 runtime 的架构命名（`x86_64` / `aarch64` —— 与 Debian 的 amd64/arm64 **不同**）。
 func (d Deps) AppImageArch(machine string) (string, error) {
 	name := machine
 	if name == "" {
@@ -98,16 +89,7 @@ type FetchOptions struct {
 	Attempts       int
 }
 
-// FetchRuntime 取 AppImage runtime（**必须** sha256 对得上，否则拒绝使用）。
-//
-//   - 缓存命中且哈希对 → 直接用（**离线也能重复构建**）；
-//   - `ExpectedSha256` 缺省取代码里钉死的值；只有测试/显式覆盖才会是别的值；
-//   - `Fetcher` 可注入，测试不碰网络；为 nil 时走 `HTTPGet`（**生产原语，挂出网闸门**）；
-//   - 到 GitHub 的网络可能**慢或被掐**，所以默认 180s 且重试一次；失败信息里直接给出两条
-//     **离线出路**，而不是只报一个超时。
 func (d Deps) FetchRuntime(opts FetchOptions) (string, error) {
-	// 业务层"进门第一步"：出网闸门关着就如实说"这一步没做"，
-	// **不返回**参考实现里"下载失败（…）：超时"那个形状（§10.4 第 55/108 条）。
 	if opts.Fetcher == nil && GateClosedNetwork(d.GateEnv) {
 		return "", GateClosedError{Env: EnvAllowNetwork, What: "runtime 下载"}
 	}
@@ -180,12 +162,6 @@ func (d Deps) FetchRuntime(opts FetchOptions) (string, error) {
 		url, last, arch, cached)
 }
 
-// AppRunText 是 `AppRun`：AppImage 被双击/执行时跑的入口（runtime 会把它当程序调用）。
-//
-// **为什么要先"解包到缓存再跑"**（真机挖出来的）：AppImage 是 **FUSE 只读挂载**，
-// 主进程一退，runtime 就把挂载卸了。而我们的引擎是**脱离父进程**的常驻子进程 ——
-// 挂载一没，它会变成最糟的那种失败：**进程还在（pid 活着）、HTTP 不通**。
-// 所以 AppRun 先把载荷复制到 `~/.cache/deployfix/appimage-run/<指纹>/`，从那里 exec。
 func AppRunText() string {
 	return "#!/bin/sh\n" +
 		"# DeployFix AppRun（由 deployfix.linux_package 生成）\n" +
@@ -258,13 +234,6 @@ func (d Deps) AppDirTree(artifactDir string, version string, icon string) (Tree,
 	return tree, nil
 }
 
-// NormalizeModes 把 AppDir 里的权限**归一化**（目录 0755、程序 0755、其余数据文件 0644）。
-//
-// 为什么必须做：本仓库在 Windows 挂载盘上（`/mnt/d`），那里 **chmod 是空操作**、
-// 文件恒为 0777 —— 直接打进 squashfs 会得到"全世界可写"的程序。
-//
-// **判据不能看"源文件有没有执行位"**：在挂载盘上所有文件都有执行位（777），
-// 于是图标也会被打成 0755。所以改成**按角色**判：只有 `AppRun` 与主程序给 0755。
 func (d Deps) NormalizeModes(root string) (int, error) {
 	executable := map[string]bool{ExeName: true, "AppRun": true}
 	changed := 0
@@ -312,14 +281,7 @@ type AppImageOptions struct {
 	AllowUnpinnedRuntime bool
 }
 
-// BuildAppImage 把 onedir 产物打成**单文件** AppImage（免 root，构建也不需要 root）。
-//
-// 做法就是 AppImage 规范那套：`AppDir`（含 `AppRun`）+ `squashfs` + **runtime 拼在前面**。
-// 不用 `appimagetool`（它自己也是个 AppImage，还得解包/FUSE；`mksquashfs` + 钉死的 runtime
-// 更透明，也少一个网络依赖）。
 func (d Deps) BuildAppImage(artifactDir string, opts AppImageOptions) (*AppImageResult, error) {
-	// 业务层"进门第一步"：闸门关着就如实说"这一步没做"，
-	// **不返回**参考实现里"找不到 mksquashfs" / "mksquashfs 失败"那个形状。
 	if GateClosedSubprocess(d.GateEnv) {
 		return nil, GateClosedError{Env: EnvAllowSubprocess, What: "打包（AppImage）"}
 	}
@@ -525,10 +487,6 @@ func (d Deps) BuildAppImage(artifactDir string, opts AppImageOptions) (*AppImage
 	return result, nil
 }
 
-// AppImageOffset 是 squashfs 载荷在 AppImage 里的起点 = runtime ELF 的**末尾**。
-//
-// type2 runtime 就是按这个规则找自己的载荷的（`mksquashfs` 产出的 squashfs 紧跟在它后面）。
-// 算出来就能让 `unsquashfs -o <offset>` 直接读镜像 —— **不执行**镜像里的任何东西。
 func (d Deps) AppImageOffset(path string) (int64, error) {
 	handle, err := d.FS.OpenRead(path)
 	if err != nil {
@@ -554,10 +512,6 @@ func (d Deps) AppImageOffset(path string) (int64, error) {
 	return int64(shoff) + int64(shentsize)*int64(shnum), nil
 }
 
-// InspectAppImage 看 AppImage 里的文件清单与权限（`unsquashfs -o <offset> -ll`）。
-//
-// `-o` **不能省**：镜像文件的前 ~1 MB 是 runtime，unsquashfs 从 0 开始找会直接报
-// `Can't find a valid SQUASHFS superblock`。
 func (d Deps) InspectAppImage(path string) (*pyjson.Object, error) {
 	image := path
 	out := pyjson.NewObjectFrom(
@@ -633,7 +587,6 @@ func (d Deps) InspectAppImage(path string) (*pyjson.Object, error) {
 	return out, nil
 }
 
-// pythonListRepr 复刻 `repr(["a", "b"])`（错误文案里那一处；只支持字符串表）。
 func pythonListRepr(items []string) string {
 	quoted := make([]string, 0, len(items))
 	for _, item := range items {
@@ -642,5 +595,4 @@ func pythonListRepr(items []string) string {
 	return "[" + strings.Join(quoted, ", ") + "]"
 }
 
-// pythonStrRepr 复刻 `repr("x")`（只支持字符串）。
 func pythonStrRepr(text string) string { return "'" + text + "'" }

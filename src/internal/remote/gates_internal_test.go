@@ -12,9 +12,6 @@ import (
 	"deployfix/src/internal/verify"
 )
 
-// TestOpenCommandKeepsTheOldShapeByDefault —— 零值选项不许改变命令形状：
-// `probe` / `capabilities` 走的都是它，金标里 14 处 argv 也冻着这个形状
-// （真要改形状，remote 金标域会立刻红，这里只钉「不许多出闸门」这一条）。
 func TestOpenCommandKeepsTheOldShapeByDefault(t *testing.T) {
 	target := remote.Target{Host: "127.0.0.1", User: "deployfix", Port: 2222,
 		Root: "~/.deployfix/agent", Python: "python3"}
@@ -30,8 +27,6 @@ func TestOpenCommandKeepsTheOldShapeByDefault(t *testing.T) {
 	}
 }
 
-// TestOpenCommandPrefixesTheAgentGates —— 闸门必须带在**最前面**
-// （`VAR=1 命令` 才作用于这条命令；放到后面就成了命令的参数）。
 func TestOpenCommandPrefixesTheAgentGates(t *testing.T) {
 	target := remote.Target{Host: "127.0.0.1", User: "deployfix", Port: 2222,
 		Root: "/srv/df", Python: "python3"}
@@ -47,8 +42,6 @@ func TestOpenCommandPrefixesTheAgentGates(t *testing.T) {
 	}
 }
 
-// TestAgentGateNamesMatchTheProduct —— 本包绕开包环自己写了两个环境变量名，
-// 名字写错就是「一条看起来防护了、其实没作用」的假证据（§10.4 第 176 条的同族）。
 func TestAgentGateNamesMatchTheProduct(t *testing.T) {
 	command := remote.OpenCommand(remote.Target{Root: "/srv/df"}, remote.ChannelOptions{OpenAgentGates: true})
 	for _, name := range []string{agent.EnvAllowWrite, agent.EnvAllowNetwork, llm.EnvAllowNetwork,
@@ -58,8 +51,6 @@ func TestAgentGateNamesMatchTheProduct(t *testing.T) {
 		}
 	}
 
-	// 只开「真跑一次部署」已经撞上过的闸门；多开一道就是替用户多同意一件事。
-	// v0.56.153 起由两道变三道（+ 子进程），第四道要等真机撞上再说。
 	if strings.Count(command, "ALLOW_") != 5 {
 		t.Fatalf("只该开五道闸门，实际：%q", command)
 	}

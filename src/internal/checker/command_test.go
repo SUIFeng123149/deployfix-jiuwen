@@ -12,11 +12,6 @@ import (
 	"deployfix/src/internal/verify"
 )
 
-// `deployfix check` 的**命令体**单测（参考实现 `cli/main.py::check`，第 1264–1291 行）。
-//
-// 金标冻的是**判据层**（`init_check` / `run_check` / `write_ci_workflow`）；
-// 命令体没有可对位的参考函数（它是 CLI 外壳），所以它的**逐字文案与退出码**在这里钉死，
-// 文案是从 `cli/main.py` 那一支**逐字抄**下来的（改一个字这条就红）。
 func TestRunCommandInitWordingIsByteIdentical(t *testing.T) {
 	root := t.TempDir()
 	fs := newMemFS()
@@ -78,10 +73,6 @@ func TestRunCommandCheckWordingAndExitCode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("检查失败：%v", err)
 	}
-	// v0.56.192（缺陷 3）：compose 形态下**只有端口证据**时，结论要补一句「没验证应用应答」
-	// —— Docker Desktop 的端口代理在容器里没有任何服务时也会让宿主端口处于监听。
-	// 这一条是 Go 侧**有意新增**的（Python 参考实现那句话会说成「通过」），口径见
-	// `docs/dev/coverage-verification-20261218.md` §6.4 与 `internal/checker` 的 `runCheck`。
 	wantLines := []string{
 		"[" + checker.MarkOK + "] 端口 8080 监听中",
 		checker.MarkHint + " 以上只验证到端口被发布/监听，未验证应用应答" +
@@ -118,7 +109,6 @@ func TestRunCommandCIWithoutInitIsAHint(t *testing.T) {
 	}
 	deps := commandDeps(fs, root)
 	deps.SafeLoad = func(string) (any, error) {
-		// 空清单 → 没有任何探针 → `ok_all` 保持真（参考实现的口径）。
 		return pyjson.NewObjectFrom(), nil
 	}
 	result, err := checker.RunCommand(deps, checker.CommandOptions{Location: root, CI: true})

@@ -20,12 +20,6 @@ import (
 	"deployfix/src/internal/verify"
 )
 
-// 装配守卫（每个新包两条，逐项点名）——
-// 一个注入点没接上就是**假判据**（缺 `Run` 一个容器都起不来、缺 `FS` 的写面等于
-// compose 文件静默不生成、缺 `ResolveCompose` 会拿一个空 argv 去起进程），
-// 所以这里既钉"全接上"，也钉"少一个必须点名 panic"（§10.4 第 69 条）。
-
-// TestSystemHasEveryInjectionPoint 生产装配 7 项逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := deps.System(deps.SystemOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -47,10 +41,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
-//
-// **值类型装箱进 `any` 之后不等于 nil**（§10.4 第 69 条）—— 所以这里必须在
-// `Deps` 上直接置 nil 再判，不能走 `any` 中转。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := deps.System(deps.SystemOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -94,11 +84,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestGateConstantsAreByteIdentical 闸门常量**逐字节相同**。
-//
-// 子进程那道现在挂**十二处**（intake / compose / reuse / envfingerprint / sandbox /
-// tools ×3 / verify / k8senv / selfcheck / **deps**）；端口探测那道本层**复用**
-// `internal/verify` 的那一个名字（因为探测原语就是 verify 的，重写一个探测就是判据分叉）。
 func TestGateConstantsAreByteIdentical(t *testing.T) {
 	pairs := []struct {
 		what string
@@ -129,27 +114,18 @@ func TestGateConstantsAreByteIdentical(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverTouchesPrimitives 闸门关着时**一个进程都不起、一次连接都不发、
-// 一个字节都不写盘**，而且措辞是"这一步没做"（点名环境变量）——
-// **不是**参考实现里"依赖栈启动失败: …" / "（等待超时，请查 deployfix-deps.yml）"那个形状。
-//
-// **判据是落痕哨兵**：把闸门判定从生产原语上摘掉，这条立刻红；而它红的时候
-// **不会真的碰到机器**（哨兵在真起进程 / 真出网 / 真写盘之前就 +1）。
 func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	deps.ResetSentinels()
 	system := deps.System(deps.SystemOptions{GateEnv: func(string) string { return "" }})
 
-	// ① 子进程原语：如实回错 + 点名环境变量。
 	if _, err := system.Run([]string{"docker", "compose", "version"}, 20); err == nil {
 		t.Error("闸门关着时 Run 没有如实回错")
 	} else if !strings.Contains(err.Error(), deps.EnvAllowSubprocess) {
 		t.Errorf("子进程闸门关着的错误没有点名环境变量：%v", err)
 	}
-	// ② 端口探测原语：不发起连接。
 	if system.PortReachable(6379, 2) {
 		t.Error("闸门关着时 PortReachable 竟然回了 true")
 	}
-	// ③ 写盘原语：一个字节都不写。
 	root := t.TempDir()
 	target := filepath.Join(root, deps.DepsFileName)
 	if err := system.FS.WriteText(target, "services: {}\n"); err == nil {
@@ -164,7 +140,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 		t.Error("写闸门关着却真的落了盘")
 	}
 
-	// ④ 整条编排：闸门关着时**零外部调用**，且措辞是"未执行"而不是"启动失败"。
 	ready, err := deps.EnsureDeps(system, []deps.Dependency{{Kind: "redis", Port: 6379}}, root)
 	if err != nil {
 		t.Fatalf("闸门关着时 EnsureDeps 不该冒泡错误：%v", err)
@@ -182,7 +157,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 		t.Error("闸门关着却生成了 deployfix-deps.yml")
 	}
 
-	// ⑤ 下线：没有文件时说"无 deployfix-deps.yml"；有文件且闸门关着时说"未执行"。
 	text, err := deps.DownDeps(system, root)
 	if err != nil || !strings.Contains(text, deps.DepsFileName) {
 		t.Errorf("没有 compose 文件时的措辞不对：%q（err=%v）", text, err)
@@ -209,14 +183,11 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestGateClosedWordingNamesWriteAndNetwork 另外两道闸门的措辞也要点名自己
-// （子进程那道开着、写/端口那道关着 —— 假件顶掉 `Run`，**一个真进程都不起**）。
 func TestGateClosedWordingNamesWriteAndNetwork(t *testing.T) {
 	deps.ResetSentinels()
 	root := t.TempDir()
 	composePath := filepath.Join(root, deps.DepsFileName)
 
-	// 写闸门关着（子进程开着）：**连 compose 文件都不生成**。
 	writeClosed := deps.System(deps.SystemOptions{GateEnv: func(name string) string {
 		if name == deps.EnvAllowSubprocess || name == deps.EnvAllowNetwork {
 			return "1"
@@ -240,8 +211,6 @@ func TestGateClosedWordingNamesWriteAndNetwork(t *testing.T) {
 		t.Error("写闸门关着却生成了 compose 文件")
 	}
 
-	// 端口闸门关着（子进程/写闸门开着，`Run` 换成假件）：如实说"未探测就绪"，
-	// **不说**"等待超时，请查 deployfix-deps.yml"。
 	networkClosed := deps.System(deps.SystemOptions{GateEnv: func(name string) string {
 		if name == deps.EnvAllowSubprocess || name == deps.EnvAllowWrite {
 			return "1"
@@ -274,11 +243,6 @@ func TestGateClosedWordingNamesWriteAndNetwork(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesPrimitives 闸门**开着**时走的是注入的真原语（证明闸门不是写死的）。
-//
-// 这里注入**自己的假原语**（真起 `docker compose up -d` / 真探端口会碰机器，
-// 验收纪律见 §10.4 第 55 条），断言"原语被调到了"——与 `internal/verify` /
-// `internal/selfcheck` 的同名单测同一手法。
 func TestGateOpenUsesPrimitives(t *testing.T) {
 	openEnv := func(string) string { return "1" }
 	if deps.GateClosedSubprocess(openEnv) || deps.GateClosedNetwork(openEnv) ||
@@ -315,17 +279,12 @@ func TestGateOpenUsesPrimitives(t *testing.T) {
 			t.Errorf("闸门开着时原语 %s 没被走到", name)
 		}
 	}
-	// 落痕哨兵只在**生产**原语里 +1：这里用的是假件，所以仍然恒 0。
 	deps.ResetSentinels()
 	if calls := deps.ExternalCalls(); calls != 0 {
 		t.Errorf("假件不该动生产哨兵：%d", calls)
 	}
 }
 
-// TestDepKindsDerivedFromServicesTable `DEP_KINDS` 必须**从 `internal/services` 派生**
-// （镜像 / 端口 / `dep` 标志是单一事实来源，手抄一份必然与脚手架漂移）。
-//
-// 这条同时是"复用没被绕开"的证据：连 `DEP_KEYS` 的顺序都必须与 `services.DepKeys` 一致。
 func TestDepKindsDerivedFromServicesTable(t *testing.T) {
 	if len(deps.DepKinds) != len(services.DepKeys) {
 		t.Fatalf("DEP_KINDS 条数 %d != services.DepKeys %d", len(deps.DepKinds), len(services.DepKeys))
@@ -347,7 +306,6 @@ func TestDepKindsDerivedFromServicesTable(t *testing.T) {
 		if row.Name != kind || row.Port != spec.Ports[0] {
 			t.Errorf("%s 的默认行不对：%+v（期望 %s/%d）", kind, row, kind, spec.Ports[0])
 		}
-		// 生成的块里那个镜像是**表里那一份**（不是本层手写的字符串）。
 		block, err := deps.ServiceBlock(kind, deps.Dependency{Kind: kind}, kind, nil)
 		if err != nil {
 			t.Errorf("ServiceBlock(%s) 报错：%v", kind, err)
@@ -366,10 +324,6 @@ func TestDepKindsDerivedFromServicesTable(t *testing.T) {
 	}
 }
 
-// TestServiceBlockRejectsNonDepAndUnknownKinds 两条"未捕获异常"的对位：
-// 都不是"返回一个空壳块"，而是**响亮报错**。
-//
-// 金标只冻到 `<EXC>` 那一层（见 regen 文件头），所以"报错时点名了什么"由这条单测钉。
 func TestServiceBlockRejectsNonDepAndUnknownKinds(t *testing.T) {
 	if _, err := deps.ServiceBlock("nope", deps.Dependency{Kind: "nope"}, "nope", nil); err == nil {
 		t.Error("未知依赖类型没有报错")
@@ -386,7 +340,6 @@ func TestServiceBlockRejectsNonDepAndUnknownKinds(t *testing.T) {
 	if _, err := deps.ServiceBlock("nginx", deps.Dependency{Kind: "nginx"}, "nginx", &base); err == nil {
 		t.Error("给了 host_base 之后 dep=False 组件竟然被放行了")
 	}
-	// `generate_deps_compose` 那条路同样要响亮（参考实现是 `DEP_KINDS[dep.kind]` → KeyError）。
 	root := t.TempDir()
 	fake := &depsFake{
 		files: map[string]string{}, dirs: map[string]bool{},

@@ -10,19 +10,7 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// 「动态联网取该供应商当前提供的模型」（用户第 3 条的后半句）。
-//
-// # 三条纪律
-//
-//  1. **复用同一道闸门与同一个落痕哨兵**：走 `Gateway.exchange` ⇒ 真出网要
-//     `DEPLOYFIX_LLM_ALLOW_NETWORK=1`，且 `ExternalCalls()` 照样记账 —— **零新闸门**
-//     （于是 `cmd/deployfix-client` 那 30 道闸门名单与守卫一个字都不用改）。
-//  2. **绝不落盘**：模型清单是一次性的展示数据，缓存/落盘只会多一道写闸门、多一处过期数据。
-//  3. **错误要能直接给用户看**：正文按 `ErrorTextLimit` 截断 + `MaskKey` 脱敏
-//     （网关回的错误里可能带着我们发出去的 key 片段）。
 type ModelsResult struct {
-	// Models 模型 id 列表（**按名字排序、去重**：OpenRouter 这类会回几百条，排序后
-	// 下拉框/datalist 里好找；排序也让判据可复现）。
 	Models []string
 	// Shape 认出来的响应形状（`openai` / `ollama`；只用于界面上一句话说明）。
 	Shape string
@@ -31,12 +19,6 @@ type ModelsResult struct {
 // ListModelsTimeout 取模型清单的超时（它是"顺手看一眼"，不该等满 `[llm].timeout_s` 那 240s）。
 const ListModelsTimeout = 30.0
 
-// OllamaTagsURL 算 Ollama 的就绪度/模型清单地址（`GET <根>/api/tags`）。
-//
-// ⚠ 与 `OllamaModelStatus` 里那句 `base + "/api/tags"` **故意不同**：Ollama 的
-// OpenAI 兼容前缀是 `/v1`（chat 走 `<base>/chat/completions`），而 `/api/tags` 挂在**根**上
-// —— `http://localhost:11434/v1/api/tags` 是 404。所以这里先把末尾的 `/v1` 去掉再拼。
-// （`OllamaModelStatus` 那一条是参考实现的逐字口径，被金标冻着，**不动**。）
 func OllamaTagsURL(baseURL string) string {
 	root := trimSlash(strings.TrimSpace(baseURL))
 	if strings.HasSuffix(root, "/v1") {
@@ -45,10 +27,6 @@ func OllamaTagsURL(baseURL string) string {
 	return root + "/api/tags"
 }
 
-// ListModels 取这家供应商当前提供的模型。
-//
-// 形状：OpenAI 兼容 → `GET <base>/models`（`{"data":[{"id":…}]}`）；
-// Ollama → `GET <根>/api/tags`（`{"models":[{"name":…}]}`）。
 func (g *Gateway) ListModels(provider ProviderConfig) (ModelsResult, error) {
 	if !gateenv.On(g.Deps.GateEnv, EnvAllowNetwork) {
 		return ModelsResult{}, ErrNetworkGateClosed
@@ -80,9 +58,6 @@ func (g *Gateway) ListModels(provider ProviderConfig) (ModelsResult, error) {
 	return parseModels(response.JSON, ollama, key)
 }
 
-// parseModels 认两种形状（OpenAI 的 `data[].id` / Ollama 的 `models[].name`）。
-//
-// **认不出就响亮报错**（绝不回一个空列表装作"这家没有模型" —— 那是假结论）。
 func parseModels(value any, ollama bool, key string) (ModelsResult, error) {
 	root, ok := mapOf(value)
 	if !ok {
@@ -144,7 +119,6 @@ func truncateForHint(root map[string]any) string {
 	return "顶层键：" + strings.Join(keys, "、")
 }
 
-// maskSecret 把消息里可能出现的密钥换成掩码（**兜底**：宁可多换，不可漏）。
 func maskSecret(message string, secret string) string {
 	if secret == "" {
 		return message

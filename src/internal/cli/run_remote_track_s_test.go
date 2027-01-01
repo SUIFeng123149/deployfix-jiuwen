@@ -1,17 +1,5 @@
 package cli_test
 
-// 第十二批 · S 轨：`remote secret` / `remote doctor` / `remote deploy` 三条命令体的判据。
-//
-// 判据层在 `internal/connections`（第九批 W7/W8）+ `internal/secrets`（凭据库那一半），
-// 金标域 `remotedeploy`（27 例）与 `acceptance/36` 冻的是协议帧与决策链；
-// 这一组钉的是**接线**：flag → 选项 → 用户可见文案 → 退出码。
-//
-// 两条硬口径（照抄 `run_kb_test.go`）：
-//
-//	① **闸门/原语缺口那一档必须响亮 + 非 0**，不许折成"完成 0 条"；
-//	② 该**不碰**的地方一个钩子都不许碰（`remote secret set` 的交互那一档
-//	   **一个字节都不写凭据库**）。
-
 import (
 	"errors"
 	"io"
@@ -23,7 +11,6 @@ import (
 	"deployfix/src/internal/secrets"
 )
 
-// trackSEntry 造一台已登记目标（名字与凭据引用可选；**不与既有用例的 `trackSEntry()` 撞名**）。
 func trackSEntry(name string, ref string) connections.Entry {
 	entry := connections.NewEntry()
 	entry.Name = name
@@ -70,7 +57,6 @@ func remoteSecretDeps(t *testing.T) cli.Deps {
 // TestRemoteSecretStatusRendersRows `status` 那一档：三种"标"的判定 + note 那一行。
 func TestRemoteSecretStatusRendersRows(t *testing.T) {
 	deps := remoteSecretDeps(t)
-	// ① 密码已在库里 ⇒ ✓
 	code, out, _ := runCommandForTest(t, deps, "remote", "secret", "status", "prod")
 	if code != cli.ExitOK {
 		t.Fatalf("code=%d out=%q", code, out)
@@ -82,7 +68,6 @@ func TestRemoteSecretStatusRendersRows(t *testing.T) {
 			t.Errorf("没有那一行 %q：\n%s", want, out)
 		}
 	}
-	// ② `kind=key` 时即使 `stored=false` 也是 ✓（参考实现的 `or` 判定）；note 会多打一行。
 	deps.RemoteSecretStatus = func(connections.Entry) map[string]any {
 		return secretStatus("key", false, "用私钥/ssh-agent（推荐）：ssh 自己会拿，本程序不碰秘密")
 	}
@@ -94,7 +79,6 @@ func TestRemoteSecretStatusRendersRows(t *testing.T) {
 	if !strings.Contains(out, "    用私钥/ssh-agent") {
 		t.Errorf("note 那一行没打（缩进四格）：%q", out)
 	}
-	// ③ 既不是 key/agent/none 又没存 ⇒ ×
 	deps.RemoteSecretStatus = func(connections.Entry) map[string]any {
 		return secretStatus("password-ref", false, "凭据库里没有真值")
 	}
@@ -102,7 +86,6 @@ func TestRemoteSecretStatusRendersRows(t *testing.T) {
 	if code != cli.ExitOK || !strings.Contains(out, "× prod：") {
 		t.Fatalf("没存那一档应当是 ×：code=%d out=%q", code, out)
 	}
-	// ④ 不给名字 ⇒ 走整份登记表（`cx.list_remotes()`）。
 	called := false
 	deps.RemoteGet = func(string) (connections.Entry, error) {
 		called = true
@@ -114,7 +97,6 @@ func TestRemoteSecretStatusRendersRows(t *testing.T) {
 	if called {
 		t.Error("不给名字时不该只查一台（应当走 list_remotes）")
 	}
-	// ⑤ `--json`：字段序 = `{"name": …, **status}`（参考实现那个 dict 字面量）。
 	deps.RemoteSecretStatus = func(connections.Entry) map[string]any {
 		return secretStatus("password-ref", true, "")
 	}
@@ -159,7 +141,6 @@ func TestRemoteSecretClearReportsBothBranches(t *testing.T) {
 	}
 }
 
-// TestRemoteSecretSetScriptedChannels `--from-env` / `--stdin` 两条脚本化通道**真跑**。
 func TestRemoteSecretSetScriptedChannels(t *testing.T) {
 	deps := remoteSecretDeps(t)
 	sets := [][2]string{}
@@ -180,8 +161,6 @@ func TestRemoteSecretSetScriptedChannels(t *testing.T) {
 	}
 	deps.ReadStdin = func() string { return "stdin-pw\n" }
 
-	// ① `--from-env`：引用是空的 ⇒ 先补引用；密码**原样**（不 strip —— 参考实现只有
-	// `sys.stdin.read().strip()` 那一支才 strip）。
 	code, out, _ := runCommandForTest(t, deps, "remote", "secret", "set", "prod", "--from-env", "DF_PW")
 	if code != cli.ExitOK {
 		t.Fatalf("code=%d out=%q", code, out)
@@ -198,12 +177,10 @@ func TestRemoteSecretSetScriptedChannels(t *testing.T) {
 	if len(sets) != 1 || sets[0][0] != "prod" || sets[0][1] != "  s3cret  " {
 		t.Errorf("`--from-env` 的取值口径不对：%v", sets)
 	}
-	// ② `--stdin`：`sys.stdin.read().strip()`
 	code, out, _ = runCommandForTest(t, deps, "remote", "secret", "set", "prod", "--stdin")
 	if code != cli.ExitOK || len(sets) != 2 || sets[1][1] != "stdin-pw" {
 		t.Fatalf("`--stdin` 那一档不对：code=%d sets=%v out=%q", code, sets, out)
 	}
-	// ③ `--from-env` 指到一个**空的**环境变量 ⇒ 红字 + 退出码 1 + **不写库**。
 	deps.EnvValue = func(string) string { return "" }
 	code, out, _ = runCommandForTest(t, deps, "remote", "secret", "set", "prod", "--from-env", "DF_PW")
 	if code != cli.ExitBusiness || !strings.Contains(out, "✗ 环境变量 DF_PW 是空的") {
@@ -214,7 +191,6 @@ func TestRemoteSecretSetScriptedChannels(t *testing.T) {
 	}
 }
 
-// TestRemoteSecretInteractiveIsLoudAndWritesNothing 交互那一档：**响亮 + 退出码 3 + 一个字都不写**。
 func TestRemoteSecretInteractiveIsLoudAndWritesNothing(t *testing.T) {
 	deps := remoteSecretDeps(t)
 	deps.RemoteGet = func(string) (connections.Entry, error) {
@@ -241,7 +217,6 @@ func TestRemoteSecretInteractiveIsLoudAndWritesNothing(t *testing.T) {
 	}
 }
 
-// TestRemoteSecretUnknownActionIsUsageError 不认识的动作 ⇒ `typer.Exit(code=2)`（用法错误）。
 func TestRemoteSecretUnknownActionIsUsageError(t *testing.T) {
 	deps := remoteSecretDeps(t)
 	code, out, _ := runCommandForTest(t, deps, "remote", "secret", "nope", "prod")
@@ -250,7 +225,6 @@ func TestRemoteSecretUnknownActionIsUsageError(t *testing.T) {
 	}
 }
 
-// TestRemoteSecretRegistryErrorIsBusinessFailure 登记表读失败 ⇒ 红字 + 退出码 1。
 func TestRemoteSecretRegistryErrorIsBusinessFailure(t *testing.T) {
 	deps := remoteSecretDeps(t)
 	deps.RemoteGet = func(string) (connections.Entry, error) {
@@ -273,8 +247,6 @@ func remoteDoctorDeps(t *testing.T) cli.Deps {
 		return "dist/gobuild/deployfix-engine-0.56.85.zip", true
 	}
 	deps.RemoteKeychain = func() secrets.KeychainEnv {
-		// ⚠ `Which` **必须给**：`Backend()` 靠它问"这台机器有没有 `secret-tool`"
-		//（生产装配里 `secrets.SystemKeychain()` 交回的那一份是 nil —— 见 docs_section 的缺口登记）。
 		return secrets.KeychainEnv{
 			Which:  func(name string) string { return "/usr/bin/" + name },
 			Run:    func([]string, string) (int, string) { return 0, "OpenSSH_9.5p1" },
@@ -293,7 +265,6 @@ func remoteDoctorDeps(t *testing.T) cli.Deps {
 func TestRemoteDoctorRendersEveryCheckAndTarget(t *testing.T) {
 	deps := remoteDoctorDeps(t)
 	deps.RemoteKeychain = func() secrets.KeychainEnv {
-		// `askpass_available` 那一项用**布尔**字段判（"不可用"里也含"可用"这条老坑）。
 		return secrets.KeychainEnv{Frozen: true,
 			Which:  func(name string) string { return "/usr/bin/" + name },
 			Run:    func([]string, string) (int, string) { return 0, "OpenSSH_9.5p1" },
@@ -331,7 +302,6 @@ func TestRemoteDoctorRendersEveryCheckAndTarget(t *testing.T) {
 		!strings.Contains(out, "凭据 agent｜上次可达 否/未体检") {
 		t.Errorf("目标那一行不对：\n%s", out)
 	}
-	// `--json`：三个顶层键的**顺序**（ready / checks / targets）。
 	code, out, _ = runCommandForTest(t, deps, "remote", "doctor", "--json")
 	if code != cli.ExitOK {
 		t.Fatalf("code=%d out=%q", code, out)
@@ -346,14 +316,11 @@ func TestRemoteDoctorRendersEveryCheckAndTarget(t *testing.T) {
 	}
 }
 
-// TestRemoteDoctorMissingSSHIsHonest 没有 ssh：那一项**如实**说未找到 + 给下一步，不假装就绪。
 func TestRemoteDoctorMissingSSHIsHonest(t *testing.T) {
 	deps := remoteDoctorDeps(t)
 	deps.WhichCommand = func(string) string { return "" }
 	deps.EngineBundlePath = func() (string, bool) { return "", false }
 	code, out, _ := runCommandForTest(t, deps, "remote", "doctor")
-	// v0.56.177（D14）：`ready=false` 现在**退出码非 0** —— `ready` 的唯一用途就是「能不能真机
-	// 验收」，以前算出来、打印了却恒 return 0，脚本与 CI 会把「有缺项」当成功。
 	if code != cli.ExitBusiness {
 		t.Fatalf("有缺项时应当是业务失败（ExitBusiness），code=%d", code)
 	}
@@ -367,8 +334,6 @@ func TestRemoteDoctorMissingSSHIsHonest(t *testing.T) {
 	if !strings.Contains(out, "有缺项") {
 		t.Errorf("总判定应当是「有缺项」：\n%s", out)
 	}
-	// ⚠ 2026-10-08 订正：文案原来断言的是 `未找到 dist/build/engine`（Python 时代的落点）。
-	// Go 链的产物在 `dist/gobuild/`（正式档进 `dist/artifacts/`），所以文案跟着改。
 	if !strings.Contains(out, "引擎分发包（bootstrap 用）：未找到") {
 		t.Errorf("引擎分发包那一项不对：\n%s", out)
 	}
@@ -377,7 +342,6 @@ func TestRemoteDoctorMissingSSHIsHonest(t *testing.T) {
 	}
 }
 
-// TestRemoteDoctorUnknownTargetIsBusinessFailure `--name` 不存在的目标 ⇒ 红字 + 退出码 1。
 func TestRemoteDoctorUnknownTargetIsBusinessFailure(t *testing.T) {
 	deps := remoteDoctorDeps(t)
 	deps.RemoteGet = func(string) (connections.Entry, error) {
@@ -406,8 +370,6 @@ func remoteDeployDeps(t *testing.T) (cli.Deps, *connections.DeployOptions) {
 	return deps, captured
 }
 
-// TestRemoteDeployYesOnlyAutoAllowsTier0 `--yes` ⇒ `AutoAllowTier0=true` 且 **Decide 为 nil**
-// （不许自己写"全放行"闭包 —— 那等于绕开 T3 永不自动放行）。
 func TestRemoteDeployYesOnlyAutoAllowsTier0(t *testing.T) {
 	deps, captured := remoteDeployDeps(t)
 	code, out, _ := runCommandForTest(t, deps, "remote", "deploy", "prod", "/srv/app", "--yes")
@@ -481,8 +443,6 @@ func TestRemoteDeployOptionsAndEventRendering(t *testing.T) {
 	}
 }
 
-// TestRemoteDeployDecideIsFailSafeAndNeedsDanger 审批闭包：空输入/非 y ⇒ 拒绝；T3 与 danger
-// 只有 `danger` 才放行（`--yes` 不走这条路，由上一个用例钉）。
 func TestRemoteDeployDecideIsFailSafeAndNeedsDanger(t *testing.T) {
 	deps, captured := remoteDeployDeps(t)
 	answers := []string{}
@@ -515,7 +475,6 @@ func TestRemoteDeployDecideIsFailSafeAndNeedsDanger(t *testing.T) {
 			Events: []map[string]any{}, Approvals: []map[string]any{},
 			Bootstrap: map[string]any{}, Replayable: true}
 	}
-	// 输入依次：""（EOF/CI → 拒绝）、"yes"（放行）、"yes"（T3 不是 danger → 拒绝）、"danger"（放行）。
 	answers = []string{"", "yes", "yes", "danger"}
 	code, out, _ := runCommandForTest(t, deps, "remote", "deploy", "prod", "/srv/app")
 	if code != cli.ExitOK {
@@ -536,7 +495,6 @@ func TestRemoteDeployDecideIsFailSafeAndNeedsDanger(t *testing.T) {
 	}
 }
 
-// TestRemoteDeployJSONAndRegistryError `--json` 用 `ToDict()` 的键序；目标不存在 ⇒ 退出码 1。
 func TestRemoteDeployJSONAndRegistryError(t *testing.T) {
 	deps, _ := remoteDeployDeps(t)
 	code, out, _ := runCommandForTest(t, deps, "remote", "deploy", "prod", "/srv/app", "--yes", "--json")

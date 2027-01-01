@@ -15,21 +15,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 环境指纹（`env/fingerprint.py`）金标重放（P2 第十九块）。
-//
-// 这一层冻的是"本机环境指纹"的**全部可观察语义**：`_capture` 的三步顺序（先 `which`、
-// 用解析出来的路径当 argv[0]、stdout+stderr 合并后 strip）、两条端口解析器（`ss -tlnH` 与
-// `netstat -ano`）、内存/磁盘/环境形态/代理、四条版本探测（docker 正则、compose 两条写法、
-// kubectl/helm 首行截断）、runtime_exec 两个探针，以及 `collect_env` 整条的求值顺序。
-//
-// **注入面**（与 regen 侧一一对应）：假 `Which` / 假 `Run`（argv + 整数秒超时逐字进 `calls`）/
-// 假 `Platform`（一次调用记四笔，与参考实现的四个 `platform.*` 调用同形）/ 假 `Environ` /
-// 假 `CPUCount` / 假 `ReadText`+`OpenText`+`Exists` / 假 `ResolveCompose` / 假 `NativeWindows` /
-// 假 `WindowsListenPorts` / 假 `WindowsMemoryMB`。`Decode` 用**真的**
-// `proc.DecodeOutput`（纯函数：UTF-8 → GBK 系回退，正是要冻的那条语义）。
-//
-// **一次真子进程都没有** —— 生产的 `Run` 原语自己挂 `DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS`
-// （默认关着），那一条由 `assembly_test.go` 的哨兵单测单独钉。
 func TestGoldenEnvFingerprint(t *testing.T) {
 	cases, expected, err := golden.Load("envfp")
 	if err != nil {
@@ -65,9 +50,6 @@ func TestGoldenEnvFingerprint(t *testing.T) {
 			continue
 		}
 		gotCanon, wantCanon := pyjson.CanonicalString(got), pyjson.CanonicalString(want)
-		// 参考侧把"这台机器"的敏感值掩成了词表里的占位符（home / 用户名 / 主机名 /
-		// 临时目录）——**同一条掩码要在这里再走一遍**，否则那条"真 home 喂进去"的用例
-		// 两边比的就是两个不同的字符串（真值 vs 占位符）。
 		gotCanon = maskLive(gotCanon)
 		if gotCanon != wantCanon {
 			t.Errorf("%s 不一致\n  参考: %s\n  Go  : %s", id, envShorten(wantCanon, 700),
@@ -79,7 +61,6 @@ func TestGoldenEnvFingerprint(t *testing.T) {
 	}
 }
 
-// TestEnvFingerprintConstants 常量表也是契约：两个命令表（**保序**）+ 两条正则的**源文本**。
 func TestEnvFingerprintConstants(t *testing.T) {
 	_, expected, err := golden.Load("envfp")
 	if err != nil {
@@ -99,10 +80,6 @@ func TestEnvFingerprintConstants(t *testing.T) {
 	}
 }
 
-// TestEnvFingerprintKeepsFieldOrder 键序是契约（进 Agent 首条消息与诊断包）。
-//
-// 为什么必须单独一条（§10.4 第 107 条）：值级金标走 `CanonicalString`，它**按 key 排序** ——
-// 把 `host` 段的 `kernel` 与 `machine` 换位，上面 64 条用例**一条都不会红**。
 func TestEnvFingerprintKeepsFieldOrder(t *testing.T) {
 	deps := envfingerprint.Deps{
 		Which: func(string) string { return "" },
@@ -139,8 +116,6 @@ func TestEnvFingerprintKeepsFieldOrder(t *testing.T) {
 		t.Errorf("EnvFingerprint 的键序被改了\n  参考: %v\n  Go  : %v", want, got)
 	}
 }
-
-// ── 逐条用例分发（与 regen 的 `dispatch` 一一对应）──────────────────────────
 
 func dispatchEnvfake(t *testing.T, fake *envfake, c *pyjson.Object) any {
 	t.Helper()
@@ -270,8 +245,6 @@ type envfake struct {
 	calls       []*pyjson.Object
 }
 
-// liveMaskPairs 复刻 regen 的 `_mask` 词表：**这台机器**的 home / 用户名 / 主机名 /
-// 临时目录（按长度降序，先长后短 —— 与参考侧同一套顺序）。
 func liveMaskPairs() [][2]string {
 	pairs := [][2]string{}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
@@ -300,10 +273,6 @@ func maskLive(text string) string {
 	return text
 }
 
-// liveExpand 复刻 regen 的 `live_expand`：把用例里的 `<LIVE_HOME>` 换成**这台机器**的 home。
-//
-// 为什么 Go 侧也要换：那条用例的**全部意义**就是"真 home 喂进去、金标里只剩 `<HOME>`"——
-// 不换的话两边比的是两个不同的字符串（真 home vs 占位符），红得毫无信息量。
 func liveExpand(text string) string {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
@@ -390,7 +359,6 @@ func newEnvfake(c *pyjson.Object) *envfake {
 	return fake
 }
 
-// envPayload 复刻 regen 的 `_payload`：`stdout`（UTF-8）或 `stdout_hex`（逐字节）。
 func envPayload(spec *pyjson.Object, key string) []byte {
 	if golden.Has(spec, key+"_hex") {
 		raw, err := hex.DecodeString(golden.Str(spec, key+"_hex"))
@@ -448,7 +416,6 @@ func (f *envfake) runFn(argv []string, timeoutSeconds int) ([]byte, []byte, erro
 	return []byte{}, []byte{}, nil
 }
 
-// platformFn 一次调用记**四笔**（与参考实现的四个 `platform.*` 调用同形）。
 func (f *envfake) platformFn() envfingerprint.PlatformFacts {
 	for _, name := range []string{"system", "machine", "platform", "release"} {
 		f.record(pyjson.F("platform", name))
@@ -526,7 +493,6 @@ func anyStrings(items []string) []any {
 	return out
 }
 
-// intFrom 把金标里的数字（`json.Number`）折成 int（数组元素用；字段用 `golden.Int`）。
 func intFrom(value any) int {
 	switch item := value.(type) {
 	case json.Number:

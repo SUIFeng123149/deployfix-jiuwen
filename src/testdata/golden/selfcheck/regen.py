@@ -1,47 +1,3 @@
-r"""`preflight/selfcheck.py`（923 行）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/selfcheck/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/selfcheck
-
-Go 侧对位的包是 `internal/selfcheck`。
-
-**这一层冻的是什么** —— 部署前自检的**三态结论**与**自动修复的每一条动作**：
-
-| 结论 | 判据（逐字照抄参考实现） |
-|---|---|
-| `block` | Windows 原生 + 需要 Linux 容器但本机 Docker 是 Windows 容器模式 / Docker Desktop 或 WSL 缺失 / 找不到 docker 命令 / 守护进程不可达且没修好 / compose 必需却不可用 / 端口被占且改写失败 / 内存或磁盘不足 / 镜像拉取（部分或全部）失败 / 工具链（含 JDK）装不上 / LLM 无可用密钥且本地兜底不就绪 |
-| `warn` | 「自动」模式下降级本地直跑 / 容器类型未探到 / compose 非必需却不可用 / 端口被占（未自动改）/ 镜像未拉（自动拉取关着）/ 工具链缺但没到阻断 / 代理会干扰 / 工程在 `/mnt/` 挂载上 |
-| `ok` | 通过，或**已被自动修复**（`Check.fixed=True` 的那些） |
-
-自动修复的四个动作（**本机事故的原型，生产侧各自挂闸门**）：
-**起 Docker Desktop**（含等待窗口的轮询次数）/ **拉镜像**（候选源逐个独立超时 + NO_PROXY 重试）/
-**改 compose 宿主端口**（先备份 `.bak` + 同步 `.deployfix-scaffold.json`）/ **CRLF → LF**。
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `selfcheck.subprocess.run` | 假子进程（argv + 超时 + env + stream **逐字进 `calls`**；可声明超时/ENOENT） |
-| `selfcheck.os.environ` | 假环境（**含一条把真 home 喂进去的用例**） |
-| `selfcheck.shutil.which` | 假 which |
-| `selfcheck.time.time` / `time.sleep` | **假时钟**（等待窗口的轮询次数由此进契约） |
-| `selfcheck.sys.platform` | 假平台 |
-| `selfcheck.Path` | 假文件系统（读**写**两面 + `rglob` + `exists`；枚举顺序由参考实现自己的 `sorted()` 收口） |
-| `httpx.get`（`_probe_ollama` 里 `import httpx`） | 假 HTTP（完整 URL + 超时 + `trust_env` 进 `calls`） |
-| `container_env.probe` / `launch_desktop` | 假件（**一次真子进程都不起**） |
-| `services.compose.probe_compose` / `compose_reason` | 假件 |
-| `intake.deploy_detect.detect_local_kind` | 假件 |
-| `toolchain.get_spec` / `resolve` / `java_plan` / `install` / `prepare_container_shim` | 假件（**真出网下载 / 真解包 / 真写盘都不发生**） |
-
-**一次真子进程、一次真连接、一次真写盘、一次真下载都没有。**
-纯函数（`re` / `decode_output` / `yaml.safe_load` / `toolchain.NEED_MAP` / `auto_install_enabled` /
-`_PLACEHOLDER_KEYS` / `META_NAME`）**用真实现** —— 它们不读机器，而且"复用已迁的那一份"正是判据。
-
-**生产闸门不进本域契约**：生产原语（子进程 / 出网 / 写盘 / 工具链安装）各自挂闸门（默认关着），
-金标重放走的永远是**注入的假件**；"闸门关着时一次都不碰机器 + 措辞是'没做'而不是'修不好'"
-由 `internal/selfcheck` 的哨兵单测与真机验收单独钉。
-"""
 from __future__ import annotations
 
 import argparse
@@ -54,7 +10,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -188,7 +144,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（§10.4 第 131 条 —— 字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -240,8 +195,6 @@ class FakePath:
         return self._value in FS_FILES or self._value in FS_DIRS
 
     def read_text(self, encoding="utf-8", errors=None):
-        # 只记路径：编码/errors 是 Python 侧的调用细节（`errors="ignore"` 的口径已在
-        # 包文件头登记为有意差异），Go 侧的 `FS.ReadText` 没有这两个参数。
         CALLS.append({"read_text": self._value})
         return self._read()
 
@@ -605,12 +558,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：这十八个模块级名字必须回到开跑前的身份（同域内的全局也要清空）。
-
-    `subprocess` / `os` / `sys` / `time` 都是 **pytest 自己也会用**的模块级名字
-    （`INTERNALERROR` 的先例见 §10.4 第 115 条），所以这一条是**同一次运行里唯一**
-    能把矛头指向泄漏者的警报。**键集必须一致**（第 131 条：字典静默压缩会让自检器失明）。
-    """
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -627,7 +574,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ────────────────────────────────────────────────────────────────
 DISPATCH: dict = {}
 
 

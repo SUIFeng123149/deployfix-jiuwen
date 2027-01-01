@@ -14,13 +14,8 @@ import (
 	"deployfix/src/internal/release"
 )
 
-// releaseGoldenHome 是 regen 侧那个固定 home（`cases.json` 的 `home` 字段）。
-//
-// 金标里凡是"跑 regen 那台机器的真 home"都被掩码成 `<HOME>`，所以 Go 侧只需要
-// **一个能被掩回 `<HOME>` 的确定值**；`/home/tester` 就是金标生成时用的那一个。
 const releaseGoldenHome = "/home/tester"
 
-// expandReleaseCase 复刻 `live_expand(case, home)`：两个占位符 → 固定 home。
 func expandReleaseCase(cases *pyjson.Object) *pyjson.Object {
 	return mapReleaseText(cases, func(text string) string {
 		return strings.NewReplacer("<LIVE_HOME>", releaseGoldenHome,
@@ -28,15 +23,12 @@ func expandReleaseCase(cases *pyjson.Object) *pyjson.Object {
 	})
 }
 
-// maskReleaseResult 复刻 `_mask_obj(value, home)`：把展开后的固定 home 掩回 `<HOME>`。
 func maskReleaseResult(value any) any {
 	return mapReleaseText(value, func(text string) string {
 		return strings.ReplaceAll(text, releaseGoldenHome, "<HOME>")
 	})
 }
 
-// mapReleaseText 是"按字符串逐层重写保序对象"的那一层（键与值都要走 ——
-// 假文件系统的键就是路径本身）。
 func mapReleaseText(value any, rewrite func(string) string) *pyjson.Object {
 	obj, ok := value.(*pyjson.Object)
 	if !ok || obj == nil {
@@ -65,26 +57,6 @@ func mapReleaseAny(value any, rewrite func(string) string) any {
 	return value
 }
 
-// `release/*`（`release.py` 1186 行 + `release_repo.py` 440 行）金标重放（P4 第一块）。
-//
-// 冻的是**发布与更新通道的六类判据**：
-//
-//  1. **版本比较按数字**（`"0.9.0" > "0.10.0"` 那种字符串比较的错法）；
-//  2. **清单 schema 与键序**（更新器按它下载：顶层键序、`formats` 的形态序、
-//     `name`/`notes` 为空时不进载荷、默认包只由 zip 设定）；
-//  3. **老键兼容**（`darwin-*` / `*-aarch64` 读取侧仍认；同 OS 不同架构退让）；
-//  4. **sha256 必校**（期望值为空 = 拒绝；不匹配只报前 16 位）+ 下载校验不过要删临时文件；
-//  5. **更新检查的节流与落盘**（24h 内不重复外呼、失败当"没更新"、状态文件的 `indent=2`）；
-//  6. **apt 的 `Packages` / `Release` 索引形状**（哈希段紧跟字段、空行会让 apt 完全不校验、
-//     `size` 右对齐 16 列、`gzip mtime=0` 的字节确定性、`warning:` 段落清洗）。
-//
-// **注入面与 regen.py 一一对应**：假文件系统（三个 Path 命名空间 + `shutil.copy2/rmtree/move`，
-// 读写两面 + `open`/`read_bytes`/`stat`/`resolve`/`glob`/`relative_to`）/
-// 假 HTTP（`url` + `timeout` + 落点）/ 假子进程（`argv` + 超时 + cwd）/
-// 假 which / 假 gzip（走真 deflate，`mtime=0`）/ 假时钟（冻结的 `time()`）/
-// 假 environ / 假进程自身信息（`sys.executable` / `sys.argv[0]`）。
-// 金标重放时 `GateEnv` 一律"全开"—— 走的是**注入的假件**，生产闸门由
-// `assembly_test.go` 的哨兵单测单独钉（别在金标里验闸门）。
 func TestGoldenRelease(t *testing.T) {
 	// 与 cases.json 对账：改完 cases.json 记得同步改这里（少一条就是"用例被静默丢掉"）。
 	const wantCases = 125
@@ -94,7 +66,6 @@ func TestGoldenRelease(t *testing.T) {
 		t.Fatalf("装载金标失败：%v", err)
 	}
 	cases = expandReleaseCase(cases)
-	// 允许差异清单必须**逐条写理由**（能改 Go 就别登记差异）
 	allowed, err := golden.LoadAllowed("release")
 	if err != nil {
 		t.Fatalf("装载允许差异清单失败：%v", err)
@@ -138,26 +109,7 @@ func shortenRelease(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧两步（**照抄这个次序**）：
-//
-//	① `live_expand(case, home)` —— 把用例里的 `<LIVE_HOME>` / `<REAL_HOME>` 展开成
-//	   固定的 `/home/tester`（`cases.json` 的 `home` 字段）与**跑 regen 那台机器**的真 home；
-//	② `_mask_obj(结果, home)` —— 把展开后的真值掩码回 `<LIVE_HOME>` / `<REAL_HOME>` → `<HOME>`。
-//
-// Go 侧必须**同样分成两步**（第一版把两步合成一步，于是"掩码之后才比"这条不成立：
-// 用例里的 `default_root` 期望值变成 `/home/tester/…`，而金标那一侧是 `<HOME>/…` ——
-// 少了 3 条 `form_*` 就是它）。
-//
-// **真 home 用什么的规则**（与 regen 的 `_mask` 同一条）：真 home 与固定 home 不同时，
-// 它已经被掩码成 `<HOME>`（金标里不会出现真 home），所以 Go 侧只要把"展开后的真值"
-// 掩回 `<HOME>` 即可 —— 这里用 `releaseHome()` 送进去，金标/验收都走同一条。
 func releaseHome() string { return releaseGoldenHome }
-
-// ── 假件 ────────────────────────────────────────────────────────────────────
-//
-// 字段名与顺序以 regen 侧为准：Go 侧多记一个字段 = 每条用例都红。
 
 type relFake struct {
 	files      map[string]string
@@ -194,7 +146,6 @@ func (f *relFake) record(fields ...pyjson.Field) {
 	f.calls = append(f.calls, pyjson.NewObjectFrom(fields...))
 }
 
-// callsAny 把 calls 折成 []any（金标载荷用）。
 func (f *relFake) callsAny() []any {
 	out := make([]any, 0, len(f.calls))
 	for _, item := range f.calls {
@@ -295,8 +246,6 @@ func (f *relFake) WriteText(path string, text string) error {
 }
 
 func (f *relFake) WriteBytes(path string, data []byte) error {
-	// **不记任何 calls**：gz 那一段的记账由 `Compress`（open + gzip）负责；
-	// 参考实现在写完之后的 `read_bytes()` 才进契约（见 `BuildRepo`）。
 	if f.unwritable[path] {
 		return os.ErrPermission
 	}
@@ -336,8 +285,6 @@ func (f *relFake) MkdirAll(path string) error {
 	return nil
 }
 
-// MkdirTemp / RemoveTemp / DirExists：对应参考实现的 `tempfile.mkdtemp` /
-// `shutil.rmtree` / 那次复读 —— **前两个不进 `calls`**，`DirExists` 也不进。
 func (f *relFake) MkdirTemp(path string) error {
 	f.dirs[path] = true
 	return nil
@@ -364,8 +311,6 @@ func (f *relFake) RemoveTemp(path string) error {
 }
 
 func (f *relFake) Compress(path string, data []byte) ([]byte, error) {
-	// 参考实现那一步是 `gz_path.open("wb")` **然后** `gzip.GzipFile(...)`：
-	// 两次记账，顺序也是契约。
 	f.record(pyjson.F("open", []any{path, "wb"}))
 	f.record(pyjson.F("gzip", []any{"", "wb", 0}))
 	return data, nil
@@ -443,16 +388,6 @@ func (f *relFake) Glob(root, pattern string) []string {
 	return out
 }
 
-// HasInstallManifest 复刻 `ci.read_manifest(root) is not None`。
-//
-// 记账与 regen 侧那次**`CI.read_manifest`** 对齐（**只有** `read_install_manifest` 一条）：
-// 参考实现里它就是**一次调用** —— `is_file` 是它的内部动作，而 regen 侧的假
-// `read_manifest` 把内部动作**收在自己里面**（`_fake_read_manifest` 直接查虚拟文件表，
-// 不再记一次 `is_file`）。Go 侧跟着记 `is_file` 会把同一条调用摊成两倍
-// （金标 `form_*` 8 例实测抓到）。
-//
-// 需要"文件在不在"这条**独立**判据的地方（`running_install_root`）走 `IsFile` ——
-// 参考实现那处读的是 `(candidate / "install.json").is_file()`，两处判据本来就不同。
 func (f *relFake) HasInstallManifest(root string) bool {
 	f.record(pyjson.F("read_install_manifest", strings.TrimRight(root, "/")))
 	path := strings.TrimRight(root, "/") + "/" + release.InstallManifestName
@@ -464,7 +399,6 @@ func (f *relFake) HasInstallManifest(root string) bool {
 	return json.Unmarshal([]byte(strings.TrimPrefix(body, "\uFEFF")), &parsed) == nil
 }
 
-// IsInstallRoot 是 `HasInstallManifest` 的**不记账**版（包内偶发用途）。
 func (f *relFake) IsInstallRoot(root string) bool {
 	path := strings.TrimRight(root, "/") + "/" + release.InstallManifestName
 	body, present := f.files[path]
@@ -539,18 +473,10 @@ func (f *relFake) httpGet(url string, timeoutSeconds float64) (string, error) {
 	return body, nil
 }
 
-// relConnectError 复刻参考实现里那个假异常类名（`FakeConnectError`）——
-// `deps.ErrorType` 注入的就是它，两处必须同名字（否则冻的是假件的假设）。
 type relConnectError struct{ URL string }
 
 func (e relConnectError) Error() string { return "假的连接失败：" + e.URL }
 
-// relNotExistError 复刻"参考实现抛 FileNotFoundError"那一档。
-//
-// **`deps.ErrorType` 是注入缝**（生产给归类名，金标注入参考实现真正会给出的那个类名）：
-// 假 `Path.is_file()` / `read_bytes()` 在文件不在时抛的是 Python 的 `FileNotFoundError`，
-// 所以 Go 侧那条"不存在 → 报打不开"的错误也要能归到同一个类名上 —— 否则
-// `note` 会变成 `FakeConnectError: file does not exist`（金标 `stage_and_probe_*` 实测）。
 type relNotExistError struct{ Path string }
 
 func (e relNotExistError) Error() string { return "file does not exist: " + e.Path }
@@ -573,13 +499,6 @@ func (f *relFake) run(argv []string, options release.RunOptions) (*release.RunRe
 		args = append(args, item)
 	}
 	key := strings.Join(argv, " ")
-	// **`timeout` / `cwd` 照参考实现的调用点记，不是写死**：
-	//
-	//	`dpkg -f` / `dpkg -s`  → `timeout=300` / `cwd=None`
-	//	`dpkg-scanpackages`（真子进程那条路）→ **不传 timeout**（null）/ `cwd=out`
-	//
-	// 第一版把 `cwd` 写死成 null，于是"扫描器必须在仓库根目录跑"这条**判据在 Go 侧
-	// 恒等**（§10.4 第 137 条：复刻某一维的那一层不能是假件）。
 	var timeout any
 	if options.TimeoutSeconds > 0 {
 		timeout = options.TimeoutSeconds
@@ -588,9 +507,6 @@ func (f *relFake) run(argv []string, options release.RunOptions) (*release.RunRe
 	if options.Dir != "" {
 		directory = options.Dir
 	}
-	// **键序也要照参考实现**：regen 侧那条平铺记录是
-	// `{"run": …, "timeout": …, "cwd": …}` 先建、再被 `json.dumps(..., sort_keys=True)`
-	// 排成 `cwd` / `run` / `timeout`；金标里的次序就是这个。
 	f.record(pyjson.F("cwd", directory), pyjson.F("run", args), pyjson.F("timeout", timeout))
 	if f.procRaise[key] {
 		return nil, os.ErrNotExist
@@ -611,7 +527,6 @@ func (f *relFake) dpkgHasPackage(name string) bool {
 	return result.Code == 0 && strings.Contains(result.Stdout, "Status: install ok installed")
 }
 
-// lookupInstallRoot 复刻生产实现那条缝（假件版：`absPath` 就是原样去重）。
 func (f *relFake) lookupInstallRoot(inputs []string, environ func(string) string) []string {
 	out := []string{}
 	for _, raw := range append(append([]string{}, inputs...), environ("DEPLOYFIX_ROOT")) {
@@ -628,8 +543,6 @@ func (f *relFake) whichTool(name string) string {
 	return f.which[name]
 }
 
-// relErrorType 复刻 `type(exc).__name__` 的注入侧：参考实现那几处会抛的类名
-// 只有 `FakeConnectError`（假 HTTP）与 `FileNotFoundError`（路径不存在）两档。
 func relErrorType(err error) string {
 	if err != nil && errors.Is(err, os.ErrNotExist) {
 		return "FileNotFoundError"
@@ -642,8 +555,6 @@ func (f *relFake) time() float64 {
 	return frozenNow
 }
 
-// gmTime / strftime 也**进 calls**：参考实现那两处是 `time.gmtime()` 与
-// `time.strftime(fmt, …)` —— 它们同样是"读时钟"，契约里要看得见。
 func (f *relFake) gmTime() time.Time {
 	f.record(pyjson.F("gmtime", nil))
 	return time.Unix(int64(frozenNow), 0).UTC()
@@ -654,7 +565,6 @@ func (f *relFake) strftime(format string, _ time.Time) string {
 	return strftimeFrozen(format)
 }
 
-// deps 组装注入面（`GateEnv` 全开 —— 金标重放走假件，闸门由装配守卫单独钉）。
 func (f *relFake) deps() release.Deps {
 	return release.Deps{
 		FS:                 f,
@@ -804,8 +714,6 @@ func asRelString(value any) string {
 	return ""
 }
 
-// relEntry 把平台表里存的那一份取出来（生产实现存的是**指针** —— 假件必须同形，
-// 否则"表里到底是什么"这条隐式约定会在两侧悄悄分叉）。
 func relEntry(value any) release.PackageEntry {
 	switch typed := value.(type) {
 	case release.PackageEntry:
@@ -839,7 +747,6 @@ func relFloatOr(c *pyjson.Object, key string, fallback float64) float64 {
 	return fallback
 }
 
-// relCase 把结果与 `calls` 折成一条金标行（`result == nil` 表示"这一条必须报错"）。
 func relCase(f *relFake, result *pyjson.Object) *pyjson.Object {
 	if result == nil {
 		result = pyjson.NewObjectFrom(pyjson.F("error", "<EXC>"))
@@ -847,7 +754,6 @@ func relCase(f *relFake, result *pyjson.Object) *pyjson.Object {
 	return pyjson.NewObjectFrom(pyjson.F("result", result), pyjson.F("calls", f.callsAny()))
 }
 
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
 func runReleaseCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
 	fake := newRelFake(c)
@@ -1214,9 +1120,6 @@ func runReleaseCase(t *testing.T, c *pyjson.Object) any {
 			opts.Clean = golden.Bool(c, "clean")
 			opts.HasClean = true
 		}
-		// 参考实现那处 `runner = (lambda argv: (0, output)) if case.get("runner") else None`
-		// —— 走 runner 与走真子进程在 `calls` 里是**两种形状**（`timeout` / `cwd`），
-		// 所以这条缝必须照搬（§10.4 第 138 条）。
 		if golden.Has(c, "runner") {
 			output := golden.Str(c, "output")
 			opts.Runner = func([]string) (int, string) { return 0, output }
@@ -1251,7 +1154,6 @@ func runReleaseCase(t *testing.T, c *pyjson.Object) any {
 			pyjson.F("payload", release.InspectRepo(engine, golden.Str(c, "path")))))
 
 	case "constants":
-		// 常量表不碰机器 → `calls` 必须为空表（与 regen 侧 `_c_constants` 对齐）。
 		return pyjson.NewObjectFrom(
 			pyjson.F("result", constantsRelease()),
 			pyjson.F("calls", []any{}))
@@ -1307,6 +1209,4 @@ func relApplyResult(row *pyjson.Object) release.UpdateApplyResult {
 	}
 }
 
-// constantsRelease 走**生产的那一份**常量表（测试不许自己造一张表 ——
-// 那样测的是"测试自己的表"，生产改错了也照样绿）。
 func constantsRelease() *pyjson.Object { return release.Constants() }

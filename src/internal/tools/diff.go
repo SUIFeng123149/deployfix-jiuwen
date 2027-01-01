@@ -7,22 +7,6 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// 本文件是 `difflib.unified_diff` 的**逐字复刻** —— `tools._fs_patch` 用它生成
-// 审批卡片与工具输出里的那个 diff（**用户与 LLM 都看得见**，所以它是契约）。
-//
-// 照抄的有四处（每一处都会改输出）：
-//
-//  1. `SequenceMatcher(None, a, b)` 的默认参数：`autojunk=True`、`isjunk=None`
-//     —— `len(b) >= 200` 时"出现次数 > len(b)/100 + 1"的元素会被当成 **popular**
-//     从 `b2j` 里剔除（这正是"大文件里那些到处都有的短行不会把匹配拉偏"那件事）；
-//  2. `find_longest_match` 的**四段扩展**（先非 junk 后 junk）—— junk 集为空时
-//     后两段恒不执行，但顺序照抄；
-//  3. `get_matching_blocks` 用**栈**（`queue.pop()`），最后再 `sort()` 并合并相邻块；
-//  4. `get_grouped_opcodes(3)` 的头尾裁剪与"单独一个 equal 组不输出"的判据。
-//
-// 行切分用 `pytext.SplitLinesKeepEnds`（`splitlines(keepends=True)`）——
-// 行尾（`\n` / `\r\n` / **末尾缺换行**）全都进正文。
-
 const diffContext = 3
 
 type diffMatch struct {
@@ -66,7 +50,6 @@ func newSequenceMatcher(a []string, b []string) *sequenceMatcher {
 
 func (m *sequenceMatcher) isBJunk(element string) bool { return m.bjunk[element] }
 
-// findLongestMatch 复刻 `SequenceMatcher.find_longest_match`。
 func (m *sequenceMatcher) findLongestMatch(alo, ahi, blo, bhi int) diffMatch {
 	besti, bestj, bestsize := alo, blo, 0
 	j2len := map[int]int{}
@@ -106,10 +89,8 @@ func (m *sequenceMatcher) findLongestMatch(alo, ahi, blo, bhi int) diffMatch {
 	return diffMatch{a: besti, b: bestj, size: bestsize}
 }
 
-// getMatchingBlocks 复刻 `SequenceMatcher.get_matching_blocks`。
 func (m *sequenceMatcher) getMatchingBlocks() []diffMatch {
 	la, lb := len(m.a), len(m.b)
-	// Python 里队列元素是四元组 `(alo, ahi, blo, bhi)`，而且用 `queue.pop()`（**栈**）。
 	type span struct{ alo, ahi, blo, bhi int }
 	spans := []span{{0, la, 0, lb}}
 	blocks := []diffMatch{}
@@ -225,9 +206,6 @@ func (m *sequenceMatcher) getGroupedOpcodes(n int) [][]opcode {
 	return groups
 }
 
-// UnifiedDiff 复刻 `difflib.unified_diff(a, b, fromfile, tofile)`（`n=3`、`lineterm="\n"`）。
-//
-// `a` / `b` 是**已经切好行、带行尾**的切片（`splitlines(keepends=True)`）。
 func UnifiedDiff(a []string, b []string, fromfile string, tofile string) string {
 	matcher := newSequenceMatcher(a, b)
 	var builder strings.Builder
@@ -263,7 +241,6 @@ func UnifiedDiff(a []string, b []string, fromfile string, tofile string) string 
 	return builder.String()
 }
 
-// formatRangeUnified 复刻 `difflib._format_range_unified`。
 func formatRangeUnified(start int, stop int) string {
 	beginning := start + 1
 	length := stop - start

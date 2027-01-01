@@ -27,9 +27,6 @@ const (
 	SchemaV2     = "deployfix-approval-v2"
 )
 
-// Receipt is deterministic and contains no HMAC key. A pending specification
-// contains no possession proof; Bind turns it into a short-lived capability
-// whose exact command and destination are checked against a separate keyfile.
 type Receipt struct {
 	Schema        string   `json:"schema"`
 	Version       int      `json:"version"`
@@ -433,9 +430,6 @@ func LauncherReceipt(raw, tokenPath string, argv []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// Keep the ordinary deployfix-check action so the engine identifies the one
-	// approved compose command by its signed argv. The separate launcher action
-	// shares the same exact command and is verified by the Python launcher.
 	launcher := New("deployfix-check deploy", deployReceipt.Target, "exec", argv, 5*time.Minute)
 	launcher.KeyVersion = deployReceipt.KeyVersion
 	launcher.TokenSHA256 = tokenSHA256(launcher.Nonce)

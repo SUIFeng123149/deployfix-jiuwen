@@ -1,10 +1,5 @@
 package sandbox_test
 
-// 第 2 条（前后端分离两仓）：`AnalyzeCommandRoots`（多根）的判据。
-//
-// 单根那条路（`AnalyzeCommand`）是**金标域 `sandbox` 冻着的**：这里逐条对账"同一个根、
-// 两种入口给同一个结论"，把"多根这条新入口悄悄改了老语义"当场钉死。
-
 import (
 	"testing"
 
@@ -22,7 +17,7 @@ func TestAnalyzeCommandRootsMatchesSingleRootEntry(t *testing.T) {
 		{"ls", "-la"},
 		{"mvn", "-f", "/proj/app/backend/pom.xml", "package"},
 		{"cat", "/proj/app/README.md"},
-		{"cat", "/proj/other/README.md"}, // 根外绝对路径 → T2
+		{"cat", "/proj/other/README.md"},
 		{"rm", "-rf", "/proj/app/build"},
 		{"bash", "-c", "cat /etc/passwd"},
 	}
@@ -58,12 +53,7 @@ func TestAnalyzeCommandRootsMatchesSingleRootEntry(t *testing.T) {
 
 func TestAnalyzeCommandRootsTreatsTheSecondRootAsInside(t *testing.T) {
 	deps := analysisDepsForRoots()
-	// ⚠ 用**严格在下层**的路径：老判据是 `project_root in Path(arg).parents`，
-	// 而 `Path(p).parents` **不含 p 自己** ⇒ 参数恰好等于某个根时照样算"根外"。
-	// 这是参考实现的既有语义（金标冻着），多根版逐字继承，不在这里"顺手修好"。
 	argv := []string{"mvn", "-f", "/proj/front/node_modules", "package"}
-	// 反证的前提：只有主根时，第二个仓库的绝对路径必须带根外路径原因。
-	// 项目内构建命令本身是 T1，所以这里断言原因，不把最终级别写死。
 	single, err := sandbox.AnalyzeCommand(deps, argv, ptrOf("/proj/app"))
 	if err != nil {
 		t.Fatalf("单根出错：%v", err)
@@ -72,7 +62,6 @@ func TestAnalyzeCommandRootsTreatsTheSecondRootAsInside(t *testing.T) {
 		t.Fatalf("反证前提不成立：单根时应判根外路径，实际 tier=%d reason=%q",
 			single.Tier, single.Reason)
 	}
-	// 多根：第二个仓库的路径算根内 ⇒ 不再因为"根外绝对路径"被抬到 T2。
 	single2, err := sandbox.AnalyzeCommandRoots(deps, argv, []string{"/proj/app", "/proj/front"})
 	if err != nil {
 		t.Fatalf("多根出错：%v", err)
@@ -80,7 +69,6 @@ func TestAnalyzeCommandRootsTreatsTheSecondRootAsInside(t *testing.T) {
 	if single2.Reason == "命令引用了项目根之外的绝对路径" {
 		t.Errorf("第二个根里的路径仍被判「根外绝对路径」：tier=%d", single2.Tier)
 	}
-	// 而**集合之外**的绝对路径照样 T2。
 	outside, err := sandbox.AnalyzeCommandRoots(deps,
 		[]string{"cat", "/proj/frontend/x"}, []string{"/proj/app", "/proj/front"})
 	if err != nil {
@@ -90,7 +78,6 @@ func TestAnalyzeCommandRootsTreatsTheSecondRootAsInside(t *testing.T) {
 		t.Errorf("集合之外的绝对路径必须仍然 T2，实际 tier=%d reason=%q",
 			outside.Tier, outside.Reason)
 	}
-	// 顺带把上面那条老语义也钉住（免得下一轮有人"顺手修好"改掉金标行为）。
 	equalRoot, err := sandbox.AnalyzeCommandRoots(deps,
 		[]string{"cat", "/proj/front"}, []string{"/proj/app", "/proj/front"})
 	if err != nil {

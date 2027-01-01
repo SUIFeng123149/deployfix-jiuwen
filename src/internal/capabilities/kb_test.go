@@ -8,8 +8,6 @@ import (
 	"deployfix/src/internal/capabilities"
 )
 
-// ── 知识库探测面的注入件（单测用的最简假件；金标那套在 golden_test.go 里）────────
-
 type stubKBFS struct {
 	files map[string]bool
 	dirs  map[string]bool
@@ -54,11 +52,6 @@ func stubKBDeps() (capabilities.KBDeps, *stubKBDB) {
 	}, db
 }
 
-// 装配守卫：知识库探测面的四个注入点**一个都不能缺**（§10.4 第 43 条）。
-//
-// 每个零值注入点都会静默给出假结论：没有家目录 → 路径错、没有文件系统 → 永远"没建索引"、
-// 没有 sqlite → 永远 0 条案例、没有 find_spec → 永远"可选依赖没装"。
-// 金标冻不住装配（金标里它们永远是注入的），所以这里逐个钉住。
 func TestKBRequiresEveryInjectionPoint(t *testing.T) {
 	base, _ := stubKBDeps()
 	cases := map[string]capabilities.KBDeps{
@@ -83,10 +76,6 @@ func TestKBRequiresEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// `kb` 对象的**键序**是契约（原样进 `/api/v1/capabilities` 的 JSON），而金标比对走
-// `CanonicalString`（键排序）看不出顺序 —— docs §10.4 第 49 条。
-//
-// `vector_error` 是**追加在最后**的那一列（参考实现用 `out["vector_error"] = …`）。
 func TestKBKeepsFieldOrder(t *testing.T) {
 	deps, _ := stubKBDeps()
 	base := []string{"mode", "vector", "vector_requested", "vector_deps",
@@ -100,11 +89,6 @@ func TestKBKeepsFieldOrder(t *testing.T) {
 		fieldKeys(withError), append(append([]string{}, base...), "vector_error"))
 }
 
-// `_kb_cases` 的三条纪律单测（金标只覆盖了假件那条；这里把它们落到真实现上）：
-//
-//   - `kb.db` 不在 → **一次 sqlite 调用都没有**；
-//   - 连接失败 → 0（没有连接可关）；
-//   - 计数炸掉 → 0，但**连接必须关**（参考实现的 `finally`）。
 func TestKBCasesClosesAndDegrades(t *testing.T) {
 	deps, db := stubKBDeps()
 	if got := capabilities.KBCases(deps, "/srv/kb"); got != 0 || db.openCall != 0 {
@@ -130,7 +114,6 @@ func TestKBCasesClosesAndDegrades(t *testing.T) {
 	}
 }
 
-// 只读 DSN 的形状是契约（`file:<db>?mode=ro`）：**绝不建库建表**是能力上报的底线。
 func TestKBCasesUsesReadOnlyDSN(t *testing.T) {
 	deps, db := stubKBDeps()
 	deps.FS = stubKBFS{files: map[string]bool{"/srv/kb/kb.db": true}}

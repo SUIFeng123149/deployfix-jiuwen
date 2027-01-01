@@ -12,16 +12,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// `packaging.py::find_engine_bundle` 金标重放（P2 第十九块）。
-//
-// 这一层冻的是"界面「首次推送引擎」预填什么"的**全部可观察语义**：候选顺序的七段、
-// `sorted(..., reverse=True)` 的倒序、目录候选要求 `bundle.json`、zip 候选要求 `.zip` 后缀
-// （`.ZIP` 不命中）、`size_mb` 的两位舍入、`version_of` 的四种失败形状（读不到 / 非法 JSON /
-// 不是表 / zip 里没这个条目），以及找不到时的完整候选清单与提示文案。
-//
-// **注入面**（与 regen 侧一一对应）：假 `BundleFS`（is_dir/is_file/exists/stat/read_text/
-// glob/rglob/resolve）/ 假 `ReadZip` / 假 `Environ` / 假 `Executable` / 假 `ModuleFile` /
-// 假 `Cwd`。**一次真读盘都没有** —— 生产装配是只读的（不写盘、不起子进程、不出网）。
 func TestGoldenPackaging(t *testing.T) {
 	cases, expected, err := golden.Load("packaging")
 	if err != nil {
@@ -81,9 +71,6 @@ func TestPackagingConstants(t *testing.T) {
 	}
 }
 
-// TestFindEngineBundleKeepsKeyOrder 键序是契约（响应体直接给它）。
-//
-// 值级金标走 `CanonicalString`（按 key 排序）→ 把 `found` 与 `path` 换位它**一条都不红**（§10.4 第 107 条）。
 func TestFindEngineBundleKeepsKeyOrder(t *testing.T) {
 	deps := packaging.Deps{
 		FS:         emptyFS{},
@@ -104,8 +91,6 @@ func TestFindEngineBundleKeepsKeyOrder(t *testing.T) {
 		t.Errorf("响应体键序被改了\n  参考: %s\n  Go  : %s", want, strings.Join(keys, ","))
 	}
 }
-
-// ── 逐条用例分发（与 regen 的 `dispatch` 一一对应）──────────────────────────
 
 func findOptions(c *pyjson.Object) packaging.FindOptions {
 	value := golden.Value(c, "roots")
@@ -278,7 +263,6 @@ func (f *packFake) Glob(base string, pattern string) []string {
 		return []string{}
 	}
 	out := []string{}
-	// **声明序**（`dirs` 数组在前、`files` 的键序在后 —— 与 regen 侧 `Tree.order` 同构）。
 	for _, name := range append(append([]string{}, f.dirOrder...), f.fileOrder...) {
 		if filepath.Dir(name) != base {
 			continue

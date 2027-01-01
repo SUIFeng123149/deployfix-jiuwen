@@ -15,13 +15,6 @@ import (
 	"deployfix/src/internal/store"
 )
 
-// 会话库金标对账（阶段二）：同一串写操作 → Python 参考实现 vs Go 实现。
-//
-// 三层判据：
-//  1. **结构**：三张表的列元组 + 规范化 DDL（token 序列）一致 —— 保证 Go 建的库 Python 能读、反之亦然；
-//  2. **读回**：get/list/commands/patches/facts 的规范化文本一致（时间戳掩码成 <TS>，格式另由 ts_regex 钉）；
-//  3. **双向**：Go 写的库让 **Python**（真实现，经 internal/proc 调）读，Python 写的库让 Go 读，
-//     两侧读回包都必须等于金标里那份。
 func TestGoldenStore(t *testing.T) {
 	cases, expected, err := golden.Load("store")
 	if err != nil {
@@ -32,9 +25,6 @@ func TestGoldenStore(t *testing.T) {
 		t.Fatalf("金标里的 ts_regex 坏了：%v", err)
 	}
 
-	// 两条"双向"子测试都要**真 Python**（Go 写的库让 Python 读、Python 写的库让 Go 读）——
-	// 参考实现已归档出 `src/`（2026-10-07，见 python-reference/README.md），
-	// 没解包出来就**响亮 skip**（不静默、不降级成"只跟自比"）。
 	pyRef := goldentest.PyRefDir(t)
 	pyEnv := goldentest.PyEnv(pyRef)
 
@@ -77,7 +67,6 @@ func TestGoldenStore(t *testing.T) {
 				if got := bundleCanon(t, st, golden.Arr(c, "ops")); got != golden.Str(want, "bundle") {
 					t.Errorf("读回包不一致\n  参考: %s\n  Go  : %s", golden.Str(want, "bundle"), got)
 				}
-				// 重新打开再读（写盘 → 再读这一路不能丢东西）
 				if err := st.Close(); err != nil {
 					t.Fatal(err)
 				}
@@ -177,7 +166,6 @@ func TestGoldenStore(t *testing.T) {
 	})
 }
 
-// applyOps 按金标 ops 调 Go 的 store API（与 Python 侧 _ops.apply_ops 一一对应）。
 func applyOps(t *testing.T, st *store.Store, ops []any) {
 	t.Helper()
 	for _, raw := range ops {
@@ -246,7 +234,6 @@ func applyOps(t *testing.T, st *store.Store, ops []any) {
 	}
 }
 
-// bundleCanon 复刻 Python `_ops.read_bundle` + mask + canon（两侧比这个字符串）。
 func bundleCanon(t *testing.T, st *store.Store, ops []any) string {
 	t.Helper()
 	targets := []string{}
@@ -330,7 +317,6 @@ var isoRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\+00:00|Z
 
 func isISOTimestamp(text string) bool { return isoRe.MatchString(text) }
 
-// assertTimestamps 钉住写盘时间戳的**格式**（金标里被掩码了，格式单独断言）。
 func assertTimestamps(t *testing.T, st *store.Store, pattern *regexp.Regexp, label string) {
 	t.Helper()
 	rows, err := st.DB().Query("SELECT id, created_at, updated_at FROM sessions")
@@ -360,8 +346,6 @@ func checkpoint(t *testing.T, st *store.Store) {
 	}
 }
 
-// pythonReadback 用真 Python 读一个库（经 internal/proc，顺带用上容错解码）。
-// env 里挂着 `DEPLOYFIX_REF`（参考实现已归档，见 python-reference/README.md）。
 func pythonReadback(script, db, seqID string, env []string) (string, error) {
 	res, err := proc.RunText([]string{"python3", script, db, seqID}, proc.Options{Env: env})
 	out := res.Stdout + res.Stderr

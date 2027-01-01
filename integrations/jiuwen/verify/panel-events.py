@@ -1,9 +1,3 @@
-"""Write only executed eval samples into the N6 panel's reviewed JSONL source.
-
-JSONL is used because its appended records are independently parseable. An eval
-JSON file can contain both a result summary and provenance events; the panel
-server also recognizes that provenance-only file directly.
-"""
 from __future__ import annotations
 
 import argparse

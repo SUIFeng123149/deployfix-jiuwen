@@ -1,20 +1,3 @@
-// Package containerenv 是「容器环境探测」的行为等价迁移（`src/deployfix/container_env.py`，v0.45.0）：
-// 说清"这台机器到底能不能跑 Linux 容器"，并给**分层**指引。
-//
-// **用户实测场景**：一台**既没装 WSL 也没装 Docker Desktop** 的 Windows 上，选了 docker 模板后
-// 只看到「安装 Docker Desktop，并在 Settings → Resources → WSL Integration 勾选当前发行版」——
-// 这句话假设了"Docker Desktop 已装、WSL 已启用"，而真机上这两步之间还有硬前置
-// （`wsl --install` 需要管理员 + 重启）。旧代码里**从来没检查过 WSL 是否存在**
-// （`_is_wsl()` 判的是"当前进程是否跑在 WSL 里"）。
-//
-// 本包把事实探清楚（CLI / 守护进程 / OSType / Docker Desktop 是否安装 / 本机 WSL 是否可用），
-// 归一到 7 个状态之一，每个状态给出**能照着做**的步骤，供三处使用：`/api/meta`（前端前置提示）、
-// `/api/v1/capabilities`（能力矩阵）、自检（阻断文案）。
-//
-// 探测纪律：
-//   - **绝不抛**：任何一项探不到就标未知，不让"体检"把主流程带崩；
-//   - **不猜**：Docker Desktop 是否存在看**安装痕迹**（常见路径 + 卸载注册表项），不看 PATH；
-//   - **便宜**：结果按 TTL 缓存（默认 30 s），避免每次 `/api/meta` 都起子进程。
 package containerenv
 
 import (
@@ -39,8 +22,8 @@ const (
 	WindowsContainers = "windows_containers" // Docker 处于 Windows 容器模式
 	CLIMissing        = "cli_missing"        // Docker Desktop 装了但 docker 命令不在 PATH
 	DesktopMissing    = "desktop_missing"    // 没装 Docker Desktop（WSL 可用）
-	WSLMissing        = "wsl_missing"        // 没装 Docker Desktop **且** 本机没有可用的 WSL
-	Unknown           = "unknown"            // 探不到（权限/异常）
+	WSLMissing        = "wsl_missing"
+	Unknown           = "unknown" // 探不到（权限/异常）
 )
 
 // StateHeadline 每个状态的一句话（`/api/meta` 直接显示）。
@@ -54,7 +37,6 @@ var StateHeadline = map[string]string{
 	Unknown:           "容器环境未探明（探测过程出错，详见 detail）",
 }
 
-// CacheTTLS 缓存有效期（秒）——避免每次 `/api/meta` 都起子进程。
 const CacheTTLS = 30.0
 
 // registryRoot 卸载注册表项下的子键（两个根都看）。
@@ -83,7 +65,6 @@ type Env struct {
 // Ready 能不能跑 Linux 容器。
 func (e *Env) Ready() bool { return e != nil && e.State == Ready }
 
-// ToDict `asdict()` + `ready`（**字段顺序 = 数据类声明序**：它是 `/api/meta` 的 JSON 文本）。
 func (e *Env) ToDict() *pyjson.Object {
 	if e == nil {
 		return pyjson.NewObject()
@@ -118,8 +99,7 @@ type Deps struct {
 	Environ func() map[string]string
 	// Platform `sys.platform`（`"linux"` / `"win32"` / `"darwin"`）。
 	Platform func() string
-	// OSName `os.name`（`"nt"` / `"posix"`）——决定要不要去读卸载注册表。
-	OSName func() string
+	OSName   func() string
 	// PlatformRelease `platform.release()`（WSL 判定要看里面有没有 `microsoft`）。
 	PlatformRelease func() string
 	// Which 找可执行文件（`shutil.which`；找不到返回 ""）。
@@ -134,10 +114,6 @@ type Deps struct {
 	Now func() float64
 }
 
-// ProbeOptions `Probe` 的可选参数。
-//
-// `Runner != nil` 表示"注入的执行器"——参考实现在这种情形下**不读也不写缓存**
-// （测试要每条用例独立），Go 侧同口径。
 type ProbeOptions struct {
 	Runner  RunFunc
 	Force   bool
@@ -159,8 +135,6 @@ func System() Deps {
 	}
 }
 
-// ── 缓存（模块级，与参考实现同款） ───────────────────────────────────────────
-
 type cacheState struct {
 	at    float64
 	value *Env
@@ -173,11 +147,6 @@ func ResetCache() { cache = cacheState{} }
 
 // ── 状态判定 ─────────────────────────────────────────────────────────────────
 
-// DecideState 状态判定（Windows 与类 Unix 分开；判据是"能不能跑 Linux 容器"）。
-//
-// 冻住一条怪异但真实的路径（金标 `decide_state/win_daemon_ok_unknown_ostype` 钉住）：
-// `daemon_ok=true` 但 `ostype` 既不是 linux 也不是 windows 时，Python 会**掉出**
-// `if docker_cli:` 那个块，继续走"没有 docker 命令"的分支 → 在 Windows 上报 `wsl_missing`。
 func DecideState(env *Env) string {
 	isWin := strings.HasPrefix(env.Platform, "win")
 	if env.DockerCLI {
@@ -204,7 +173,6 @@ func DecideState(env *Env) string {
 	return CLIMissing
 }
 
-// StepsFor 按真因给**能照着做**的步骤（这是本模块的核心：不再一律"安装 Docker Desktop"）。
 func StepsFor(state string, env *Env) ([]string, []string) {
 	switch state {
 	case Ready:
@@ -257,7 +225,6 @@ func StepsFor(state string, env *Env) ([]string, []string) {
 
 // ── 探测 ─────────────────────────────────────────────────────────────────────
 
-// Probe 探测容器环境（结果按 TTL 缓存；注入 `Runner` 时**不缓存**，便于测试）。
 func (d Deps) Probe(opts ProbeOptions) *Env {
 	useCache := !opts.NoCache
 	run := opts.Runner
@@ -272,7 +239,6 @@ func (d Deps) Probe(opts ProbeOptions) *Env {
 
 	env := &Env{Platform: d.platform()}
 	func() {
-		// "绝不抛"：探测自己出任何岔子都只降级成未知（参考实现是 try/except Exception）。
 		defer func() {
 			if recovered := recover(); recovered != nil {
 				env.State = Unknown
@@ -310,7 +276,6 @@ func (d Deps) Probe(opts ProbeOptions) *Env {
 	return env
 }
 
-// ProbeDesktop Docker Desktop 是否装了：**安装痕迹**（路径 + 注册表），不看 PATH。
 func (d Deps) ProbeDesktop(dockerPath string) (bool, string) {
 	if !strings.HasPrefix(d.platform(), "win") {
 		return false, ""
@@ -331,10 +296,6 @@ func (d Deps) ProbeDesktop(dockerPath string) (bool, string) {
 	return false, ""
 }
 
-// ProbeWSL 本机有没有**可用**的 WSL（`wsl.exe -l -q` 至少列出一个发行版）。
-//
-// 未启用 WSL 时 `wsl.exe` 仍存在，但会报错（含 `0x8007019e` / "未安装用于 Linux 的子系统"），
-// 所以判据是"能列出至少一个发行版"，不是"wsl.exe 存在"。
 func (d Deps) ProbeWSL() (bool, string) {
 	run := d.run
 	if !strings.HasPrefix(d.platform(), "win") {
@@ -364,7 +325,6 @@ func (d Deps) ProbeWSL() (bool, string) {
 		pytext.TruncateRunes(shown, 80))
 }
 
-// WindowsDesktopPaths Docker Desktop 的常见安装位置（**卸载注册表项**另算，见 `ProbeDesktop`）。
 func (d Deps) WindowsDesktopPaths() []string {
 	environ := d.environ()
 	out := []string{}
@@ -380,7 +340,6 @@ func (d Deps) WindowsDesktopPaths() []string {
 	return out
 }
 
-// DesktopFromDockerPath PATH 里的 `…\Docker\Docker\resources\bin\docker.exe` → Docker Desktop.exe。
 func DesktopFromDockerPath(dockerPath string, isFile func(string) bool) string {
 	if dockerPath == "" {
 		return ""
@@ -403,10 +362,6 @@ func DesktopFromDockerPath(dockerPath string, isFile func(string) bool) string {
 	return ""
 }
 
-// UninstallNames 列出卸载注册表项里的 DisplayName（两个根；某个根读不到就跳过，
-// 某一项读不到也跳过 —— 与参考实现的 `except OSError: continue` 同口径）。
-//
-// `lister` 是平台原语（Windows 上真读注册表；其它平台返回空）。
 func UninstallNames(lister func(root string) ([]string, error)) []string {
 	out := []string{}
 	for _, root := range []string{"HKLM", "HKCU"} {
@@ -419,15 +374,6 @@ func UninstallNames(lister func(root string) ([]string, error)) []string {
 	return out
 }
 
-// LaunchDesktop 启动 Docker Desktop —— **只用探测到的真实 exe**，找不到就什么都不做。
-//
-// **为什么必须这么严**（v0.56.42，用户报的「选自动识别部署方式时会强制要启动 docker，不然会在
-// 系统中显示找不到应用」）：旧实现（`selfcheck._start_docker` 与 `setup_wizard._START_CMD`）在真实
-// 路径拿不到时会退回**别名**启动（`Start-Process 'Docker Desktop'`）——本机实测
-// `Get-Command 'Docker Desktop'` 是 alias-missing，于是 Windows 会弹「找不到应用（在 Microsoft
-// Store 中查找应用）」那个系统框。一个"启动应用"的动作**不该**产生这种副作用。
-//
-// 返回 `(是否已发起启动, 说明)`。绝不抛。
 func (d Deps) LaunchDesktop(env *Env, run RunFunc) (bool, string) {
 	if env == nil {
 		env = d.Probe(ProbeOptions{NoCache: true})
@@ -547,7 +493,6 @@ func (d Deps) cached() *Env {
 	return cache.value
 }
 
-// systemPlatform `sys.platform` 的 Go 对应（`runtime.GOOS` → Python 的写法）。
 func systemPlatform() string {
 	switch runtime.GOOS {
 	case "windows":
@@ -591,7 +536,6 @@ func isFile(path string) bool {
 	return err == nil && !info.IsDir()
 }
 
-// systemRun 默认执行器：`(rc, 首行)`，异常转非零码（与参考实现同一个约定）。
 func systemRun(argv []string, timeoutSeconds int) (int, string) {
 	result, err := proc.RunText(argv, proc.Options{
 		Timeout: time.Duration(timeoutSeconds) * time.Second})
@@ -615,7 +559,6 @@ func systemRun(argv []string, timeoutSeconds int) (int, string) {
 	return result.ReturnCode, firstNonEmptyLine(raw)
 }
 
-// firstNonEmptyLine 取第一个非空行的**去空白**内容（Python `_run` 的收尾）。
 func firstNonEmptyLine(text string) string {
 	for _, line := range pytext.SplitLines(text) {
 		if trimmed := strings.TrimSpace(line); trimmed != "" {

@@ -1,57 +1,3 @@
-r"""`kb/*` + `rag/*` 的**本地面**金标的参考侧生成器（P2 第二十四块）。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/kb/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/kb
-
-Go 侧对位的包是 `internal/kb`（本地面）+ `internal/tools` 的 `kb_search` 处理器。
-
-**这一层冻的是什么** —— KB 检索面的四类判据：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| **签名 fast-path** | `kb/search.py` 的 `sig = extract_signature(...)` + `self.store.get_case_by_signature(sig.sig_hash)` | 报错文本 → 签名 → **先查自建案例**（命中就带上 `case`） |
-| **BM25 打分/排序口径** | `rag/bm25.py` 的 `_escape` + `search`（SQLite **FTS5 trigram** 的 `bm25()`） | 查询串怎么拼（≥3 字、上限 12、`AND`、空串 `zznope`）、**读的那条 SQL 与参数**、`score` 的 4 位舍入、`text[:400]` |
-| **只读 SQLite 的查询面** | `kb/db.py` 的 `get_case_by_signature` / `get_case` / `list_cases` / `signature_hits` / `_row_to_case` | 每条查询的 **SQL + 参数**、行 → `FixCase` 的字段还原（`steps` / `env_snapshot` 的 JSON 解析） |
-| **降级与融合** | `rag/hybrid.py` 的 RRF + `rag/chunker.py` + `rag/store.py` 的 `VectorDepsMissing` 分支 | RRF 权重/名次/稳定性、500/50 分块、**缺向量依赖 → 降级 BM25 并记 `vector_error`（不许崩）** |
-| **出网那半** | `kb/search.py` 的 `search_project_issues`（GitHub Search API） | 拼出来的 **URL（含 `per_page`）+ 请求头 + 12s 超时**、结果裁剪（title 120 / body 400）、失败**静默降级成 `[]`** |
-
-**注入面**（每一条都是"读机器 / 写机器 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `kb.db.sqlite3` / `rag.bm25.sqlite3` | **假 sqlite3**（`connect` 的 DSN 进 `opens`；`execute` 的 **SQL + 参数**、`fetchone`/`fetchall` 逐字进 `calls`） |
-| `pathlib.Path.mkdir` | 假文件系统（**只做"不真写盘"这一件事**；`kb.db` 的 `parent.mkdir` 在参考实现里会真建目录） |
-| `deployfix.kb.search.os` | 假 `os`（`os.environ` 的 `GITHUB_TOKEN` + `os.path.expanduser`） |
-| `deployfix.rag.store.VectorStore` | **假向量后端**（只回答"装没装"：`missing` 抛 `VectorDepsMissing`、`installed` 给一个假集合、`mismatch` 抛 `RuntimeError`；**绝不 import chromadb/fastembed**） |
-| `urllib.request.urlopen` / `urllib.request.Request` | 假网络（URL + 请求头 + 超时逐字进 `calls`；**一次真连接都不发生**） |
-| `deployfix.errors.signature.extract_signature` | **真实现**（纯函数，已在 `internal/errs` 冻过；本域只借它算签名） |
-| `deployfix.kb.models.FixCase` | **真实现**（pydantic 数据模型；`_row_to_case` 的字段还原正是本域要冻的东西） |
-
-**一次真子进程、一次真连接、一次真写盘都没有。**
-
-两处**假件的口径**（都是"Go 侧不存在的那一半"，写在这里而不是藏起来）：
-
-1. **构造期的写面不进契约**：参考实现的 `KBStore.__init__` / `BM25Index.__init__` 会
-   `CREATE TABLE` + `_migrate_legacy_fts` + `commit()`，`db_path.parent.mkdir()` 还会**真建目录**
-   （**写面**）——Go 侧是**只读**的，一条 DDL 都不执行、一个目录都不建（写面在 `internal/kb`
-   里响亮登记为"未迁移"）。所以假件**不记**这几条（`_Conn.execute` 里的 DDL 分支、
-   `executescript` / `commit` / `sqlite_master` 探测、`Path.mkdir`）。
-   被冻的是**查询操作本身**；连接的 DSN 另记在 `opens` 里（仍进契约）。
-2. **`close` 不进契约**：参考实现**从不** `close`（`get_kb` 把连接缓存到进程结束，靠 GC），
-   Go 侧必须 `close`（否则每次工具调用泄漏一个只读句柄）。**关闭时机不是判据**，
-   所以假件的 `close()` 不记 `calls`；"该关的都关了"由 `internal/kb` 的单测单独钉。
-
-**生产闸门不进本域契约**：`internal/kb` 的出网原语（GitHub Search API）挂
-`DEPLOYFIX_KB_ALLOW_NETWORK`（默认关着），金标重放走的永远是**注入的假 opener**；
-"闸门关着时一次都不出网 + 措辞是'没做'而不是'试过了没结果'"由 `internal/kb` 的哨兵单测
-与真机验收单独钉。
-
-**异常分支只冻类名**（掩码成 `<EXC>`，不带正文）：本域的错误分支是参考实现里**未捕获**的
-异常（连接失败 / 行数对不上 / 向量库换模型），Go 侧的 `error` 文本（没有
-`[Errno 13] Permission denied` 那种 Python 形状）本来就不该逐字对齐；金标冻的是
-"**这一条会响亮报错，而不是静默返回成功值**"。
-"""
 from __future__ import annotations
 
 import argparse
@@ -66,7 +12,7 @@ import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -143,7 +89,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, home: str):
-    """`<LIVE_HOME>` → 固定的 `/home/tester`；`<REAL_HOME>` → **跑 regen 这台机器**的真 home。"""
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", PYHOME)
     if isinstance(value, dict):
@@ -171,7 +116,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -214,7 +158,7 @@ class _Conn:
         is_ddl = lowered.startswith(_DDL_PREFIXES)
         if "sqlite_master" in lowered:              # `_migrate_legacy_fts` 的探测：无老表
             return _Cursor(owner, text, [], record=False)
-        if is_ddl:                                  # 写面（Go 侧只读，不执行）→ 不进契约
+        if is_ddl:
             return _Cursor(owner, text, [], record=False)
         CALLS.append({"sqlite": "execute", "sql": text, "params": list(params or ())})
         if owner.raise_name:                        # 查询失败
@@ -224,14 +168,12 @@ class _Conn:
         return _Cursor(owner, text, owner.case_rows)
 
     def executescript(self, script):
-        pass                                        # 建表（写面）→ 不进契约
+        pass
 
     def commit(self):
-        pass                                        # 写面 → 不进契约
+        pass
 
     def close(self):
-        # **刻意不记 calls**：参考实现从不 close（连接缓存到进程结束），
-        # Go 侧必须 close —— 关闭时机不是判据（见文件头）。
         pass
 
 
@@ -258,8 +200,6 @@ class _FakeSQLite:
 
 # ── 假文件系统（只做"不真写盘"）─────────────────────────────────────────────
 def fake_mkdir(self, mode=0o777, parents=False, exist_ok=False):
-    """`Path.mkdir` 是**写面**（参考实现在这里真建目录）——Go 侧只读，一个目录都不建，
-    所以这条**不进 `calls`**（不是判据），假件只负责"别真写盘"。"""
     return None
 
 
@@ -366,11 +306,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：**七个**模块级名字必须回到开跑前的身份（同域内的全局也要清空）。
-
-    `pathlib.Path.mkdir` 被 pytest 自己用（漏还原会让后面的域迟到地红甚至 INTERNALERROR），
-    所以这一条是**同一次运行里唯一**能把矛头指向泄漏者的警报。
-    """
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -383,7 +318,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ────────────────────────────────────────────────────────────────
 DISPATCH: dict = {}
 
 
@@ -403,7 +337,6 @@ def case_obj(case: KM.FixCase | None):
 
 
 def _index_of(case) -> B.BM25Index:
-    """造一个 BM25Index（构造期的 DDL 是**写面**：假件根本不记，见 `_Conn.execute`）。"""
     return B.BM25Index(_db_path(case))
 
 
@@ -567,7 +500,7 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError("这一条会真的 import fastembed（重排路径）—— 本域禁止")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])
         opens = jsonable([dict(item) for item in OPENS])

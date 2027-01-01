@@ -1,16 +1,3 @@
-// Package settings 是「设置项目录」的行为等价迁移（`src/deployfix/settings.py`，v0.43.0）。
-//
-// **用户诉求原文**：「目前客户端中并没有设计一个设置页面，其中 LLM 的名称，密钥配置，还有是否启用
-// 容器化部署方式等等，这几个基础选项都不存在」。这一层是**客户端设置页 / `deployfix config get|set` /
-// `PATCH /api/v1/settings` 三方共用的唯一事实来源**：
-//
-//   - **白名单**：只有这里登记过的路径能被改（乱写路径 = 400，不会把用户的 `config.toml` 改坏）；
-//   - **每一项都写清"生效范围"**：`session`（新会话生效）/ `engine`（需重启）；
-//   - **密钥只回掩码**：`api_key` 永远不回显；提交空值表示"不改"（**绝不用空值覆盖已配置的 key**）；
-//   - **默认值来自 `config.DEFAULTS`**：界面能显示"当前值 vs 默认值"。
-//
-// 目录本体（40+ 项的标签/提示/范围）由 regen 从参考实现导出成 `catalog.json`（`//go:embed`，
-// sha256 进金标）—— 中文文案不手抄，同 `kb/known/issues.json` 的做法。
 package settings
 
 import (
@@ -36,18 +23,16 @@ const ProvidersPath = "llm.providers"
 
 // Item 一项设置。
 type Item struct {
-	Path     string
-	Label    string
-	Kind     string // bool | int | float | str | choice | list | providers | secret
-	Hint     string
-	Choices  []string
-	Minimum  *float64
-	Maximum  *float64
-	Scope    string
-	Aliases  []string
-	groupKey string
-	// goDefault 是 **Go-only overlay 项**的默认值（参考实现那份目录里没有它 ⇒ 不能进
-	// `config.DEFAULTS`）。为 nil 表示"这一项的默认值来自配置层"（`deps.Defaults`）。
+	Path      string
+	Label     string
+	Kind      string // bool | int | float | str | choice | list | providers | secret
+	Hint      string
+	Choices   []string
+	Minimum   *float64
+	Maximum   *float64
+	Scope     string
+	Aliases   []string
+	groupKey  string
 	goDefault any
 }
 
@@ -67,11 +52,9 @@ type Catalog struct {
 
 var (
 	catalog = loadCatalog()
-	// Items 路径 → 项（白名单查找表）。
-	Items = buildItems(catalog)
+	Items   = buildItems(catalog)
 )
 
-// loadCatalog 解析嵌入的目录（数据由 regen 导出，**不要手改**）。
 func loadCatalog() Catalog {
 	type rawItem struct {
 		Path    string   `json:"path"`
@@ -110,8 +93,6 @@ func loadCatalog() Catalog {
 		}
 		out.Groups = append(out.Groups, converted)
 	}
-	// ★ Go 侧 overlay：参考实现那份目录里没有的项（`overlay.go`，理由写在那里）。
-	// 追加在**末尾** ⇒ 参考实现那几组的位置/顺序一个字节不变（金标只多出尾部这一段）。
 	out.Groups = append(out.Groups, extraGroups()...)
 	return out
 }
@@ -126,16 +107,10 @@ func buildItems(cat Catalog) map[string]Item {
 	return out
 }
 
-// Scopes `生效范围` 的文案表（**只含参考实现那两格** —— 它是金标对平的对象，别往里加 Go-only 的）。
 func Scopes() map[string]string { return catalog.Scopes }
 
-// ScopeText 取某一格生效范围的**界面文案**（含 Go-only overlay 的 `history`）。
-//
-// 为什么另开一个导出入口而不是往 `Scopes()` 里加：那张表与参考实现逐字节对平（settings 域金标），
-// 加一格就等于改契约；而界面/测试要的只是"这句话怎么显示"。
 func ScopeText(scope string) string { return scopeText(scope) }
 
-// CatalogGroups 组数（金标用：目录内容由 sha256 兜住，这里只比结构）。
 func CatalogGroups() []Group { return catalog.Groups }
 
 // GroupItems 某一组的项数（同上）。
@@ -148,7 +123,6 @@ func GroupItems(key string) []Item {
 	return nil
 }
 
-// Error 设置项非法（未知路径 / 类型不符 / 超范围）—— 调用方转成 400 并**原样展示**。
 type Error struct{ Message string }
 
 func (e *Error) Error() string { return e.Message }
@@ -195,11 +169,6 @@ func Coerce(item Item, value any) (any, error) {
 		text := strings.TrimSpace(pyStr(value))
 		for _, choice := range item.Choices {
 			if text == choice {
-				// v0.56.104（用户第 2 条的同族）：`approval.tier3` 的目录里一直摆着
-				// `auto` 这个选项，而策略层（`sandbox.DecideApproval`）对 T3 是**永不自动
-				// 放行**的硬判据（无快照 deny、有快照必须显式确认）⇒ 选了 `auto` 保存成功、
-				// 行为却一点不变，正是用户说的"设置保存了却不生效"。
-				// 这里把那个死选项**当面拒掉**（宁可选不了，也不要让人以为生效了）。
 				if item.Path == "approval.tier3" && text == "auto" {
 					return nil, newError("%s：T3 是危险操作档，**永不自动放行**"+
 						"（只接受 danger / confirm-always）", item.Label)
@@ -232,10 +201,6 @@ func Coerce(item Item, value any) (any, error) {
 	return strings.TrimSpace(pyStr(value)), nil
 }
 
-// NormalizeProviders 校验并归一化 provider 列表：空 `api_key` = **保持原值**（绝不用空值覆盖）。
-//
-// **v0.50.0 的安全网**（真机事故：界面采集到空数组 → 已配好的供应商被整片抹掉）：
-// 空列表且原本有供应商 → **直接拒绝**并给出可行动原因。
 func NormalizeProviders(rows any, current map[string]any) ([]any, error) {
 	list, ok := rows.([]any)
 	if !ok {
@@ -286,16 +251,13 @@ func NormalizeProviders(rows any, current map[string]any) ([]any, error) {
 	return out, nil
 }
 
-// Deps 这一层的注入点（生产 = `internal/config`；金标 = 假实现）。
 type Deps struct {
-	LoadConfig func() map[string]any
-	Defaults   map[string]any
-	ConfigPath func() string
-	// WriteValues 写配置（对应 `config.write_config_values`）；返回**真的改动了**的路径表。
+	LoadConfig  func() map[string]any
+	Defaults    map[string]any
+	ConfigPath  func() string
 	WriteValues func(scalars []Scalar, providers []any) ([]string, error)
 }
 
-// Scalar 一个标量改动（`(section, key, value)` —— 与参考实现的三元组同序）。
 type Scalar struct {
 	Section string
 	Key     string
@@ -350,7 +312,6 @@ func jiuwenPayload(config, resolved, user, defaults map[string]any) map[string]a
 	}
 }
 
-// Apply 应用一批设置改动（一次落盘）→ `{changed, requested, scopes, config_path, backup}`。
 func Apply(items any, deps Deps) (map[string]any, error) {
 	list, ok := items.([]any)
 	if !ok || len(list) == 0 {
@@ -451,7 +412,6 @@ func itemPayload(item Item, config, resolved, user, defaults map[string]any) map
 	}
 	payload["default"] = lookupPath(defaults, item.Path)
 	if payload["default"] == nil && item.goDefault != nil {
-		// Go-only overlay 项：配置层没有它的默认值（不在 `config.DEFAULTS` 里）⇒ 用本层这一格。
 		payload["default"] = item.goDefault
 	}
 	if item.Kind == "providers" {
@@ -497,7 +457,6 @@ func pathHas(table map[string]any, path string) bool {
 	return true
 }
 
-// lookupPath 从一张嵌套表里按点分路径取值（取不到 → nil，与参考实现同口径）。
 func lookupPath(table map[string]any, path string) any {
 	var node any = table
 	for _, part := range strings.Split(path, ".") {
@@ -547,7 +506,6 @@ func splitSettingPath(path string) (string, string) {
 	return path[:index], path[index+1:]
 }
 
-// providerRows 把当前 provider 列表转成界面用的行（**密钥只给掩码**）。
 func providerRows(config map[string]any) []any {
 	rows := []any{}
 	for index, provider := range providersOf(config) {
@@ -585,7 +543,6 @@ func MaskKey(value string) string {
 	return string(runes[:6]) + "…" + string(runes[len(runes)-4:])
 }
 
-// userExplicitSet 解析**用户配置文件**，得到"哪些路径是用户显式写过的"。
 func userExplicitSet(deps Deps) map[string]any {
 	path := configPath(deps)
 	if path == "" {
@@ -597,23 +554,11 @@ func userExplicitSet(deps Deps) map[string]any {
 	}
 	parsed := map[string]any{}
 	if _, err := toml.Decode(string(raw), &parsed); err != nil {
-		return map[string]any{} // 解析不了就当没显式设置（参考实现同口径）
+		return map[string]any{}
 	}
 	return parsed
 }
 
-// providersOf 从配置里取 provider 行 —— **两种形状都要认**（2026-09-20 修的真实缺陷）：
-//
-//   - `[]any`：**用户输入 / JSON 那一侧**的形状。`pyjson` 解出的假配置、HTTP
-//     `PATCH /api/v1/settings` 提交的 body、金标用例里的 `config` 都是这个；
-//   - `[]map[string]any`：**真 TOML 解码器的形状** —— `internal/config` 的
-//     `toml.Decode` 把 `[[llm.providers]]`（数组表）解成 `[]map[string]any`
-//     （**不是** `[]any`；对标量数组如 `[kb] github_repos` 才是 `[]any`）。
-//
-// 只认前者时，真机上 `llm.providers.value` 会**静默塌成空表**
-// （CLI `config list` 的「当前值」列 / `GET /api/v1/settings` 都读它，表宽 80→71），
-// 且 `NormalizeProviders` 的"空 api_key = 保持原值"安全网（v0.50.0）也会一起失效
-// （`old` 表恒空 → 界面保存时把已配好的 key 抹掉）。**两个分支都不许删。**
 func providersOf(config map[string]any) []map[string]any {
 	out := []map[string]any{}
 	node, ok := config["llm"].(map[string]any)
@@ -678,7 +623,6 @@ func intField(row any, key string) int {
 	return int(number)
 }
 
-// pyPriority 复刻 `int(row.get("priority") or idx)`：假值（0/""/None）回落到下标。
 func pyPriority(value any, fallback int) (int, error) {
 	if value == nil {
 		return fallback, nil
@@ -696,7 +640,6 @@ func pyPriority(value any, fallback int) (int, error) {
 	return int(number), nil
 }
 
-// pyNumber 复刻 Python 的 `int(v)` / `float(v)`（字符串要先能解析成数字）。
 func pyNumber(kind string, value any) (float64, error) {
 	switch item := value.(type) {
 	case bool:
@@ -740,20 +683,6 @@ func pyNumber(kind string, value any) (float64, error) {
 	return 0, fmt.Errorf("不是数字")
 }
 
-// formatNumber 报错文案里的数字（int 打印整数、float 按 Python str 的样子）。
-//
-// **为什么 float 这一档不许用 `formatG`**（P3 第九块顺手发现并修的第二处判据分叉）：
-// 参考实现是 `raise SettingsError(f"{item.label}：不能小于 {item.minimum:g}（收到 {number}）")`
-// （`src/deployfix/settings.py:212/214`）—— 同一个 f-string 里**两个不同的判据**：
-//
-//   - `{item.minimum:g}` 有格式说明符 `g` ⇒ `f"{x:g}"`（**precision 6** 的 'g' 格式）→ `formatG`；
-//   - `{number}` **没有**格式说明符 ⇒ `str(number)`，而 `kind == "float"` 时 `number = float(...)`
-//     ⇒ **Python `str(float)` == `repr(float)`**（PEP 3141 起 `str`/`repr` 同形）→ `pyjson.FormatRepr`。
-//
-// 这两层在 `|exp| >= 6` 与"多于 6 位有效数字"上**真的不同**（实测：`str(1700000000.5)` 是
-// `1700000000.5`，而 `f"{1700000000.5:g}"` 是 `1.7e+09`）—— 原来这里一律走 `formatG`，
-// 于是 float 档的"收到 xxx"用错了判据（`go-lessons.md` 第 198 条的同族：**一个助手同时服务
-// 两个判据**，比"两份实现"更隐蔽）。
 func formatNumber(kind string, number float64) string {
 	if kind == "int" {
 		return strconv.Itoa(int(number))
@@ -761,36 +690,13 @@ func formatNumber(kind string, number float64) string {
 	return pyjson.FormatRepr(number)
 }
 
-// formatG 复刻 Python 的 `{value:g}`（**precision 6** 的 'g' 格式，整数值不带小数点）。
-//
-// **为什么这里不该用 `pyjson.FormatFloat` / `pyjson.FormatRepr`**（判据不同，不许硬改）：
-// `{value:g}` 是**格式化说明符**，不是 `repr` —— 它把数字四舍五入到 **6 位有效数字**，
-// 并按 "exp < -4 或 exp >= 6" 决定定/指数（`repr` 是"最短往返 + 阈值 16"）。实测分叉：
-//
-//	1700000000.5    repr=1700000000.5       {:g}=1.7e+09
-//	1234.5678       repr=1234.5678          {:g}=1234.57
-//	1234567.89      repr=1234567.89         {:g}=1.23457e+06
-//	1e15            repr=1000000000000000.0 {:g}=1e+15
-//	5e-324          repr=5e-324             {:g}=4.94066e-324
-//
-// Go 的 `strconv.FormatFloat(v, 'g', 6, 64)` 与 `f"{v:g}"` 逐字节一致（'g' 档同一条阈值规则 +
-// 同样去掉尾随零），所以它就是这一处判据的**唯一实现**（守卫：`formatg_test.go` 用真解释器
-// 量出来的表钉住它）。原先的实现是 `'g'` + `-1`（= 最短往返）**再叠一个整数特例** ——
-// 前者在 >6 位有效数字上给错位数、后者在 `1e15`/`1e16` 这类"整数值大浮点"上给错形状
-// （Python `f"{1e16:g}"` 是 `1e+16`，不是 `10000000000000000`）。
-// 当前目录里所有 `minimum`/`maximum` 都是 int 档（`catalog.json`）⇒ 分叉是**潜在**的；
-// 修它 + 加守卫 = 把它从"不可达但会咬人"变成"有判据、有断言"。
 func formatG(value float64) string {
-	// 非有限值那一档：实测 `f"{float('nan'):g}"` == `str(float('nan'))` == `nan`
-	// （`inf` / `-inf` 同理）—— `{:g}` 与 `repr` 在**这一档恰好同形**，所以复用共享原语，
-	// 不再自己写第三遍小写分支（Go 的 `strconv.FormatFloat(NaN,'g',…)` 给的是 `NaN`/`+Inf`）。
 	if math.IsNaN(value) || math.IsInf(value, 0) {
 		return pyjson.FormatRepr(value)
 	}
 	return strconv.FormatFloat(value, 'g', 6, 64)
 }
 
-// pyStr 复刻 Python 的 `str(value)`（报错文案里要原样出现用户给的值）。
 func pyStr(value any) string {
 	switch item := value.(type) {
 	case nil:
@@ -820,7 +726,6 @@ func pyStr(value any) string {
 	return fmt.Sprint(value)
 }
 
-// pyRepr 复刻 Python 的 `repr(value)`（列表里的元素按 repr 拼）。
 func pyRepr(value any) string {
 	if text, ok := value.(string); ok {
 		return "'" + text + "'"

@@ -1,21 +1,5 @@
 package deployed
 
-// M3 · D3 判据：**dockerfile 登记不再跑 compose，而是走 `docker ps --filter label=…`**。
-//
-// 这是本卡唯一的核心断言，也是 M0 · P3 留下的那格缺口的收口：
-// 变更前 `form=dockerfile` ⇒ `unsupportedFace` ⇒ 状态永远是「不支持在界面管理」；
-// 变更后 ⇒ 真的去问 docker（按既有项目标签筛），**一条 compose 命令都不跑**。
-//
-// 反证（挖空必红）：
-//   - 把 `Status` 里 `dockerfileFaceStatus` 那个分支删掉 ⇒
-//     TestDockerfileStatusNeverRunsCompose 红（form=dockerfile 又回到「不支持」）；
-//   - 把 `dockerfileFaceStatus` 里的 `docker ps --filter label=…` 换成 compose argv ⇒
-//     TestDockerfileStatusNeverRunsCompose 红（calls 里出现 compose）；
-//   - 把「算不出项目名 ⇒ 确认不了」这档删掉（改成用空标签去筛）⇒
-//     TestDockerfileStatusWithoutProjectRefusesToGuess 红。
-//
-// 判据只喂假 runner（argv 逐字进 calls）+ 临时目录，不起真子进程。
-
 import (
 	"strings"
 	"testing"
@@ -37,7 +21,6 @@ func dockerfileEnv(t *testing.T, output string, code int) (Env, *[][]string) {
 	return env, &calls
 }
 
-// dockerfileItem 造一条 dockerfile 登记（root 必须**真存在**，否则会走「目录不在了」那档）。
 func dockerfileItem(root string) *registry.Item {
 	item := registry.NewItem(registry.Deployed)
 	item.Set("id", "ddockerfile01")
@@ -47,11 +30,8 @@ func dockerfileItem(root string) *registry.Item {
 	return item
 }
 
-// 主判据：dockerfile 登记 ⇒ 状态查询走 `docker ps --filter label=…`，**不跑 compose**。
 func TestDockerfileStatusNeverRunsCompose(t *testing.T) {
 	root := t.TempDir()
-	// 项目名来自 MiddlewareProjectName（这个目录没有任何 compose 事实）⇒ 兜底 deployfix-<目录名>，
-	// 非空 ⇒ 会真的去问 docker。输出给一个在跑的容器，状态应当是 running。
 	env, calls := dockerfileEnv(t, "webimg-1|running", 0)
 	item := dockerfileItem(root)
 
@@ -70,9 +50,6 @@ func TestDockerfileStatusNeverRunsCompose(t *testing.T) {
 	if !strings.Contains(joined, "--filter label="+"com.docker.compose.project"+"=") {
 		t.Fatalf("必须按既有项目标签筛（label=com.docker.compose.project=<名字>），实际 %q", joined)
 	}
-	// **最硬的一条**：一次 compose 都不许跑（这正是 M0 之前的病灶）。
-	// ⚠ 判据看的是 **argv 元素**，不是整串：项目标签 `com.docker.compose.project` 里也有
-	// "compose" 这几个字，按整串匹配会把正确的调用误判成违规（第一版就是这么红的）。
 	for _, call := range *calls {
 		for _, token := range call {
 			if token == "compose" {
@@ -82,7 +59,6 @@ func TestDockerfileStatusNeverRunsCompose(t *testing.T) {
 	}
 }
 
-// 容器都在、但都停了 ⇒ stopped（不是 running，也不是 unknown）。
 func TestDockerfileStatusReportsStoppedContainers(t *testing.T) {
 	env, _ := dockerfileEnv(t, "webimg-1|exited\nwebimg-2|exited", 0)
 	status := env.Status(dockerfileItem(t.TempDir()), nil, nil)
@@ -91,7 +67,6 @@ func TestDockerfileStatusReportsStoppedContainers(t *testing.T) {
 	}
 }
 
-// 一个容器都没有 ⇒ stopped，且文案要说清是「按项目标签没找到」。
 func TestDockerfileStatusWithNoContainers(t *testing.T) {
 	env, _ := dockerfileEnv(t, "", 0)
 	status := env.Status(dockerfileItem(t.TempDir()), nil, nil)
@@ -104,10 +79,6 @@ func TestDockerfileStatusWithNoContainers(t *testing.T) {
 	}
 }
 
-// 算不出项目名 ⇒ **不瞎筛**，如实回「确认不了」（空标签会把这台机器所有容器都列出来）。
-//
-// 直接喂 `dockerfileFaceStatusWithProject(item, "")`（算名字那一步依赖 intake 与磁盘，
-// 而这条断言要的恰恰是「压根没去问 docker」）。
 func TestDockerfileStatusWithoutProjectRefusesToGuess(t *testing.T) {
 	env, calls := dockerfileEnv(t, "some-other-container|running", 0)
 	item := dockerfileItem(t.TempDir())
@@ -128,7 +99,6 @@ func TestDockerfileStatusWithoutProjectRefusesToGuess(t *testing.T) {
 	}
 }
 
-// 工程目录不在了 ⇒ 同样回「确认不了」且**一次 docker 都不问**（没有目录就没有可筛的范围）。
 func TestDockerfileStatusWithoutRootRefusesToGuess(t *testing.T) {
 	env, calls := dockerfileEnv(t, "some-other-container|running", 0)
 	status := env.Status(dockerfileItem(""), nil, nil)
@@ -140,7 +110,6 @@ func TestDockerfileStatusWithoutRootRefusesToGuess(t *testing.T) {
 	}
 }
 
-// 工具缺失（runner 返回 -1）⇒ 确认不了，**绝不**回「已停止 / 没在跑」。
 func TestDockerfileStatusToolMissingSaysUnknown(t *testing.T) {
 	env, _ := dockerfileEnv(t, "", -1)
 	status := env.Status(dockerfileItem(t.TempDir()), nil, nil)
@@ -156,7 +125,6 @@ func TestDockerfileStatusToolMissingSaysUnknown(t *testing.T) {
 	}
 }
 
-// 老数据行为不变：form=compose 仍然只走 compose ps（**一次 docker ps 都不许出现**）。
 func TestComposeFormNeverTakesTheDockerfileFace(t *testing.T) {
 	env, calls := dockerfileEnv(t, "web-1|running", 0)
 	item := registry.NewItem(registry.Deployed)

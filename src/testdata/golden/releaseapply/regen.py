@@ -1,66 +1,3 @@
-r"""`releaseapply` 金标的参考侧生成器（P4 第十一块：更新/应用链）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    # 一致性检查（内循环最常用 —— 走 inner.sh；别手敲 uv run：那会去校验/同步依赖）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen releaseapply
-
-    # 重新生成（改完 cases.json 或参考实现之后）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen releaseapply \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/releaseapply
-
-Go 侧对位的包是 `internal/release`：重放在 `golden_apply_test.go`。
-
-**为什么单独一个域**（而不是扩已注册的 `release` 域）：扩已注册域会让
-`tests/test_go_golden.py` 的 `DOMAINS` 组清单**静默过期**（教训 **226**）；
-而且 `acceptance/41` ⑦.1 把 `release` 域的条数钉死在 125 ⇒ 加一条就红。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| 延时替换脚本的**逐字节正文** | `release._deferred_script_text` | `\r\n` 换行、`%~dp0` / `%PAYLOAD%` 变量、**纯 ASCII**（cmd.exe 按当前代码页读，UTF-8 中文会变乱码）、末尾的 `pause` |
-| 延时替换的**让位与落点** | `release._prepare_deferred_apply` | `.update/payload`（把摊开并自检过的包**搬**进去，不是原地留）、`apply.cmd` 的位置与写法 |
-| "这次是不是从 `.update` 发起的" | `release._is_deferred_package` | 是的话**不许清 `.update`**（`apply.cmd` 正躺在里面被 cmd.exe 读着） |
-| 备份目录的清理 | `release._cleanup_backups` / `_cleanup_pending` | `sorted(glob("app.old-*"))` 的**顺序**、`keep=` 跳过、删不掉就留给下次 |
-| **先验后换**的第一步 | `release._stage_and_probe`（zip 那条路） | 摊到临时目录 → 找产物 → **真跑一次 `version`** → 取**最后一段**版本号；包不是产物 / 没有可执行文件就**如实报错** |
-| **改名换位**的整条链 | `release.apply_update` | 没有清单就拒（APPIMAGE 另有一句）、已经是最新就不动、`app/` → `app.old-<旧版本>`、**keep_root** 装法、版本对不上就**回滚**（含清单改回）、挪不动就放弃 |
-| AppImage 换文件 | `release.apply_appimage_update` | 同目录 `.new`（同文件系统才原子）、**ELF 头**结构检查、先跑一次再换、`.old` 只留一份、换位失败回滚 |
-| deb 只给命令 | `release.apply_deb_update` | ar 头结构检查、**不代跑提权**（`delegate` = `sudo dpkg -i …`）、包内版本与期望不符就放弃 |
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程"）：
-
-| 参考实现里的名字 | 换成 | 记账（逐字进 `calls`） |
-|---|---|---|
-| `pathlib.Path`（`release` / `release_appimage` 的命名空间） | 假文件系统 | `is_file` / `is_dir` / `exists` / `read_text` / `read_bytes` / `write_text` / `mkdir` / `stat` / `glob` / `rename` / `unlink` / `chmod` |
-| `shutil.rmtree` / `copy2` / `move` | 假件（虚拟文件表上生效） | `rmtree` / `copy2` / `move` |
-| `os.replace`（AppImage 换位） | 假件 | `rename`（Go 侧的对位是 `FS.Rename` —— **同为原子换位**，两侧记同一个名字） |
-| `tempfile.mkdtemp` | 假件（返回**确定**路径，与 Go 侧 `stagingDirFor` 同形） | **不记**（临时目录不进契约，同 `RemoveTemp` 的口径） |
-| `client_installer.extract_zip` | 假件（按用例声明填虚拟表） | `extract_zip` |
-| `client_installer.read_manifest` | 假件（读 `<root>/install.json`，**容忍 BOM**） | `read_install_manifest` |
-| `client_installer.install` | 假件（回一个版本号，模拟"装好了"） | `install`（source / root / force / keep_root） |
-| `linux_package.inspect_deb` | 假件（回 `control` 文本） | `inspect_deb` |
-| `runner`（`_stage_and_probe` / `apply_appimage_update` 的入参） | 假 runner（回用例声明的输出） | **不记**（它是入参不是读机器；产物 `version` 的输出进 `result`） |
-
-**一次真子进程、一次真连接、一次真写盘都没有。**
-生产闸门（`DEPLOYFIX_RELEASE_ALLOW_WRITE` / `…_NETWORK` / `DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS`）
-**不进本域契约**：重放走的永远是**注入的假件**；"闸门关着时一次都不碰机器 + 措辞是
-'未执行'而不是'试过了但失败'"由 `internal/release/assembly_test.go` 的哨兵单测与
-真机验收 `acceptance/57` 单独钉。
-
-**两处记账口径**（Go 侧没有对位的命名原语，所以本域把它们摊到等价的那一条上）：
-
-1. `Path.open("rb")` 那一次读 → 记 `read_bytes`（Go 侧的对位就是 `FS.ReadBytes`）；
-2. `Path.rglob(pat)` → 记 `glob [root, "**/" + pat]`（Go 侧的对位是 `FS.Glob(root, "**/" + pat)`）。
-
-**异常分支只冻类名 + 正文**：本域的异常都来自**假件**（`PermissionError` /
-`ClientInstallError` / `OSError`），所以两侧可以逐字对齐（`deps.ErrorType` 注入的
-就是参考实现真正会给出的那个类名，`error.Error()` 与 `str(exc)` 逐字相同）——
-这与 `release` 域"只冻类名"的口径不同，因为那里的异常来自 CPython stdlib。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查（掩码必须被真值喂过，
-否则"掩码坏了"与"没有敏感值"长得一模一样）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -71,18 +8,16 @@ import pathlib
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# ── 参考实现（**逐文件 import**，不许 `import deployfix`）──────────────────────
 from deployfix import client_installer as CI  # noqa: E402
 from deployfix import linux_package as LP  # noqa: E402
 from deployfix import release as M  # noqa: E402
 
-# 被测模块里那几个 `Path` 名字（分属不同命名空间 → 必须逐个顶掉）。
 PATH_NAMESPACES = (M, CI, LP)
 
 # ── 资源表（本域没有要拷到 Go 侧的资源文件）──────────────────────────────────
@@ -99,11 +34,11 @@ FS_UNWRITABLE: set = set()
 ENVIRON: dict = {}
 INSTALLS: dict = {}      # 用例声明：安装假件回什么版本
 INSTALL_FAIL: set = set()
-EXTRACTS: dict = {}      # archive → {相对路径: 文本}
+EXTRACTS: dict = {}
 ZIPS: set = set()
-DEBS: dict = {}          # 包路径 → control 文本
+DEBS: dict = {}
 DEB_FAIL: set = set()
-RUNS: dict = {}          # " ".join(argv) → 输出
+RUNS: dict = {}
 
 
 def rec(op: str, *payload) -> None:
@@ -128,7 +63,6 @@ def jsonable(value):
     return str(value)
 
 
-# ── 掩码（照抄既有域的口径：`<HOME>` / `<USER>` / `<HOST>` / `<EXC>`）────────
 def _mask(text, home: str) -> str:
     if not isinstance(text, str):
         return text
@@ -292,8 +226,6 @@ class FakePath:
         return len(data)
 
     def open(self, mode="r", *args, **kwargs):
-        # **本域口径**：`open("rb")` 那一次读记成 `read_bytes` —— Go 侧的对位就是
-        # `FS.ReadBytes`（这一层没有 `open` 这条命名原语）。
         if "b" in mode:
             data = self.read_bytes()
             if "w" in mode or "a" in mode:
@@ -315,7 +247,6 @@ class FakePath:
             FS_DIRS.add(current)
 
     def rglob(self, pattern):
-        # **本域口径**：`rglob(pat)` 记成 `glob [root, "**/" + pat]`（Go 侧对位 = `FS.Glob`）。
         key = (self._value, "**/" + str(pattern))
         rec("glob", key[0], key[1])
         return [FakePath(item) for item in FS_GLOB.get(key, [])]
@@ -384,7 +315,6 @@ class FakePath:
 
 
 def _move_tree(source: str, target: str) -> None:
-    """虚拟表上的"改名换位"（**目录也要能挪** —— `app/` → `app.old-*` 就是目录级）。"""
     moved = False
     if source in FS_FILES:
         FS_FILES[target] = FS_FILES.pop(source)
@@ -472,18 +402,6 @@ def fake_path_factory(*args, **kwargs):
 
 # ── 其它假件 ─────────────────────────────────────────────────────────────────
 class _ShutilProxy:
-    """`shutil` 代理：只顶掉 `release.py` 用到的那几个函数。
-
-    **必须顶真模块**（`shutil.copy2/rmtree/move`），不是 `M.shutil`：参考实现的
-    `_prepare_deferred_apply` / `_cleanup_pending` / `_cleanup_backups` /
-    `apply_update` / `apply_appimage_update` **每一个都在函数内 `import shutil`**
-    —— 那是绑定到 `sys.modules` 里的**真模块**的，顶 `M.shutil` 对它无效
-    （实测：那样写会让真 `shutil.rmtree` 去碰真盘、`except OSError` 静静吞掉，
-    于是金标看起来"清理没发生"）。
-
-    本域把 `shutil.move` 记成**一条** `move`（Go 侧的对位是 `FS.Move` 这一条命名原语）——
-    与 `release` 域"move 摊成 copy2 + rmtree"的记法不同，因为 Go 侧已经有 `Move` 了。
-    """
 
     def copy2(self, source, target, **kwargs):
         rec("copy2", str(source), str(target))
@@ -535,7 +453,6 @@ class _OsProxy:
     environ = ENVIRON
 
     def replace(self, source, target):
-        # Go 侧的对位是 `FS.Rename`（**同为原子换位**）⇒ 两侧记同一个名字。
         rec("rename", str(source), str(target))
         _move_tree(str(source), str(target))
 
@@ -591,16 +508,6 @@ def _inspect_deb_callable(path):
 
 
 def _mkdtemp_callable(prefix="", **kwargs):
-    """假 `tempfile.mkdtemp(prefix=…)`：回一个**确定**路径（与 Go 侧 `stagingDirFor` 同形）。
-
-    **不记账**：临时目录不进契约（与 Go 侧 `FS.MkdirTemp` 的口径一致）。
-
-    **一处按 Go 侧口径对齐**：参考实现在 `tempfile.gettempdir()` 下建目录，
-    Go 侧把它提成了显式落点（`<包所在的目录>/deployfix-update-stage`）—— 那一条是
-    `internal/release/update.go` 里**已经登记在案的有意差异**（`tempfile.mkdtemp` 的
-    随机后缀让金标冻不住，Go 侧改成确定路径）。本域把两侧对齐到**同一处**，
-    否则冻的会是"这台机器上临时目录叫什么"。
-    """
     package = str(CURRENT.get("package") or "/fake/pkg.zip")
     parent = package.rstrip("/").rsplit("/", 1)[0] if "/" in package.rstrip("/") else "."
     path = parent + "/deployfix-update-stage"
@@ -609,10 +516,6 @@ def _mkdtemp_callable(prefix="", **kwargs):
 
 
 def _runner_for(case):
-    """假 `runner`（`_stage_and_probe` / `apply_appimage_update` 的入参）。
-
-    参考实现那两处是 `runner(argv)[1]`（取元组第二项）—— 形状照抄。
-    """
     if not case.get("runner"):
         return None
     output = str(case.get("output") or "")
@@ -628,8 +531,6 @@ PATCHES_TABLE = (
     ("M", "Path", "fake_path_factory"),
     ("CI", "Path", "fake_path_factory"),
     ("LP", "Path", "fake_path_factory"),
-    # **真 `shutil` 模块**（参考实现每个函数里都 `import shutil`）——
-    # 顶 `M.shutil` 对它无效，见 `_ShutilProxy` 的说明。
     ("SH", "copy2", "shutil_copy2"),
     ("SH", "rmtree", "shutil_rmtree"),
     ("SH", "move", "shutil_move"),
@@ -729,9 +630,6 @@ class _Injected:
 
     def __exit__(self, *exc):
         _restore_patches(ORIGINALS)
-        # **收尾也要清干净**：`_assert_restored()` 拿"这些表非空"当泄漏证据 ——
-        # 只在开头清会让最后一条用例的残留被当成"没还原"（假红），
-        # 而只在结尾清则会让上一条的泄漏**流进下一条**（假绿）。两处都要清。
         _clear_tables()
         return False
 
@@ -741,7 +639,6 @@ def injected(case: dict) -> _Injected:
 
 
 def _fill(case: dict) -> None:
-    """把用例声明的虚拟状态灌进模块级表（**在 `injected()` 之后**）。"""
     table = case.get("fs") or {}
     for path, text in (table.get("files") or {}).items():
         FS_FILES[str(path)] = str(text)
@@ -774,11 +671,6 @@ def _fs_view() -> dict:
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**，同域全局也必须清空。
-
-    这是**同一次运行里唯一**能把矛头指向泄漏者的警报（阴性对照实测 10 次：关掉它，
-    `--check` 照样报"一致"）—— **不许省，也不许为了让它变绿而放宽**。
-    """
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -794,7 +686,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例（`fn` 分派：cases.json 的 `fn` 与下面 _register 的名字**一一对应**）──
 DISPATCH: dict = {}
 
 
@@ -824,7 +715,6 @@ def _apply_result_view(result) -> dict:
 
 @_register("deferred_script_text")
 def _c_deferred_script_text(case):
-    """`apply.cmd` 的**逐字节正文**（纯 ASCII、`\\r\\n` 换行、末尾 `pause`）。"""
     text = M._deferred_script_text(str(case.get("exe_rel") or ""))
     return {
         "text": text,
@@ -852,7 +742,6 @@ def _c_cleanup_pending(case):
 
 @_register("cleanup_backups")
 def _c_cleanup_backups(case):
-    """清 `app.old-*`（**顺序是 `sorted(glob)`**；`keep=` 跳过那一份）。"""
     removed = M._cleanup_backups(FakePath(str(case.get("root") or "")),
                                  keep=str(case.get("keep") or ""))
     return {"removed": [str(item) for item in removed], "fs": _fs_view()}
@@ -868,7 +757,6 @@ def _c_prepare_deferred_apply(case):
 
 @_register("stage_and_probe")
 def _c_stage_and_probe(case):
-    """先验后换的第一步：摊开（**zip 那条路**）→ 找产物 → 真跑一次 `version`。"""
     staging, version, note = M._stage_and_probe(
         FakePath(str(case.get("package") or "/fake/pkg.zip")),
         runner=_runner_for(case), timeout=int(case.get("timeout") or 180))
@@ -878,7 +766,6 @@ def _c_stage_and_probe(case):
 
 @_register("apply_update")
 def _c_apply_update(case):
-    """**改名换位**的整条链（zip 形态）：先验后换 + 回滚 + 让位 + 清理。"""
     result = M.apply_update(
         FakePath(str(case.get("package") or "/fake/pkg.zip")),
         root=str(case.get("root") or "") or None,
@@ -890,7 +777,6 @@ def _c_apply_update(case):
 
 @_register("apply_appimage_update")
 def _c_apply_appimage_update(case):
-    """AppImage 形态：**换掉那个文件**（先验后换 + 原子换位 + 失败回滚）。"""
     result = M.apply_appimage_update(
         FakePath(str(case.get("current") or "/fake/DeployFix.AppImage")),
         FakePath(str(case.get("package") or "/fake/pkg.AppImage")),
@@ -901,7 +787,6 @@ def _c_apply_appimage_update(case):
 
 @_register("apply_deb_update")
 def _c_apply_deb_update(case):
-    """deb 形态：下载校验之后**把提权命令交给用户**（ADR-7：提权永不代跑）。"""
     result = M.apply_deb_update(
         FakePath(str(case.get("package") or "/fake/a.deb")),
         expect_version=str(case.get("expect_version") or ""))
@@ -918,7 +803,7 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支只冻类名（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])
     CALLS.clear()

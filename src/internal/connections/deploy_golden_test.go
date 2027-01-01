@@ -1,22 +1,5 @@
 package connections_test
 
-// `remotedeploy` 金标重放（P3 第十五块：`remote_deploy.py` 的编排线）。
-//
-// 冻的是：编排主循环的**每一步外部交互的次序与实参**（`calls`）、六档 `end_reason`、
-// 事件去重（只对 int 且非 bool 的 `seq`）、审批的字段合并与裁决、`max_events` / `idle_timeout`
-// 两条上限、重连补发（含 `replayable=False`）、引导四档 `action`、以及 `to_dict` /
-// `summary_line` 的**逐字文案**（含 `elapsed_s` 的 `round(x,2)` 与 `:.1f`）。
-//
-// **注入面与 regen.py 一一对应**：
-//   - 假 opener（`open.raise_times` 抛 `RuntimeError`）+ 协议级假通道（`call` 查表 /
-//     `read_event` 依脚本弹 / `respond_approval` / `close`）；
-//   - 假时钟（`start + step × 第几次调用`）—— `elapsed_s` 与空闲超时才可复现；
-//   - 假 `Probe` / `BootstrapRemote`（真 `plan_bootstrap` 是**纯函数**，照跑）。
-//
-// **一条真 ssh、一次真出网都没有**：`OpenChannel` 恒被注入。真通道那一段（`remote.AgentChannel`
-// 起来之后真的说话）**没有真机证据** —— 本机 Windows OpenSSH 在 DSH 沙箱进程树里被拦，
-// 如实登记在 docs 与 `_scratch/round_p3_15/evidence.log`。
-
 import (
 	"os"
 	"path/filepath"
@@ -74,10 +57,6 @@ func TestGoldenRemoteDeploy(t *testing.T) {
 	}
 }
 
-// goldenBundleDir 造一份本地分发包元数据（只给**纯函数** `remote.PlanBootstrap` 读版本用）。
-//
-// 版本串必须与 `testdata/golden/remotedeploy/cases.json` 里 `installed_version` 的那一档一致
-// （`bootstrap_reuse` / `bootstrap_force_reuse_pushes` 就是靠它命中"与本地包一致"）。
 func goldenBundleDir(t *testing.T) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "bundle")
@@ -99,10 +78,6 @@ func shortenRemoteDeploy(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// ── 逐条用例 ────────────────────────────────────────────────────────────────
-
-// runRemoteDeployCase 复刻 regen.py 的 `run_case`：跑一遍 `Deploy`，把"结果四件套 + calls"
-// 折成与金标同形的记录。
 func runRemoteDeployCase(t *testing.T, c *pyjson.Object, bundle string) any {
 	t.Helper()
 	rec := &remoteDeployRecorder{}
@@ -119,8 +94,6 @@ func runRemoteDeployCase(t *testing.T, c *pyjson.Object, bundle string) any {
 		ForceBootstrap: golden.Bool(c, "force_bootstrap"),
 		Say:            func(message string) { rec.record("say", message) },
 	}
-	// **缺省的语义必须与参考实现一致**：用例没给 `mission`/`auto_deploy` 时走数据类默认值
-	// （`"bringup"` / `True`）—— regen 侧是"不传那个 kwarg"，Go 侧只能显式给同一个值。
 	if !golden.Bool(c, "omit_mission") {
 		if value, present := c.Get("mission"); present {
 			options.Mission = pyTextOf(value)
@@ -189,8 +162,6 @@ func remoteDeployTarget(c *pyjson.Object) remote.Target {
 
 // ── 假件：时钟 / opener / 通道 / 探测 / 推包 ─────────────────────────────────
 
-// remoteDeployClock 复刻 regen 侧的假 time 模块：`monotonic()` = `start + step × 第几次调用`。
-// `sleep()` 只记账（`poll_s` 的**次数**是契约的一半）。
 func remoteDeployClock(c *pyjson.Object) func() float64 {
 	spec := golden.Obj(golden.Value(c, "clock"))
 	start, step := 1000.0, 0.5
@@ -288,7 +259,7 @@ func (c *goldenChannel) ReadEvent() (map[string]any, bool, error) {
 	item := c.events[0]
 	c.events = c.events[1:]
 	if item == nil {
-		return nil, false, nil // 金标里的 `null` = EOF
+		return nil, false, nil
 	}
 	event, _ := goldenToAny(item).(map[string]any)
 	if event == nil {
@@ -356,8 +327,6 @@ func (e *goldenRuntimeError) PyTypeName() string { return e.name }
 
 // ── 记账 ────────────────────────────────────────────────────────────────────
 
-// remoteDeployRecorder 复刻 regen 侧的 `rec(op, *payload)`：
-// 无参 → `{op: true}`、一个参数 → `{op: 参数}`、多个 → `{op: [参数, …]}`。
 type remoteDeployRecorder struct{ items []any }
 
 func (r *remoteDeployRecorder) record(op string, payload ...any) {
@@ -383,8 +352,6 @@ func (r *remoteDeployRecorder) calls() []any {
 
 // ── 小工具 ───────────────────────────────────────────────────────────────────
 
-// goldenToAny 把保序对象递归折成 Go 的 map/切片（`*pyjson.Object` 不能直接与假通道的
-// `map[string]any` 互操作）。数字**原样保留 `json.Number`** —— 真协议层给的就是它。
 func goldenToAny(value any) any {
 	switch item := value.(type) {
 	case *pyjson.Object:
@@ -430,7 +397,6 @@ func boolPointer(value bool) *bool { return &value }
 
 func intPointer(value int) *int { return &value }
 
-// floatOf 把金标里的数字取成 float64（`json.Number` / int / float64 三档都认）。
 func floatOf(value any) float64 {
 	switch item := value.(type) {
 	case float64:
@@ -448,7 +414,6 @@ func floatOf(value any) float64 {
 	}
 }
 
-// pyTextOf 复刻 Python 的 `str(x)`（金标里的字符串/数字取值）。
 func pyTextOf(value any) string {
 	switch item := value.(type) {
 	case nil:
@@ -460,7 +425,6 @@ func pyTextOf(value any) string {
 	}
 }
 
-// truthyGolden 复刻 Python 的 `bool(x)`（用例里 `auto_deploy` 可能缺省/显式给假）。
 func truthyGolden(value any) bool {
 	switch item := value.(type) {
 	case nil:

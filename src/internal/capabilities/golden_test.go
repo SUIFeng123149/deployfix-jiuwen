@@ -13,12 +13,6 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// 能力表的金标（P2 第五～八块）。
-//
-// 前两组（`missing` / `advisories`）是**纯函数**（只读 caps、不做探测），金标完全由 cases 驱动、
-// 不需要注入。第三组 `container` 是**探测面**：探测执行（假 runner，按 argv 命中罐头输出并
-// **记录每次调用的 argv+timeout**）与环境变量都是注入的 —— 金标里既比函数的返回值，也比
-// "探了哪几条命令"（探测命令本身也是契约）。
 func TestGoldenCapabilities(t *testing.T) {
 	cases, expected, err := golden.Load("capabilities")
 	if err != nil {
@@ -60,10 +54,6 @@ func TestGoldenCapabilities(t *testing.T) {
 		}
 	})
 
-	// 第三批：宿主 / Shell / 服务 / 工具链。这两组的注入面比容器那组宽（platform / which /
-	// 文件系统 / geteuid / resolve），每次"读机器"都记进 calls —— 连**短路**都是契约
-	// （`env_kind` 命中不读 `/proc/version`、`which` 失败不看 `/run/systemd/system`、
-	// `allow_elevation = true` 不问 `geteuid`）。
 	t.Run("host", func(t *testing.T) {
 		want := golden.Obj(golden.Value(expected, "host"))
 		for _, raw := range golden.Arr(cases, "host_cases") {
@@ -82,9 +72,6 @@ func TestGoldenCapabilities(t *testing.T) {
 		}
 	})
 
-	// 第四批：LLM / 知识库。注入面比前几批都野 —— 假 environ / 假 expanduser（HOME 属于
-	// 跑测试那台机器）/ 假文件系统 / **假 sqlite3** / 假 `find_spec`，以及 `_probe_ollama`
-	// （参考实现里它是**真网络调用**，金标里换成假件：一次都不许真连网）。
 	t.Run("llm", func(t *testing.T) {
 		want := golden.Obj(golden.Value(expected, "llm"))
 		for _, raw := range golden.Arr(cases, "llm_cases") {
@@ -103,10 +90,6 @@ func TestGoldenCapabilities(t *testing.T) {
 		}
 	})
 
-	// 第五批：形态 / 整张能力表 / TTL 缓存。这一批吃前四批的**全部结论**，注入面也是并集
-	// （外加 container_env / collect_env / 时钟 / 自身状态 / 用户配置）——
-	// `capabilities` 组的三个入参都注入（**现算、不碰缓存**），`cache` 组反过来把三个入参
-	// 全留空、把"读机器"的调用挂到模块级假件上，于是 TTL 行为（含"时钟读了几次"）进契约。
 	t.Run("forms", func(t *testing.T) {
 		want := golden.Obj(golden.Value(expected, "forms"))
 		for _, raw := range golden.Arr(cases, "forms_cases") {
@@ -135,7 +118,6 @@ func TestGoldenCapabilities(t *testing.T) {
 	})
 }
 
-// containerCase 跑一条容器探测面用例 → `{"result": ..., "calls": [...]}`（与 regen 同形）。
 func containerCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
 	calls := []any{}
@@ -175,9 +157,6 @@ func resultOf(result any, calls []any) *pyjson.Object {
 	return pyjson.NewObjectFrom(pyjson.F("result", result), pyjson.F("calls", calls))
 }
 
-// ── 第三批：宿主 / Shell / 服务 / 工具链 ──────────────────────────────────────
-
-// hostCase 跑一条宿主 / Shell / 服务用例 → `{"result": ..., "calls": [...]}`（与 regen 同形）。
 func hostCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
 	calls := []any{}
@@ -216,10 +195,6 @@ func hostCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	return resultOf(result, calls)
 }
 
-// toolchainCase 跑一条工具链用例 → `{"result": ..., "calls": [...]}`（与 regen 同形）。
-//
-// `toolchains` **原样**递进去（`*pyjson.Object` = 保序，普通 map 会退化成按键排序）——
-// 行的顺序是用户可见的。
 func toolchainCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
 	calls := []any{}
@@ -251,7 +226,6 @@ func toolchainCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 
 // ── 第四批：LLM / 知识库 ─────────────────────────────────────────────────────
 
-// llmCase 跑一条 LLM 用例 → `{"result": ..., "calls": [...]}`（与 regen 同形）。
 func llmCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
 	calls := []any{}
@@ -274,9 +248,6 @@ func llmCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	return resultOf(result, calls)
 }
 
-// kbCase 跑一条知识库用例 → `{"result": ..., "calls": [...]}`（与 regen 同形）。
-//
-// `kb_path` 这一条与 regen 一样只比 `str(path)`（Go 侧返回的就是那串文本）。
 func kbCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
 	calls := []any{}
@@ -299,8 +270,6 @@ func kbCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	return resultOf(result, calls)
 }
 
-// probeOllamaOf 复刻 regen 的假 `_probe_ollama`：答案由用例的 `local_ollama` 决定，
-// 每次探测的 `(base_url, timeout)` 都记进 calls（**真网络调用一次都不发生**）。
 func probeOllamaOf(c *pyjson.Object, calls *[]any) capabilities.ProbeOllama {
 	answer := golden.Bool(c, "local_ollama")
 	return func(baseURL string, timeoutSeconds float64) bool {
@@ -349,7 +318,6 @@ func kbDepsFor(t *testing.T, c *pyjson.Object, calls *[]any) capabilities.KBDeps
 // fakeHomeDir 与 regen 的 `HOME_DIR` 对齐（假 expanduser 的家目录，机器无关）。
 const fakeHomeDir = "/home/tester"
 
-// fakeExpandUser 复刻 regen 的假 `os.path.expanduser`：只处理 `~` / `~/…`，入参进 calls。
 func fakeExpandUser(calls *[]any) func(string) string {
 	return func(raw string) string {
 		record(calls, pyjson.NewObjectFrom(pyjson.F("expanduser", raw)))
@@ -363,8 +331,6 @@ func fakeExpandUser(calls *[]any) func(string) string {
 	}
 }
 
-// specFinderOf 复刻 regen 的假 `importlib.util.find_spec`：只按用例的表回答"装没装"，
-// 并把**每次探测的模块名**记进 calls（`all(...)` 的短路因此可见）。
 func specFinderOf(c *pyjson.Object, calls *[]any) capabilities.SpecFinder {
 	table := golden.Obj(golden.Value(c, "find_spec"))
 	return func(name string) bool {
@@ -376,7 +342,6 @@ func specFinderOf(c *pyjson.Object, calls *[]any) capabilities.SpecFinder {
 	}
 }
 
-// fakeKBFS 复刻 regen 的 `_FakeFS`（只认用例声明的文件与目录）。
 type fakeKBFS struct {
 	files map[string]bool
 	dirs  map[string]bool
@@ -393,7 +358,6 @@ func (f fakeKBFS) IsDir(path string) bool {
 	return f.dirs[path]
 }
 
-// fakeKBDB 复刻 regen 的假 sqlite3：connect 可能失败；成功后的连接由 fakeKBCounter 兑现。
 type fakeKBDB struct {
 	calls        *[]any
 	connectRaise bool
@@ -433,7 +397,6 @@ func (f fakeKBCounter) Close() {
 	record(f.calls, pyjson.NewObjectFrom(pyjson.F("sqlite", "close")))
 }
 
-// anyListOf 复刻 regen 的 `case.get(key) or []`：非列表 → 空表。
 func anyListOf(value any) []any {
 	if items, ok := value.([]any); ok {
 		return items
@@ -441,9 +404,6 @@ func anyListOf(value any) []any {
 	return []any{}
 }
 
-// ── 注入面（与 regen.py 的假件一一对应）───────────────────────────────────────
-// regen 里的 `DEFAULT_PLATFORM`：用例没写的字段按这套给（金标只冻"读了什么"，
-// 值本身由用例控制 —— 默认值只是省得每条用例都写全）。
 const (
 	defaultPlatformSystem   = "Linux"
 	defaultPlatformMachine  = "x86_64"
@@ -522,7 +482,6 @@ func hostDepsFor(t *testing.T, c *pyjson.Object, calls *[]any) capabilities.Host
 		},
 		Environ: environOf(c),
 	}
-	// `euid`：缺省 = 非 root（1000）；`"absent"` = 本机没有 geteuid（Windows）→ 不注入（nil）。
 	deps.EUID = func() (int, bool) {
 		record(calls, pyjson.NewObjectFrom(pyjson.F("euid", true)))
 		return defaultEUID, true
@@ -541,7 +500,6 @@ func hostDepsFor(t *testing.T, c *pyjson.Object, calls *[]any) capabilities.Host
 	return deps
 }
 
-// fakeHostFS 复刻 regen 的 `_FakeFS`：只认用例声明的文件与目录，其余读取报"文件不存在"。
 type fakeHostFS struct {
 	reads map[string]string
 	dirs  map[string]bool
@@ -561,8 +519,6 @@ func (f fakeHostFS) IsDir(path string) bool {
 	return f.dirs[path]
 }
 
-// fakeResolver 复刻 regen 的假 `toolchain.resolve`：按 key 给 Plan / None / 抛异常，
-// 并记录 `(key, root=None, config)`。
 func fakeResolver(t *testing.T, c *pyjson.Object, calls *[]any) capabilities.Resolver {
 	t.Helper()
 	plans := golden.Obj(golden.Value(c, "plans"))
@@ -588,8 +544,6 @@ func fakeResolver(t *testing.T, c *pyjson.Object, calls *[]any) capabilities.Res
 	}
 }
 
-// planValue 按用例的 `plan_as` 决定 Plan 的形态：`obj` → 带属性的对象（`getattr` 那条路），
-// 否则原样（dict 那条路）。
 func planValue(asObject bool, value any) any {
 	if !asObject || value == nil {
 		return value
@@ -597,9 +551,6 @@ func planValue(asObject bool, value any) any {
 	return attrsValue(golden.Obj(value))
 }
 
-// attrsValue 把金标里的 `attrs` 造成"带属性的对象"（= Python 的 `types.SimpleNamespace`）：
-// **只放出现过的字段**（`{"kind": null}` 与 `{}` 必须能分开 —— 前者 `str(None)` = `"None"`），
-// 字段名首字母大写（Go 的导出字段，`pyGetAttr` 大小写不敏感地认）。
 func attrsValue(obj *pyjson.Object) any {
 	if obj == nil {
 		return nil
@@ -633,14 +584,6 @@ func exportedFieldName(key string) string {
 
 func record(calls *[]any, entry *pyjson.Object) { *calls = append(*calls, entry) }
 
-// raiseFrom 复刻 regen 的 `_raise_from`：`"RuntimeError: boom"` → 异常的消息是 `boom`
-// （**类型名不进文案** —— 参考实现写的是 `f"…：{exc}"`，`str(exc)` 只有消息），
-// 没有 `": "` 时消息为空串（Python 的 `partition` 语义）。
-//
-// `KeyError` 多一层：Python 的 `str(KeyError(x))` 是 **`repr(x)`**（金标
-// `resolve_row_keyerror` 冻的是 `"'maven'"`）。Go 的错误只带消息，所以由**注入侧**（这个假
-// resolver）把那段文本造出来 —— 真表下 `toolchain.resolve` 只会抛 `RuntimeError`
-// （表读不出来）与 `OSError`，这一条纯粹是补"模板 + 消息"的口径。
 func raiseFrom(text string) error {
 	name, message, _ := strings.Cut(text, ": ")
 	if name == "KeyError" {
@@ -672,7 +615,6 @@ func anyToStrings(items []any) []string {
 	return out
 }
 
-// intOf 认 JSON 数字（金标一律走 json.Number）与 Go 的 int。
 func intOf(value any) (int, bool) {
 	switch item := value.(type) {
 	case json.Number:
@@ -687,8 +629,6 @@ func intOf(value any) (int, bool) {
 	return 0, false
 }
 
-// fakeRunner 复刻 regen 里的假 runner：按 argv 命中罐头输出，`raise` 条目让 runner 报错
-// （Go 侧对应"注入的 runner 抛异常"），未命中走 `probe_default`（缺省 = 命令不存在）。
 func fakeRunner(t *testing.T, c *pyjson.Object, calls *[]any) capabilities.Runner {
 	t.Helper()
 	table := map[string]*pyjson.Object{}
@@ -697,7 +637,6 @@ func fakeRunner(t *testing.T, c *pyjson.Object, calls *[]any) capabilities.Runne
 		table[argvKey(golden.StrList(probe, "argv"))] = probe
 	}
 	fallback := golden.Obj(golden.Value(c, "probe_default"))
-	// 参考侧的 DEFAULT_PROBE（用例没写 probe_default 时的口径）。
 	defaultRC, defaultOut := int64(127), "command not found"
 
 	return func(argv []string, timeout int) (int, string, error) {
@@ -727,7 +666,6 @@ func anyFromStrings(items []string) []any {
 	return out
 }
 
-// tableOf 把金标里的对象折成 Go 侧 `map[string]any`（spec 在生产里就是 TOML 解出来的 map）。
 func tableOf(value any) map[string]any {
 	out, _ := asAny(value).(map[string]any)
 	if out == nil {
@@ -748,8 +686,6 @@ func environOf(c *pyjson.Object) map[string]string {
 	return out
 }
 
-// capsOf 把用例里的 `caps` **保序**交给被测代码（参考实现按字典插入序遍历 toolchains，
-// 所以这里把 `*pyjson.Object` 原样递进去；null / 缺省 → nil）。
 func capsOf(c *pyjson.Object) any {
 	return golden.Value(c, "caps")
 }
@@ -798,12 +734,6 @@ func stringMapToAny(table map[string]int) map[string]any {
 	return out
 }
 
-// ── 第五批：形态 / 整张能力表 / TTL 缓存 ─────────────────────────────────────
-//
-// 与 regen 的假件一一对应：假 runner / 假 environ / 假 which / 假文件系统 / 假 platform /
-// 假 euid / 假 resolver / 假 sqlite / 假 find_spec / 假 expanduser / 假 Ollama 探测
-// （前四批）+ 假 container_env / 假 collect_env / 假用户配置 / **假时钟** / 假自身状态。
-
 const (
 	// 与 regen.py 的 `FAKE_PID` / `FAKE_VERSION` / `FAKE_HOME` / `DEFAULT_NOW` 对齐。
 	fakePID      = 4242
@@ -812,7 +742,6 @@ const (
 	fakeNow      = "2026-01-02T03:04:05Z"
 )
 
-// formsCase 跑一条形态用例 → `{"result": ..., "calls": [...]}`（与 regen 同形）。
 func formsCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
 	calls := []any{}
@@ -823,10 +752,6 @@ func formsCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	return resultOf(result, calls)
 }
 
-// buildCase 跑一条整张能力表 / 缓存用例 → `{"result": ..., "calls": [...]}`（与 regen 同形）。
-//
-// 三种 `fn`：`build`（三个入参都注入 → 现算）、`script`（三个入参全留空 → 走缓存，按 steps
-// 依次 build / invalidate）、`cache_key`（纯函数，一次机器读取都没有）。
 func buildCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
 	switch fn := golden.Str(c, "fn"); fn {
@@ -834,7 +759,7 @@ func buildCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 		calls := []any{}
 		deps, _ := buildDepsFor(t, c, &calls)
 		opts := buildOptionsOf(c)
-		opts.Runner = deps.Runner // 参考实现：`runner=make_runner(case)`（注入 → 不碰缓存）
+		opts.Runner = deps.Runner
 		result := capabilities.Build(deps, opts)
 		return resultOf(result, calls)
 	case "script":
@@ -915,7 +840,6 @@ func buildDepsFor(t *testing.T, c *pyjson.Object, calls *[]any) (capabilities.Bu
 	return deps, state
 }
 
-// buildOptionsOf 复刻 `build_capabilities` 的入参口径（指针字段区分"没给"与"给了零值"）。
 func buildOptionsOf(c *pyjson.Object) capabilities.BuildOptions {
 	opts := capabilities.BuildOptions{
 		Config:     golden.Value(c, "config"),
@@ -937,7 +861,6 @@ func buildOptionsOf(c *pyjson.Object) capabilities.BuildOptions {
 	return opts
 }
 
-// nowSeqOf 复刻 regen 的假 `_now_iso`：按 `now` 序列取值（用尽后停在最后一个），每次读进 calls。
 func nowSeqOf(c *pyjson.Object, calls *[]any) func() string {
 	values := golden.StrList(c, "now")
 	if len(values) == 0 {
@@ -954,7 +877,6 @@ func nowSeqOf(c *pyjson.Object, calls *[]any) func() string {
 	}
 }
 
-// monotonicSeqOf 复刻 regen 的假 `time.monotonic`（TTL 的唯一时间源，**读了几次也进 calls**）。
 func monotonicSeqOf(c *pyjson.Object, calls *[]any) func() float64 {
 	values := []float64{}
 	for _, raw := range golden.Arr(c, "monotonic") {
@@ -974,7 +896,6 @@ func monotonicSeqOf(c *pyjson.Object, calls *[]any) func() float64 {
 	}
 }
 
-// mergeObjects 复刻 regen 的 `{**case, **step}`（step 的字段覆盖 case 的同名字段）。
 func mergeObjects(base *pyjson.Object, over *pyjson.Object) *pyjson.Object {
 	merged := pyjson.NewObjectFrom(base.Fields()...)
 	if over == nil {
@@ -993,7 +914,6 @@ func pidOf(c *pyjson.Object) int64 {
 	return fakePID
 }
 
-// strOr 取字符串字段（缺省 → fallback；`null` 也算缺省 —— 与 regen 的 `case.get(k, default)` 一致）。
 func strOr(c *pyjson.Object, key string, fallback string) string {
 	if value, present := c.Get(key); present && value != nil {
 		if text, ok := value.(string); ok {
@@ -1003,7 +923,6 @@ func strOr(c *pyjson.Object, key string, fallback string) string {
 	return fallback
 }
 
-// floatOf 认金标里的数字（json.Number）与 Go 的浮点。
 func floatOf(value any) float64 {
 	switch item := value.(type) {
 	case json.Number:
@@ -1020,7 +939,6 @@ func floatOf(value any) float64 {
 	return 0
 }
 
-// truthyOf 复刻 Python 的 `bool(x)`（用例里只用到 false / 0 这类字面量）。
 func truthyOf(value any) bool {
 	switch item := value.(type) {
 	case nil:

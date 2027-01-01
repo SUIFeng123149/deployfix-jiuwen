@@ -1,26 +1,3 @@
-// 这一文件是 `packaging.py` 的**构建面**（P4 第二块）：
-// `bundle.json` 清单 + **树哈希** + **干净环境自检** + zip 打包。
-//
-// 它与同一包的 `find_engine_bundle`（P2 第十九块，**只读**）是两块互不依赖的面：
-// 查找面读机器找现成的包，构建面**造**包。构建面会写盘、会起一次自检子进程，
-// 所以它有自己的两道闸门（见下），而查找面一道都没有（纯读，§10.4 第 105 条）。
-//
-// # 注入面
-//
-//	FS          `pathlib.Path` 的**读+写**两面
-//	Zip         `zipfile.ZipFile` / `ZipInfo`（**不真打包**是一条假件口径，不是实现口径）
-//	Run         `subprocess.run`（干净环境自检）；生产只能走 `internal/proc`
-//	Environ     `os.environ.get`（`PATH` / `HOME`）
-//	Which       `shutil.which`（找 `python3` / `python`）
-//	Clock       `time`（`bundle.json` 的 `created_at` + zip 条目的 `date_time`）
-//	Executable  `sys.executable`（自检解释器的最后兜底）
-//	Version     `deployfix.__version__`（清单的版本兜底）
-//	GateEnv     读闸门
-//
-// # 闸门（默认全关，挂在生产原语上）
-//
-//	Run            → `DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS`（与全仓库那一串**逐字节相同**）
-//	FS 的**写面**   → `DEPLOYFIX_PACKAGING_ALLOW_WRITE`（本层新增）
 package packaging
 
 import (
@@ -38,9 +15,6 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// ── 常量（**逐字节照抄**参考实现）────────────────────────────────────────────
-
-// _LAUNCHER_SH POSIX 启动器（**脚本全文是契约**：用户拿到的东西）。
 const launcherSH = `#!/bin/sh
 # DeployFix 引擎启动器（由 deployfix.packaging 生成）
 # 运行时 Python 由安装器提供：优先 $DEPLOYFIX_PYTHON，否则找 python3/python。
@@ -61,7 +35,6 @@ PYTHONNOUSERSITE=1 \
 exec "$PY" -m deployfix "$@"
 `
 
-// _LAUNCHER_CMD Windows 启动器（**以 CRLF 落盘**）。
 const launcherCMD = `@echo off
 rem DeployFix 引擎启动器（由 deployfix.packaging 生成）
 setlocal
@@ -74,7 +47,6 @@ set "PYTHONNOUSERSITE=1"
 exit /b %ERRORLEVEL%
 `
 
-// LauncherSH 是 POSIX 启动器正文（金标 `constants` 用它对账）。
 func LauncherSH() string { return launcherSH }
 
 // LauncherCMD 是 Windows 启动器正文。
@@ -86,10 +58,8 @@ const ZipDeflated = 8
 // ── 闸门（默认全关）─────────────────────────────────────────────────────────
 
 const (
-	// EnvAllowSubprocess 闸门：真起子进程（干净环境自检）。与全仓库那一串**逐字节相同**。
 	EnvAllowSubprocess = "DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS"
-	// EnvAllowWrite 闸门：真写盘（分发包目录 / zip / 清单）。**本层新增的同类命名**。
-	EnvAllowWrite = "DEPLOYFIX_PACKAGING_ALLOW_WRITE"
+	EnvAllowWrite      = "DEPLOYFIX_PACKAGING_ALLOW_WRITE"
 )
 
 // GateClosedError 生产原语在闸门关着时交回的 error。
@@ -102,7 +72,6 @@ func (e GateClosedError) Error() string {
 	return e.What + "未执行（闸门未开：" + e.Env + "=1）"
 }
 
-// Is 让 `errors.Is(err, ErrSubprocessGateClosed)` 按**闸门名**判等。
 func (e GateClosedError) Is(target error) bool {
 	switch other := target.(type) {
 	case GateClosedError:
@@ -143,7 +112,6 @@ func ExternalCalls() int64 { return externalCalls.Load() }
 // WriteCalls 生产写盘原语真的写了几次（分发包目录 / zip / 清单）。
 func WriteCalls() int64 { return writeCalls.Load() }
 
-// ResetSentinels 把哨兵清零（单测 / 验收分段测量用）。
 func ResetSentinels() {
 	externalCalls.Store(0)
 	writeCalls.Store(0)
@@ -151,8 +119,6 @@ func ResetSentinels() {
 
 // ── 原语接口 ─────────────────────────────────────────────────────────────────
 
-// FileStat 是 `Path.stat()` 的那三个被用到的字段（`Mode` 是 **POSIX st_mode**，
-// 含文件类型位 —— zip 的 `external_attr` 靠它）。
 type FileStat struct {
 	Size  int64
 	Mode  int
@@ -197,7 +163,6 @@ type ZipOps interface {
 	Create(path string, compression int) (ZipWriter, error)
 }
 
-// RunOptions 复刻参考实现真正传进去的关键字参数。
 type RunOptions struct {
 	TimeoutSeconds *int
 	Env            map[string]string
@@ -226,7 +191,6 @@ type Clock interface {
 	Strftime(format string, parts TimeParts) string
 }
 
-// BuildDeps 构建面的注入点（**逐个点名**，`Require()` 缺哪个 panic 哪个）。
 type BuildDeps struct {
 	FS         BuildFS
 	Zip        ZipOps
@@ -290,9 +254,6 @@ func (d BuildDeps) readLock(lockPath string) (*lockDocument, error) {
 	return &doc, nil
 }
 
-// RuntimeClosure 按 `uv.lock` 求运行时依赖闭包（传递、去重、稳定排序）。
-//
-// 只用 `dependencies` 字段：**可选 extras 不进闭包**（例如 vector 的 chromadb/fastembed）。
 func (d BuildDeps) RuntimeClosure(lockPath string, root string) ([]string, error) {
 	doc, err := d.readLock(lockPath)
 	if err != nil {
@@ -405,7 +366,7 @@ func (d BuildDeps) CollectFiles(sitePackages string, names []string) (map[string
 					continue
 				}
 				if strings.HasSuffix(rel, ".dist-info/RECORD") {
-					continue // RECORD 自身不复刻（哈希会自指）
+					continue
 				}
 				files[rel] = source
 				picked++
@@ -421,11 +382,6 @@ func (d BuildDeps) CollectFiles(sitePackages string, names []string) (map[string
 	return files, missing, nil
 }
 
-// copyByName 是"无 RECORD 时的兜底"：按包名的目录 / 模块文件复制。
-//
-// **登记在案**：参考实现的 `variants` 是**集合**（迭代序受 `PYTHONHASHSEED` 影响），
-// Go 侧用固定顺序 `[原名, _ 形态, 小写 _ 形态]`。两侧对"只有一种写法的包名"结果一致；
-// 带 `-`/`_` 的包名在参考实现里本来就不是确定性的，所以那一支不进契约。
 func (d BuildDeps) copyByName(sitePackages string, name string, files map[string]string) int {
 	variants := []string{name, strings.ReplaceAll(name, "-", "_"),
 		strings.ToLower(strings.ReplaceAll(name, "-", "_"))}
@@ -457,7 +413,6 @@ func (d BuildDeps) copyByName(sitePackages string, name string, files map[string
 	return picked
 }
 
-// hasDotDot 复刻 `".." in Path(rel).parts`。
 func hasDotDot(rel string) bool {
 	for _, part := range strings.Split(strings.ReplaceAll(rel, "\\", "/"), "/") {
 		if part == ".." {
@@ -469,8 +424,6 @@ func hasDotDot(rel string) bool {
 
 // ── 树哈希 ───────────────────────────────────────────────────────────────────
 
-// TreeStats 复刻 `_tree_stats`：文件数 / 体积 / 树哈希
-// （排序后的 `相对路径:sha256(字节)` 串再哈希，用于安装完整性校验）。
 func (d BuildDeps) TreeStats(root string) (int, int64, string, error) {
 	items := d.FS.Rglob(root, "*")
 	sort.Strings(items)
@@ -495,7 +448,6 @@ func (d BuildDeps) TreeStats(root string) (int, int64, string, error) {
 
 // ── 清单 ─────────────────────────────────────────────────────────────────────
 
-// BundleManifest 是 `bundle.json` 的字段（**键序是契约**：安装器与远程 agent 都读它）。
 type BundleManifest struct {
 	Version        string
 	CreatedAt      string
@@ -509,7 +461,6 @@ type BundleManifest struct {
 	VerifyOutput   string
 }
 
-// ToDict 复刻 `BundleManifest.to_dict()`（**键序照抄**；`packages` 按键排序）。
 func (m *BundleManifest) ToDict() *pyjson.Object {
 	packages := pyjson.NewObject()
 	keys := make([]string, 0, len(m.Packages))
@@ -545,9 +496,6 @@ func (m *BundleManifest) ToDict() *pyjson.Object {
 
 // ── 干净环境自检 ─────────────────────────────────────────────────────────────
 
-// VerifyBundle 在**干净环境**里跑 `python -m deployfix version`：不继承 VIRTUAL_ENV/PYTHONPATH/代理。
-//
-// 这是"包是否真的自包含"的**唯一可信证据** —— 只在本机 venv 里跑通不算。
 func (d BuildDeps) VerifyBundle(outDir string, pythonExe string, timeout int) (bool, string, error) {
 	out := outDir
 	exe := pythonExe
@@ -588,10 +536,6 @@ func (d BuildDeps) VerifyBundle(outDir string, pythonExe string, timeout int) (b
 
 // ── zip ─────────────────────────────────────────────────────────────────────
 
-// ZipBundle 把分发包目录打成 zip（安装器与远程 agent 都用这个形态搬运）。
-//
-// **必须自己写 `ZipInfo.external_attr`**：`ZipFile.write` 默认不带 Unix 权限位，
-// 解压后启动器 `engine` 会丢掉可执行位（实测踩到 `Permission denied`）。
 func (d BuildDeps) ZipBundle(outDir string, zipPath string) (string, error) {
 	out := outDir
 	target := zipPath
@@ -638,11 +582,6 @@ func (d BuildDeps) ZipBundle(outDir string, zipPath string) (string, error) {
 
 // ── 构建 ─────────────────────────────────────────────────────────────────────
 
-// BuildBundleOptions 是 `build_bundle(...)` 的参数。
-//
-// **登记在案**：参考实现的 `site_packages` 缺省值取**当前解释器**的站点包
-// （`_current_site_packages()`）—— Go 没有解释器，所以这里**必须显式给**
-// （不给就报错，而不是悄悄用一个"猜出来的"目录）。
 type BuildBundleOptions struct {
 	OutDir       string
 	LockPath     string
@@ -650,8 +589,7 @@ type BuildBundleOptions struct {
 	SitePackages string
 	Version      string
 	Verify       bool
-	// RepoRoot 只在缺省 `LockPath` / `SrcDir` 时用到（参考实现按 `__file__` 推）。
-	RepoRoot string
+	RepoRoot     string
 }
 
 // BuildBundle 构建分发包目录（幂等：先清空目标目录）。返回清单（含自检结果）。
@@ -790,7 +728,6 @@ func (d BuildDeps) BuildBundle(opts BuildBundleOptions) (*BundleManifest, error)
 	return manifest, nil
 }
 
-// pythonRequires 读 `pyproject.toml` 的 `requires-python`（读不到 → 空串）。
 func (d BuildDeps) pythonRequires(repoRoot string) string {
 	if repoRoot == "" {
 		return ""
@@ -814,7 +751,6 @@ func (d BuildDeps) pythonRequires(repoRoot string) string {
 
 func relativeTo(path string, base string) string { return hostpath.RelativeTo(path, base) }
 
-// withSuffix 复刻 `Path(p).with_suffix(suffix)`。
 func withSuffix(path string, suffix string) string {
 	name := hostpath.Name(path)
 	index := strings.LastIndex(name, ".")
@@ -826,10 +762,6 @@ func withSuffix(path string, suffix string) string {
 	return hostpath.Str(parent + stem + suffix)
 }
 
-// pathSuffix 复刻 `Path(p).suffix` 的那一份实现**复用** `packaging.go` 里的（`find_engine_bundle`
-// 那块先用上的）—— 宿主路径词法在本包只有一份。
-
-// pySplitLines 复刻 `str.splitlines()` 的常见分支（`\n` / `\r\n` / `\r`）。
 func pySplitLines(text string) []string {
 	if text == "" {
 		return []string{}
@@ -845,7 +777,6 @@ func sortedCopy(items []string) []string {
 	return out
 }
 
-// BuildConstants 把构建面的常量交给金标对账（`constants` 那一段）。
 func BuildConstants() *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("BUNDLE_SCHEMA", BundleSchema),

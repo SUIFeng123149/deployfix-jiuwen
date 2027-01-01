@@ -1,10 +1,5 @@
 package web
 
-// 用户第 3 条：`/api/v1/llm/models`（联网取模型）与 `/api/v1/llm/verify`（补迁移）的判据层。
-//
-// 这一层只判"**要问谁、带哪把钥匙、结论怎么折**"三件；"真出网"那一段在 `internal/llm`
-// （闸门与落痕哨兵都在那儿，`models_test.go` 已钉）。
-
 import (
 	"errors"
 	"strings"
@@ -88,7 +83,6 @@ func TestLLMModelsPrefersThePresetBaseURLAndUsesTheTypedKey(t *testing.T) {
 	if value != "Bearer sk-typed-1234567890" {
 		t.Errorf("界面刚粘贴、还没保存的 key 要能参与这次请求，实际 %#v", value)
 	}
-	// 回显里**不许**出现 key（这条响应会进界面）。
 	raw, _ := pyjson.Serialize(payload)
 	if strings.Contains(raw, "sk-typed-1234567890") {
 		t.Errorf("响应体里回显了密钥：%s", raw)

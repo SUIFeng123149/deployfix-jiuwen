@@ -8,10 +8,6 @@ import (
 	"deployfix/src/internal/k8senv"
 )
 
-// 装配守卫（每个新包两条，逐项点名）—— 一个注入点没接上就是假结论
-// （缺 Which 会把"装了 kind"判成没装），所以既钉"全接上"，也钉"少一个必须点名 panic"。
-
-// TestSystemHasEveryInjectionPoint 生产装配 3 项逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	deps := k8senv.System(k8senv.SystemOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -31,7 +27,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := k8senv.System(k8senv.SystemOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -71,7 +66,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverStartsProcess 闸门关着时**一个进程都不起**（落痕哨兵恒 0）。
 func TestGateClosedNeverStartsProcess(t *testing.T) {
 	k8senv.ResetSentinels()
 	deps := k8senv.System(k8senv.SystemOptions{GateEnv: func(string) string { return "" }})
@@ -86,11 +80,9 @@ func TestGateClosedNeverStartsProcess(t *testing.T) {
 	} else if !strings.Contains(err.Error(), k8senv.EnvAllowSubprocess) {
 		t.Errorf("闸门关着的错误没有点名环境变量：%v", err)
 	}
-	// `ClusterPlan` 也要把闸门状态**上抛**（不返回"命令跑了但失败"那个形状）。
 	if _, err := k8senv.ClusterPlan(deps, map[string]any{
 		"mirror": map[string]any{},
 	}); err == nil {
-		// which("kind") 在这台机器上大概率是空 → 不会走到 Run；两档都算"没有静默成功"。
 		t.Log("（本机没装 kind，ClusterPlan 未触到子进程原语）")
 	}
 	if calls := k8senv.ExternalCalls(); calls != 0 {
@@ -98,7 +90,6 @@ func TestGateClosedNeverStartsProcess(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesPrimitive 闸门**开着**时走的是注入的原语（证明闸门不是写死的）。
 func TestGateOpenUsesPrimitive(t *testing.T) {
 	reached := 0
 	deps := k8senv.Deps{

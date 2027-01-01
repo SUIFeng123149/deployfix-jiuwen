@@ -2,9 +2,6 @@
 
 package tray
 
-// Windows 专有的另一半：消息窗口（注册窗口类 + 只收消息的 HWND）、窗口过程、菜单、图标。
-// 与 `tray_windows.go` 的分工：那一份管"挂图标 + 消息循环"，这一份管"消息进来之后做什么"。
-
 import (
 	"fmt"
 	"unsafe"
@@ -69,10 +66,6 @@ func currentThreadID() uintptr {
 	return id
 }
 
-// createMessageWindow 建一个**只收消息**的窗口（`HWND_MESSAGE` 的父）当托盘回调落点。
-//
-// 为什么不用客户端主窗口：托盘要能在窗口**收起来**（甚至以后窗口换实现）之后照样工作 ⇒
-// 这个包自持一个最小窗口，与 `internal/nativewindow` 互不依赖。
 func createMessageWindow() (uintptr, error) {
 	instance, _, _ := procGetModuleHandle.Call(0)
 	class := wndClassExW{
@@ -82,7 +75,6 @@ func createMessageWindow() (uintptr, error) {
 		ClassName: classNamePtr,
 	}
 	if ok, _, callErr := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&class))); ok == 0 {
-		// 类名重复注册（同一进程第二次起托盘）不算错：`ERROR_CLASS_ALREADY_EXISTS` = 1410。
 		const classAlreadyExists = 1410
 		if errno, isErrno := callErr.(windows.Errno); !isErrno || uintptr(errno) != classAlreadyExists {
 			return 0, fmt.Errorf("tray: RegisterClassExW 失败：%v", callErr)
@@ -96,7 +88,6 @@ func createMessageWindow() (uintptr, error) {
 	return hwnd, nil
 }
 
-// loadIcon 从**我们自己的 exe 资源段**取图标（`internal/winres` 造的是 RT_GROUP_ICON id=1）。
 func loadIcon(id uint) uintptr {
 	instance, _, _ := procGetModuleHandle.Call(0)
 	if id != 0 {
@@ -108,7 +99,6 @@ func loadIcon(id uint) uintptr {
 	return handle
 }
 
-// trayWndProc 是那个消息窗口的窗口过程（**跑在托盘自己那条 OS 线程上**）。
 func trayWndProc(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 	switch msg {
 	case wmTrayIcon:

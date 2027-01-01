@@ -1,14 +1,5 @@
 package web
 
-// v0.56.71（用户第 4 条 · §5 Q20）：「一键体检」承诺**绝不改文件** —— 这一条钉的是它的落点。
-//
-// 背景：脱敏诊断包那一档的自检原来写死 `AutoFix: true`，而 `internal/selfcheck/fix.go` 的
-// auto_remap_ports 会**重写 compose 并留 `.bak`** ⇒ "拉一份诊断包"这个只读动作其实能改工程文件。
-// 「一键体检」走的正是这条只读面，所以这里必须是 `false`（真机判据：工程目录 sha256 前后逐字节相同）。
-//
-// 反证：把 `Config: cfg, AutoFix: false,` 改回 `true` ⇒ 本文件必红
-// （`_scratch/round_p3/p4_falsify_go.sh` 就是那么做的）。
-
 import (
 	"os"
 	"strings"

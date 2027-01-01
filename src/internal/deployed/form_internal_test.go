@@ -1,11 +1,5 @@
 package deployed
 
-// v0.56.105：`form.go`（一个部署的**三个面**：容器 / 本地 / 中间件）与
-// `startwrap.go`（折掉 `cmd /c start ""` 那层窗口包装）的判据。
-//
-// 这两条都是"用户报的那两句话"的直接落点，**判据本身**要能被单独钉住 ——
-// 金标域那几条用例只覆盖"纯容器 / 纯本地"，混合形态在参考实现里不存在。
-
 import (
 	"os"
 	"path/filepath"
@@ -38,11 +32,6 @@ func layoutItem(t *testing.T, form, root string, cmds ...[]string) *registry.Ite
 	return item
 }
 
-// TestLayoutOfThreeFaces 钉住 `layoutOf` 的四条形态。
-//
-// 现场（`D:\LabSystem`）就是第二行那种：`form=compose`（compose 里只有 mysql/redis），
-// 前后端是两条本地命令 ⇒ 三个面**同时**在。v0.56.104 及以前把它当"纯容器"，
-// `Start` 直接 `return e.composeAction(item, "up -d")`，后端那条 `java -jar` 一次都没跑过。
 func TestLayoutOfThreeFaces(t *testing.T) {
 	env := Env{}
 	cases := []struct {
@@ -58,7 +47,6 @@ func TestLayoutOfThreeFaces(t *testing.T) {
 			[][]string{{"cmd", "/c", "start", "", "java", "-jar", "ruoyi-admin.jar"},
 				{"cmd", "/c", "npm", "run", "dev"}}, true, true, false},
 		{"纯本地", "local", [][]string{{"cmd", "/c", "start-server.cmd"}}, false, true, false},
-		// 只有容器命令 ⇒ **不许**把 `docker compose up -d` 当本地面记进 procs.json。
 		{"compose 形态但启动命令就是 compose 本身", "compose",
 			[][]string{{"docker", "compose", "up", "-d"}}, true, false, true},
 	}
@@ -100,11 +88,6 @@ func TestLayoutCountsMiddlewareFile(t *testing.T) {
 	}
 }
 
-// TestStripStartWrapper 钉住折窗口包装的判据。
-//
-// 现场那条是 `["cmd","/c","start","","java","-jar","ruoyi-admin.jar"]`（空串是窗口标题）：
-// 折掉之后 java 的 stdout/stderr 才归妙手（折之前它在一扇新窗口里，`deploy-logs/*.log`
-// 是 0 字节，用户看到"启动了"却什么都没有）。
 func TestStripStartWrapper(t *testing.T) {
 	cases := []struct {
 		name string
@@ -120,8 +103,6 @@ func TestStripStartWrapper(t *testing.T) {
 			[]string{"node", "server.js"}, true},
 		{"带路径的 cmd", []string{`C:\Windows\System32\cmd.exe`, "/c", "start", "", "java", "-jar", "a.jar"},
 			[]string{"java", "-jar", "a.jar"}, true},
-		// `start` 自己的开关：`/b`（不建新窗口）、`/min`、`/wait`。折不准就不折 ——
-		// 折错会把开关当成程序名去 spawn。
 		{"带开关不折", []string{"cmd", "/c", "start", "/b", "java", "-jar", "a.jar"},
 			[]string{"cmd", "/c", "start", "/b", "java", "-jar", "a.jar"}, false},
 		{"没有 start", []string{"cmd", "/c", "npm", "run", "dev"},
@@ -158,10 +139,6 @@ func TestStripStartWrapperKeepsOriginalArgvOutOfSpawn(t *testing.T) {
 	}
 }
 
-// TestMergeStatusFacesPartial 一面在跑一面不在 ⇒ `partial`（界面上是黄灯）。
-//
-// 为什么不能报 running：报"在跑"会让用户去点「打开」，打开的是一个后端全死的壳
-// （现场 `index.html:3557` 那段注释就是这个口径）。
 func TestMergeStatusFacesPartial(t *testing.T) {
 	cases := []struct {
 		name      string

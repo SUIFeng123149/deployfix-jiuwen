@@ -1,13 +1,3 @@
-// Package proc 的**源码守卫**：其它包不许直接 `os/exec`。
-//
-// 对应 Python 侧的两条源码扫描守卫（`tests/test_proc.py`）：
-//   - `test_no_bare_text_true_remains`：任何 `text=True` 必须带 `errors=`（否则中文 Windows 崩）；
-//   - `test_console_spawning_sites_use_the_hidden_flag`：起控制台工具的地方必须带 hidden_kwargs()。
-//
-// Go 侧把这两条合并成一条更硬的规则：**子进程只能从 internal/proc 起**。
-// 这样"容错解码 + 隐藏控制台 + 超时"三件事就只有一个入口，不会再出现"D1 债：20+ 处绕过封装"。
-//
-// 要例外就在调用行（或上一行）写：`//proc-allow-exec: <理由>`。
 package proc_test
 
 import (

@@ -1,54 +1,3 @@
-r"""`webapi/*` 金标的参考侧生成器（P3 第六块）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    # 一致性检查（内循环最常用 —— 走 inner.sh；别手敲 uv run：那会去校验/同步依赖）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen webapi
-
-    # 重新生成（改完 cases.json 或参考实现之后）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen webapi \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/webapi
-
-Go 侧对位的包是 `internal/web`：装配守卫在 `assembly_test.go`，重放在 `golden_test.go`。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| `deploy_mode` | `deploy_mode.normalize` | 用户可见的部署方式取值与**别名表**、非法值的人话文案 |
-| `deploy_options` | `intake/deploy_options.normalize` | 部署目录/端口的**清洗与校验**（含 `Path` 的归一与"目录被文件占"那条） |
-| `selfcheck_payload` | `web/app.py::_selfcheck_payload` | 交给自检引擎的那份 **kwargs**（含 `or` 的假值语义与镜像表）+ 渲染出的**键序** |
-| `worker_pending` | `SessionWorker.pending` | 未决询问载荷（审批 + 预算，键序与计数） |
-| `worker_approval` | `SessionWorker.request_approval` / `resolve_approval` | 审批卡字段、分片等待的**心跳次序**、超时=拒绝、取消=拒绝 |
-| `worker_budget` | `SessionWorker.request_budget` / `resolve_budget` / `take_budget_choice` | 预算**非阻塞**语义（D16）、迟到点选、伪造 req_id 被拒 |
-| `worker_events` | `SessionWorker.event_stream` | 会话 SSE 的**帧字节**与 `Last-Event-ID` 补发（与 http 域的 `sse_session_*` 同口径，这里走真 worker） |
-| `session_worker_init` | `SessionWorker.__init__` / `_spawn_session` 的 id 形状 | 部署方式落定（`deploy_mode or 配置`）与 `s{10 hex}` 的 id 形状 |
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `web.app.cfg` | 假件（`APP_DIR` / `load_config`；配置整份进 `calls`） |
-| `web.app.threading` | 假件（**只换 `Event`**：`wait(timeout)` 的切片值进 `calls`，并支持脚本化的"有人点了确认"） |
-| `web.app.uuid` | 假件（`uuid4().hex` 来自用例给的固定串 → 会话 id / req_id 可复现） |
-| `web.app.collect_env` | 假件（五个字段逐字进 `calls`） |
-| `web.app.prepare_project` | 假件（入参进 `calls`，返回用例给的画像） |
-| `intake.deploy_options.Path` | 假件 `FakePath`（`exists` / `is_dir` 进 `calls`，不碰真文件系统） |
-| `preflight.selfcheck.run_selfcheck` | 假件（收到的 kwargs 进 `calls`，返回用例给的报告） |
-| `preflight.selfcheck.compose_facts` | 假件（路径进 `calls`） |
-| `intake.scaffold.read_meta` | 假件（root 进 `calls`） |
-
-**一次真子进程、一次真连接、一次真写盘都没有。**
-生产闸门（默认关着的那几道）**不进本域契约**：重放走的永远是**注入的假件**；
-"闸门关着时一次都不碰机器 + 措辞是'这一步没做'而不是'试过了但失败'"
-由 `internal/web` 的哨兵单测（`assembly_test.go`）与真机验收 `acceptance/36` 单独钉。
-
-**异常分支只冻类名**（掩码成 `<EXC>`，不带正文）：Go 的 `error` 文本本来就不该逐字对齐
-Python 的异常形状；金标冻的是"这一条会**响亮报错**，而不是静默返回一个成功值"。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查（掩码必须被真值喂过，
-否则"掩码坏了"与"没有敏感值"长得一模一样）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -62,13 +11,12 @@ import traceback
 from typing import ClassVar
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# ── 参考实现（**逐文件 import**，不许 `import deployfix`）──────────────────────
 from deployfix import config as CFG  # noqa: E402
 from deployfix import deploy_mode as DM  # noqa: E402
 from deployfix.intake import deploy_options as DOPT  # noqa: E402
@@ -91,10 +39,6 @@ WAIT_SCRIPT: list = []
 
 
 def rec(op: str, *payload) -> None:
-    """`calls` 记账宏：一条调用 = `{op: 参数}`（一个参数）或 `{op: [参数, …]}`（多个）。
-
-    **注入面里不许直接 `CALLS.append`**：手写容易漏字段，而"哪一条没记账"是看不出来的洞。
-    """
     if len(payload) == 0:
         CALLS.append({op: True})
     elif len(payload) == 1:
@@ -103,7 +47,6 @@ def rec(op: str, *payload) -> None:
         CALLS.append({op: [jsonable(item) for item in payload]})
 
 
-# ── 通用小工具（照抄已有域，别改口径）────────────────────────────────────────
 def jsonable(value):
     if isinstance(value, FakePath):
         return str(value)
@@ -161,10 +104,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, home: str):
-    """把用例里的两个占位符换成真值（`<LIVE_HOME>` = 固定 home；`<REAL_HOME>` = 这台机器）。
-
-    掩码必须被真值喂过：掩码坏了 → `expected.json` 里出现真 home → `build()` 自查当场抛。
-    """
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", PYHOME)
     if isinstance(value, dict):
@@ -192,7 +131,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -200,10 +138,6 @@ def _put(table: dict, key: str, value) -> None:
 
 # ── 假文件系统（`intake/deploy_options` 的 `Path`）─────────────────────────────
 class FakePath:
-    """`deploy_options.py` 里 `Path(...)` 的替身（只实现用到的四个面）。
-
-    `Path` 在那一层是**模块级名字**（`from pathlib import Path`）→ 可以整份顶掉。
-    """
 
     def __init__(self, value):
         self._value = str(value)
@@ -232,8 +166,6 @@ class FakePath:
         return FakePath(self._value.rsplit("/", 1)[0])
 
     def expanduser(self):
-        # **不记账**：`~` 展开是字符串改写（home 由用例给），不是"读这台机器"。
-        # 这一域真正的机器读只有 `exists` / `is_dir` 两条。
         text = self._value
         if text == "~":
             return FakePath(PYHOME)
@@ -283,12 +215,6 @@ class FakeCheck:
 
 
 class FakeReport:
-    """`Report` 的替身。
-
-    `blocked` / `fixed` / `manual` / `summary()` **按真 `Report` 的算法算**（不是直接读用例）：
-    这样 Go 侧用真 `selfcheck.Report` 时两边才会一致 —— 那四个算法本身由 `selfcheck` 域
-    自己的金标（`TestSummaryText` / `TestReportCountsKeyOrder`）另外钉住。
-    """
 
     ICON: ClassVar[dict] = {"ok": "✔", "warn": "⚠", "block": "✖"}
 
@@ -341,14 +267,6 @@ class FakeProfile:
 
 
 class FakeEvent:
-    """`threading.Event` 的替身：`wait(timeout)` 的切片值进 `calls`。
-
-    `script` 是"每一次 `wait` 之后的动作"的清单：
-      - `False` → 这一片超时（推一条 `waiting` 心跳）；
-      - `True`  → 有人应答；
-      - `{"resolve": [req_id 的下标, approved]}` → **在返回之前**替前端点一下
-        （走真 `resolve_approval`，于是审批桥那几条分支全被走到）。
-    """
 
     def __init__(self):
         self._set = False
@@ -362,13 +280,9 @@ class FakeEvent:
     def wait(self, timeout=None):
         rec("event_wait", timeout)
         if not WAIT_SCRIPT:
-            # 脚本耗尽必须**响亮**停下：否则 `while True` 会一直等到 300s 超时 ——
-            # 那是"用例没写全"变成"金标挂住"，最难查的一类假红。
             raise AssertionError("等待脚本耗尽（用例的 `waits` 没写完）")
         action = WAIT_SCRIPT.pop(0)
         if isinstance(action, dict):
-            # `{"resolve": [req_id, approved]}`：**在返回之前**替前端点一下
-            # （走真 `resolve_approval`，于是审批桥那几条分支全被走到）。
             worker = CASE.get("_worker")
             target, approved = action["resolve"][0], bool(action["resolve"][1])
             worker.resolve_approval(target, approved)
@@ -377,7 +291,6 @@ class FakeEvent:
 
 
 class FakeThreading:
-    """只换 `Event`（其余整份透传真 `threading` —— `Condition` / `Thread` 语义不能动）。"""
 
     Event = FakeEvent
     Condition = real_threading.Condition
@@ -455,7 +368,6 @@ def fake_read_meta(root):
 
 # ── 注入 / 还原 ──────────────────────────────────────────────────────────────
 def _snapshot() -> dict:
-    """开跑前把**这一域要顶掉的每一个模块级名字**存下来（身份比对用）。"""
     saved: dict = {}
     _put(saved, "app_cfg", A.cfg)
     _put(saved, "app_threading", A.threading)
@@ -507,11 +419,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**，同域全局也必须清空。
-
-    `threading` / `uuid` 这类模块级名字**pytest 自己也会用**，所以这一条是
-    **同一次运行里唯一**能把矛头指向泄漏者的警报 —— **不许省，也不许为了让它变绿而放宽**。
-    """
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -524,7 +431,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例（`fn` 分派：cases.json 的 `fn` 与下面 _register 的名字**一一对应**）──
 DISPATCH: dict = {}
 
 
@@ -550,7 +456,6 @@ def _selfcheck_payload_for(case: dict):
 
 @_register("constants")
 def _c_constants(case):
-    """常量表：把这一层所有会被用户看见的口径常量逐个列出来（缺一个就是一个漂移入口）。"""
     return {
         "modes": list(DM.MODES),
         "mode_text": dict(DM.MODE_TEXT),
@@ -591,7 +496,6 @@ def _c_deploy_mode(case):
 
 @_register("deploy_options")
 def _c_deploy_options(case):
-    """`deploy_options.normalize`：目录归一 + 端口校验（**不碰真文件系统**）。"""
     try:
         value = DOPT.normalize({"deploy_dir": case.get("deploy_dir"), "port": case.get("port")},
                                base_dir=case.get("base_dir"))
@@ -609,12 +513,6 @@ def _c_selfcheck_payload(case):
 
 @_register("session_worker_init")
 def _c_session_worker_init(case):
-    """`SessionWorker.__init__`：部署方式落定（`deploy_mode or 配置`）+ 初始 `pending()`。
-
-    **不测 `_spawn_session` / `_run`**：那两条会 `threading.Thread.start()` 去跑 Agent 主循环
-    （真模型 / 真子进程 / 真写盘），本域一条真操作都不做 —— 它们由真机验收
-    `acceptance/36` 用假 Runner 钉（Go 侧）。
-    """
     cfg = FakeConfigModule(case).load_config()
     worker = A.SessionWorker(case.get("location") or "/proj", cfg,
                              case.get("session_id") or "s0000000001",
@@ -658,12 +556,10 @@ def _c_worker_approval(case):
 
 @_register("worker_budget")
 def _c_worker_budget(case):
-    """预算检查点：**非阻塞**返回 + 迟到点选 + 伪造 req_id 被拒。"""
     worker = A.SessionWorker("/proj", FakeConfigModule(case).load_config(), "s0000000001")
     CASE["_worker"] = worker
     first = worker.request_budget(dict(case.get("budget") or {}))
     if case.get("late_choice"):
-        # 用户在卡片上点了一下（**迟到也有效**）
         budget_id = next(iter(worker._budget_pending.keys()))
         worker.resolve_budget(budget_id, case["late_choice"])
     req_id = next(iter(worker._budget_choices), "")
@@ -680,7 +576,6 @@ def _c_worker_events(case):
     CASE["_worker"] = worker
     for index in range(int(case.get("pushed") or 0)):
         worker._push({"type": "state", "payload": {"state": "DIAGNOSE", "n": index + 1}})
-    # 参考实现的 `_run` 的 `finally`：先推 `session_done` 再置 `done`（顺序是契约）。
     worker._push({"type": "session_done", "payload": {}})
     worker.done = True
     frames = list(worker.event_stream(case.get("last_event_id")))
@@ -711,10 +606,8 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             if os.environ.get("DEPLOYFIX_REGEN_DEBUG"):
-                # 「用例写错了」与「参考实现真抛了」长得一样 —— 调试开关把它分开
-                # （生成器自己的 bug 必须响亮，不能悄悄被 `<EXC>` 吞掉）。
                 traceback.print_exc()
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])

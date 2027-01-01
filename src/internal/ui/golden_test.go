@@ -1,28 +1,5 @@
 package ui_test
 
-// `ui` 金标重放（P4 第八块 —— `src/deployfix/ui/` 455 行整层迁移）。
-//
-// **多组域**（按"共享假件面"拆三组，同 `clientshell` 的先例）：
-//
-//	console_cases（46）—— 编码降级链 + 写给 Writer 的字节
-//	render_cases （68）—— 交给 Console 的 markup 原文（渲染层是"人看的界面"，不是证据）
-//	approve_cases（45）—— 审批问答的每一问 + 三条降级路
-//
-// **注入面与 regen.py 一一对应**（每一条都是"读机器 / 写机器 / 等时间"）：
-//
-//	`TargetEncoding` ← 假 stdout 的 `encoding`（**有没有这个属性**由用例决定：重定向档）
-//	`CanEncode`      ← 用例声明的 codec 表（哪些非 ASCII 字符能被哪个编码表示）
-//	`ReadFile`       ← 假文件系统（只有 `read_text` 进 `calls`；读不到 = 没有这个文件）
-//	`Sleep`          ← 假睡（进 `calls`；真睡会让回放用例跑成分钟级）
-//	`Stdout`         ← 记账 Writer（逐次 `write` 都进 `calls`）
-//
-// 宿主 Console 走本文件的**假件**（`Printer` 的五个方法），`MarkupError` 与"非 markup 的失败"
-// 由用例开关控制。**闸门不在本文件里**：本层没有原语（只有"往调用方给的 Writer 写字"），
-// 零落痕那一条由 `assembly_test.go` 的结构面守卫与真机 `acceptance/54` ② 单独钉。
-//
-// 长串字段用 `{"repeat": 单元, "times": n, "prefix": …, "suffix": …}` 表达（`expandCase`），
-// `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位成 `<HOME>`（参考侧是"换成真 home 再掩码"）。
-
 import (
 	"errors"
 	"io"
@@ -60,8 +37,6 @@ func TestGoldenUI(t *testing.T) {
 	if len(allowed) != 0 {
 		t.Logf("注意：本域带了 %d 条允许差异", len(allowed))
 	}
-	// **逐条用例一个子测试**：反证脚本靠 `-run 'TestGoldenUI/<组>/<id>'` 精确打一处判据
-	// （范围开大 = 别处红了也算过，见 `_scratch/templates/README.md` §5）。
 	for _, group := range goldenGroups() {
 		rows := golden.Arr(cases, group.name)
 		bucket := golden.Obj(golden.Value(expected, group.name))
@@ -95,8 +70,6 @@ func TestGoldenUI(t *testing.T) {
 	}
 }
 
-// TestGoldenUICaseCounts 条数对账**不依赖子测试的执行**（`-run` 会筛掉别的用例，
-// 把"跑了多少条"当判据会在反证脚本里假红）。
 func TestGoldenUICaseCounts(t *testing.T) {
 	cases, expected, err := golden.Load("ui")
 	if err != nil {
@@ -132,7 +105,6 @@ func TestGoldenUICaseCounts(t *testing.T) {
 	}
 }
 
-// goldenGroups 三组的名字与条数（**与 cases.json / regen.py 逐字对账**）。
 type goldenGroup struct {
 	name string
 	want int
@@ -176,9 +148,6 @@ func expandCase(c *pyjson.Object, home string) *pyjson.Object {
 func expandValue(value any, home string) any {
 	switch item := value.(type) {
 	case string:
-		// Go 侧不跑 regen 的掩码（那是 Python 侧的事），所以这里直接把两个占位符**与那一份
-		// 固定的 `home`** 都折成 `<HOME>` —— 与参考侧"换成真 home 再掩码"的结果逐字节一致
-		// （`read_text` 的路径、`session_dir`、`fs.files` 的键都靠这一步对齐）。
 		replacer := strings.NewReplacer("<LIVE_HOME>", "<HOME>", "<REAL_HOME>", "<HOME>")
 		out := replacer.Replace(item)
 		if home != "" {
@@ -194,8 +163,6 @@ func expandValue(value any, home string) any {
 		}
 		out := pyjson.NewObject()
 		for _, field := range item.Fields() {
-			// **键也要展开**：假文件系统的键就是路径（`fs.files` 的键必须与
-			// `PosixPathJoin(session_dir, …)` 算出来的那一份逐字节相同）。
 			key := field.Key
 			if expanded, ok := expandValue(field.Key, home).(string); ok {
 				key = expanded
@@ -226,8 +193,6 @@ func repeatText(obj *pyjson.Object) (string, bool) {
 
 // caseText 取一个字符串字段（已经过 `expandCase`，所以长串与 home 都到位了）。
 func caseText(obj *pyjson.Object, key string) string { return golden.Str(obj, key) }
-
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
 
 func runUICase(t *testing.T, c *pyjson.Object, codecs codecTable) any {
 	t.Helper()
@@ -337,8 +302,6 @@ func goldenRow(calls *[]any, result any) any {
 		pyjson.F("calls", *calls))
 }
 
-// resultRow 把 `(结果, error)` 折成一行：error 非 nil ⇒ `{"error": "<EXC>"}`（与参考实现的
-// 异常分支同一形状 —— 金标冻的是"这一条会**响亮报错**"，不是异常正文）。
 func resultRow(calls *[]any, result any, err error) any {
 	if err != nil {
 		return goldenRow(calls, pyjson.NewObjectFrom(pyjson.F("error", "<EXC>")))
@@ -377,8 +340,6 @@ func loadCodecs(cases *pyjson.Object) codecTable {
 	return out
 }
 
-// canEncode 复刻 regen 的 `_table_can_encode`：**名字不认识 ⇒ false**（连 ASCII 也 false，
-// 那是 CPython 的 LookupError 档）。
 func (t codecTable) canEncode(text string, encoding string) bool {
 	allowed, known := t[encoding]
 	if !known {
@@ -425,8 +386,6 @@ func newFakeWorld(c *pyjson.Object, codecs codecTable, calls *[]any) *fakeWorld 
 func (w *fakeWorld) deps() ui.Deps {
 	return ui.Deps{
 		TargetEncoding: func(stream string) string {
-			// `encoding` **缺键** = 这条流没有这个属性（重定向 / 非 TTY）⇒ 参考实现那边
-			// 连一次属性读都不会发生，所以**不记账**；给了 `null` = 有属性、值是 None ⇒ 记账。
 			if !golden.Has(w.c, "stdout_encoding") {
 				return ""
 			}
@@ -444,7 +403,7 @@ func (w *fakeWorld) deps() ui.Deps {
 		ReadFile: func(path string) ([]byte, error) {
 			content, found := w.fileContent(path)
 			if !found {
-				return nil, fs.ErrNotExist // 参考侧 `Path.exists()` 为假 ⇒ 连 read_text 都不调
+				return nil, fs.ErrNotExist
 			}
 			record(w.calls, "read_text", path)
 			return []byte(content), nil
@@ -477,8 +436,6 @@ func (w *fakeWorld) fileContent(path string) (string, bool) {
 
 func (w *fakeWorld) stdout() io.Writer { return &recordingWriter{world: w} }
 
-// recordingWriter 复刻假 stdout 的 `write`：**逐次**进 `calls`（CPython 的 print 就是
-// "逐个参数写、中间写 sep、最后写 end" 多次 write）。
 type recordingWriter struct{ world *fakeWorld }
 
 func (w *recordingWriter) Write(data []byte) (int, error) {
@@ -493,7 +450,6 @@ func (w *fakeWorld) console() *fakeConsole {
 	return w.inner
 }
 
-// nextAnswerRaw 复刻 regen 的 `_next_answer`：脚本用完或给 `<EOF>` ⇒ `ErrEOF`。
 func (w *fakeWorld) nextAnswerRaw() (string, error) {
 	if w.answerAt >= len(w.answers) {
 		return "", ui.ErrEOF
@@ -506,12 +462,6 @@ func (w *fakeWorld) nextAnswerRaw() (string, error) {
 	return answer, nil
 }
 
-// ask 复刻 regen 的假 `Prompt.ask`（= rich 的归一与重问口径）：
-// `strip` → 空串且有默认值 ⇒ 回默认值 → 不带 choices ⇒ 回 strip 后的原串（**不小写**）
-// → 带 choices ⇒ 大小写不敏感匹配、回**表里那一项**；不匹配 ⇒ 重问（本层看不见）。
-//
-// 注：这里用 `strings.TrimSpace`（Python 的 `str.strip()` 还认几个额外空白码点）——
-// 金标里的答案全是 ASCII，两侧一致。
 func (w *fakeWorld) ask(prompt string, choices []string, def string) (string, error) {
 	var choicesValue any
 	if len(choices) > 0 {
@@ -617,8 +567,6 @@ func (c *fakeConsole) Input(prompt string) (string, error) {
 	record(c.world.calls, "input", prompt)
 	return c.world.nextAnswerRaw()
 }
-
-// ── 用例字段 → 入参 ─────────────────────────────────────────────────────────
 
 func panelOf(c *pyjson.Object) ui.Panel {
 	spec := golden.Obj(golden.Value(c, "panel"))

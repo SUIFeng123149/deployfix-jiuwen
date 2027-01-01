@@ -233,10 +233,6 @@ func rememberExecutionReceipt(root, storage, nonce string,
 	return nonce, nil
 }
 
-// readScriptReceipt returns only the success values protected by the current
-// workflow nonce. Web-run and standalone verifier processes never share a
-// process-global session id, so the nonce, root, and deploy.sh path are the
-// identifying boundary.
 func readScriptReceipt(rootValue, storageValue, nonceValue string) *tools.ScriptEvidence {
 	root, nonce, dir, err := scriptReceiptStorage(rootValue, storageValue, nonceValue)
 	if err != nil {

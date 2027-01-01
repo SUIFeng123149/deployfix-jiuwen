@@ -11,11 +11,6 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// Params 是"模板参数"的**有序**表（参考实现是 dict：顺序 = 模板声明顺序）。
-//
-// 为什么不能直接用 `map[string]string`：`generate_project` 会把它整份写进
-// `.deployfix-scaffold.json` 的 `params` 段 —— 那是**落盘文件的形状**（人也会看、也会手改），
-// 键序由模板声明顺序决定（docs §10.4 第 49 条）。
 type Params struct {
 	keys   []string
 	values map[string]string
@@ -45,7 +40,6 @@ func (p *Params) Set(key, value string) *Params {
 	return p
 }
 
-// Get 取值（缺失 → 空串；Python 的 `d.get(k, "")`）。
 func (p *Params) Get(key string) string {
 	if p == nil {
 		return ""
@@ -114,7 +108,6 @@ func (p *Params) Object() *pyjson.Object {
 	return out
 }
 
-// Clone 复制一份（`dict(public)` 的等价物）。
 func (p *Params) Clone() *Params {
 	out := NewParams()
 	if p == nil {
@@ -126,10 +119,6 @@ func (p *Params) Clone() *Params {
 	return out
 }
 
-// Param 是交互参数：`Key` 同时是模板渲染变量名。
-//
-// v0.49.0（用户报的）：模板自带的额外设置（Flink 版本、MinIO 账号密码）要**问用户**，
-// 而且密码类不能明文落到项目/日志/会话里。
 type Param struct {
 	// Key 参数名（= 模板渲染变量名）。
 	Key string
@@ -140,8 +129,7 @@ type Param struct {
 	// Choices 选项（非空时界面用下拉框）。
 	Choices []string
 	// Kind `text` | `select` | `password`（界面据此选控件）。
-	Kind string
-	// Secret 敏感值——只写 `~/.deployfix/secrets/`，工程里只留 `${env}` 引用。
+	Kind   string
 	Secret bool
 	// Env 密值对应的环境变量名。
 	Env string
@@ -153,10 +141,6 @@ type Param struct {
 	SaveHint string
 }
 
-// Public 给界面/CLI 的字段（**secret 参数的 default 一律不回传**，避免默认密码外泄）。
-//
-// 键序 = 参考实现 dict 字面量的顺序：key / label / default / choices / type / secret /
-// env / required / hint / save_hint（`/api/meta` 的 `templates` 段是响应体，键序是契约）。
 func (p Param) Public() *pyjson.Object {
 	def := p.Default
 	if p.Secret {
@@ -195,7 +179,6 @@ func (p Param) Public() *pyjson.Object {
 	)
 }
 
-// Dump 是**原始** 10 个字段（`dataclasses.fields` 的等价物，只进金标、不进响应体）。
 func (p Param) Dump() *pyjson.Object {
 	choices := make([]any, 0, len(p.Choices))
 	for _, choice := range p.Choices {
@@ -217,9 +200,7 @@ func (p Param) Dump() *pyjson.Object {
 
 // RenderedProject 是模板渲染结果（纯数据，便于单测）。
 type RenderedProject struct {
-	// Files 相对路径 → 内容（**保序**：落盘顺序是契约）。
-	Files *pyjson.Object
-	// Images 用到的镜像（第一个会作为 `{image}` 暴露给文件内容）。
+	Files  *pyjson.Object
 	Images []string
 	// Port 宿主端口（nil = 模板没声明，`ports` 段就是空表）。
 	Port *int
@@ -233,9 +214,6 @@ type RenderedProject struct {
 	Notes []string
 }
 
-// Meta 生成工程随附的元数据（`component` / 镜像 / 端口 / 健康地址 / 资源）。
-//
-// 键序 = 参考实现 dict 字面量顺序：component / images / ports / health_url / mem_mb / disk_gb。
 func (r *RenderedProject) Meta(component string) *pyjson.Object {
 	images := make([]any, 0, len(r.Images))
 	for _, image := range r.Images {
@@ -284,7 +262,6 @@ func NewRendered(files []pyjson.Field, images []string, port *int, healthURL str
 		MemMB: memMB, DiskGB: diskGB, Notes: notes}
 }
 
-// BuildFunc 渲染一个模板（参数 → 工程内容）。
 type BuildFunc func(params *Params) (*RenderedProject, error)
 
 // Template 一个内置组件模板。
@@ -292,8 +269,7 @@ type Template struct {
 	// Key 唯一标识（= 目录名 / URL 段）。
 	Key string
 	// Title 界面标题。
-	Title string
-	// Aliases 自然语言别名（**不含 key 自己**）。
+	Title   string
 	Aliases []string
 	// Params 交互参数（声明顺序 = 界面顺序 = 落盘 `params` 的键序）。
 	Params []Param
@@ -305,11 +281,6 @@ type Template struct {
 	build BuildFunc
 }
 
-// NewTemplate 按字段建一个模板（**合成注册表**用：金标的 `validate_templates` 组与验收程序
-// 都要造"有问题的注册表"）。
-//
-// 这里的 `build` 是个**响亮的桩**（调用即报"没有 build"）而不是静默成功值 —— 它只服务
-// "自检 / 别名匹配"这两件事，真要渲染必须用 `TemplateFromTOML` / `LoadTemplates`。
 func NewTemplate(key, title string, aliases []string, params []Param,
 	description, category string) *Template {
 	if aliases == nil {
@@ -326,12 +297,10 @@ func NewTemplate(key, title string, aliases []string, params []Param,
 		}}
 }
 
-// Build 按参数渲染（`build` 永不导出：参考实现里它也是数据类里的一个字段）。
 func (t *Template) Build(params *Params) (*RenderedProject, error) {
 	return t.build(params)
 }
 
-// AllAliases 返回 (key, *aliases)（参考实现的匹配与自检都从它出发）。
 func (t *Template) AllAliases() []string {
 	out := make([]string, 0, len(t.Aliases)+1)
 	out = append(out, t.Key)
@@ -355,12 +324,10 @@ type ScaffoldResult struct {
 	Root string
 	// Project 渲染结果。
 	Project *RenderedProject
-	// Files 落盘的文件（**相对路径**，含末尾的 META_NAME；顺序 = 落盘顺序）。
-	Files []string
+	Files   []string
 	// SecretsPath 密值文件落点（nil = 这次没有密值）。
 	SecretsPath *string
-	// SecretVars 这次真正存下来的密值变量名（**排序后**）。
-	SecretVars []string
+	SecretVars  []string
 	// StartHint 给用户看的启动提示（"" = 没有密值）。
 	StartHint string
 	// SaveHint 给用户看的保存提醒（"" = 没有密值）。
@@ -369,10 +336,6 @@ type ScaffoldResult struct {
 
 // ── Python 值语义小工具 ─────────────────────────────────────────────────────
 
-// pyStr 复刻 Python 的 `str(value)`（模板渲染与占位符替换取的就是它）。
-//
-// 两个易错点（docs §10.4）：浮点要按 Python 的 repr（`1.0` 不是 `1`）；JSON 解出来的数字是
-// `json.Number`，不能落到 `%v` 的默认分支。
 func pyStr(value any) string {
 	switch item := value.(type) {
 	case nil:
@@ -430,7 +393,6 @@ func pyStr(value any) string {
 	return fmt.Sprintf("%v", value)
 }
 
-// pyRepr 复刻 Python 的 `repr(value)`（只用到字符串与数字那两档）。
 func pyRepr(value any) string {
 	if text, ok := value.(string); ok {
 		return pytext.Repr(text)
@@ -438,7 +400,6 @@ func pyRepr(value any) string {
 	return pyStr(value)
 }
 
-// orStr 复刻 `a or b`（Python 里空串 / None / 0 / 空容器都是"假"）。
 func orStr(value, fallback string) string {
 	if value == "" {
 		return fallback
@@ -446,10 +407,6 @@ func orStr(value, fallback string) string {
 	return value
 }
 
-// pyOrStr 复刻 `str(x or fallback)`：先做 Python 真值判定，再 `str()`。
-//
-// 与 `orStr` 的区别就在"x 不是字符串"时：`0` / `None` / 空列表都该落到兜底，
-// 而 `str(None)` 会给出 `"None"` 这种**看起来像有值**的结果。
 func pyOrStr(value any, fallback string) string {
 	if !truthyOf(value) {
 		return fallback
@@ -457,7 +414,6 @@ func pyOrStr(value any, fallback string) string {
 	return pyStr(value)
 }
 
-// truthyOf 复刻 Python 的真值判定（`facts.get("images")` 那类判据）。
 func truthyOf(value any) bool {
 	switch item := value.(type) {
 	case nil:
@@ -487,11 +443,6 @@ func truthyOf(value any) bool {
 	return true
 }
 
-// listOf 复刻 `x or ()` 之后的可迭代语义（非列表 → 空表）。
-//
-// **三种切片都要认**：金标/JSON 解出来的是 `[]any`，而 TOML 解出来的 `[[params]]`
-// 是 `[]map[string]any`（真表就走这一条 —— 只认 `[]any` 会让**整张参数表变空**，
-// 于是 `{port}` 这类占位符全都不被替换、`Param.public` 全空）。
 func listOf(value any) []any {
 	switch item := value.(type) {
 	case []any:
@@ -518,10 +469,6 @@ func listOf(value any) []any {
 	return nil
 }
 
-// dictOf 认**两种容器**：保序对象与普通 map（docs §10.4 第 76 条）。
-//
-// 金标里解出来的 dict 是 `*pyjson.Object`，而纯构造出来的是 `map[string]any` —— 只认一种
-// 就会在另一边上**静默拿到零值**。
 func dictOf(value any) (map[string]any, bool) {
 	switch item := value.(type) {
 	case map[string]any:
@@ -545,7 +492,6 @@ func dictOf(value any) (map[string]any, bool) {
 	return nil, false
 }
 
-// dictKeys 返回 dict 的键（保序对象给声明序，普通 map 给**排序**后的键 —— 后者本就无序）。
 func dictKeys(value any) []string {
 	if item, ok := value.(*pyjson.Object); ok && item != nil {
 		out := make([]string, 0, item.Len())
@@ -565,7 +511,6 @@ func dictKeys(value any) []string {
 	return nil
 }
 
-// intOf 复刻 `int(x or 0)`（模板 facts 里的数字；认 int64 / float64 / json.Number / 字符串）。
 func intOf(value any) int {
 	switch item := value.(type) {
 	case int:
@@ -589,7 +534,6 @@ func intOf(value any) int {
 	return 0
 }
 
-// floatOf 复刻 `float(x or 0.0)`。
 func floatOf(value any) float64 {
 	switch item := value.(type) {
 	case float64:
@@ -612,7 +556,6 @@ func floatOf(value any) float64 {
 	return 0
 }
 
-// strList 复刻"元组/列表里的每一项都 str() 一遍"。
 func strList(value any) []string {
 	items := listOf(value)
 	out := make([]string, 0, len(items))
@@ -622,15 +565,11 @@ func strList(value any) []string {
 	return out
 }
 
-// intLiteralError 复刻 Python `int("abc")` 的报错文案（`_build_flink` 的 ui_port 会走到）。
 func intLiteralError(text string) error {
 	return &TemplateError{Message: "invalid literal for int() with base 10: " +
 		pytext.Repr(text)}
 }
 
-// asciiDigits 复刻 `str.isdigit()` 在**真表**上的行为（`{"{port}"}` 这类占位符渲染后都是
-// ASCII 数字）。**登记在案**：Python 的 `isdigit()` 还认上标之类的 Unicode 数字
-// （真表里不会出现；`int("²")` 反而会抛，所以 Go 这里只认 ASCII 是更安全的一侧）。
 func asciiDigits(text string) bool {
 	if text == "" {
 		return false

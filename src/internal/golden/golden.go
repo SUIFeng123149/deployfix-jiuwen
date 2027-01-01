@@ -1,10 +1,3 @@
-// Package golden 是**跨语言金标**的公共装载层：读 `testdata/golden/<area>/{cases,expected}.json`
-// 与"允许不一样"清单（`allowed_differences.json`）。
-//
-// 设计意图（prompt.md §3 阶段二）：契约先变成**数据**，再让两侧实现去对齐 —— 数据是唯一真源；
-// 差异要么修实现，要么显式登记进清单（附理由），不许静默放过。
-//
-// 一律用保序解析（`pyjson`）：金标里既有"帧的字段顺序"这种契约，也有大整数（float64 会丢精度）。
 package golden
 
 import (
@@ -19,7 +12,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// Root 返回仓库根（按本文件位置推：internal/golden/golden.go → ../..）。
 func Root() string {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
@@ -28,7 +20,6 @@ func Root() string {
 	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
 }
 
-// Dir 返回某个契约域的金标目录。
 func Dir(area string) string {
 	return filepath.Join(Root(), "testdata", "golden", area)
 }
@@ -64,10 +55,8 @@ type Diff struct {
 	Reason   string `json:"reason"`
 }
 
-// AllowedDifferences 是"允许不一样"清单：case id → 理由。清单外的一切差异都算 bug。
 type AllowedDifferences map[string]Diff
 
-// LoadAllowed 读 area 的 allowed_differences.json（不存在 → 空表）。
 func LoadAllowed(area string) (AllowedDifferences, error) {
 	data, err := os.ReadFile(filepath.Join(Dir(area), "allowed_differences.json"))
 	if err != nil {
@@ -83,7 +72,6 @@ func LoadAllowed(area string) (AllowedDifferences, error) {
 	return out, nil
 }
 
-// Arr 取数组字段（缺失 → nil）。
 func Arr(obj *pyjson.Object, key string) []any {
 	if v, ok := obj.Get(key); ok {
 		if arr, ok := v.([]any); ok {
@@ -101,7 +89,6 @@ func Obj(v any) *pyjson.Object {
 	return nil
 }
 
-// Str 取字符串字段（缺失 → 空串）。
 func Str(obj *pyjson.Object, key string) string {
 	if v, ok := obj.Get(key); ok {
 		if s, ok := v.(string); ok {
@@ -133,7 +120,6 @@ func Has(obj *pyjson.Object, key string) bool {
 	return ok
 }
 
-// Int 取整数字段（json.Number / int / int64 / float64 都认；缺失 → 0）。
 func Int(obj *pyjson.Object, key string) int64 {
 	switch v := Value(obj, key).(type) {
 	case json.Number:
@@ -162,13 +148,11 @@ func StrList(obj *pyjson.Object, key string) []string {
 	return out
 }
 
-// Sha256Hex 返回字节的 sha256 十六进制（金标里用于"逐字节一致"的快速断言）。
 func Sha256Hex(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }
 
-// Find 在数组里按键取一条记录（找不到 → nil）。
 func Find(items []any, key, want string) *pyjson.Object {
 	for _, item := range items {
 		obj := Obj(item)

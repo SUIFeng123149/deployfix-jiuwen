@@ -1,46 +1,3 @@
-r"""`intake/reuse.py`（721 行）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/reuse/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/reuse
-
-Go 侧对位的包是 `internal/reuse`。
-
-**这一层会真读文件系统、真起 git 子进程**，所以参考侧把两者都换掉：假 `pathlib.Path`
-（`expanduser`/`is_dir`/`is_file`/`iterdir`/`glob`/`stat`/`read_text`）、假 `os.scandir`、
-假 `subprocess.run`（**argv + cwd + timeout 逐字进 `calls`**）。**一次真读盘、一次真子进程都没有。**
-`_iso` 用的是 `time.gmtime`（纯函数，给同样的 stamp 给同样的结果），所以**时钟不用注入**。
-
-**注入面清单**（全部成对 `finally` 还原 + `_assert_restored()` 自检）：
-
-| 被换掉的模块级名字 | 假件回答什么 |
-|---|---|
-| `pathlib.Path.expanduser` | `~` 落点由用例声明（`home`），**不读真 HOME** |
-| `pathlib.Path.is_dir` / `is_file` | 用例声明的树（`dirs` / `files`） |
-| `pathlib.Path.iterdir` | 声明序的子项（**顺序不是契约**，参考实现只问"空不空"） |
-| `pathlib.Path.glob` | 一层 fnmatch（pathlib 的 `*` **匹配隐藏文件**） |
-| `pathlib.Path.stat` | 用例声明的 `mtime` / `size`；没声明的文件 → FileNotFoundError |
-| `pathlib.Path.read_text` | 用例声明的 `text`；`read_fail` 让这次读抛 OSError |
-| `os.scandir` | 目录项（`name`/`path`/`is_dir`/`is_file`），**声明序** |
-| `subprocess.run` | 用例声明的 rc/stdout；`runner_raise` 让这次调用抛超时/OSError |
-
-**生产闸门不进本域契约**：Go 侧 `internal/reuse` 的生产 `Runner` 挂
-`DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS`（默认关着），金标重放走的是**注入的假件**
-（= "开着时走真原语（假件）"那一档）。"闸门关着时一个 git 子进程都不起"由
-`internal/reuse` 的单测与 `internal/intake` 的装配守卫单独钉。
-
-**三条纪律**：
-
-1. **枚举顺序只在参考实现自己排序的地方是契约**（`_first_level_bases` 的 `sorted()`、
-   `_jars` 的 `sorted(glob)` + 稳定排序、`_script_files` 的 `sorted(glob)`）；
-   `_walk_newest_source` 用的是 `os.scandir` 的**声明序**（显式栈 DFS），所以那几组用例
-   要按参考实现的遍历顺序摆目录项。
-2. **报错一律降级为空**（探测不出事实时不许猜）—— 参考实现里到处都是
-   `contextlib.suppress(OSError)` / `except OSError: continue`，所以本域没有 `<EXC>` 掩码，
-   冻的是"失败之后给了什么"（空表 / 0.0 / 骨架）。
-3. **`calls` 是"读了哪些机器"的清单**：`iterdir`/`glob`/`scandir`/`stat`/`read`/`run`
-   每一次都记一笔（`glob` 记 `[base, pattern]`，`run` 记 argv + cwd + 超时）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -55,7 +12,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -88,7 +45,6 @@ def jsonable(value):
 
 # ── 假文件系统 ────────────────────────────────────────────────────────────────
 class Tree:
-    """一棵只读的假文件系统树（`dirs` / `files` 都按**声明序**枚举子项）。"""
 
     def __init__(self, case: dict) -> None:
         spec = case.get("fs") or {}
@@ -179,11 +135,6 @@ def _fake_iterdir(self):
 
 
 def _fake_glob(self, pattern, **kwargs):
-    """假 `Path.glob`：**支持多段模式**（`target/*.jar`、`build/libs/*.jar`）。
-
-    pathlib 的 `glob("target/*.jar")` 是"先下到 target/ 再匹配 *.jar"，
-    所以假件把模式拆成"目录段 + 名字段"，只在最后一段上用 fnmatch。
-    """
     CALLS.append({"glob": [str(self), str(pattern)]})
     base = str(self).rstrip("/") or "/"
     text = str(pattern)
@@ -216,7 +167,6 @@ class _FakeCompleted:
 
 def fake_subprocess_run(argv, **kwargs):
     key = " ".join(str(item) for item in argv)
-    # `_run` 在本模块里**从不传 cwd**（默认 None）→ 不记它（记了也是每一条都 null）。
     CALLS.append({"run": [str(item) for item in argv],
                   "timeout": float(kwargs.get("timeout") or 0)})
     raise_kind = RUNNER_RAISE.get(key)
@@ -247,7 +197,6 @@ ORIGINALS = _snapshot()
 
 @contextlib.contextmanager
 def injected(case: dict):
-    """把"读这台机器"的输入全换掉，**finally 里逐项还原**（docs §11.1 / §10.4 第 47 条）。"""
     global TREE, HOME_DIR, RUNNER, RUNNER_RAISE
     saved = _snapshot()
     TREE = Tree(case)
@@ -283,7 +232,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：**九个模块级名字 + 四个用例输入全局**必须都回到开跑前的身份。"""
     now = _snapshot()
     leaked = [name for name, value in ORIGINALS.items() if now[name] is not value]
     if TREE is not None:
@@ -296,7 +244,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ─────────────────────────────────────────────────────────────────
 def _root(case: dict) -> pathlib.Path:
     return pathlib.Path(str(case.get("root") or DEFAULT_ROOT))
 

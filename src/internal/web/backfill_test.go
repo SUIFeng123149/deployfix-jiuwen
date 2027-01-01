@@ -1,18 +1,5 @@
 package web_test
 
-// W3（会话收尾的登记回填）的**真原语、真 IO**判据 —— P3 第十三块。
-//
-// 这一条**一个假件都不用**：生产装配（`web.Build`）的 `BackfillDeps` + 真 `deployed.Register`
-// + 真 `procs.json` 读取 + 真 `intake.FactsOf` + 真 `reuse.env_patches_from_scripts`（真读盘上的
-// 启动脚本）+ 真 `registry.Deployed.Load`。判据是**文件系统上的事实**：
-//
-//	<临时 home>/deployed.json 里真的出现了那条登记，且七格事实全对；
-//	老版本留下的"工程目录 = 仓库地址"假登记真的没了。
-//
-// 为什么必须真写一次盘：金标域 `backfill` 冻的是**判据**（交给 `register` 的那份 kwargs），
-// 而"这份 kwargs 真的落进 `deployed.json` 的哪一格"只有真 IO 看得见 —— 装配断一格
-// （例如 `Register` 接错了包、`Save` 写到别的 home）时金标照样全绿。
-
 import (
 	"encoding/json"
 	"os"
@@ -33,14 +20,11 @@ func TestBackfillWritesRealDeployedJSON(t *testing.T) {
 	system := buildTestSystem(t, nil)
 	home := system.Options.Home
 
-	// ① 工程目录：真的存在，且带一个项目自带的启动脚本（`find_run_script` 要找到它）。
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "start.sh"), []byte("#!/bin/sh\n"), 0o644); err != nil {
 		t.Fatalf("写启动脚本失败：%v", err)
 	}
 
-	// ② 预置一条老版本的**假登记**：`root` 是仓库地址、`source` 也是它 —— 回填该顺手清掉它。
-	//    （判据在**文件**上：回填之后 `deployed.json` 里不许再有这一行。）
 	fake := registry.NewItem(registry.Deployed)
 	fake.Set("id", "dfake000001")
 	fake.Set("name", "old-fake")
@@ -52,7 +36,6 @@ func TestBackfillWritesRealDeployedJSON(t *testing.T) {
 		t.Fatalf("预置假登记失败：%v", err)
 	}
 
-	// ③ 项目事实：本机形态 + 一个健康目标端口。
 	port := 8080
 	profile := &models.ProjectProfile{
 		Root: root, Stack: "node", DeployMethod: "local",
@@ -68,14 +51,12 @@ func TestBackfillWritesRealDeployedJSON(t *testing.T) {
 		t.Fatalf("回填报错：%v", err)
 	}
 
-	// ④ kwargs 那一层（金标域冻的就是它）。
 	if options.Form != "local" || options.Port != port || options.URL != "http://localhost:8080" {
 		t.Errorf("形态/端口/URL 不对：%+v", options)
 	}
 	if options.Entry != filepath.Join(root, "start.sh") {
 		t.Errorf("本地形态的 entry 应当是项目自带的启动脚本，实际 %q", options.Entry)
 	}
-	// `last_message` 截断到 400 个**字符**（不是字节 —— 中文一个字三个字节）。
 	if len([]rune(options.LastMessage)) != 400 {
 		t.Errorf("last_message 应当截到 400 字符，实际 %d", len([]rune(options.LastMessage)))
 	}
@@ -88,7 +69,6 @@ func TestBackfillWritesRealDeployedJSON(t *testing.T) {
 			options.StartCwd, options.StartCmds)
 	}
 
-	// ⑤ **落点**：`<home>/deployed.json` 里真的出现了那条登记，且七格事实全对。
 	rows, err := registry.Deployed.Load(home)
 	if err != nil {
 		t.Fatalf("读登记表失败：%v", err)
@@ -119,7 +99,6 @@ func TestBackfillWritesRealDeployedJSON(t *testing.T) {
 	if row.Str("id") == "" || row.Str("deployed_at") == "" {
 		t.Errorf("落盘的行缺 id/deployed_at：%v", row.Dump())
 	}
-	// 假登记真的没了（**文件里**没有那一行，不是"内存里没有"）。
 	raw, err := os.ReadFile(filepath.Join(home, "deployed.json"))
 	if err != nil {
 		t.Fatalf("读 deployed.json 失败：%v", err)
@@ -133,19 +112,6 @@ func TestBackfillWritesRealDeployedJSON(t *testing.T) {
 	}
 }
 
-// TestBackfillRecordsPartialWhenDeliveryIncomplete v0.56.99（P0-③）：终态是 `HARVEST`
-// 但**交付对账没到齐** ⇒ `last_result` 必须记 `"partial"`，不许记 `"ok"`。
-//
-// 现场事故：模块从 `verify_probe` 过了（终态 HARVEST）⇒ 记 `ok`；可同一个会话的观察者看见
-// 一个交付单元（前端仓）**从未进过部署范围**，于是同一行卡片上写着
-// 「上次结果 ok · ⚠ 未完成：…」—— 用户读到的第一格是"成功"。证据同一行两格自相矛盾。
-//
-// 三档口径（`backfill.go` 文件头）：
-//
-//	HARVEST 且到齐 → `ok`；HARVEST 但没到齐 → `partial`；其余终态 → `failed`。
-//
-// 反证：把 `backfill.go` 里那一句 `if input.Incomplete { lastResult = "partial" }` 删掉
-// ⇒ 本文件必红（这是**文件上**的判据，不是 kwargs 那一层的）。
 func TestBackfillRecordsPartialWhenDeliveryIncomplete(t *testing.T) {
 	system := buildTestSystem(t, nil)
 	home := system.Options.Home
@@ -172,13 +138,10 @@ func TestBackfillRecordsPartialWhenDeliveryIncomplete(t *testing.T) {
 	if got := rows[0].Str("last_result"); got != "partial" {
 		t.Errorf("落盘的 last_result 必须是 partial，实际 %q", got)
 	}
-	// 警示文本要留在 `last_message` 的**开头**（`report.summary[:400]` 截的是尾巴）。
 	if got := rows[0].Str("last_message"); !strings.HasPrefix(got, "⚠ 未完成") {
 		t.Errorf("警示必须在 last_message 开头（否则被 400 字符截掉）：%q", got)
 	}
 
-	// 判别性：同一个终态、同一份摘要，**没有** `Incomplete` 时回到 `ok`
-	// （说明这一格确实由对账结论决定，不是被摘要文本糊出来的）。
 	if err := registry.Deployed.Save(home, nil, "2026-01-01T00:00:00Z"); err != nil {
 		t.Fatalf("清登记表失败：%v", err)
 	}
@@ -194,12 +157,6 @@ func TestBackfillRecordsPartialWhenDeliveryIncomplete(t *testing.T) {
 	}
 }
 
-// TestBackfillLandsImagesIntoDeployedJSON —— v0.56.70（用户第 2 条）：
-// 编排声明层认出来的镜像必须**真的落进** `deployed.json` 的 `images` 那一格。
-//
-// 为什么单独立一条：卡片上「镜像」有数、而「我的项目」详情卡照旧空，是这一批最容易漏的一半
-// （`BackfillInput.Images` 传了但没接进 `deployed.RegisterOptions` 也照样能编译）。
-// 反证：把 `backfill.go` 里的 `Images: input.Images,` 删掉 ⇒ 本文件必红。
 func TestBackfillLandsImagesIntoDeployedJSON(t *testing.T) {
 	system := buildTestSystem(t, nil)
 	home := system.Options.Home
@@ -227,7 +184,6 @@ func TestBackfillLandsImagesIntoDeployedJSON(t *testing.T) {
 	if len(images) != 2 || images[0] != "redis:7-alpine" || images[1] != "nginx:1.27-alpine" {
 		t.Errorf("落盘的 images 不对：%v", rows[0].Dump())
 	}
-	// 判别性：**不给**镜像时那一格是空的（说明这一格确实由入参决定，不是默认值糊的）。
 	if err := registry.Deployed.Save(home, nil, "2026-01-01T00:00:00Z"); err != nil {
 		t.Fatalf("清登记表失败：%v", err)
 	}
@@ -246,10 +202,6 @@ func TestBackfillLandsImagesIntoDeployedJSON(t *testing.T) {
 	}
 }
 
-// TestBackfillWritesEnvPatchesFromRealScripts：环境补丁那一路要**真读盘上的脚本**。
-//
-// 判据：项目里的 `start.sh` 写死 `export JAVA_HOME=/opt/jdk21` → 回填之后
-// `deployed.json` 那一行的 `env_patches` 里真的有这条（v0.56.49 的"环境经验沉淀"）。
 func TestBackfillWritesEnvPatchesFromRealScripts(t *testing.T) {
 	system := buildTestSystem(t, nil)
 	home := system.Options.Home
@@ -281,11 +233,6 @@ func TestBackfillWritesEnvPatchesFromRealScripts(t *testing.T) {
 	}
 }
 
-// TestBackfillAssemblyIsComplete：生产装配的**10 个注入点逐项非 nil**（`Commands` 除外 ——
-// 它 nil 是一个事实：按会话注入）。
-//
-// 判别性那一段：拿一个**空壳** `BackfillDeps{}` 走同一格 → `Require()` 当场点名 panic
-// （不是静默少一格事实）；点名清单里必须出现 `Register` 与 `FactsOf`。
 func TestBackfillAssemblyIsComplete(t *testing.T) {
 	system := buildTestSystem(t, nil)
 	deps := system.Backfill
@@ -305,9 +252,6 @@ func TestBackfillAssemblyIsComplete(t *testing.T) {
 			len(checks), web.BackfillInjectionPointCount)
 	}
 	for _, check := range checks {
-		// 真判据：`check.value == nil` 是**恒假**的（值装箱进 `any` 之后类型非空，
-		// §10.4 第 69 条 / go-lessons 第 69/80/182 条）—— 这一格此前从来没真判过。
-		// 计数对账（上一格）保持**相等**语义不变，判据强度只升不降。
 		if assemblyguard.InjectionMissing(check.value) {
 			t.Errorf("生产装配漏了注入点：%s", check.name)
 		}
@@ -316,7 +260,6 @@ func TestBackfillAssemblyIsComplete(t *testing.T) {
 		t.Error("生产装配**不该**预填 Commands：它按会话注入（`run.go` 的 `backfillSafely`）")
 	}
 
-	// 逐项 drop → Require 必须点名那一个。
 	drops := []struct {
 		name string
 		drop func(d *web.BackfillDeps)
@@ -360,7 +303,6 @@ func TestBackfillAssemblyIsComplete(t *testing.T) {
 		}()
 	}
 
-	// **判别性**：空壳走业务入口 → 当场 panic（不是"静默少一格事实"）。
 	defer func() {
 		recovered := recover()
 		if recovered == nil {
@@ -376,28 +318,10 @@ func TestBackfillAssemblyIsComplete(t *testing.T) {
 		Profile: &models.ProjectProfile{Root: "/x"}})
 }
 
-// TestBackfillDispatchesCommandsToAttachedComponent —— v0.56.96（在册缺陷④）：
-// 回填要**按 `cwd` 把启动命令分派回接入的组件行**，且分派是**挪**不是抄。
-//
-// 用户 m14867 的场景：先部署后端仓库，再接入一个前端仓库。两仓在「我的项目」里是两条
-// 登记行，但 `procs.json` 里两个进程的 `root` 恒为主项目根
-// （`internal/tools/exec.go` 的 `backgroundStart` 写死 `ctx.Project.Root`），
-// **只有 `cwd` 记得各自的真实工作目录**。
-//
-// 这一条**一个假件都不用**（判据必须落在文件上）：
-//
-//	① 组件行真的从"已接入，等待部署"变成有 `start_cmds` / `start_cwd` / 端口 / 访问地址；
-//	② `source`（接入时记的**仓库地址**）没被回填的 `input.Location` 覆盖掉；
-//	③ **主根那一行真的把前端命令摘掉了** —— 不摘的话卡片「一键启动」按依赖序逐行 start
-//	   会把前端起两遍（第二个 dev server 端口冲突，用户看到的是"前端没起来"）。
-//
-// ③ 是这一条与 `TestBackfillWritesRealDeployedJSON` 的关键区别：那条没有组件，
-// 主根那行的 `start_cmds` 照旧收全。
 func TestBackfillDispatchesCommandsToAttachedComponent(t *testing.T) {
 	system := buildTestSystem(t, nil)
 	home := system.Options.Home
 
-	// ① 布局照抄 `attach.go` 的 `componentRoot`：接入的仓库是主项目根的**同级目录**。
 	parent := t.TempDir()
 	root := filepath.Join(parent, "back")
 	front := filepath.Join(parent, "front")
@@ -407,9 +331,6 @@ func TestBackfillDispatchesCommandsToAttachedComponent(t *testing.T) {
 		}
 	}
 
-	// ② 先像 `registerAttachedComponent` 那样把组件行建出来：`source` = 仓库地址、
-	//    `last_result` 留空、`last_message` = "已接入，等待部署"。
-	//    （回填的合并路径对空 `Source` 不写 ⇒ 这一格必须活下来。）
 	if _, err := deployed.Register(deployed.RegisterSystem(home), deployed.RegisterOptions{
 		Root: front, Form: "local", Source: "https://github.com/x/front.git",
 		SessionID: sessionID, LastMessage: "已接入，等待部署",
@@ -417,8 +338,6 @@ func TestBackfillDispatchesCommandsToAttachedComponent(t *testing.T) {
 		t.Fatalf("预置组件行失败：%v", err)
 	}
 
-	// ③ `procs.json`：两个进程的 `root` 都是主根（活着的真 pid，免得被 `ForRoot(_, true)`
-	//    顺手 Forget 掉），只有 `cwd` 不同 —— 这正是现场的形态。
 	pid := os.Getpid()
 	if err := registry.Procs.Save(home, []*registry.Item{
 		dispatchProcRow(pid, root, front, []string{"npm", "run", "dev"}, 5173),
@@ -443,7 +362,6 @@ func TestBackfillDispatchesCommandsToAttachedComponent(t *testing.T) {
 		t.Fatalf("回填报错：%v", err)
 	}
 
-	// ④ kwargs 那一层：主根那行只拿主根的命令，前端那条已经挪走了。
 	if text := dispatchCommandsText(options.StartCmds); len(text) != 1 ||
 		text[0] != "java -jar app.jar" {
 		t.Errorf("主根那行的 start_cmds 应当只剩主根的命令，实际 %v", text)
@@ -456,7 +374,6 @@ func TestBackfillDispatchesCommandsToAttachedComponent(t *testing.T) {
 			options.Port, options.Ports)
 	}
 
-	// ⑤ 落点：`deployed.json` 里**两条行各自的七格事实**。
 	rows, err := registry.Deployed.Load(home)
 	if err != nil {
 		t.Fatalf("读登记表失败：%v", err)
@@ -469,7 +386,6 @@ func TestBackfillDispatchesCommandsToAttachedComponent(t *testing.T) {
 		t.Fatalf("登记表里少了主根或组件那一行：%v", dispatchRowsText(rows))
 	}
 
-	// ⑤a 组件行：从"已接入，等待部署"变成一条真能一键启动的登记。
 	if text := dispatchCommandsText(componentRow.StrLists("start_cmds")); len(text) != 1 ||
 		text[0] != "npm run dev" {
 		t.Errorf("组件行的 start_cmds 应当是跑在它目录下的那条命令，实际 %v", text)
@@ -489,14 +405,11 @@ func TestBackfillDispatchesCommandsToAttachedComponent(t *testing.T) {
 		t.Errorf("组件行该跟上这次会话的结论，实际 %q / %q",
 			componentRow.Str("last_result"), componentRow.Str("last_message"))
 	}
-	// ⑤b **反证**：`source` 是接入时记的仓库地址，不许被 `input.Location` 覆盖
-	//     （覆盖了，"我的项目"里这条组件的来源就变成主项目那个地址了）。
 	if componentRow.Str("source") != "https://github.com/x/front.git" {
 		t.Errorf("组件行的 source 该保住接入时记的仓库地址，实际 %q（被 input.Location 覆盖了？）",
 			componentRow.Str("source"))
 	}
 
-	// ⑤c 主根那行：**前端那条命令真的不在里面**，端口也没被前端污染。
 	if text := dispatchCommandsText(mainRow.StrLists("start_cmds")); len(text) != 1 ||
 		text[0] != "java -jar app.jar" {
 		t.Errorf("主根那行的 start_cmds 必须只留主根的命令（摘掉组件进程），实际 %v", text)
@@ -519,19 +432,6 @@ func toString(value any) string {
 	return text
 }
 
-// TestBackfillEntryPortFallsBackToObservedAccessPoints —— v0.56.107（在册缺陷③）。
-//
-// 真机现场（LabSystem，会话 `s207ad403dd`）：`D:\LabSystem\docker-compose.yml` 里**只有**
-// `mysql(127.0.0.1:3307:3306)` 与 `redis(6379)` —— 前端 80 与后端 8080 都是宿主进程、
-// 根本不在 compose 里。于是健康目标只有基础设施，`intake.EntryPortFor` 宁可不动
-// ⇒ 登记表的 `port` / `url` 记成 MySQL 的宿主端口（`http://localhost:3307`），
-// 而那一格是「我的项目」卡片上的**访问地址**。
-//
-// 判据三层（缺一层就抓不住"改了但没接上"）：
-//  1. kwargs 那一层（`options.Port` / `options.URL`）；
-//  2. **落盘**那一层（`deployed.json` 的 `port` / `url` / `ports`）；
-//  3. 判别性：**不给访问点**时原样保留 3307（老口径零行为变化），
-//     且"健康目标里有业务服务"时入口端口仍由 `EntryPortFor` 定、访问点不许翻案。
 func TestBackfillEntryPortFallsBackToObservedAccessPoints(t *testing.T) {
 	system := buildTestSystem(t, nil)
 	home := system.Options.Home
@@ -546,8 +446,6 @@ func TestBackfillEntryPortFallsBackToObservedAccessPoints(t *testing.T) {
 			{Port: &redis, ComposeService: &redisService},
 		},
 	}
-	// 采集器里那一份（真机侧车 `access_points.json` 的形状）：3307 采集时还没认出是 mysql
-	// ⇒ `label=""` / `kind="api"`，只有健康目标能判出它是基础设施。
 	observed := []any{
 		accessPointObject("", 3307, "api"),
 		accessPointObject("", 8080, "frontend"),
@@ -561,11 +459,9 @@ func TestBackfillEntryPortFallsBackToObservedAccessPoints(t *testing.T) {
 	if err != nil {
 		t.Fatalf("回填报错：%v", err)
 	}
-	// ① kwargs：入口换成前端类里端口最小的那个（80 < 8080，与界面同一套排序）。
 	if options.Port != 80 || options.URL != "http://localhost:80" {
 		t.Errorf("入口端口应当换成观测到的前端端口 80，实际 port=%d url=%q", options.Port, options.URL)
 	}
-	// ② 落盘：`deployed.json` 那一行真的改了（卡片与列表读的就是这三格）。
 	rows, err := registry.Deployed.Load(home)
 	if err != nil {
 		t.Fatalf("读登记表失败：%v", err)
@@ -577,13 +473,11 @@ func TestBackfillEntryPortFallsBackToObservedAccessPoints(t *testing.T) {
 	if row.Int("port") != 80 || row.Str("url") != "http://localhost:80" {
 		t.Errorf("落盘的 port/url 不对：%v", row.Dump())
 	}
-	// `ports` 仍以主端口打头（`applyPorts` 的口径：port 先、ports 补齐）。
 	ports := registry.KnownPorts(row)
 	if len(ports) == 0 || ports[0] != 80 {
 		t.Errorf("落盘的 ports 应当以入口端口打头，实际 %v", ports)
 	}
 
-	// ③a 判别性：不给访问点 ⇒ 仍然是 3307（既有路径零行为变化）。
 	if err := registry.Deployed.Save(home, nil, "2026-01-01T00:00:00Z"); err != nil {
 		t.Fatalf("清登记表失败：%v", err)
 	}
@@ -598,8 +492,6 @@ func TestBackfillEntryPortFallsBackToObservedAccessPoints(t *testing.T) {
 		t.Errorf("没有观测到的访问点时应当保留 facts.port=3307，实际 %d", options.Port)
 	}
 
-	// ③b 判别性：健康目标里**有业务服务**时，入口端口由 `EntryPortFor` 定（80），
-	//     观测到的 3000 不许翻案 —— 那一档的判据已经够硬，兜底不该抢。
 	if err := registry.Deployed.Save(home, nil, "2026-01-01T00:00:00Z"); err != nil {
 		t.Fatalf("清登记表失败：%v", err)
 	}
@@ -637,8 +529,6 @@ func accessPointObject(label string, port int, kind string) *pyjson.Object {
 
 // ── 上面那条分派用例用的小工具（`deployed` 只在这一条里用到）─────────────────────
 
-// sessionID 是分派用例的会话号（`input.SessionID` 与 `procs.json` 那两行必须一致，
-// 否则进程走不到 `mine` 那一档 —— 现场也一样：命令是这次会话起的）。
 const sessionID = "sdispatch01"
 
 // dispatchProcRow 造一条 `procs.json` 形状的行：`root` 恒为主根（现场的形态），

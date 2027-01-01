@@ -9,24 +9,12 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// ── `kb search` / `kb case`（`cli/main.py` 1161–1224）─────────────────────────
-//
-// 检索面（读）两条命令体。**写面**（`kb sync` / `kb drop` / `kb reindex` / `kb review` /
-// `kb vote`）**仍然在册**：它们要的是 `internal/kb` 的摄取与写面（真出网 / 真写库），
-// 那是 G 轨的账 —— 本层不假装接上（见 docs_section 的"如实留档"一节）。
-//
-// 两条的**退出码档**是这一层最容易接错的地方：
-//
-//	search  知识库没就绪（构造或检索抛异常）→ 红字 + **那句提示** + 退出码 1
-//	case    空结果**不是**失败（参考实现只打一句"暂无案例"就 return）→ 退出码 0
 func commandKBSearch(deps Deps, values map[string][]string) int {
 	appConfig, err := deps.LoadConfig()
 	if err != nil {
 		writeConsole(deps, err.Error()+"\n")
 		return ExitBusiness
 	}
-	// 参考实现是 `KnowledgeBase(app_cfg).search(error_text, top_k=5)` **同一个 try** ——
-	// 构造失败与检索失败都是"知识库未就绪"那一档。
 	result, err := deps.KBSearch(appConfig, firstValue(values, "error_text"), 5)
 	if err != nil {
 		writeConsole(deps, "知识库未就绪: "+err.Error()+"\n")
@@ -91,7 +79,6 @@ func commandKBSearch(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// commandKBCase `cli/main.py::kb_case`（1205–1224）：列已沉淀的案例（空 → 一句引导话术）。
 func commandKBCase(deps Deps, values map[string][]string) int {
 	appConfig, err := deps.LoadConfig()
 	if err != nil {
@@ -127,18 +114,6 @@ func commandKBCase(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// ── `kb *` 的**写面 / 出网面**（`cli/main.py` 1078–1259；第十一批 G 轨交付判据层）──────
-//
-// 五条命令体的**退出码档**是契约（G 轨 §⑤ 的两条硬要求）：
-//
-//	① 写闸门关着 ⇒ `internal/kb` 回 `kb.ErrWriteGateClosed`（文案已带「未执行（闸门未开：…）」）
-//	   ⇒ **原样打印 + 非 0**；（`ErrWriteGateClosed` 在 `internal/kb` 里导出，这里按
-//	   `errors.Is` 判 —— 不做字符串比较：`"不可用"` 里也含 `"可用"` 那一类的坑。）
-//	② `kb sync` 的出网闸门关着 ⇒ `IngestGithub` **建目录之前**就回 `ErrNetworkGateClosed`。
-//
-// 一处**如实差异（登记在 docs_section）**：参考实现给这几条套了 `console.status(...)`
-// （rich 的转圈进度）—— 非 tty 下 rich 本来什么都不打，所以契约里没有它；本层不打。
-
 // commandKBReview `cli/main.py::kb_review`（1227–1246）。
 func commandKBReview(deps Deps, values map[string][]string) int {
 	caseID := firstValue(values, "case_id")
@@ -168,7 +143,6 @@ func commandKBReview(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// commandKBVote `cli/main.py::kb_vote`（1249–1260）：找不到案例 → **退出码 1**。
 func commandKBVote(deps Deps, values map[string][]string) int {
 	caseID := firstValue(values, "case_id")
 	appConfig, err := deps.LoadConfig()
@@ -189,10 +163,6 @@ func commandKBVote(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// commandKBDrop `cli/main.py::kb_drop`（1122–1132）：删指定来源的文档块。
-//
-// **`"%"` 后缀是命令体的事**（参考实现就写在这一行：`kb.drop_docs(url_prefix + "%")`）——
-// G 轨的接线点表专门点了这一处，别挪进 `internal/kb`。
 func commandKBDrop(deps Deps, values map[string][]string) int {
 	appConfig, err := deps.LoadConfig()
 	if err != nil {
@@ -212,13 +182,6 @@ func commandKBDrop(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// commandKBReindex `cli/main.py::kb_reindex`（1135–1158）。
-//
-//	`kb.vector is None` → 两句常量 + `vector_error`（有才打）→ **退出码 0**
-//	否则               → `count = kb.reindex()` → `✓ 已重建向量索引：N 条文档块，模型 <model>`
-//
-// API embedding 配置完整时走真实重建；未配置时仍是纯 BM25 降级分支。未知向量后端
-// 回 `kb.ErrVectorReindexNotMigrated`，本层响亮报错 + 非 0。
 func commandKBReindex(deps Deps, values map[string][]string) int {
 	appConfig, err := deps.LoadConfig()
 	if err != nil {
@@ -248,13 +211,6 @@ func commandKBReindex(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// commandKBSync `cli/main.py::kb_sync`（1078–1119）：增量同步 GitHub Issues → 知识库。
-//
-// 顺序即契约：① 来源清单（`--repos` 覆盖配置，`--source` 从分层配置中筛选）
-// → 解析失败或空则红字 + **退出码 1**；
-// ② token（配置优先，其次环境）→ 有则只提示“已配置且值隐藏”，没有则打那句警告；
-// ③ 摄取（**出网闸门关着时这一步就停**）；④ 逐条同步失败（按 401 / 422 给不同的下一步）；
-// ⑤ 没有新增 → 黄字后 return；⑥ 有新增 → 建索引 + 绿字。
 func commandKBSync(deps Deps, values map[string][]string) int {
 	appConfig, err := deps.LoadConfig()
 	if err != nil {
@@ -336,7 +292,6 @@ func commandKBSync(deps Deps, values map[string][]string) int {
 	}
 	docs, failed, err := deps.KBIngest(appConfig, whitelist, token, maxIssues)
 	if err != nil {
-		// 出网闸门关着（`ErrNetworkGateClosed`）走这里：**原样打印 + 非 0**。
 		writeConsole(deps, err.Error()+"\n")
 		return ExitBusiness
 	}
@@ -369,7 +324,6 @@ func commandKBSync(deps Deps, values map[string][]string) int {
 		writeConsole(deps, "  —— 其中 Issue 语料 "+pyStr(int64(issueChunks))+
 			" 条（"+pyStr(int64(issueFiles))+" 个 Issue）\n")
 	}
-	// README 语料同样单独报 —— 用户要知道"这次到底收了什么"。
 	if readmeChunks, readmeFiles := docsCorpusCount(docs); readmeChunks > 0 {
 		writeConsole(deps, "  —— 其中 README 语料 "+pyStr(int64(readmeChunks))+
 			" 条（"+pyStr(int64(readmeFiles))+" 份文档）\n")
@@ -482,10 +436,6 @@ func commandKBBackfillComments(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// docsCorpusCount 数出"这次入库的块里，有多少来自 README 语料"（块数 + 文档份数）。
-//
-// 按 `Source` 认，不按 URL 猜：`source = "docs"` 是 v0.56.155 写进 `KBDoc` 的契约
-// （另两个取值是 github / self）。
 func docsCorpusCount(docs []kb.KBDoc) (int, int) {
 	chunks := 0
 	files := map[string]bool{}
@@ -527,7 +477,6 @@ func embeddingModel(config map[string]any) string {
 	return pyStr(section["model"])
 }
 
-// splitLogical 把一段多行文本折成"逻辑行"切片（`\n` 分段，保留空行 —— 面板正文要它）。
 func splitLogical(text string) []string {
 	out := []string{}
 	current := ""
@@ -542,11 +491,6 @@ func splitLogical(text string) []string {
 	return append(out, current)
 }
 
-// systemKB 装配 `kb search` / `kb case` 的两条钩子（判据层 `internal/kb` 的**读面**）。
-//
-// `RootOf` 是那一层的唯一一份路径解析（`~/deployfix-data/kb` 的展开 + 归一）——
-// `kb case` 的库路径必须与检索面**同一处**解析，否则"案例写进去了却检索不到"
-// （`internal/kb/search.go::RootOf` 的注释记着这条）。
 func systemKB(deps *Deps, ctx systemFacts) {
 	kbDeps := kb.System(kb.SystemOptions{GateEnv: ctx.Environ})
 	harvestDeps := kb.HarvestSystem(kb.SystemOptions{GateEnv: ctx.Environ})
@@ -570,7 +514,6 @@ func systemKB(deps *Deps, ctx systemFacts) {
 		if status != "" {
 			statusFilter = &status
 		}
-		// 参考实现 `list_cases(status=…)` 的默认 limit 是 20（`kb/db.py` 的签名）。
 		return store.ListCases(20, statusFilter)
 	}
 	// ── 写面 / 出网面（G 轨交付；闸门都在 `internal/kb` 的生产原语上）────────────────
@@ -601,7 +544,6 @@ func systemKB(deps *Deps, ctx systemFacts) {
 	}
 	deps.KBIngest = func(config map[string]any, repos []string, token string,
 		maxIssues int) ([]kb.KBDoc, []string, error) {
-		// `raw_dir` / `state_path` 与检索面**同一处**解析（`RootOf` 的唯一一份口径）。
 		root := kb.RootOf(kbDeps, config)
 		statePath := hostJoin(root, "fetch_state.db")
 		ingestDeps.DeferSeen = true
@@ -611,9 +553,6 @@ func systemKB(deps *Deps, ctx systemFacts) {
 		if err != nil {
 			return nil, failed, err
 		}
-		// v0.56.155：顺手把 README 也收进同一个库（同一道出网闸门、同一张 `kb_seen`）。
-		// issue 那条已经跑通，说明闸门是开的；这里再关说明中途被关，按"这次没做"收尾，
-		// 不因为文档没抓到就把整轮判失败（issue 已经抓到手了）。
 		readmes, readmeFailed, docsErr := kb.FetchRepoDocs(ingestDeps, repos)
 		if docsErr != nil {
 			if docsErr == kb.ErrNetworkGateClosed {

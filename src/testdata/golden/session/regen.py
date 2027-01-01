@@ -1,49 +1,3 @@
-r"""金标域 `session` 的参考侧生成器：CLI 侧「起会话 / 续诊」装配面（F 轨）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    bash /mnt/d/.new_project/_scratch/inner.sh regen session
-    bash /mnt/d/.new_project/_scratch/inner.sh regen session \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/session
-
-Go 侧对位的包是 `internal/agent`：装配守卫在 `session_assembly_test.go`，
-重放在 `session_golden_test.go`。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| 会话 id 形状 | `f"s{uuid.uuid4().hex[:10]}"`（`cli/main.py:878`） | 前缀、`[:10]` 的**码点**切片语义、短随机源不补零 |
-| 会话目录布局 | `cfg.APP_DIR / "sessions" / session_id`（`:879`） | pathlib 的 `/` **纯拼接**语义（尾斜杠、相对路径两档） |
-| `replay` 进门 | `main.py:1373-1377` | 轨迹缺失 ⇒ 红字 + `Exit(1)`；在 ⇒ 一个字都不打、把 `(session_dir, fast)` 交给回放本体 |
-| 续诊加载口径 | `main.py:807-819` + `core/session.py::get` | 读不到 = 「会话不存在」+ `Exit(1)`；读到 = 「续诊自 …」那一行 + `_run_diagnose(project_root, resume_of=rec)` |
-| `ask` 进门 | `main.py:746-804` | 四选一意图 → 分支；降级可见；`other` 提前退；非法路径折成"没有项目"；`note[:200]` 按码点截断 |
-| 会话装配 + 收尾 | `main.py:878-881` / `:948-954` | 装配顺序（id → 目录 → mkdir → 库）与 `finally` 的**两条都发生**（写清单 + 回收） |
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `cli.main.console` | 记账假件（每一次 `print` 的**原文**逐字进 `calls`） |
-| `cli.main.cfg.APP_DIR` | `FakePath`（`exists` / `mkdir` 记账；`__fspath__` 让真 `sqlite3` 也能用） |
-| `cli.main.uuid` | 假模块（`uuid4().hex` = 用例给的十六进制串） |
-| `cli.main._run_diagnose` / `_run_preflight` / `_scaffold_flow` / `_prompt_project_path` | 记账假件（`resume` / `ask` 只冻"进门那一段"） |
-| `cli.main._looks_like_project` | 假件（用例给 `looks_like`） |
-| `cli.main.load_config` / `prepare_project` / `collect_env` / `_profile_table` / `_preflight_table` / `_selfcheck_gate` / `_deploy_options_flow` | 假件（`diagnose` 那三条用例只冻装配，不进真探测） |
-| `cli.main.SessionStore` / `EventBus` / `make_renderers` / `ToolContext` / `SnapshotManager` / `RunIO` / `LLM Gateway` / `Agent` / `build_default_registry` / `render_report` / 四个审批预算器 | 假件（**只记账**；它们各自的判据在别的域） |
-| `deployfix.gc.write_bg_pids` / `prune_sessions` | 记账假件 |
-| `deployfix.intake.intent.classify_intent` | 假件（直接用**真的** `IntentDecision` dataclass，`.label` / `.degraded` 是真实现） |
-
-**唯一的一处真机器**：`resume` 那三条用例用**真的** `core.session.SessionStore`
-（临时目录里的真 sqlite，与金标域 `store` 同一口径）—— 因为"续诊的加载口径"就是库的读面，
-用假 store 会把被测对象换掉。**没有真子进程、没有真出网。**
-
-**异常分支只冻类名**（掩码成 `<EXC>`）：`Exit(1)` 的退出码单独记在 `result["exit"]`，
-其余异常一律折成 `{"error": "<EXC>"}`。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查；`replay_real_home_masked` 那一条
-**故意喂真 home**（"掩码坏了"与"没有敏感值"长得一模一样）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -56,22 +10,20 @@ import tempfile
 import types
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/session/regen.py → Go 模块根 src/
+ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE.parent))                        # golden 根（`_canon` 在那儿）
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path, ref_package_dir  # noqa: E402
 
-# 把**按需解包出来的**参考实现放进 sys.path（找不到会响亮回错，绝不静默）。
 ensure_on_path()
 from deployfix import gc as GC  # noqa: E402
-from deployfix.cli import main as M  # noqa: E402 —— 参考实现本体（逐文件 import）
+from deployfix.cli import main as M
 from deployfix.core.session import SessionStore as RealSessionStore  # noqa: E402
 from deployfix.intake import intent as INTENT  # noqa: E402
 from deployfix.ui import render as RENDER  # noqa: E402
 
 # 真的 `_run_diagnose`（`diagnose` 那三条用例要跑它；其余用例里它是记账假件）。
 REAL_RUN_DIAGNOSE = M._run_diagnose
-# 真的 `SessionStore`（`resume` 那三条用例要跑它：续诊的加载口径就是库的读面）。
 REAL_SESSION_STORE = M.SessionStore
 
 # ── 记账（`calls`）────────────────────────────────────────────────────────────
@@ -163,7 +115,6 @@ def _live_sensitive() -> list:
 
 
 def live_expand(value, home: str):
-    """`<LIVE_HOME>` → 用例声明的 home；`<REAL_HOME>` → **跑 regen 这台机器**的真 home。"""
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", PYHOME)
     if isinstance(value, dict):
@@ -174,7 +125,6 @@ def live_expand(value, home: str):
 
 
 def _expand_repeat(value):
-    """`{"repeat": 单元, "times": n, "prefix": …, "suffix": …}` → 长串（超长边界用例专用）。"""
     if isinstance(value, dict) and "repeat" in value:
         unit = str(value["repeat"])
         return str(value.get("prefix") or "") + unit * int(value["times"]) + str(value.get("suffix") or "")
@@ -186,7 +136,6 @@ def _expand_repeat(value):
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -344,7 +293,6 @@ def fake_budget(_console):
 
 # ── 注入 / 还原 ──────────────────────────────────────────────────────────────
 def _targets() -> list:
-    """本域要顶掉的**每一个**模块级名字（少登记一个，泄漏就没人看得见）。"""
     return [
         (M, "console"), (M, "cfg"), (M, "uuid"), (M, "load_config"),
         (M, "prepare_project"), (M, "collect_env"), (M, "_profile_table"),
@@ -451,7 +399,6 @@ def injected(case: dict):
 
 
 def _decision_from(case: dict):
-    """用**真的** `IntentDecision` dataclass（`label` / `degraded` 是真实现）。"""
     location = case.get("location")
     return INTENT.IntentDecision(
         intent=str(case.get("intent") or "deploy"),
@@ -463,7 +410,6 @@ def _decision_from(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**（同一次运行里唯一的泄漏警报）。"""
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -478,7 +424,6 @@ def _assert_restored() -> None:
 
 # ── 会话库（`resume` 那三条用例用真 sqlite）───────────────────────────────────
 def _seed_store(case: dict, tmp: str):
-    """把用例的 `row` 写进临时目录里的**真** `sessions.db`，返回库路径。"""
     db_path = pathlib.Path(tmp) / "sessions.db"
     store = RealSessionStore(db_path)
     row = case.get("row")
@@ -492,7 +437,6 @@ def _seed_store(case: dict, tmp: str):
     return db_path
 
 
-# ── 逐条用例（`fn` 分派）──────────────────────────────────────────────────────
 DISPATCH: dict = {}
 
 
@@ -512,10 +456,8 @@ def _exit_code(exc) -> int | None:
 
 @_register("session_id")
 def _c_session_id(case):
-    """`f"s{uuid.uuid4().hex[:10]}"` —— 用**真的** `uuid` 模块造同形状的 `.hex` 再逐字求值。"""
     import uuid as real_uuid
 
-    # 判据：`uuid4().hex` 的形状（32 个小写十六进制）—— 参考实现那一行就在这个形状上切片。
     sample = real_uuid.uuid4().hex
     if len(sample) != 32 or sample != sample.lower():
         raise AssertionError(f"uuid4().hex 的形状变了：{sample!r}")
@@ -529,7 +471,6 @@ def _c_session_id(case):
 
 @_register("replay_entry")
 def _c_replay_entry(case):
-    """`main.py::replay` 进门那一段（1373-1377）：预检 → 打红字 + Exit(1) / 直接交给回放本体。"""
     session_id = str(case["session_id"])
     session_dir = M.cfg.APP_DIR / "sessions" / session_id
     outcome = {"lines": [], "exit": None, "replay": None,
@@ -552,10 +493,8 @@ def _c_replay_entry(case):
 
 @_register("resume")
 def _c_resume(case):
-    """`main.py::resume`（807-819）：读库 → 「会话不存在」+ Exit(1) / 「续诊自 …」+ 起会话。"""
     session_id = str(case["session_id"])
     outcome = {"lines": [], "exit": None, "diagnose": None}
-    # 这一条要跑**真的**库读面（其余用例里 `SessionStore` 是记账假件）。
     M.SessionStore = REAL_SESSION_STORE
     with tempfile.TemporaryDirectory(prefix="df-golden-session-") as tmp:
         db_path = _seed_store(case, tmp)
@@ -613,8 +552,6 @@ def _c_ask(case):
 
 @_register("diagnose")
 def _c_diagnose(case):
-    """`_run_diagnose` 的装配 + 收尾：id → 目录 → mkdir → 库 → … → finally 两条。"""
-    # 这一条要跑**真的** `_run_diagnose`（其余用例里它是记账假件）。
     M._run_diagnose = REAL_RUN_DIAGNOSE
     session_id = "s" + str(case.get("uuid_hex") or "")[:10]
     resume_of = None
@@ -639,7 +576,6 @@ def _c_diagnose(case):
 
 @_register("constants")
 def _c_constants(case):
-    """会话布局与回收的每一个口径常量（从参考实现的**源码**上量，不是从文档上抄）。"""
     source = (ref_package_dir() / "cli" / "main.py").read_text(encoding="utf-8")
     gc_source = (ref_package_dir() / "gc.py").read_text(encoding="utf-8")
     if 'f"s{uuid.uuid4().hex[:10]}"' not in source:

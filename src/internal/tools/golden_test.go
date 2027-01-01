@@ -20,31 +20,11 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// `tools/{ctx,registry,builtin}.py` 金标重放（P2 第二十块）。
-//
-// 这一层冻的是**Agent 与 LLM 之间的全部契约**：
-//   - 14 个工具的名字 / 描述 / 参数 JSON Schema / 注册顺序（`default_names` / `default_schemas`）；
-//   - 证据优先截断（`tail_*`，含"命中标记时保留异常处上下文 + 末尾"与省略字符数）；
-//   - `log_index` 同源编号（`runio_*`）；
-//   - 执行类工具的**全部前置判定**（`exec_*`）：形态归一化 / 操作符拒绝 / 畸形路径 /
-//     cwd 严格限定 / T0–T3 分级与审批 / `sudo` 直接拒 / 自定义 `fs_patch` 的 T1 审批 /
-//     diff 正文 / 后台启动 / 审计落库 / `suspect_success`。
-//
-// **注入面**（与 regen 侧一一对应）：假文件树（读**写**两面 + `rglob`）、假 `run_text`
-// （`logs_fetch`：argv + cwd + 秒超时逐字进 `calls`）、假 streaming runner 与假后台启动器
-// （`exec_command`：argv + cwd + env 增量 + stdio 标记逐字进 `calls`）、假 os.environ /
-// 假工具链注入 / 假 compose 命令 / 假时钟 / 假 uuid / 假 `procs.record` / 假 HTTP opener。
-//
-// **一次真子进程、一次真连接、一次真写盘、一次真读这台机器的盘都没有** ——
-// 生产的三个原语（`Runner` / `BgLauncher` / `HTTP`）自己挂闸门，由 `assembly_test.go`
-// 的哨兵单测单独钉（`ExternalCalls()==0` / `NetworkCalls()==0`）。
 func TestGoldenTools(t *testing.T) {
 	cases, expected, err := golden.Load("tools")
 	if err != nil {
 		t.Fatalf("装载金标失败：%v", err)
 	}
-	// cases.json 里有 `<LIVE_HOME>` 占位符（"掩码真的被喂过一次"那条，§10.4 第 124 条）：
-	// Go 侧把它换成**同样的掩码后形态** `<HOME>`，两侧比的是"掩码之后"的文本。
 	cases = liveHomePlaceholder(t, cases)
 	allowed, err := golden.LoadAllowed("tools")
 	if err != nil {
@@ -81,8 +61,6 @@ func TestGoldenTools(t *testing.T) {
 	}
 }
 
-// liveHomePlaceholder 把 `<LIVE_HOME>` 换成 `<HOME>` —— 与 regen 侧掩码之后的形态一致，
-// 于是两侧比的是"掩码之后"的文本（§10.4 第 124 条）。用例里的 home 也跟着变成 `<HOME>`。
 func liveHomePlaceholder(t *testing.T, cases *pyjson.Object) *pyjson.Object {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(golden.Dir("tools"), "cases.json"))
@@ -98,11 +76,8 @@ func liveHomePlaceholder(t *testing.T, cases *pyjson.Object) *pyjson.Object {
 	return obj
 }
 
-// liveHome 是 Go 侧假装的那台机器的 home（regen 侧把 `<LIVE_HOME>` 换成真 home 再掩码，
-// Go 侧换成这个假值，**最后同样施加一次掩码** → 两侧比的都是"掩码之后"的文本）。
 const liveHome = "/home/tester"
 
-// maskHome 复刻 regen 侧 `_mask_obj` 与 `<HOME>` 有关的那一半（其它敏感值本域不出现）。
 func maskHome(value any) any {
 	switch typed := value.(type) {
 	case *pyjson.Object:
@@ -128,10 +103,6 @@ func maskText(text string) string {
 	return strings.ReplaceAll(text, liveHome, "<HOME>")
 }
 
-// schemasWithOrder 是 `default_schemas` 那条用例的结果形状（schema 数组 + **键序**）。
-//
-// 键序必须编码成数组里的字符串：`expected.json` 是 `sort_keys=True` 写的，
-// 对象键序在金标文件里已经丢了（§10.4 第 107 条）。
 func schemasWithOrder() *pyjson.Object {
 	schemas := tools.DefaultRegistry().Schemas()
 	order := []any{}
@@ -143,8 +114,6 @@ func schemasWithOrder() *pyjson.Object {
 	return pyjson.NewObjectFrom(pyjson.F("schemas", schemas), pyjson.F("order", order))
 }
 
-// TestDefaultSchemasKeepKeyOrder 键序**也是契约**（`CanonicalString` 会把它抹平，
-// 所以金标那条用例里另存了一份 `order`；同 docs §10.4 第 49/107 条）。
 func TestDefaultSchemasKeepKeyOrder(t *testing.T) {
 	_, expected, err := golden.Load("tools")
 	if err != nil {
@@ -170,7 +139,6 @@ func TestDefaultSchemasKeepKeyOrder(t *testing.T) {
 	}
 }
 
-// TestToolsConstants 常量表也是契约（截断比例 / 证据正则 / 工具名正则 / 跳过目录）。
 func TestToolsConstants(t *testing.T) {
 	_, expected, err := golden.Load("tools")
 	if err != nil {
@@ -221,8 +189,6 @@ func toolsConstants() map[string]any {
 	}
 }
 
-// ── 逐条用例分发（与 regen 的 `DISPATCH` 一一对应）──────────────────────────
-
 func runToolsCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
 	fake := newToolsFake(t, c)
@@ -237,7 +203,6 @@ func dispatchTools(t *testing.T, fake *toolsFake, c *pyjson.Object) any {
 	t.Helper()
 	switch fn := golden.Str(c, "fn"); fn {
 	case "constants", "default_schemas":
-		// 这两条由各自的单测逐字段比（金标比对会把键序抹平），这里只回同一份数据。
 		if fn == "constants" {
 			return toolsConstants()
 		}
@@ -300,9 +265,6 @@ func dispatchTools(t *testing.T, fake *toolsFake, c *pyjson.Object) any {
 	return nil
 }
 
-// runToolViaRegistry 走**真调用路径**（`DefaultRegistry()` 里的那个处理器 + `registry.Execute`）
-// —— 于是"工具实现抛异常 → `ok=false` + `工具 X 执行异常: <类名>: <正文>`"这一条被冻住，
-// 而且"`defaults.go` 里的处理器被换成桩/换错"也**当场红**（与 regen 的 `_run_tool` 同一条路）。
 func runToolViaRegistry(t *testing.T, fake *toolsFake, name string, c *pyjson.Object) tools.ToolResult {
 	t.Helper()
 	registry := tools.DefaultRegistry()
@@ -453,30 +415,29 @@ func mustRegister(t *testing.T, registry *tools.ToolRegistry, spec tools.ToolSpe
 // ── 假件 ────────────────────────────────────────────────────────────────────
 
 type toolsFake struct {
-	files      map[string]string
-	order      []string
-	dirs       map[string]bool
-	binary     map[string][]byte
-	bytesRaise map[string]bool
-	projectRaw string
-	envRaw     string
-	environ    map[string]string
-	toolchain  map[string]string
-	compose    []string
-	runs       map[string]runSpec
-	runRaise   map[string]string
-	popen      map[string]popenSpec
-	popenRaise map[string]string
-	httpSpec   map[string]httpSpec
-	httpRaise  map[string]string
-	httpURL    string
-	home       string
-	now        int64
-	uuid       string
-	platform   string
-	answer     bool
-	calls      []*pyjson.Object
-	// P2 第二十一块：四个"卡在未迁模块上"的工具换真实现之后的注入面。
+	files         map[string]string
+	order         []string
+	dirs          map[string]bool
+	binary        map[string][]byte
+	bytesRaise    map[string]bool
+	projectRaw    string
+	envRaw        string
+	environ       map[string]string
+	toolchain     map[string]string
+	compose       []string
+	runs          map[string]runSpec
+	runRaise      map[string]string
+	popen         map[string]popenSpec
+	popenRaise    map[string]string
+	httpSpec      map[string]httpSpec
+	httpRaise     map[string]string
+	httpURL       string
+	home          string
+	now           int64
+	uuid          string
+	platform      string
+	answer        bool
+	calls         []*pyjson.Object
 	verifyResults map[string]verifyResultSpec
 	verifyRaise   map[string]bool
 	clusterPlan   *pyjson.Object
@@ -484,7 +445,6 @@ type toolsFake struct {
 	toolPlans     map[string]toolPlanSpec
 	resolveRaise  bool
 	bgPids        []int
-	// P2 第二十四块：`kb_search` 接上 `internal/kb` 之后的注入面。
 	kbSpec        *pyjson.Object
 	kbRaise       string
 	kbIssues      []*pyjson.Object
@@ -596,7 +556,6 @@ func newToolsFake(t *testing.T, c *pyjson.Object) *toolsFake {
 		fake.uuid = "abcdef"
 	}
 	if len(fake.uuid) > 6 {
-		// 参考实现是 `uuid4().hex[:6]` —— 只有**前六位**进文件名。
 		fake.uuid = fake.uuid[:6]
 	}
 	if fake.platform == "" {
@@ -715,7 +674,6 @@ func newToolsFake(t *testing.T, c *pyjson.Object) *toolsFake {
 			fake.httpRaise[field.Key] = text
 		}
 	}
-	// 项目根本身一定存在（参考实现的假件在 `injected` 里补了它）。
 	root := "/proj"
 	if fake.projectRaw != "" {
 		profile, err := models.ParseProjectProfile([]byte(fake.projectRaw))
@@ -796,8 +754,6 @@ func (f *toolsFake) deps() tools.Deps {
 			return &toolchain.Plan{Key: key, Title: spec.title, Kind: spec.kind,
 				Detail: spec.detail, Notes: spec.notes}, nil
 		},
-		// `kb_search` 的两条缝（`get_kb(config)` 与 `search_project_issues(...)`）：
-		// 与 regen 的假件一一对应（`get_kb` 记调用、可抛**类名可控**的异常）。
 		GetKB: func(config map[string]any) (tools.KBSearcher, error) {
 			f.record(pyjson.F("get_kb", true))
 			if f.kbRaise != "" {
@@ -869,8 +825,6 @@ func kbCaseFromObject(row *pyjson.Object) *kb.FixCase {
 	}
 }
 
-// issueList 把用例里的 `kb_issues` 折回 `[]*kb.Issue`（**保原始类型**：number/comments
-// 可能是 `json.Number` 或 null —— 它们在输出里是 `str()`，混过去就会打成另一档）。
 func (f *toolsFake) issueList() []*kb.Issue {
 	out := []*kb.Issue{}
 	for _, row := range f.kbIssues {
@@ -904,13 +858,10 @@ func planFromObject(obj *pyjson.Object) k8senv.Plan {
 	}
 }
 
-// ── 假 verify 引擎（P2 第二十一块：四个工具的策略分派是契约）────────────────
-
 type toolsVerifyFake struct {
 	fake *toolsFake
 }
 
-// record 记一笔"调了哪条策略、参数是什么"（**顺序也是契约**）。
 func (v *toolsVerifyFake) record(name string, args []any, kwargs *pyjson.Object) {
 	if kwargs == nil {
 		kwargs = pyjson.NewObjectFrom()
@@ -931,7 +882,6 @@ func (v *toolsVerifyFake) result(name string) (bool, []string) {
 	return spec.ok, spec.lines
 }
 
-// targetObject 复刻 regen 侧 `_health_target_dict`（**键集合是契约**）。
 func targetObject(target models.HealthTarget) *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("compose_service", optionalString(target.ComposeService)),
@@ -1048,12 +998,6 @@ func (v *toolsVerifyFake) K8sEvents(namespace string) (bool, []string, error) {
 	return ok, lines, nil
 }
 
-// PortOpen 是 `env_info(refresh=true)` / `env_plan` 即时预检的假件（v0.56.108，P1-⑪）。
-//
-// **缺省回 false**（不是 `result()` 那个缺省 true）：`port_open` 是"此刻有人在听"
-// 这种**现场事实**，假件默认说"没有"才与"用例没声明 verify_results.port_open"同义；
-// 若沿用 `result()` 的 `(true, …)`，任何带健康目标的用例都会凭空多出一行
-// "端口现在被占用"，把无关金标一起弄红。
 func (v *toolsVerifyFake) PortOpen(port int) (bool, error) {
 	v.record("port_open", []any{port}, nil)
 	if v.fake.verifyRaise["port_open"] {
@@ -1122,7 +1066,6 @@ func (f *toolsFake) EmitLogLine(line string) {
 	f.record(pyjson.F("emit", []any{"log_line", line}))
 }
 
-// Record 是 `procs.record` 的假件（**绝不写 `~/.deployfix/procs.json`**）。
 func (f *toolsFake) Record(pid int, root string, cwd string, argv []string, sessionID string,
 	sessionDir string, port int, logPath string, label string) {
 	f.record(pyjson.F("procs_record", pyjson.NewObjectFrom(
@@ -1212,8 +1155,6 @@ func (f *toolsFake) Rename(oldPath string, newPath string) error {
 	return nil
 }
 
-// AllFiles 复刻 `Path(root).rglob(pattern)`：**枚举顺序 = 声明序**（假件的约定，
-// 不是契约 —— 参考实现也没排序，见 §12.19）。
 func (f *toolsFake) AllFiles(root string, pattern string) []string {
 	f.record(pyjson.F("rglob", pattern), pyjson.F("root", root))
 	out := []string{}
@@ -1230,8 +1171,6 @@ func (f *toolsFake) AllFiles(root string, pattern string) []string {
 	return out
 }
 
-// ReadDir 复刻 `Path(path).iterdir()`：只列**一层**直接子项（v0.56.108 加，
-// 现有金标没有用例走它 —— 列目录的行为由 `listdir_internal_test.go` 覆盖）。
 func (f *toolsFake) ReadDir(path string) ([]tools.DirEntry, error) {
 	f.record(pyjson.F("read_dir", path))
 	if !f.dirs[path] {
@@ -1381,8 +1320,6 @@ func (f *toolsFake) httpDo(req tools.HTTPRequest) (*tools.HTTPResponse, error) {
 		outHeaders = append(outHeaders, header)
 	}
 	if spec.errorStatus != 0 {
-		// 参考实现抓的是 `HTTPError`，在**它的** `read()` 里读 body：
-		// 那条路**不进**假件的 `resp.read`，所以没有 `http_read` 记一笔。
 		if req.ReadLimit > 0 && len(body) > req.ReadLimit+1 {
 			body = body[:req.ReadLimit+1]
 		}
@@ -1677,7 +1614,6 @@ func toolsShorten(text string, limit int) string {
 	return string(runes[:limit]) + "…"
 }
 
-// toolsDiffRegion 只打印**第一处差异的上下文**（900 字符的两份全文对不上时没法看）。
 func toolsDiffRegion(want string, got string) string {
 	wantRunes, gotRunes := []rune(want), []rune(got)
 	index := 0

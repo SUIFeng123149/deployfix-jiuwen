@@ -8,12 +8,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// TestRequiredServicesKeepsOnlyEvidencedItems 钉住「认不出就不猜」这条纪律：
-//
-//	① 三路证据一条都没有 ⇒ **空切片**（不是 nil、更不是一个硬编的 mysql）；
-//	② 每一条都带 `source` + `evidence`（说不出"我是从哪儿看出来的"的条目就是假警报）。
-//
-// 这条是 P0-① 的反面判据：零证据的项目（静态站 / 纯 HTML）必须一条都不出。
 func TestRequiredServicesKeepsOnlyEvidencedItems(t *testing.T) {
 	if got := agent.RequiredServices(nil, nil, nil); got == nil || len(got) != 0 {
 		t.Fatalf("零证据时必须回**空切片**（不是 nil、不是猜一条），实际 %v", got)
@@ -41,11 +35,6 @@ func TestRequiredServicesKeepsOnlyEvidencedItems(t *testing.T) {
 	}
 }
 
-// TestRequiredServicesPrefersExactEvidenceAndDedupesByKind 钉住两条合成语义：
-//
-//	① **保序**：依赖探测（精确）在前，后端指针次之，能力页最后；
-//	② **按 kind 去重**：依赖探测已经探到 mysql 时，能力页那条更弱的 mysql 不再出现
-//	   （它已经被更精确的证据覆盖了，再列一遍就是噪声）。
 func TestRequiredServicesPrefersExactEvidenceAndDedupesByKind(t *testing.T) {
 	items := agent.RequiredServices(
 		[]agent.DetectedService{{Kind: "mysql", Port: 3306, Source: "application.yml"}},
@@ -66,16 +55,12 @@ func TestRequiredServicesPrefersExactEvidenceAndDedupesByKind(t *testing.T) {
 		t.Fatalf("保序 + 按 kind 去重后的形状应当是 %v，实际 %v（%s）",
 			want, kinds, dumpRequired(items))
 	}
-	// 判别性：能力页那条 mysql 被丢掉后，留下的那条必须是**精确**那一路的（source=application.yml）。
 	first := items[0].(*pyjson.Object)
 	if source, _ := first.Get("source"); toString(source) != "application.yml" {
 		t.Errorf("同一 kind 应当留下更精确的那条，实际 source=%v", source)
 	}
 }
 
-// TestRequiredServicesWithoutPortIsStillReported 端口未知（0）时**照样**报这条，
-// 只是不写 `port` 键 —— 不补默认值（补默认值就是猜）。后端指针没有端口 ⇒ 不成条目
-// （一条"后端在哪"的猜测没有可行动的落点）。
 func TestRequiredServicesWithoutPortIsStillReported(t *testing.T) {
 	items := agent.RequiredServices(
 		[]agent.DetectedService{{Kind: "redis", Port: 0, Source: "requirements.txt"}},
@@ -92,8 +77,6 @@ func TestRequiredServicesWithoutPortIsStillReported(t *testing.T) {
 	}
 }
 
-// TestRequiredServicesEvidenceIsClippedByRunes 证据原文按**码点**截断
-// （README 的证据行是中文，按字节切会切碎最后一个字）。
 func TestRequiredServicesEvidenceIsClippedByRunes(t *testing.T) {
 	long := strings.Repeat("库", 200)
 	items := agent.RequiredServices(nil, nil, []agent.CapabilityHint{

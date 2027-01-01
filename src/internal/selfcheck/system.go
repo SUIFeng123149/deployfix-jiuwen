@@ -22,24 +22,6 @@ import (
 	"deployfix/src/internal/toolchain"
 )
 
-// 生产装配 —— 把 `Deps` 的 20 个注入点接上**真实现**（照 `internal/intake` /
-// `internal/sandbox` / `internal/tools` / `internal/verify` 的模式：装配集中在一处 +
-// `Require()` 逐项点名 + 两个守卫单测）。
-//
-// **闸门挂在生产原语上**（§10.4 第 108 条）：
-//
-//	Proc（docker info / pull / tag / image inspect / compose 探测 / powershell 拉起 Docker Desktop）
-//	                                    → DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS
-//	ProbeLLM（本地 Ollama 的 /v1/models） → DEPLOYFIX_SELFCHECK_ALLOW_NETWORK
-//	FS 的**写面**（compose 改写 / .bak / meta / CRLF）→ DEPLOYFIX_SELFCHECK_ALLOW_WRITE
-//
-// 关着时原语自己也不许被绕过（第二道保险）：Proc 回 `ErrSubprocessGateClosed`、
-// 写面回 `ErrWriteGateClosed`、`ProbeLLM` 回 `(0, "")`。
-// 业务层的"进门第一步"另有一道（`RunSelfCheck` 里的 `GateClosedX` 判定），
-// 保证用户看到的是"这一步没做"而不是"试过了、修不好"。
-//
-// 落痕哨兵 `ExternalCalls()` / `NetworkCalls()` / `WriteCalls()` 关着时恒 0。
-
 var (
 	externalCalls atomic.Int64
 	networkCalls  atomic.Int64
@@ -55,7 +37,6 @@ func NetworkCalls() int64 { return networkCalls.Load() }
 // WriteCalls 生产写盘原语真的写了几次文件（compose 改写 / .bak / meta / CRLF）。
 func WriteCalls() int64 { return writeCalls.Load() }
 
-// ResetSentinels 把三个落痕哨兵清零（单测 / 验收分段测量用；生产代码不调）。
 func ResetSentinels() {
 	externalCalls.Store(0)
 	networkCalls.Store(0)
@@ -64,11 +45,9 @@ func ResetSentinels() {
 
 // SystemOptions 生产装配里"由调用方决定"的部分。
 type SystemOptions struct {
-	// GateEnv 读闸门环境（nil → `os.Getenv`）。单测/验收传"全空"以**只跑闸门关着的那条路**。
 	GateEnv func(string) string
 }
 
-// System 是**生产用**的 `Deps`（20 个注入点全部接上真实现）。
 func System(opts SystemOptions) Deps {
 	getenv := opts.GateEnv
 	if getenv == nil {
@@ -98,10 +77,6 @@ func System(opts SystemOptions) Deps {
 		InstallTool:          systemInstallTool(getenv),
 		GateEnv:              getenv,
 	}
-	// P4′（M1）：容器后端结论（podman / nerdctl 机器上拉镜像才走得通）。
-	//
-	// 与 `verify.System` 同一口径：只读 `compose.System(...)` 的探测结论（带 TTL 缓存），
-	// 装配期不起子进程 —— 装配不碰外部原语这条纪律由 `assembly_test.go` 的落痕哨兵盯着。
 	container := containercli.Resolve(compose.System(compose.SystemOptions{GateEnv: getenv}))
 	deps.Container = &container
 	return deps.Require()
@@ -109,16 +84,6 @@ func System(opts SystemOptions) Deps {
 
 // ── 生产原语 ────────────────────────────────────────────────────────────────
 
-// gatedProc 生产子进程原语：**闸门挂在它身上**（关着时一个进程都不起）。
-//
-// **子进程只能从 `internal/proc` 起**（源码守卫 `TestNoBareExecOutsideProcPackage`）——
-// 容错解码 + 隐藏控制台 + 超时 + 杀子进程只有那一处实现。
-//
-// 一处**登记在案的差异**：参考实现 `stream=True` 时继承终端 stdio（docker pull 的进度
-// 用户看得见），Go 侧统一走 `proc.RunText`（一次性拿合并输出）—— 好处是上面那四件事
-// 只有一处实现。返回值上**登记了第二处差异**（v0.56.138）：`stream=True` 时参考实现
-// 回 "见上方输出" 是真话（终端上确实有输出），Go 侧终端上什么都没有 ⇒ `Run` 改回
-// 捕获到的 stderr 末行（docker 的真因就在那儿），stderr 空才退回 "见上方输出"。
 func gatedProc(getenv func(string) string) ProcFunc {
 	return func(argv []string, timeoutSeconds int, env map[string]string,
 		stream bool) (*ProcResult, error) {
@@ -152,11 +117,6 @@ func gatedProc(getenv func(string) string) ProcFunc {
 	}
 }
 
-// systemProber 是 `_check_llm` 用的那个探测接缝（= `_probe_ollama(base_url)` 的默认超时 2.0s）。
-//
-// 它与 `ProbeLLM`（裸的 HTTP 原语）分开：参考实现里 `prober` 是一个**函数参数**
-// （`run_selfcheck(prober=...)`），而 `_probe_ollama` 内部才去 `import httpx` ——
-// 两条缝的"读机器粒度"不同，合成一条会让"探了哪个地址"与"发了哪个请求"混在一起。
 func systemProber(getenv func(string) string) func(string) (int, string) {
 	probe := gatedProbeLLM(getenv)
 	return func(baseURL string) (int, string) {
@@ -164,10 +124,6 @@ func systemProber(getenv func(string) string) func(string) (int, string) {
 	}
 }
 
-// gatedProbeLLM 生产出网原语（**闸门挂在它身上**）。
-//
-// 照 `_probe_ollama` 的三条：**忽略宿主代理**（`httpx.get(trust_env=False)`）、
-// 任何异常一律折成 `(0, "")`（"探测失败即视为不可用"）、超时由调用方给（默认 2s）。
 func gatedProbeLLM(getenv func(string) string) func(string, float64) (int, string) {
 	return func(url string, timeoutSeconds float64) (int, string) {
 		if GateClosedNetwork(getenv) {
@@ -191,7 +147,6 @@ func gatedProbeLLM(getenv func(string) string) func(string, float64) (int, strin
 	}
 }
 
-// systemFS 生产文件系统原语（读面照 `Path.*`；**写面挂写闸门**）。
 type systemFS struct {
 	getenv func(string) string
 }
@@ -233,16 +188,11 @@ func (f systemFS) WriteBytes(path string, data []byte) error {
 	return os.WriteFile(path, data, 0o644)
 }
 
-// GlobSH 对应 `Path(root).rglob("*.sh")`：**只负责枚举到哪些文件**（顺序不是契约 ——
-// 参考实现的 `sorted()` 由 `CheckFiles` 复刻，§10.4 第 53 条）。
-//
-// **登记在案**：`sorted()` 在 Windows 上按**大小写折叠**比较（`PurePath._str_normcase`），
-// `CheckFiles` 用逐字节排序；本层的样例路径全是小写，两侧一致。
 func (f systemFS) GlobSH(root string) []string {
 	out := []string{}
 	_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
-			return nil // 读不了的子树跳过（参考实现那条也是"读不了就 continue"）
+			return nil
 		}
 		if entry.IsDir() {
 			return nil
@@ -255,8 +205,6 @@ func (f systemFS) GlobSH(root string) []string {
 	return out
 }
 
-// systemProbeContainers 复用 `internal/containerenv` 的探测：**把它的 `Run` 也换成注入的 runner**
-// （这样 `docker info` 与 `wsl -l -q` 两处子进程都走同一道闸门）。
 func systemProbeContainers(getenv func(string) string) func(SimpleRunFunc) *ContainerEnv {
 	return func(run SimpleRunFunc) *ContainerEnv {
 		deps := containerenv.System()
@@ -267,8 +215,6 @@ func systemProbeContainers(getenv func(string) string) func(SimpleRunFunc) *Cont
 	}
 }
 
-// systemLaunchDesktop 复用 `internal/containerenv.LaunchDesktop`（**只用探测到的真 exe**；
-// 那句 `powershell.exe -NoProfile -Command Start-Process '<exe>'` 走注入的 runner = 闸门后面）。
 func systemLaunchDesktop(getenv func(string) string) func(*ContainerEnv, SimpleRunFunc) (bool, string) {
 	return func(env *ContainerEnv, run SimpleRunFunc) (bool, string) {
 		deps := containerenv.System()
@@ -279,8 +225,6 @@ func systemLaunchDesktop(getenv func(string) string) func(*ContainerEnv, SimpleR
 	}
 }
 
-// systemProbeCompose 复用 `internal/compose` 的探测（**8 秒超时写死在 runner 里**，
-// 与参考实现的 `lambda argv, timeout=8: run([...], 8)` 逐字对齐）。
 func systemProbeCompose(getenv func(string) string) func(SimpleRunFunc) (ComposeProbe, error) {
 	return func(run SimpleRunFunc) (ComposeProbe, error) {
 		deps := compose.System(compose.SystemOptions{GateEnv: getenv})
@@ -298,8 +242,6 @@ func systemDetectLocalKind() func(string) string {
 	return func(root string) string { return deps.DetectLocalKind(root) }
 }
 
-// systemGetSpec 复用 `internal/toolchain` 的**进程级工具链表缓存**（= 参考实现那个 `_SPECS`：
-// 第一次读表、之后吃缓存，"读了几次表"本身就是契约）。
 func systemGetSpec() func(string) (*ToolSpec, error) {
 	state := toolchain.SystemSpecsState()
 	return func(key string) (*ToolSpec, error) { return state.Get(key) }

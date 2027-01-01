@@ -1,14 +1,5 @@
 package web_test
 
-// 第十九条轨道：**自检必须读真配置** —— 判据要走**真 TOML 解码器**，不许喂手写形状。
-//
-// 为什么单开一条（`docs/dev/go-lessons.md` 第 158⑤/169 条的第二次现形）：真机验收第一次跑
-// `acceptance/68` ③.2 就红了 —— 我在单测里喂的是 `[]any{map[string]any{…}}`（金标那一侧
-// 也是手写形状），而 `config.LoadConfig` 读真 `config.toml` 时 `[[llm.providers]]` 解出来是
-// **`[]map[string]any`**。自检那一段按 `[]any` 取值 ⇒ **providers 恒空** ⇒ 用户存了 api_key
-// 也永远看到「没有可用的 LLM provider（api_key 是占位符且无本地兜底）」
-// —— 这正是用户 2026-09-23 报的原话（第四条的**第二个**成因）。
-
 import (
 	"os"
 	"path/filepath"
@@ -70,9 +61,6 @@ func TestSelfcheckWorkReadsRealTOMLConfig(t *testing.T) {
 		t.Errorf("文案不对：%q", detail)
 	}
 
-	// 同一条真配置还要被**另外两个读者**看见（同一族缺陷的三个面）：
-	//   · 能力表（`/api/v1/meta` 的 `llm.providers` 与"LLM 未配置"那条缺口）；
-	//   · 网关（真调大模型时用的 provider 链）。
 	caps := capabilities.ObjectAsMap(capabilities.Build(
 		capabilities.System(capabilities.SystemOptions{
 			Version: "9.9.9-test", Home: dir, GateEnv: closed,

@@ -13,17 +13,6 @@ import (
 	"deployfix/src/internal/reuse"
 )
 
-// 项目复用判定面（`intake/reuse.py`，721 行）金标重放（P2 第十八块）。
-//
-// 这一层冻的是"上次的成果还在不在"的**全部可观察语义**：git 事实（含"未跟踪不算脏"）、
-// 构建产物与源码的新旧、依赖目录与锁文件、环境补丁（脚本 + 会话命令 + 登记表三处抽取与合并）、
-// 登记行容忍、扫描预算（12 个一级目录 / 4000？不 —— 6000 文件 / 40 个脚本 / 64KB）、
-// 以及**用户可见的会话上下文块**（`Render` 逐字）。
-//
-// **注入面**（与 regen 侧一一对应）：假只读文件系统（expanduser / is_dir / is_file / iterdir /
-// glob / scandir / stat / read_text）、假 `Runner`（git：argv + cwd + 超时逐字进 `calls`）。
-// **一次真读盘、一次真子进程都没有** —— 生产的 `Runner` 原语自己挂
-// `DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS` 闸门，那一条由 `assembly_test.go` 的哨兵单测单独钉。
 func TestGoldenReuse(t *testing.T) {
 	cases, expected, err := golden.Load("reuse")
 	if err != nil {
@@ -63,7 +52,6 @@ func TestGoldenReuse(t *testing.T) {
 	}
 }
 
-// firstDifference 给"第一处差异"的窗口文本（整份 900 字截断会把差异埋在中间）。
 func firstDifference(want string, got string) string {
 	index := 0
 	for index < len(want) && index < len(got) && want[index] == got[index] {
@@ -111,8 +99,6 @@ func TestReuseConstants(t *testing.T) {
 	}
 }
 
-// TestRenderKeepsLineOrder 顺序类契约：会话上下文块是**用户可见文案**，
-// 行的顺序与逐字内容都进契约（`CanonicalString` 看不见顺序，这里单独钉一行序列）。
 func TestRenderKeepsLineOrder(t *testing.T) {
 	report := pyjson.NewObjectFrom(
 		pyjson.F("root", "/proj"), pyjson.F("exists", true), pyjson.F("reuse", true),
@@ -147,8 +133,6 @@ func TestRenderKeepsLineOrder(t *testing.T) {
 		t.Errorf("最后一行应当是环境补丁那条纪律，实际 %q", lines[5])
 	}
 }
-
-// ── 逐条用例分发（与 regen 的 `dispatch` 一一对应）──────────────────────────
 
 func runReuseCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
@@ -240,7 +224,6 @@ func dispatchReuse(t *testing.T, deps reuse.Deps, fake *reuseFake, c *pyjson.Obj
 	return nil
 }
 
-// caseReport 复刻 regen 的 `_case_report`：用例给了 `report` 就用它，否则现场跑一次 `inspect`。
 func caseReport(t *testing.T, deps reuse.Deps, fake *reuseFake, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
 	if golden.Has(c, "report") {
@@ -268,8 +251,6 @@ func rootPtr(c *pyjson.Object, fallback string) *string {
 	return &text
 }
 
-// pyInt 复刻 `int(value or 0)`（登记表里的端口可能是字符串 —— 手改过的文件；
-// 金标解出来的数字是 `json.Number`，不能落到默认分支）。
 func pyInt(value any) int {
 	switch item := value.(type) {
 	case nil:
@@ -303,7 +284,6 @@ func pyInt(value any) int {
 	return 0
 }
 
-// rowFromCase 把用例声明的登记行还原成 `reuse.Row`（参考侧是 `Deployed(**spec)`）。
 func rowFromCase(c *pyjson.Object) *reuse.Row {
 	raw := golden.Value(c, "row")
 	if raw == nil {
@@ -453,7 +433,6 @@ func (f *reuseFake) ListDir(path string) ([]string, error) {
 	return f.children(path), nil
 }
 
-// Glob 复刻 `Path.glob`：**支持多段模式**（`target/*.jar`），最后一段用 filepath.Match。
 func (f *reuseFake) Glob(base string, pattern string) []string {
 	f.record(pyjson.F("glob", []any{base, pattern}))
 	parts := strings.Split(pattern, "/")
@@ -511,8 +490,6 @@ func (f *reuseFake) Stat(path string) (reuse.Stat, error) {
 		Size: int64(numberOf(golden.Value(meta, "size")))}, nil
 }
 
-// run 复刻假 `subprocess.run`：argv + 超时逐字进 calls（`_run` 在本模块里从不传 cwd），
-// 异常分支回 error（`runGit` 会把它折成 `(-1, "")`，与参考实现 `_run` 的 `except` 一致）。
 func (f *reuseFake) run(argv []string, cwd string, timeout time.Duration) (int, string, error) {
 	key := strings.Join(argv, " ")
 	f.record(pyjson.F("run", anyStrings(argv)), pyjson.F("timeout", timeout.Seconds()))

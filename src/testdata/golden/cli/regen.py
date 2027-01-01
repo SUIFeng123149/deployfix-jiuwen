@@ -1,18 +1,3 @@
-"""CLI 面金标的参考侧生成器（python: src/deployfix/cli/main.py）。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/cli/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/cli
-
-两种跑法，都有必要：
-
-  - **进程内**（`typer.testing.CliRunner`）：快、确定，与 `tests/test_web_settings_api.py` 同一套隔离
-    （临时 `DEPLOYFIX_HOME` + 默认配置）—— 覆盖命令树、参数校验、退出码与全部表格输出；
-  - **真起进程**（`python -m deployfix …`）：走 `__main__`（家目录指针解析那一段），
-    并钉住"真进程的 prog 名"（`python -m deployfix` vs CliRunner 的 `root`）—— 这两点进程内测不到。
-
-记录『退出码 + stdout + stderr』（掩码后逐字）。掩码与 http 域同一套：临时 home → `<TMP>`、
-真实 home → `<HOME>`、ISO 时间戳 → `<TS>`；另外 `sys.executable` → `<PYTHON>`。
-"""
 from __future__ import annotations
 
 import argparse
@@ -27,7 +12,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -42,12 +27,6 @@ ISO_RE = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[+-]\d{
 
 @contextlib.contextmanager
 def frozen_toolchains():
-    """**冻结工具链探测**：`tools list` 读的是本机真实状态（`~/.deployfix/tools` 里装了什么、
-    PATH 上有没有 mvn/gradle），而那是**机器状态不是契约** —— 不冻就会间歇性变红
-    （同一台机器上装了工具、或自检自动装了工具都会变）。
-
-    只替换"输入"（`list_installed`）：表格渲染、`tools_dir()` 的打印、退出码都还是真实现。
-    """
     fixed_rows = [
         {"key": "maven", "title": "Apache Maven", "version": "3.9.9",
          "installed": "", "host": "3.6.3", "shim": ""},
@@ -63,7 +42,6 @@ def frozen_toolchains():
 
 
 def mask(text: str, home: str) -> str:
-    """掩码：时间戳 → `<TS>`、临时 home → `<TMP>`、真实 home → `<HOME>`、解释器 → `<PYTHON>`。"""
     out = ISO_RE.sub("<TS>", text)
     for candidate, placeholder in ((str(pathlib.Path(sys.executable)), "<PYTHON>"),
                                    (str(pathlib.Path(sys.executable).resolve()), "<PYTHON>"),
@@ -89,14 +67,12 @@ def run_inproc(argv: list[str], home: str) -> dict:
     }
     exception = result.exception
     if exception is not None and not isinstance(exception, SystemExit):
-        # typer/click 自己处理的错误不会走到这里；真异常如实记（金标会红，说明参考实现崩了）
         record["exception"] = type(exception).__name__
     return record
 
 
 def run_process(argv: list[str], home: str, timeout: float) -> dict:
     env = dict(os.environ, DEPLOYFIX_HOME=home, NO_COLOR="1")
-    # check=False 是**故意的**：退出码非 0 正是要记录的东西（1 = 业务失败、2 = 用法错误）
     proc = subprocess.run([sys.executable, *argv], env=env, cwd=home, check=False,
                           capture_output=True, text=True, timeout=timeout)
     return {
@@ -109,7 +85,6 @@ def run_process(argv: list[str], home: str, timeout: float) -> dict:
 
 
 def build(cases: dict) -> dict:
-    """跑一遍参考实现（**必须还原环境**：守卫会在同一个 pytest 进程里调用它）。"""
     saved = {
         "APP_DIR": cfg.APP_DIR,
         "CONFIG_FILE": cfg.CONFIG_FILE,

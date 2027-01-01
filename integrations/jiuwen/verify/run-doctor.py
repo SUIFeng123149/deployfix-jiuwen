@@ -1,4 +1,3 @@
-"""用 Python 起子进程跑 doctor，避免 MSYS/cmd 的环境变量与编码问题。"""
 import os
 import subprocess
 import sys

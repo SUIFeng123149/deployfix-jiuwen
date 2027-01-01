@@ -8,9 +8,6 @@ import (
 	"deployfix/src/internal/services"
 )
 
-// 不变量测试（金标之外的那一半）：金标钉的是"和参考实现一样"，这里钉的是"自己别自相矛盾"。
-// 这些断言在改镜像/加组件时最容易红，红了通常说明漏改了一处（铁律 4：单一事实来源）。
-
 func TestServiceOrderCoversEverySpec(t *testing.T) {
 	seen := map[string]bool{}
 	for _, key := range services.ServiceOrder {
@@ -154,7 +151,6 @@ func TestRenderPlaceholdersKeepsForeignBraces(t *testing.T) {
 }
 
 func TestSpecDumpUsesEmptyContainers(t *testing.T) {
-	// Python 的 aliases 默认是 `()` → `list(...)` 是 `[]`；Go 里 nil 切片会序列化成 null。
 	dump := pyjson.CanonicalString(services.SpecDump(services.Services["mysql"]))
 	if strings.Contains(dump, "null") {
 		t.Errorf("spec dump 里出现了 null（空容器要序列化成 []）: %s", dump)

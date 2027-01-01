@@ -1,13 +1,5 @@
 package web_test
 
-// `SessionRollback` 的五条出口（2026-10-23 R1）：
-//
-//	404 会话不存在 / 409 会话还在跑 / 400 没有项目根 / 200 真跑 + 过程行原样回
-//	409 闸门关着（`agent.GatesClosedError` 的原话，**不是**"试过失败"）
-//
-// 「跑一次回滚」是注入点：这些用例**一个子进程都不起、一个真文件都不碰**。真跑那一条由
-// `internal/rollback` 的真文件测试与 `acceptance/74` 盯着。
-
 import (
 	"errors"
 	"net"
@@ -157,8 +149,6 @@ func TestSessionRollbackReturnsTheProcessLines(t *testing.T) {
 	}
 }
 
-// 回滚后的核验（v0.56.129）：它是**结论**，必须和过程行一起回；
-// 三条口径各一个用例 —— 跑了且干净 / 跑了但不干净 / 核验自身出错不许把 200 变 500。
 func TestSessionRollbackCarriesThePostCheck(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -196,7 +186,6 @@ func TestSessionRollbackCarriesThePostCheck(t *testing.T) {
 	}
 }
 
-// 核验自己出错 ⇒ 降级成一行说明，**不许**把「回滚成功」变成 500。
 func TestSessionRollbackDowngradesACheckError(t *testing.T) {
 	db := rollbackStore(t)
 	storedSession(t, db, "s1", "/proj/demo", "local")
@@ -219,7 +208,6 @@ func TestSessionRollbackDowngradesACheckError(t *testing.T) {
 	}
 }
 
-// 装配里没挂 Verify（老的注入面）⇒ 载荷里没有 check 这一格，界面自然不显示。
 func TestSessionRollbackWithoutVerifyHasNoCheckField(t *testing.T) {
 	db := rollbackStore(t)
 	storedSession(t, db, "s1", "/proj/demo", "local")
@@ -271,11 +259,6 @@ func TestSessionRollbackWithoutASessionStoreIsLoud(t *testing.T) {
 	statusOf(t, err, 500)
 }
 
-// 预览那一条（2026-10-23）的三件事：
-//
-//	① 它走**同一套**"能不能"判断（这里只验一条：会话不存在仍是 404，别另起一套口径）；
-//	② 载荷保序且字段齐（`session_id/ok/project_root/deploy_method/gate/files/service/notes`）；
-//	③ `gate.open` 原样透出 —— 界面靠它决定确认按钮能不能点。
 func TestSessionRollbackPlanCarriesTheOrderedPlan(t *testing.T) {
 	db := rollbackStore(t)
 	storedSession(t, db, "s-plan", "/proj", "compose")
@@ -325,7 +308,6 @@ func TestSessionRollbackPlanCarriesTheOrderedPlan(t *testing.T) {
 	}
 }
 
-// 预览与执行共用同一套 404 口径（会话不存在时**不许**去算计划）。
 func TestSessionRollbackPlanUnknownSessionIs404(t *testing.T) {
 	deps := web.SessionRollbackDeps{
 		Sessions:   rollbackStore(t),
@@ -342,7 +324,6 @@ func TestSessionRollbackPlanUnknownSessionIs404(t *testing.T) {
 	}
 }
 
-// 快照读坏了：预览报 500，**不许**悄悄显示成"没有要恢复的文件"。
 func TestSessionRollbackPlanSurfacesTheSnapshotError(t *testing.T) {
 	db := rollbackStore(t)
 	storedSession(t, db, "s-broken", "/proj", "local")
@@ -359,11 +340,6 @@ func TestSessionRollbackPlanSurfacesTheSnapshotError(t *testing.T) {
 	}
 }
 
-// 回滚之后的端口探测（2026-10-24 · 回滚增强第 3 项）：
-//
-//	① 端口从**会话行**里读（准备阶段写下的 `facts.health_ports`），交给探测那一格；
-//	② 载荷里单独一格 `probe`，排在 `check` 之后；
-//	③ 没挂 `Health` 就不出这一格（老装配不假装问过）；老会话没留下端口时 `ran=false`。
 func TestSessionRollbackCarriesThePortProbe(t *testing.T) {
 	db := rollbackStore(t)
 	storedSession(t, db, "s-probe", "/proj", "compose")
@@ -381,7 +357,6 @@ func TestSessionRollbackCarriesThePortProbe(t *testing.T) {
 			return rollback.Check{Ran: true, OK: true, Lines: []string{"✓ 这套 compose 已没有在跑的容器"}}, nil
 		},
 		Health: func(targets []rollback.Target) rollback.StoppedProbe {
-			// v0.56.134：钩子收的是**目标**（端口 + 路径）；这一档只关心端口，摊平后再断言。
 			ports := make([]int, 0, len(targets))
 			for _, target := range targets {
 				ports = append(ports, target.Port)
@@ -436,13 +411,6 @@ func TestSessionRollbackWithoutHealthHookHasNoProbeField(t *testing.T) {
 	}
 }
 
-// 旧会话（这次改动之前建的）没有 `health_ports`：如实说"没问成"，**不许**去连任何端口。
-
-// 重新核验（v0.56.134）：`GET …/rollback/check` 的判据层。
-//
-// 它存在的理由只有一条 —— 回滚卡片上的 probe 是**回滚那一刻**的快照。用户按提示把残留
-// 容器停掉之后，需要再问一次；否则只能再回滚一遍（破坏性动作）才看得到新结论。
-// 所以这里要钉三件事：不走 Perform、走的是同一套三道检查、老会话如实说「问不了」。
 func TestSessionRollbackCheckRecomputesWithoutRollingBack(t *testing.T) {
 	db := rollbackStore(t)
 	storedSession(t, db, "s-recheck", "/proj", "local")
@@ -487,7 +455,6 @@ func TestSessionRollbackCheckRecomputesWithoutRollingBack(t *testing.T) {
 	}
 }
 
-// 基线要跟着目标一起交给探测器（v0.56.135）：核验的措辞靠它区分「回滚停掉的」与「本来就没起来」。
 func TestSessionRollbackCheckCarriesTheBaseline(t *testing.T) {
 	db := rollbackStore(t)
 	storedSession(t, db, "s-baseline", "/proj", "local")
@@ -514,7 +481,6 @@ func TestSessionRollbackCheckCarriesTheBaseline(t *testing.T) {
 	}
 }
 
-// 会话收尾要把基线写进 facts（v0.56.135）—— 这是「回滚时能归因」的唯一证据来源。
 func TestRecordHealthBaselineWritesWhatItSaw(t *testing.T) {
 	db := rollbackStore(t)
 	storedSession(t, db, "s-record", "/proj", "local")
@@ -603,10 +569,6 @@ func TestSessionRollbackProbeIsHonestForOldSessions(t *testing.T) {
 	}
 }
 
-// 回滚**之前**那张相（v0.56.140 · 回滚增强第 5 项）。
-//
-// 要钉两件事：① 它真的在 `Perform` **之前**跑（回滚会把服务停掉，之后再问只能问出必然结论）；
-// ② 它只多给一格 `before`，不改 `ok`、不影响回滚结论 —— 探测是补充信息，不是判据。
 func TestSessionRollbackTakesThePreRollbackPictureBeforeActing(t *testing.T) {
 	db := rollbackStore(t)
 	storedSession(t, db, "s-before", "/proj", "compose")

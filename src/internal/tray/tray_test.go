@@ -1,8 +1,5 @@
 package tray_test
 
-// P3b（用户第 3 条）里**平台无关**的那一半：菜单有哪些项、点了哪一项叫谁、认不出的 id 怎么办、
-// 以及"非 Windows 这一档不存在"必须**响亮**（Linux CI 上直接判）。
-
 import (
 	"errors"
 	"runtime"
@@ -77,7 +74,7 @@ func TestStartIsUnsupportedOffWindows(t *testing.T) {
 	icon, err := tray.Start(tray.Options{Title: "x"})
 	if runtime.GOOS == "windows" {
 		if err == nil {
-			icon.Stop() // 在真 Windows 上（CI 不会走到）—— 挂上就摘掉，别留残留。
+			icon.Stop()
 		}
 		return
 	}

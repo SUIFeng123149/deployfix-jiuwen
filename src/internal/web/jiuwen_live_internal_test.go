@@ -44,9 +44,6 @@ func TestLiveMCPWebApprovalBridge(t *testing.T) {
 		t.Fatalf("unexpected helper result %q", output.Stdout)
 	}
 
-	// The actual MCP must load the same helper from the runtime. It may refuse
-	// this synthetic action by its project policy; reading its response also
-	// verifies that the configured child does not deadlock the stdio server.
 	script := `import json,os,subprocess,sys
 p=subprocess.Popen([sys.argv[1],"--project-root",sys.argv[2]],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding="utf-8",errors="strict")
 def ask(i,m,pms):

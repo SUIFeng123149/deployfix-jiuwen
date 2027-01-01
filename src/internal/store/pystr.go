@@ -8,8 +8,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// pyStr 复刻 Python 的 `str(value)` —— 会话表里 `stack` 这一列是 `str(parsed.get("stack") or "")`，
-// 所以非字符串的 stack（老库手改、脏数据）也要给出与 Python **同形**的文本，不能自己发明格式。
 func pyStr(v any) string {
 	switch x := v.(type) {
 	case nil:
@@ -55,7 +53,6 @@ func pyStr(v any) string {
 	}
 }
 
-// pyRepr 复刻 Python 的 `repr(value)`（dict/list 里的字符串带单引号）。
 func pyRepr(v any) string {
 	if s, ok := v.(string); ok {
 		quoted := strings.ReplaceAll(s, `\`, `\\`)
@@ -65,12 +62,6 @@ func pyRepr(v any) string {
 	return pyStr(v)
 }
 
-// pyFloatStr 复刻 Python 的 `str(float)`：整数值带 `.0`，特值用 nan/inf。
-//
-// P3 第九块：**收敛到共享原语** `pyjson.FormatRepr` —— 有限值那档原来自己写了一遍 Go `'g'`
-// 档（阈值 6，Python 是 16 ⇒ `|exp| >= 6` 分叉，`go-lessons.md` 第 196 条）；
-// 非有限值那三档本来就是对的（Python `str(float)` 就是小写 `nan`/`inf`/`-inf`），
-// 现在由共享原语统一持有 —— 不再有"两份都错得一样"或"一份对一份错"的空间（第 198 条）。
 func pyFloatStr(f float64) string {
 	return pyjson.FormatRepr(f)
 }

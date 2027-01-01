@@ -11,8 +11,6 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// serviceGapAgent 建一个只带交付面台账的 Agent —— `unaddressedServices` 只读这几格，
-// 不碰 `deps` / `flow`（与 `delivery_test.go::deliveryAgent` 同一种最小构造）。
 func serviceGapAgent(kinds ...string) *Agent {
 	items := make([]any, 0, len(kinds))
 	for _, kind := range kinds {
@@ -21,8 +19,6 @@ func serviceGapAgent(kinds ...string) *Agent {
 	return &Agent{ctx: &Context{RequiredServices: items}}
 }
 
-// TestUnaddressedServicesIsEmptyWithoutRequiredServices 是**既有行为零变化**的判据：
-// 台账为空（所有既有金标用例都走这条）⇒ 恒回 nil ⇒ 终局一个字都不加。
 func TestUnaddressedServicesIsEmptyWithoutRequiredServices(t *testing.T) {
 	t.Run("nil 上下文", func(t *testing.T) {
 		if got := (&Agent{}).unaddressedServices("随便", "随便"); got != nil {
@@ -36,8 +32,6 @@ func TestUnaddressedServicesIsEmptyWithoutRequiredServices(t *testing.T) {
 		}
 	})
 	t.Run("台账为空但总结里写了缺口", func(t *testing.T) {
-		// 关键反证：即使模型自己招了，只要**这台工程没有外部服务交付面**，本闸门不许插嘴
-		// —— 否则 agent 金标里那些「未安装」305 次的用例会被大面积误伤。
 		a := &Agent{ctx: &Context{}}
 		if got := a.unaddressedServices("另需 MySQL 建库，Redis 未配置", "ok"); got != nil {
 			t.Fatalf("台账为空时必须回 nil，得到 %#v", got)
@@ -45,12 +39,8 @@ func TestUnaddressedServicesIsEmptyWithoutRequiredServices(t *testing.T) {
 	})
 }
 
-// TestUnaddressedServicesCatchesTheRealAccident 是**事故现场逐字复现**：
-// 项目是 RuoYi-Vue3 前端单仓，台账探测到 `mysql` + `redis` + `backend`（第四证据源给的后端指针），
-// 而模型的终局总结正是 `s9a53d4386f` 里那句自认。
 func TestUnaddressedServicesCatchesTheRealAccident(t *testing.T) {
 	a := serviceGapAgent("mysql", "redis", "backend")
-	// 逐字来自真机事故 s9a53d4386f 的 summary 自认 + 那次 verify_probe 的输出（只有前端 200）。
 	summary := "前端已成功启动并访问正常。另需 MySQL:3306 建 ry-vue 库导入 SQL + Redis 后方可用，" +
 		"后端需另行部署。"
 	probe := "验证未发现端口观测目标：本验证仅确认脚本执行路径"
@@ -61,8 +51,6 @@ func TestUnaddressedServicesCatchesTheRealAccident(t *testing.T) {
 	}
 }
 
-// TestUnaddressedServicesAcceptsRuntimeEvidence 命题 ①②③：**不是模型说的**那三路证据一到，
-// 就不许再报缺口（防假警报）。
 func TestUnaddressedServicesAcceptsRuntimeEvidence(t *testing.T) {
 	t.Run("compose ps 列出服务名", func(t *testing.T) {
 		a := serviceGapAgent("mysql", "redis")
@@ -88,9 +76,6 @@ func TestUnaddressedServicesAcceptsRuntimeEvidence(t *testing.T) {
 	})
 }
 
-// TestUnaddressedServicesTellDoneFromConfession 是**本闸门的核心区分力**：
-// 同一批 kind，模型"说做了"⇒ 放行；模型"说自己没做/还要做"⇒ 报缺口。
-// 两句都提到 mysql，差别只在**有没有缺口措辞**。
 func TestUnaddressedServicesTellDoneFromConfession(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -141,9 +126,6 @@ func TestUnaddressedServicesTellDoneFromConfession(t *testing.T) {
 	}
 }
 
-// TestUnaddressedServicesHonoursAnApprovedExclusion 命题 ⑤：
-// 用户批准的范围里**明确**写了本轮不做它 ⇒ 不算缺口（与 `delivery.go` 同一口径）。
-// 但**必须与 kind 同句**才作数 —— 只写"阶段1 启动中间件"不构成对 Redis 的排除。
 func TestUnaddressedServicesHonoursAnApprovedExclusion(t *testing.T) {
 	t.Run("同句明确排除", func(t *testing.T) {
 		a := serviceGapAgent("redis")
@@ -175,8 +157,6 @@ func TestUnaddressedServicesDedupesByKind(t *testing.T) {
 	}
 }
 
-// TestMarkServiceGapRefusedIsTwoLevel 是**两级护栏**本身的判据：
-// 第一次回 false（拒一次、让它接着干），此后恒回 true（转人工）。
 func TestMarkServiceGapRefusedIsTwoLevel(t *testing.T) {
 	a := &Agent{}
 	if a.markServiceGapRefused() {
@@ -190,9 +170,6 @@ func TestMarkServiceGapRefusedIsTwoLevel(t *testing.T) {
 	}
 }
 
-// TestServiceGapNoticesLeadTheSummary 篇幅判据：
-// 转人工理由必须留在 `deployed.json` 的 `last_message`（400 字）那一刀之内，
-// 且两个消息都要点名具体是哪几项 —— 只说"有缺口"对用户没有价值。
 func TestServiceGapNoticesLeadTheSummary(t *testing.T) {
 	gaps := []string{"mysql", "redis", "backend"}
 	reason := serviceGapReason(gaps)
@@ -213,8 +190,6 @@ func TestServiceGapNoticesLeadTheSummary(t *testing.T) {
 	if !strings.Contains(note, "先别收工") {
 		t.Fatalf("拒收消息必须明确说「先别收工」：%q", note)
 	}
-	// 必须给出**下一步怎么做**，而不是只说"不合格" —— 事故里的 agent 正是因为无路可走
-	// 才去造 nginx 壳假装成功。
 	for _, want := range []string{"docker compose ps", "mark_done", "verify_probe"} {
 		if !strings.Contains(note, want) {
 			t.Fatalf("拒收消息必须告诉它怎么拿到证据（缺 %q）：%q", want, note)
@@ -225,8 +200,6 @@ func TestServiceGapNoticesLeadTheSummary(t *testing.T) {
 // TestServiceGapNoticesSurviveALongGapList 长缺口清单：`enumeratedNames` 的 60 字预算
 // 仍要压得住，理由不许被撑爆（否则会挤掉模型自己的结论）。
 func TestServiceGapNoticesSurviveALongGapList(t *testing.T) {
-	// 名字要长到真的超过 `noticeListBudget`=60 —— 短名字（mysql/redis/…）加起来才 55，
-	// 那样测的是"刚好放得下"，碰不到折行那一支。
 	gaps := []string{
 		"mysql", "redis", "elasticsearch", "rabbitmq", "clickhouse", "prometheus", "grafana",
 	}
@@ -242,12 +215,6 @@ func TestServiceGapNoticesSurviveALongGapList(t *testing.T) {
 	}
 }
 
-// TestActionsGatesTerminalOnUnaddressedServices 是**接线守卫**：
-// 判据再准，只要 `onMarkDone` 里没接这一句，整个 P2-⑥ 就是"一个没人调用的函数"。
-//
-// ⚠ 强度上限（如实登记）：这是**源码字符串**判据，把这几句写成 `if false {}` 里的死代码
-// 照样能绿。它拦的是"删掉接线"与"改回只贴报告"这两类倒退，不证明闸门真的生效
-// —— 生效与否由上面那组真值表判据钉。
 func TestActionsGatesTerminalOnUnaddressedServices(t *testing.T) {
 	raw, err := os.ReadFile("actions.go")
 	if err != nil {
@@ -265,7 +232,6 @@ func TestActionsGatesTerminalOnUnaddressedServices(t *testing.T) {
 			t.Errorf("`actions.go` 里找不到 %q —— 交付面闸门没接到终局上", anchor)
 		}
 	}
-	// 闸门必须在 `probe.OK` 那一支里、且**先于** SUCCESS（否则等于没拦）。
 	gate := strings.Index(source, "a.unaddressedServices(summary, probe.Output)")
 	success := strings.Index(source, "a.flow.Go(StateSuccess, a.ctx.SessionID, nil)")
 	if gate < 0 || success < 0 || gate > success {
@@ -273,9 +239,6 @@ func TestActionsGatesTerminalOnUnaddressedServices(t *testing.T) {
 	}
 }
 
-// TestServiceGapRefusalDoesNotStealUndelivered 回归守卫：
-// P2-⑥ 插进 `onMarkDone` 之后，`report.Undelivered = pending` 必须仍在**两处终局**各出现一次
-// —— `internal/web/run.go::terminalIncomplete` 读的就是它（决定 `last_result` 是不是 `partial`）。
 func TestServiceGapRefusalDoesNotStealUndelivered(t *testing.T) {
 	raw, err := os.ReadFile("actions.go")
 	if err != nil {
@@ -285,13 +248,6 @@ func TestServiceGapRefusalDoesNotStealUndelivered(t *testing.T) {
 		t.Fatalf("两处终局都要交出对账结果，只找到 %d 处", got)
 	}
 }
-
-// ── 真跑 `onMarkDone` 的行为判据 ─────────────────────────────────────────────
-//
-// 上面那条接线守卫只是**源码字符串**，把闸门写成 `if false {}` 里的死代码照样绿。
-// 这一组真调 `onMarkDone`：台账有缺口时**第一次必须回 nil**（＝主循环继续，
-// `agent.go:426-433` 那句 `if final := a.onMarkDone(...); final != nil` 才决定退不退），
-// 第二次必须带着缺口转人工。
 
 // gapStore 是只记账的 `Store`（本组判据不碰真库）。
 type gapStore struct {
@@ -307,10 +263,6 @@ func (s *gapStore) SetProjectFacts(string, *pyjson.Object)        {}
 func (s *gapStore) Commands(string) []*pyjson.Object              { return nil }
 func (s *gapStore) Patches(string) []*pyjson.Object               { return nil }
 
-// gapRegistry 让内部那次 `verify_probe` 回一个可指定的结果。
-//
-// `probeArgs`（v0.56.110 起）非 nil 时把**这次 verify_probe 收到的参数**逐份记下来：
-// P0-② 的判据要证明 `mark_done` 里写的验证目标真的透到了工具入口，而不是只改了 schema。
 type gapRegistry struct {
 	probe     tools.ToolResult
 	probeArgs *[]*pyjson.Object
@@ -327,11 +279,6 @@ func (r gapRegistry) Execute(name string, args *pyjson.Object, _ *Context) tools
 	return tools.ToolResult{OK: false, Output: "未注册的工具: " + name}
 }
 
-// gapAgent 组装一个够跑完 `onMarkDone` 两个分支的 Agent（**绕开 `New`**：
-// 这里的判据只关心闸门，不需要走 `Require()` 的 19 点注入面）。
-//
-// `verdict_on_escalate=false`：终局判定是另一次 LLM 调用，与本闸门无关，
-// 关掉它才能让「第二次转人工」这条路的判据不依赖任何 LLM 假件。
 func gapAgent(kinds []string, probeOK bool, probeOutput string) (*Agent, *gapStore, *[]string) {
 	items := make([]any, 0, len(kinds))
 	for _, kind := range kinds {
@@ -347,8 +294,6 @@ func gapAgent(kinds []string, probeOK bool, probeOutput string) (*Agent, *gapSto
 		RefreshFacts: func(project models.ProjectProfile) (models.ProjectProfile, *pyjson.Object, error) {
 			return project, pyjson.NewObjectFrom(), nil
 		},
-		// 成功那条路会走到沉淀案例（`harvestCase`）：本组判据只关心闸门，
-		// 给一对空实现即可 —— 落地案例本身由别的判据钉。
 		HarvestCase:  func(HarvestInput) (*pyjson.Object, error) { return pyjson.NewObjectFrom(), nil },
 		HarvestIndex: func(*pyjson.Object) error { return nil },
 	}
@@ -388,23 +333,15 @@ func pushedText(msgs []any) string {
 	return strings.Join(parts, "\n")
 }
 
-// TestOnMarkDoneRefusesTheFirstGapAndEscalatesTheSecond 是本闸门的**行为判据**：
-// 事故现场（mysql/redis/backend 全没交代）走一遍 `onMarkDone`。
-//
-//   - 第一次：必须回 nil（＝主循环继续，agent 还有预算去真的把服务配上），
-//     状态回 DIAGNOSE，且推给模型的那句话里点名了三个缺口、并给出"怎么拿运行时证据"。
-//   - 第二次：必须回一份终态为 ESCALATE 的报告，理由顶格点名缺口，
-//     且 `sessions.summary` 那本账跟着一起变（不能只改报告）。
 func TestOnMarkDoneRefusesTheFirstGapAndEscalatesTheSecond(t *testing.T) {
 	a, store, _ := gapAgent(
 		[]string{"mysql", "redis", "backend"},
-		true, // ← 关键：verify_probe **回 ok**（事故里正是"服务能打开"骗过了终局）
+		true,
 		"验证未发现端口观测目标：本验证仅确认脚本执行路径",
 	)
 	accident := "前端已成功启动并访问正常。另需 MySQL:3306 建 ry-vue 库导入 SQL + " +
 		"Redis 后方可用，后端需另行部署。"
 
-	// ── 第一次：拒 ──────────────────────────────────────────────────────────
 	msgs := []any{}
 	report := &Report{SessionID: "s-test"}
 	if got := a.onMarkDone(gapToolCall(accident), &msgs, 7, report); got != nil {
@@ -426,7 +363,6 @@ func TestOnMarkDoneRefusesTheFirstGapAndEscalatesTheSecond(t *testing.T) {
 		t.Errorf("拒收时**不许**往 sessions.summary 写成功结论：%v", store.summaries)
 	}
 
-	// ── 第二次：转人工 ──────────────────────────────────────────────────────
 	msgs = []any{}
 	report = &Report{SessionID: "s-test"}
 	final := a.onMarkDone(gapToolCall(accident), &msgs, 8, report)
@@ -457,9 +393,6 @@ func TestOnMarkDoneRefusesTheFirstGapAndEscalatesTheSecond(t *testing.T) {
 	}
 }
 
-// TestOnMarkDonePassesWhenEverythingIsAddressed 是**反证**：同样的三件交付单元，
-// 只要模型在总结里逐条交代了、且没有自陈缺口，闸门一个字都不许插嘴
-// —— 终局必须照旧走到 SUCCESS/HARVEST，报告文本里不许出现"交付面未到齐"。
 func TestOnMarkDonePassesWhenEverythingIsAddressed(t *testing.T) {
 	a, store, _ := gapAgent([]string{"mysql", "redis", "backend"}, true, "ok")
 	done := "MySQL 已建库并导入 ry-vue 的 SQL，Redis 已启动，后端在 8080 起好并返回真实数据。"
@@ -484,10 +417,6 @@ func TestOnMarkDonePassesWhenEverythingIsAddressed(t *testing.T) {
 	}
 }
 
-// TestOnMarkDoneKeepsOldBehaviourWithoutRequiredServices 是**既有行为零变化**的行为反证：
-// 台账为空（所有既有金标用例的形状）时，即使模型自己在总结里招了，
-// 终局也必须照旧 SUCCESS/HARVEST、结论一字不改
-// —— `agent` 域 90 条金标逐字节不变的前提就是这一条。
 func TestOnMarkDoneKeepsOldBehaviourWithoutRequiredServices(t *testing.T) {
 	a, _, _ := gapAgent(nil, true, "ok")
 	selfAdmitted := "另需 MySQL 建库，Redis 未配置，后端需另行部署。"

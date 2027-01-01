@@ -10,14 +10,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// `k8s_env.py`（135 行）金标重放（P2 第二十一块）。
-//
-// 冻的是 `env_plan` 工具在 k8s/helm 形态下给用户的**完整建议命令序列**
-// （kind 安装 / 写配置 / 建群 / 等节点 Ready）与 `kind_config_yaml` 的**逐字节文本** ——
-// 用户会把它复制出去执行，差一个空格都算契约。
-//
-// **注入面**：假 `Which` / 假 `Run`（argv + 整数秒超时逐字进 `calls`）。
-// **一次真子进程都没有** —— 生产 `Run` 自己挂闸门，由 `assembly_test.go` 的哨兵单测单独钉。
 func TestGoldenK8sEnv(t *testing.T) {
 	cases, expected, err := golden.Load("k8s_env")
 	if err != nil {
@@ -56,7 +48,6 @@ func TestGoldenK8sEnv(t *testing.T) {
 	}
 }
 
-// TestK8sEnvConstants 常量表也是契约（缺省加速源 / kind→节点镜像映射 / 缺省 kind 版本）。
 func TestK8sEnvConstants(t *testing.T) {
 	_, expected, err := golden.Load("k8s_env")
 	if err != nil {
@@ -113,8 +104,6 @@ func sortedTagKeys() []string {
 	}
 	return keys
 }
-
-// ── 逐条用例分发（与 regen 的 `DISPATCH` 一一对应）──────────────────────────
 
 func runEnvCase(t *testing.T, fake *envFake, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
@@ -254,7 +243,6 @@ func (f *envFake) deps() k8senv.Deps {
 			return f.which[name]
 		},
 		Run: func(argv []string, timeoutSeconds int) (*k8senv.RunResult, error) {
-			// 参考实现的 `_capture` 固定 `capture_output=True, text=True, errors="replace", check=False`。
 			f.record(pyjson.F("run", envStrings(argv)), pyjson.F("timeout", timeoutSeconds),
 				pyjson.F("text", true), pyjson.F("check", false))
 			key := strings.Join(argv, " ")

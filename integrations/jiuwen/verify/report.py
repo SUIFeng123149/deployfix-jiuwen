@@ -1,27 +1,3 @@
-"""对照报告生成器（判据 N6-b）：成功率 / 耗时 / token 三列。
-
-## 它为什么不去调模型
-
-「单 Agent vs 多 Agent」的真对照要花真 token、跑真场景。
-本脚本的职责是**把已有结果折成一张可复核的表**，而不是自己生成数据 ——
-自己生成数据的「对照」在评审面前一文不值。
-
-## 输入（每种都有两份，程序自己配对）
-
-| 档位 | 结果文件 | token / 耗时 sidecar |
-|---|---|---|
-| 单体 | `--single`（`verify/run-eval.py` 产的 JSON） | `--single-tokens`（`verify/tokens.py` 产的） |
-| 多 Agent | `--multi`（`verify/run-eval-agents.py` 产的） | `--multi-tokens`（`verify/agents-tokens.py` 产的） |
-
-为什么 token 要单独一个文件：评测主表里没有 token 这一列（那是引擎命令树的稳定契约，
-动它要改对账）。token 从**各自的账本**里现算：单体是 `sessions.db`、四 Agent 是
-`llm.log` —— 两边都是**被测系统自己写的账**，不是我推算的。
-
-## 判据怎么写
-
-成功率不降、token ≤ 单体的 80%。**不达标就写「未达标」并给实际数字**，
-缺数据写「未跑」，不计入比较 —— 三条都不许含糊成一句「基本符合」。
-"""
 from __future__ import annotations
 
 import argparse
@@ -44,10 +20,6 @@ def _fmt(value: Any) -> str:
 
 def summarize(payload: dict[str, Any] | None, label: str,
               sidecar: dict[str, Any] | None = None) -> tuple[str, dict[str, Any]]:
-    """把一份 eval 结果折成一行，同时回一份**机器可读**的摘要供判据判断。
-
-    缺字段写「未跑」，**不补 0**。
-    """
     runs = (payload or {}).get("runs") or (payload or {}).get("results") or []
     total = len(runs)
     if total == 0:
@@ -58,7 +30,6 @@ def summarize(payload: dict[str, Any] | None, label: str,
     # 只认一个会让「明明有数据」变成「未采集」。
     durations = [_duration(run) for run in runs]
     durations = [d for d in durations if d is not None]
-    # 每次运行的 token：优先取行内 usage；没有就从 sidecar 拿**均值口径**的同名总数
     per_run = [_tokens(run) for run in runs]
     per_run = [v for v in per_run if v is not None]
 
@@ -82,12 +53,6 @@ def summarize(payload: dict[str, Any] | None, label: str,
 
 
 def _success(run: dict[str, Any]) -> bool:
-    """一行算不算「通过」。
-
-    `pass_rate` 是引擎评测表格的原生字段（形如 `"100%"` / `"0%"`），
-    要先看它 —— 只看 `success` 会让 18 个场景全被判成失败（成功率 0%），
-    那是最容易被信以为真的假数字。
-    """
     rate = run.get("pass_rate")
     if isinstance(rate, str) and rate.endswith("%"):
         try:
@@ -123,7 +88,6 @@ def _tokens(run: dict[str, Any]) -> float | None:
 
 
 def verdict(single: dict[str, Any], multi: dict[str, Any]) -> list[str]:
-    """判据结论。**每条都要说清依据**，不达标就说不达标。"""
     lines = []
     if not single.get("runs") or not multi.get("runs"):
         missing = "单体" if not single.get("runs") else "四 Agent"

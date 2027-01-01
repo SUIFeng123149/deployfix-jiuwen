@@ -14,11 +14,6 @@ import (
 	"deployfix/src/internal/registry"
 )
 
-// 数据文件双向金标（阶段二）：两份登记表是**跨语言数据合同** —— Go 引擎起来后，Python 写的表它要能读、
-// 它写的表 Python 还要能读（用户升级/回滚时两份实现可能交替跑）。两个方向都在这里验：
-//
-//	读方向：cases.json 里手写的**原始文件字节** → Go load → dump + 派生语义（启动命令/已知端口）；
-//	写方向：Go save → 调**真 Python**（readback.py，经 internal/proc）读回来 → 与同一份金标比。
 func TestGoldenRegistry(t *testing.T) {
 	cases, expected, err := golden.Load("registry")
 	if err != nil {
@@ -48,7 +43,6 @@ func TestGoldenRegistry(t *testing.T) {
 				compareJSON(t, "rows", dumpItems(items), golden.Value(want, "rows"))
 				// 派生语义：全部启动命令（去重后的）与全部已知端口
 				compareJSON(t, "views", viewsOf(kind, items), golden.Value(want, "views"))
-				// 「读→再写」的规范化结果（时间戳去掉）
 				if !hasRaw {
 					return // 文件不存在时不动磁盘（与 regen 的 resave 行为一致：save 会新建）
 				}
@@ -62,9 +56,6 @@ func TestGoldenRegistry(t *testing.T) {
 	})
 
 	t.Run("go_writes_python_reads", func(t *testing.T) {
-		// 这条是**跨实现的数据合同**：Go 写的登记表，真 Python 还读得回来
-		// （用户升级/回滚时两份实现可能交替跑）。参考实现已归档出 `src/`
-		// （2026-10-07）⇒ 只有按需解包出来时才跑；不在就**响亮 skip**。
 		ref := goldentest.PyRefDir(t)
 		env := goldentest.PyEnv(ref)
 		script := filepath.Join(golden.Dir("registry"), "readback.py")
@@ -83,8 +74,6 @@ func TestGoldenRegistry(t *testing.T) {
 				}
 				out, err := proc.RunText([]string{"python3", script, "--kind", kind.Name,
 					"--path", kind.Path(home)}, proc.Options{Env: env})
-				// `RunText` 默认**不 check**（与 Python 一致）：非 0 退出码不算错，所以这里必须
-				// 自己看 returncode + stderr —— 否则脚本报错时只会看到"输出不是 JSON：EOF"。
 				if out.ReturnCode != 0 {
 					t.Fatalf("真 Python 读失败（rc=%d）：%s", out.ReturnCode, out.Stderr)
 				}
@@ -119,7 +108,6 @@ func dumpItems(items []*registry.Item) []any {
 	return out
 }
 
-// viewsOf 复刻 regen 的 `row_views`（只有 deployed 有派生语义）。
 func viewsOf(kind registry.Kind, items []*registry.Item) []any {
 	out := []any{}
 	if kind.Name != registry.Deployed.Name {
@@ -145,7 +133,6 @@ func viewsOf(kind registry.Kind, items []*registry.Item) []any {
 	return out
 }
 
-// itemFromSpec 用 cases.json 的 item 规格造一行（值原样塞进去，不做类型转换 —— 与 Python 一致）。
 func itemFromSpec(kind registry.Kind, spec *pyjson.Object) *registry.Item {
 	item := registry.NewItem(kind)
 	if spec == nil {
@@ -165,7 +152,6 @@ func payloadValue(obj *pyjson.Object, key string) any {
 	return value
 }
 
-// compareCanon 比"规范化文本"（键序无关、数字按值）—— 用于整份文件的内容。
 func compareCanon(t *testing.T, label string, saved []byte, wantCanon string) {
 	t.Helper()
 	decoded, err := pyjson.Decode(saved)
@@ -209,6 +195,5 @@ func readFile(t *testing.T, path string) []byte {
 	return data
 }
 
-// 保证 encoding/json 被用到（登记表里的数字要按字面量比，避免 float64 丢精度）。
 var _ = json.Valid
 var _ = strings.TrimSpace

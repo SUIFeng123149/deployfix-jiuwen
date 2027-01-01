@@ -1,16 +1,5 @@
 package agent
 
-// `ask_user` 白盒判据（v0.56.190，用户第 2 条：「万一用户有专门的需求就是这个项目只能用
-// 6300-6400 范围的端口，但是模型自己随便搞了一个 10000 的端口」）。
-//
-// 为什么这几条必须存在：金标只覆盖"工具清单与系统提示词"这两层（`ask_user` 一旦被模型调用，
-// 结果取决于那个假件的 `AskUser` 装没装），而**三个分支的语气决定模型下一步干什么**：
-//   · 答了 → 答案原样进上下文，模型照办；
-//   · 没答（这个环境问不了 / 用户跳过 / 超时）→ 必须**如实**说"没答"，并给出路，
-//     否则模型会把"没人答"当成"用户说要空"，或卡在原地把同一个问题重问三遍；
-//   · question 为空 → 发不出去，得告诉它怎么改。
-// 少任何一条，这个功能就是"代码写了、没人走"。
-
 import (
 	"os"
 	"strings"
@@ -26,12 +15,10 @@ func askUserCall(id string, args *pyjson.Object) llm.ToolCall {
 		ParsedArguments: args}
 }
 
-// newAskUserAgent 造一个**只够跑 `onAskUser`** 的 Agent（不装配、不联网）。
 func newAskUserAgent(ctx *Context, deps Deps) *Agent {
 	return &Agent{ctx: ctx, deps: deps, toolOutputChars: 4000}
 }
 
-// messagesText 把本轮追加的消息串成一段，方便按"模型看到什么"断言。
 func messagesText(msgs []any) string {
 	var parts []string
 	for _, item := range msgs {
@@ -44,10 +31,6 @@ func messagesText(msgs []any) string {
 	return strings.Join(parts, "\n")
 }
 
-// TestAskUserAnsweredCarriesTheAnswerVerbatim：用户答什么，模型就看到什么。
-//
-// 「原样」是契约的一部分：`ask_user` 的答案常常是"6300-6400 这个范围"这种**约束原文**，
-// 任何"理解一下再转述"都会让模型按自己脑补的范围去干。
 func TestAskUserAnsweredCarriesTheAnswerVerbatim(t *testing.T) {
 	seenQuestion, seenOptions := "", []string(nil)
 	var emitted []testEmit
@@ -91,19 +74,13 @@ func TestAskUserAnsweredCarriesTheAnswerVerbatim(t *testing.T) {
 	}
 }
 
-// TestAskUserUnansweredNeverFakesAnAnswer：**没问到就如实说没问到**，并给出路。
-//
-// 三种"没答"（这个装配里没有通道 / 用户点了跳过 / 超时）对模型是同一件事。这里最容易犯的错
-// 是"回一个空串当成用户说随便"——那等于替用户拍板，而冒烟测试里没人盯着。
 func TestAskUserUnansweredNeverFakesAnAnswer(t *testing.T) {
 	cases := []struct {
 		id   string
 		ctx  *Context
 		deps Deps
 	}{
-		// ① CLI / agentstdio / 金标假件：装配里压根没有这条路。
 		{id: "no_channel", ctx: &Context{}, deps: Deps{}},
-		// ② 有通道，但用户跳过（或超时）—— 通道回了 answered=false。
 		{id: "skipped", ctx: &Context{AskUser: func(string, []string) (string, bool) {
 			return "", false
 		}}, deps: Deps{}},
@@ -125,7 +102,6 @@ func TestAskUserUnansweredNeverFakesAnAnswer(t *testing.T) {
 					t.Errorf("没问到时要如实说清并给出路（含 %q），实得：\n%s", want, text)
 				}
 			}
-			// 「用户回答：」那半句一旦出现，模型就会当真 —— 没答时绝不许出现。
 			if strings.Contains(text, "用户回答：") {
 				t.Errorf("没答就不许出现「用户回答：」：\n%s", text)
 			}
@@ -136,7 +112,6 @@ func TestAskUserUnansweredNeverFakesAnAnswer(t *testing.T) {
 	}
 }
 
-// TestAskUserEmptyQuestionIsRejectedLocally：空问题**发不出去**（没有通道时更不能凭空造一张卡）。
 func TestAskUserEmptyQuestionIsRejectedLocally(t *testing.T) {
 	called := false
 	agent := newAskUserAgent(&Context{AskUser: func(string, []string) (string, bool) {
@@ -159,10 +134,6 @@ func TestAskUserEmptyQuestionIsRejectedLocally(t *testing.T) {
 	}
 }
 
-// TestAskUserOptionsTolerateBadShapes：`options` 是**可选**的，模型可能给字符串、给 null、给对象。
-//
-// 一个 `options` 形状不对就把整次求助打成 ERROR，等于让模型"想问而问不出来"——
-// 这里只要求"能取到的候选照样能用，取不到就当没有候选"。
 func TestAskUserOptionsTolerateBadShapes(t *testing.T) {
 	cases := []struct {
 		id      string
@@ -172,8 +143,6 @@ func TestAskUserOptionsTolerateBadShapes(t *testing.T) {
 		{id: "missing", value: nil, wantOpt: ""},
 		{id: "string", value: "只用一个", wantOpt: ""},
 		{id: "object", value: pyjson.NewObjectFrom(pyjson.F("a", 1)), wantOpt: ""},
-		// 容器里的数字按 `str(x)` 走（Python 口径：`str(8080.0)` = "8080.0"），
-		// 不做"聪明"的整数化 —— schema 已经声明 items 是字符串，这里只保证不炸。
 		{id: "numbers", value: []any{6379, float64(8080)}, wantOpt: "6379|8080.0"},
 	}
 	for _, item := range cases {
@@ -196,8 +165,6 @@ func TestAskUserOptionsTolerateBadShapes(t *testing.T) {
 	}
 }
 
-// TestAskUserIsWired 是**接线判据**（同 D87 / `unverified_internal_test.go` 的形状）：
-// 这三处缺一处，`ask_user` 就是一个"模型能看见名字、点了没人接"的死工具。
 func TestAskUserIsWired(t *testing.T) {
 	checks := []struct {
 		file  string

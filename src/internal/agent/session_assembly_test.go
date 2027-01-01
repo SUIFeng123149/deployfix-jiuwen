@@ -1,10 +1,5 @@
 package agent_test
 
-// F1 装配守卫（会话生命周期那一层）—— 与 `assembly_test.go` 同一套规矩：
-// 一个注入点没接上就是**假判据**（那一步悄悄不做，而调用方以为做了）。
-//
-// 清单必须与 `agent.SessionInjectionPointCount()`（7）逐项对账。
-
 import (
 	"errors"
 	"strings"
@@ -17,7 +12,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// TestSessionSystemHasEveryInjectionPoint 生产装配逐项非 nil。
 func TestSessionSystemHasEveryInjectionPoint(t *testing.T) {
 	system := agent.SessionSystem(agent.SessionOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -43,7 +37,6 @@ func TestSessionSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestSessionRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
 func TestSessionRequireNamesEveryMissingPoint(t *testing.T) {
 	base := agent.SessionSystem(agent.SessionOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -87,7 +80,6 @@ func TestSessionRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestSessionSmoke 装配自检（与真机验收 `acceptance/58` ① 同一份清单）。
 func TestSessionSmoke(t *testing.T) {
 	if err := agent.SessionSmoke(); err != nil {
 		t.Fatalf("SessionSmoke 失败：%v", err)
@@ -126,7 +118,6 @@ func (f *fakeSessionLister) List(int) ([]*pyjson.Object, error) {
 
 func (f *fakeSessionLister) Delete(string) error { return nil }
 
-// sessionFakes 把 7 个注入点的**调用**都记下来（判据是"顺序与实参"）。
 type sessionFakes struct {
 	uuidHex   string
 	created   []string
@@ -165,8 +156,6 @@ func intsToAny(items []int) []any {
 	return out
 }
 
-// TestStartSessionGateClosedTouchesNothing 写闸门关着时**一次都不碰机器**，
-// 回的是"这一步没做"（点名环境变量），不是参考实现里那条"目录已建"的假结论。
 func TestStartSessionGateClosedTouchesNothing(t *testing.T) {
 	system := agent.SessionSystem(agent.SessionOptions{GateEnv: func(string) string { return "" }})
 	agent.ResetSentinels()
@@ -186,7 +175,6 @@ func TestStartSessionGateClosedTouchesNothing(t *testing.T) {
 	}
 }
 
-// TestStartSessionBuildsLayoutAndLoadsResume id → 目录 → mkdir → 库路径，续诊要真读一次库。
 func TestStartSessionBuildsLayoutAndLoadsResume(t *testing.T) {
 	home := "/srv/home"
 	record := pyjson.NewObjectFrom(
@@ -195,7 +183,7 @@ func TestStartSessionBuildsLayoutAndLoadsResume(t *testing.T) {
 	fakes := &sessionFakes{uuidHex: "0123456789abcdef0123456789abcdef"}
 	system := agent.SessionSystem(agent.SessionOptions{GateEnv: func(string) string { return "" }})
 	deps := fakes.deps(store, map[string]string{agent.EnvAllowWrite: "1"})
-	_ = system // 真 UUID 源在 TestSessionSystemHasEveryInjectionPoint 里已逐项对账
+	_ = system
 
 	boot, err := agent.StartSession(deps, home, "s-old")
 	if err != nil {
@@ -251,9 +239,6 @@ func TestFinalizeSessionAlwaysWritesPIDs(t *testing.T) {
 	}
 }
 
-// TestTranscriptPathIsTheSingleJoin 轨迹路径**只有一处拼接**（`replay` 的预检与回放本体
-// 读的是同一个文件）；`TranscriptMissing` 把"是目录"也算缺（`Path.exists()` 在参考实现里
-// 对文件与目录都回 True，但 `replay` 要读的是**文件**）。
 func TestTranscriptPathIsTheSingleJoin(t *testing.T) {
 	dir := agent.SessionDirOf("/srv/home", "s1")
 	path := agent.TranscriptPath(dir)

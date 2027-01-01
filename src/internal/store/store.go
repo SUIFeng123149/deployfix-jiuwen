@@ -1,14 +1,3 @@
-// Package store 是会话持久化层（**行为等价**迁移自 src/deployfix/core/session.py）。
-//
-// 三张表（sessions / commands / patches）是**跨语言合同**：Go 写的库 Python 要能读、反之亦然。
-// 所以：DDL 逐字对齐（含两步 ALTER 迁移，列顺序也要一致）、时间戳格式一致、
-// `payload` 的 JSON 文本用同一套序列化规则（`internal/pyjson`）。
-//
-// 会话目录里的 logs/ 全文不在这里 —— 本包只存元数据（与 Python 侧分工一致）。
-//
-// **给调用方的提醒**：`Get`/`List`/`ProjectFacts` 返回的是 `*pyjson.Object`（保序对象），
-// 里面的数字是 `json.Number`（保精度，与 Python 的 int/float 对应），**不是** Go 的 int64/float64；
-// 比较值请用 `pyjson.CanonicalString` 或自己转换，别直接 `== int64(…)`。
 package store
 
 import (
@@ -29,11 +18,8 @@ import (
 // InitialState 是新建会话的初始状态（对应 Python 的 `State.DIAGNOSE.value`）。
 const InitialState = "DIAGNOSE"
 
-// summaryLimit 对应 Python 的 `summary[:2000]`（**字符**数，不是字节）。
 const summaryLimit = 2000
 
-// baseDDL 与 Python 侧 `_init_schema` 的 executescript **逐字对齐**（只差缩进/换行，
-// SQLite 会把它规范化后存进 sqlite_master；golden 比 token 序列）。
 const baseDDL = `
 CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
@@ -70,7 +56,6 @@ type Store struct {
 	db   *sql.DB
 }
 
-// Open 打开（必要时创建）会话库：建目录 → 打开 → WAL → 建表 + 幂等迁移。
 func Open(dbPath string) (*Store, error) {
 	if dbPath == "" {
 		return nil, errors.New("store: dbPath 不能为空")
@@ -109,7 +94,6 @@ func (s *Store) initSchema() error {
 	if _, err := s.db.Exec(baseDDL); err != nil {
 		return fmt.Errorf("建表失败: %w", err)
 	}
-	// P2 迁移：tokens 统计列（老库补列，幂等）
 	cols, err := s.columnNames("sessions")
 	if err != nil {
 		return err
@@ -129,10 +113,6 @@ func (s *Store) initSchema() error {
 			return err
 		}
 	}
-	// v0.56.171 迁移：命令结束原因列（exit_code 为 NULL 时说明「为什么没拿到退出码」）。
-	//
-	// 故意**不**写进 baseDDL：上面那段与 Python 的 _init_schema 逐字对齐，凭空多一列会让
-	// 「逐字对齐」变成假话；而 SQLite 的 ALTER 会把列写进落盘的 schema 文本，新库老库最后长得一样。
 	ccols, err := s.columnNames("commands")
 	if err != nil {
 		return err
@@ -167,8 +147,6 @@ func (s *Store) columnNames(table string) (map[string]bool, error) {
 
 // ── 时间戳 ────────────────────────────────────────────────────────────────
 
-// nowISO 对应 Python 的 `datetime.now(timezone.utc).isoformat(timespec="seconds")`
-// → `2026-09-18T21:30:45+00:00`（**不是** RFC3339 的 `Z` 结尾；格式是跨语言合同）。
 func nowISO() string {
 	return time.Now().UTC().Truncate(time.Second).Format("2006-01-02T15:04:05+00:00")
 }
@@ -245,18 +223,6 @@ func (s *Store) Create(sessionID, projectRoot, deployMethod string, payload any)
 	return err
 }
 
-// EnsureCreated 建会话行；**已经存在时只改写"这次会话是什么"的那几格**（v0.56.99，审计链）。
-//
-// 为什么要它：库行以前只由 `agent.Run` 的第一句 `Store.Create` 写，而准备阶段
-// （clone / 环境采集 / 依赖编排 / 自检）全在它前面 ⇒ 这段窗口里被硬杀（掉电 / 关 VM /
-// 任务管理器结束进程）的会话**一条记录都没有**：目录与日志留在磁盘上，库里却查不到 ——
-// 界面上凭空消失、审计链断档（真机 `sa43e93e8af` / `s3da73a8e79` 两条只在
-// `sessions.db-wal` 的未提交帧里留下过痕迹，主库里一条都没有）。
-//
-// 现在准备阶段一开始就写一行；本方法是那条路与 `agent.Run` 的**同一次建行**能撞上而不报错、
-// 且后来那份更完整的事实仍然落地的办法：`project_root` / `deploy_method` / `payload` /
-// `updated_at` 覆盖，**`state` / `summary` / `iteration` / `created_at` 一律不动** ——
-// 提前那一行是"这个会话存在过"的凭据，不该被后来的一次建行抹回初始态。
 func (s *Store) EnsureCreated(sessionID, projectRoot, deployMethod string, payload any) error {
 	now := nowISO()
 	text, err := marshalPayload(payload)
@@ -284,7 +250,6 @@ func (s *Store) SetState(sessionID, state string, iteration *int) error {
 	return err
 }
 
-// SetSummary 写摘要（**按字符**截断到 2000，与 Python 的 `summary[:2000]` 一致）。
 func (s *Store) SetSummary(sessionID, summary string) error {
 	_, err := s.db.Exec("UPDATE sessions SET summary=?, updated_at=? WHERE id=?",
 		pytext.TruncateRunes(summary, summaryLimit), nowISO(), sessionID)
@@ -324,7 +289,6 @@ func (s *Store) SetProjectFacts(sessionID string, facts any) error {
 	return err
 }
 
-// ProjectFacts 读回会话里的项目事实（缺/坏 JSON → 空对象）。
 func (s *Store) ProjectFacts(sessionID string) (*pyjson.Object, error) {
 	return s.payloadObject(sessionID)
 }
@@ -344,7 +308,6 @@ func (s *Store) payloadObject(sessionID string) (*pyjson.Object, error) {
 	return parsePayloadObject(raw.String), nil
 }
 
-// parsePayloadObject 宽容解析 payload：不是对象/坏 JSON → 空对象（绝不报错）。
 func parsePayloadObject(raw string) *pyjson.Object {
 	if strings.TrimSpace(raw) == "" {
 		return pyjson.NewObject()
@@ -378,8 +341,6 @@ func (s *Store) Delete(sessionID string) error {
 	return tx.Commit()
 }
 
-// Get 读一条会话：payload 摊平成 `facts`（对象）+ `stack`（字符串）；
-// 不存在返回 (nil, nil)。payload 坏掉时**不加** facts/stack 两个键（与 Python 一致）。
 func (s *Store) Get(sessionID string) (*pyjson.Object, error) {
 	row := s.db.QueryRow(
 		"SELECT id, state, project_root, deploy_method, iteration, summary, tokens,"+
@@ -417,9 +378,6 @@ func (s *Store) Get(sessionID string) (*pyjson.Object, error) {
 	return rec, nil
 }
 
-// stackText 复刻 Python 的 `str(parsed.get("stack") or "")`：
-// **先做 falsy 归一**（None/""/0/False/空容器都变 ""），再 str()。
-// 金标抓到的真差异：payload 是 `{}` 时 Python 给 `""`，而直接 `str(None)` 会给出 `"None"`。
 func stackText(value any) string {
 	if isFalsy(value) {
 		return ""
@@ -530,11 +488,6 @@ func (s *Store) AddCommand(sessionID string, argv any, tier int, approval string
 	return err
 }
 
-// StartCommand 先落一条命令审计、返回行 id（`exit_code` 为 NULL = 还在跑）。
-//
-// v0.56.164（`CURRENT.md` 下一轮候选 ⑪）：`AddCommand` 只能在命令**结束后**落库，于是卡住 /
-// 零输出的命令在库里根本不存在。语义上不需要新列 —— `deployed/lifecycle.go` 本来就把
-// `exit_code IS NULL` 读成"会话结束时仍在跑"，预落一行正好对上这个读法。
 func (s *Store) StartCommand(sessionID string, argv any, tier int, approval string) (int64, error) {
 	text, err := pyjson.Serialize(argv)
 	if err != nil {
@@ -549,16 +502,6 @@ func (s *Store) StartCommand(sessionID string, argv any, tier int, approval stri
 	return res.LastInsertId()
 }
 
-// FinishCommand 给一条命令收尾。三种情形必须分开：
-//
-//   - `endReason != ""`：知道「为什么结束」但没拿到退出码（超时 / 空闲切断 / 用户中止 / 起不来）
-//     —— 写 end_reason，exit_code 保持 NULL；
-//   - `exitCode != nil`：正常结束 —— 写退出码，end_reason 留空；
-//   - 两者都没有：故意的空操作，与 `AddCommand(..., nil)` 逐字同义（别顺手改成 0）。
-//
-// v0.56.171（`CURRENT.md` 下一轮候选 ④）：v0.56.167 给那四条路径记 `-1`
-// （`tools.ExitCodeUnknown`）之后，「没拿到退出码」与「被信号杀死」在账本里是同一个数字。
-// `end_reason` 把前者单列出来，于是 `exit_code IS NULL` 重新只剩一个意思：这条命令**现在还在跑**。
 func (s *Store) FinishCommand(id int64, exitCode *int, endReason string) error {
 	if endReason != "" {
 		_, err := s.db.Exec("UPDATE commands SET exit_code=NULL, end_reason=? WHERE id=?", endReason, id)
@@ -589,7 +532,6 @@ func (s *Store) AddPatch(sessionID, path string, approved bool, diff string) err
 	return err
 }
 
-// Commands 读会话的命令审计（argv 是**JSON 文本**，与 Python 一致不在这里解析）。
 func (s *Store) Commands(sessionID string) ([]*pyjson.Object, error) {
 	rows, err := s.db.Query(
 		"SELECT argv, tier, approval, exit_code, ts FROM commands WHERE session_id=?", sessionID)
@@ -600,11 +542,6 @@ func (s *Store) Commands(sessionID string) ([]*pyjson.Object, error) {
 	return scanCommandRows(rows)
 }
 
-// OpenCommands 读「还开着」的命令（`exit_code IS NULL` 且 `end_reason` 为空）。
-//
-// v0.56.171（`CURRENT.md` 下一轮候选 ④）：判据必须落在 SQL 里，不能靠调用方纪律 ——
-// `deployed.SessionOpenCommands` 的下游是「启动」按钮，多返回一条已结束的命令就会重拉一个死进程。
-// 返回的行形状与 `Commands` 一致（五键）；`end_reason` 刻意不往外露：多一键就动了跨语言契约。
 func (s *Store) OpenCommands(sessionID string) ([]*pyjson.Object, error) {
 	rows, err := s.db.Query(
 		"SELECT argv, tier, approval, exit_code, ts FROM commands "+
@@ -616,12 +553,6 @@ func (s *Store) OpenCommands(sessionID string) ([]*pyjson.Object, error) {
 	return scanCommandRows(rows)
 }
 
-// CommandsWithReasons 读会话的命令审计，**多带一列 `end_reason`**（六键行，v0.56.172）。
-//
-// 只给会话报告用：报告要把「为什么没拿到退出码」说清楚（超时 / 空闲切断 / 用户中止 /
-// 起不来），而这四个原因一直只落在库里，报告那一格只有笼统的「未拿到退出码」
-// （`DECISIONS` D122 的边界）。`Commands` / `OpenCommands` 的五键形状不动 ——
-// 多一键就动了与 Python 参考实现的跨语言契约。
 func (s *Store) CommandsWithReasons(sessionID string) ([]*pyjson.Object, error) {
 	rows, err := s.db.Query(
 		"SELECT argv, tier, approval, exit_code, ts, end_reason FROM commands WHERE session_id=?", sessionID)
@@ -655,8 +586,6 @@ func scanCommandRows(rows *sql.Rows) ([]*pyjson.Object, error) {
 	return out, rows.Err()
 }
 
-// commandRow 拼一行命令审计。`reason == nil` ⇒ 五键（`Commands` / `OpenCommands` 的形状）；
-// 给值 ⇒ 末尾多一个 `end_reason` 键（`CommandsWithReasons`，只喂会话报告）。
 func commandRow(argv sql.NullString, tier sql.NullInt64, approval sql.NullString, exitCode sql.NullInt64, ts sql.NullString, reason *sql.NullString) *pyjson.Object {
 	fields := []pyjson.Field{
 		pyjson.F("argv", nullString(argv)),
@@ -696,7 +625,6 @@ func (s *Store) Patches(sessionID string) ([]*pyjson.Object, error) {
 	return out, rows.Err()
 }
 
-// ExecRaw 执行一段原生 SQL（迁移与金标用；业务代码别用）。
 func (s *Store) ExecRaw(sqlText string) error {
 	_, err := s.db.Exec(sqlText)
 	return err

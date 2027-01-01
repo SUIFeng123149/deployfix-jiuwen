@@ -15,14 +15,6 @@ import (
 	"deployfix/src/internal/secrets"
 )
 
-// 凭据真值接线金标（P1 第七包）。
-//
-// 三条纪律在这里：**明文不落盘**（只进 OS 凭据库或 0600 临时文件）、**不进进程表**
-// （argv 里永远看不到密码：macOS 走 `security -i` 的 stdin、Linux 走 `secret-tool` 的 stdin）、
-// **askpass 要认题**（ssh 把所有提示都交给同一个助手，只有问密码/口令才给秘密，其它一律答 `no`）。
-//
-// Windows 凭据管理器那段（`advapi32`）在 Linux 上跑不了 → 判据归**真机验收**（acceptance/wincreds），
-// 这里只钉"平台名说 win 但进程不在 Windows"与"本构建不含该实现"两种**如实降级**的形状。
 func TestGoldenKeychain(t *testing.T) {
 	cases, expected, err := golden.Load("keychain")
 	if err != nil {
@@ -93,7 +85,6 @@ func TestGoldenKeychain(t *testing.T) {
 				service = secrets.KeychainService
 			}
 			platform := golden.Str(c, "platform")
-			// `calls` 是**追加型**切片：必须在跑完之后再塞进 out（先塞 = 记住空头）。
 			out := map[string]any{"result": nil, "error": nil}
 			switch golden.Str(c, "fn") {
 			case "set":
@@ -174,8 +165,6 @@ func TestGoldenKeychain(t *testing.T) {
 						"detail": prepared.Detail, "temporary": temporary,
 					}
 				}
-				// 参考侧记的是 **askpass 目录**（`directory.glob("*")`，按名字排序），
-				// 不是用例根目录 —— 记错一层就会把 `ap` 这个目录本身算成一个“文件”。
 				files := map[string]any{}
 				if entries, err := os.ReadDir(directory); err == nil {
 					for _, entry := range entries {
@@ -293,8 +282,6 @@ func TestGoldenKeychain(t *testing.T) {
 
 // ── 注入点的装配 ─────────────────────────────────────────────────────────────
 
-// testProgram 是"产物自身"的替身：金标里它对应 Python 的 `sys.executable`，
-// 两侧都归一成 `<PYTHON>`（**冻结键**：python 路径没有跨语言意义）。
 const testProgram = "deployfix-frozen-binary"
 
 // keychainEnv 按 case 的 facts 造注入版 KeychainEnv；`calls` 非空时用"罐头 runner"。
@@ -344,13 +331,11 @@ func toAnyStrings(items []string) []any {
 	return out
 }
 
-// isNull 判断金标里这个键是不是显式的 `null`（区分"没写"与"写了 null"）。
 func isNull(c *pyjson.Object, key string) bool {
 	value, ok := c.Get(key)
 	return !ok || value == nil
 }
 
-// keychainErrText 与参考实现的异常记录同形（`KeychainError: <消息>`）。
 func keychainErrText(err error) string {
 	return "KeychainError: " + err.Error()
 }
@@ -380,12 +365,8 @@ func octal(mode fs.FileMode) string {
 	return string(out)
 }
 
-// keychainErrRe 与 regen 的 `ERR_RE` **同一条规则**：只钉"哪一步失败了"（加载 advapi32），
-// 错误细节（含它后面的 `：原因`）整段掩成 `<ERR>` —— 两侧的异常体系不同，文案不进契约（§10.2）。
 var keychainErrRe = regexp.MustCompile(`(加载 advapi32 失败)（[^（）]*）(：.*)?`)
 
-// maskKeychain 与 regen 的 `mask()` 同一套：临时根 → `<TMP>`、产物自身 → `<PYTHON>`、
-// 真实 home → `<HOME>`、advapi32 的错误细节 → `<ERR>`。
 func maskKeychain(value any, home, program string) any {
 	switch x := value.(type) {
 	case string:
@@ -404,7 +385,6 @@ func maskKeychain(value any, home, program string) any {
 		}
 		return out
 	case map[string]string:
-		// askpass 的 `env` 是这个类型（`map[string]string`）—— 漏掉它就会把临时路径原样漏进比对。
 		out := map[string]any{}
 		for key, item := range x {
 			out[key] = maskKeychain(item, home, program)

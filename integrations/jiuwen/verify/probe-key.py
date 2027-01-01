@@ -1,4 +1,3 @@
-"""从 Mistral 的可用模型里挑几个候选（看能力与价格）。"""
 import json
 import os
 import urllib.request

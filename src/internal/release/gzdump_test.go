@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// TestGzipBytesDump 是**内循环调查工具**（不是守卫）：把它压出来的字节写到
-// `$GZIP_DUMP`（十六进制），供与参考实现比对。
 func TestGzipBytesDump(t *testing.T) {
 	target := os.Getenv("GZIP_DUMP")
 	if target == "" {

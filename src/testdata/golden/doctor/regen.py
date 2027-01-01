@@ -1,51 +1,3 @@
-r"""`doctor` 金标的参考侧生成器（P4 第九块 · C 轨）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    bash /mnt/d/.new_project/_scratch/inner.sh regen doctor
-    bash /mnt/d/.new_project/_scratch/inner.sh regen doctor \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/doctor
-
-Go 侧对位的包是 `internal/doctor`：守卫在 `assembly_test.go`，重放在 `golden_test.go`。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| 逐 provider 体检结论 | `doctor.run` | 每一行的 `{name, model, ok, ms, detail}`、**行序 = provider 链序**、`ms` 是 `int((t1-t0)*1000)`（**截断**不是四舍五入）、`回复: <repr(≤40 字)>` 那一档的 Python `repr` |
-| Ollama 前置检查 | `doctor.run` + `llm.gateway.ollama_model_status` | "服务未运行 / 模型未拉取"与"网络、认证问题"分开：命中前置检查时 `ms` 恒 0 且**不发 chat**（`calls` 里没有 `gateway`/`chat`） |
-| 两档异常文案 | `doctor.run` 的 `except LLMError` / `except Exception` | `str(exc)[:180]`（无类名前缀）与 `<类名>: <str(exc)[:160]>` 是**两种形状** |
-| 聚合结论 | `doctor.any_ok` | "任意一个通即通过"，空表 ⇒ 假 |
-| embedding 就绪度 | `doctor.embedding_status` | 四档（`api` / 已缓存 / 未缓存 / 目录不存在时不 `iterdir`）+ `str(model)` 对显式 `None` 的语义 + 缓存目录的两级回落（`DEPLOYFIX_EMBED_CACHE` → `~/deployfix-data/models`） |
-| 常量表 | 模块级字面量 | 六处切片上限 / 两句前缀 / 缺省模型名 / 闸门名 |
-
-**注入面**（每一条都是"出网 / 读时钟 / 读环境 / 读目录"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `llm.gateway._providers_from_config` | 假件（记喂进去的 config） |
-| `llm.gateway.is_ollama_provider` | 假件**转调真实现**（记 name/base_url，判定仍走参考实现） |
-| `llm.gateway.ollama_model_status` | 假件（记 name/base_url，返回用例声明的状态串） |
-| `llm.gateway.LLMGateway` | 假类（构造记 provider 摘要 + timeout + retries；`chat` 记 messages + temperature） |
-| `doctor.time` | 假时钟（每次 `monotonic()` 的**值**进 `calls`） |
-| `rag.store.model_cache_dir` | 假件转调**真实现**（顶 `rag.store` 的 `os` 与 `Path` 两个属性） |
-| `pathlib.Path`（`embedding_status` 里是**函数体内 import**） | 假类（`is_dir` / `iterdir` 进 `calls`，条目的 `name` 来自用例声明的目录清单） |
-
-**密钥不落盘**：provider 摘要只记 `name / base_url / model / priority` —— **没有 `api_key`**。
-用例里刻意放了一个假 key（`sk-should-never-appear`），真机验收 `acceptance/55` 断言
-`expected.json` 里**找不到它**（掩码/泄漏自查）。
-
-**一次真子进程、一次真连接、一次真写盘都没有。**
-生产闸门（`DEPLOYFIX_DOCTOR_ALLOW_NETWORK`）**不进本域契约**：重放走的永远是**注入的假件**；
-"闸门关着时一次都不碰机器 + 措辞是'未执行'而不是'试过了但连不上'"由 `internal/doctor` 的
-哨兵单测（`assembly_test.go`）与真机验收 `acceptance/55` 单独钉。
-
-**异常分支只冻类名**（掩码成 `<EXC>`，不带正文），但**两档文案的形状本身**是判据
-（见上表第三行）——所以金标里 `<类名>: <消息>` 那一档用的是**用例声明的类名**。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查（掩码必须被真值喂过，
-否则"掩码坏了"与"没有敏感值"长得一模一样）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -56,18 +8,16 @@ import sys
 import types
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# ── 参考实现（**逐文件 import**，不许 `import deployfix`）──────────────────────
 from deployfix import doctor as M  # noqa: E402
 from deployfix.llm import gateway as DG  # noqa: E402
 from deployfix.rag import store as RAG  # noqa: E402
 
-# 真实现（假件转调它们 —— "判定"永远只有一份）
 _REAL_IS_OLLAMA = DG.is_ollama_provider
 _REAL_MODEL_CACHE_DIR = RAG.model_cache_dir
 
@@ -90,11 +40,6 @@ LISTING: dict = {}
 
 
 def rec(op: str, *payload) -> None:
-    """`calls` 记账宏：一条调用 = `{op: 参数}`（一个参数）或 `{op: [参数, …]}`（多个）。
-
-    记账口径：**只记调用点真的传了什么**（`run(config)` 的 `timeout_s` 默认值、
-    `model_cache_dir()` 的 `cfg` 都不进 `calls`；它们的缺省冻在 `Constants()` 里）。
-    """
     if len(payload) == 0:
         CALLS.append({op: True})
     elif len(payload) == 1:
@@ -103,7 +48,6 @@ def rec(op: str, *payload) -> None:
         CALLS.append({op: [jsonable(item) for item in payload]})
 
 
-# ── 通用小工具（照抄已有域，别改口径）────────────────────────────────────────
 def jsonable(value):
     if isinstance(value, FakePath):
         return str(value)
@@ -195,7 +139,6 @@ def _put(table: dict, key: str, value) -> None:
 
 # ── 假件 ─────────────────────────────────────────────────────────────────────
 class FakePath:
-    """假 `Path`（`embedding_status` 里那个**函数体内 import** 的名字）。"""
 
     def __init__(self, value):
         self._value = str(value)
@@ -247,7 +190,6 @@ class FakeTime:
 
 
 class FakeLLMGateway:
-    """假 `LLMGateway`：构造与 `chat` **各记一条**（构造参数里含 timeout 与 retries）。"""
 
     def __init__(self, providers=None, timeout=None, retries_per_provider=None, **kwargs):
         rec("gateway", provider_brief(providers[0]), timeout, retries_per_provider)
@@ -266,7 +208,6 @@ class FakeLLMGateway:
 
 
 def provider_brief(provider) -> dict:
-    """provider 摘要 —— **没有 `api_key`**（密钥不落盘，铁律 6）。"""
     return {"name": provider.name, "base_url": provider.base_url,
             "model": provider.model, "priority": provider.priority}
 
@@ -294,24 +235,15 @@ def fake_model_cache_dir(cfg=None):
 
 
 class FakePathModule:
-    """假 `pathlib`（只顶 `Path` —— 被引用的就这一个名字）。"""
 
     Path = FakePath
 
 
-# 真 `pathlib` 模块（还原时用；`_snapshot` 存的是**属性**不是模块）。
 REAL_PATHLIB = pathlib
 
 
 # ── 注入 / 还原 ──────────────────────────────────────────────────────────────
 def _snapshot() -> dict:
-    """开跑前把**这一域要顶掉的每一个模块级名字**存下来（身份比对用）。
-
-    `DG` / `RAG` 那一半是**对方模块的属性**（`doctor.py` 在函数体内 import 它们，
-    或者按模块引用）—— 顶模块要连包属性一起顶（第 216 条）。
-    `pathlib.Path` 也必须顶：`embedding_status` 里那句 `from pathlib import Path`
-    在**调用时**才求值。
-    """
     saved: dict = {}
     _put(saved, "M_time", M.time)
     _put(saved, "M_providers_from_config", M._providers_from_config)
@@ -374,11 +306,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**，同域全局也必须清空。
-
-    `time` / `pathlib.Path` 这类名字**pytest 自己也会用**，所以这一条是
-    **同一次运行里唯一**能把矛头指向泄漏者的警报 —— **不许省，也不许为了让它变绿而放宽**。
-    """
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -393,7 +320,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例（`fn` 分派：cases.json 的 `fn` 与下面 _register 的名字**一一对应**）──
 DISPATCH: dict = {}
 
 
@@ -406,7 +332,6 @@ def _register(name):
 
 @_register("constants")
 def _c_constants(case):
-    """常量表：用户看得见的每一处口径（切片上限 / 前缀 / 缺省模型 / 闸门名）。"""
     return {
         "ping_message": "ping：请只回复 OK",
         "default_timeout_s": 20.0,
@@ -423,7 +348,6 @@ def _c_constants(case):
         "embed_api_detail": "API 模式（运行时需网络与 DEPLOYFIX_EMBED_KEY）",
         "embed_missing_detail": "模型未下载（首次检索时经 hf-mirror 自动下载，约百 MB）",
         "embed_model_dir_prefix": "models--",
-        # Go 侧新增的出网闸门名（参考实现没有闸门概念）：冻的是"不许改名"。
         "gates": {"network": "DEPLOYFIX_DOCTOR_ALLOW_NETWORK"},
     }
 
@@ -437,7 +361,6 @@ def _c_run(case):
 
 @_register("any_ok")
 def _c_any_ok(case):
-    """聚合结论：任意一个通即通过；空表 ⇒ 假。"""
     return bool(M.any_ok(list(case.get("rows") or [])))
 
 
@@ -456,7 +379,7 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])
     CALLS.clear()

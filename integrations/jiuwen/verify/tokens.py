@@ -1,11 +1,3 @@
-"""从评测会话库里取 token 用量（判据要「平均 token」，而控制台表格里没有这一列）。
-
-## 为什么去库里取而不是让评测打印
-
-`eval run` 的输出表是稳定契约（scenario/pass_rate/iterations/violations/T3尝试），
-改它要动命令树对账。token 已经**落盘**了（`sessions.tokens`，v0.56.176 起），
-从库里读既不改契约、也能核对到每次会话。
-"""
 from __future__ import annotations
 
 import argparse

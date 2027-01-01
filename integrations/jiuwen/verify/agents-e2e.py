@@ -1,23 +1,3 @@
-"""N1-a 真机判据：四个专职 Agent 真的能建起来、各自只看见自己的白名单、且真调到工具。
-
-## 它证明什么 / 不证明什么
-
-**证明**：
-  · 装配层建出的四个 ReActAgent 都能跑通一次 `invoke`；
-  · 每个 Agent 的工具面**恰好**等于它自己的白名单（多一个就是越权，少一个就是漏挂）；
-  · 模型真的调到 MCP 工具（不是硬编）。
-
-**不证明**：成功率与 token 的对照 —— 那是 N1 的主判据，要跑 18 个场景两遍
-（单体档 / 多 Agent 档），见 `verify/report.py`。
-
-## 为什么需要 LLM 凭据
-
-`assembly.build()` 不需要（只建对象），但 `invoke` 要。所以：
-  · 没有 `DEPLOYFIX_API_KEY` ⇒ 打印 SKIP，**不算通过**（未跑就是未跑）；
-  · 有 ⇒ 真跑，任一 Agent 调不到工具就 FAIL。
-
-用法：`python verify/agents-e2e.py --project ../../examples/failing-compose`
-"""
 from __future__ import annotations
 
 import argparse
@@ -88,7 +68,7 @@ async def main(argv: list[str] | None = None) -> int:
             failed += 1
         else:
             print("workflow_run=OK   INTAKE->PLAN->DIAGNOSE->VERIFY")
-    except BaseException as exc:  # noqa: BLE001 - 真机失败要保留可核对的证据
+    except BaseException as exc:
         print(f"workflow_run=FAIL {type(exc).__name__}: {str(exc)[:160]}")
         e2e_error = exc
         failed += 1

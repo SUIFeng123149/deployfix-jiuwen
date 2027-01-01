@@ -1,46 +1,3 @@
-r"""`deps/*`（`detect.py` 322 行 + `manager.py` 226 行）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/deps/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/deps
-
-Go 侧对位的包是 `internal/deps`。
-
-**这一层冻的是什么** —— 依赖编排的四类判据：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| 静态探测 | `detect_dependencies` / `scan_spring_configs` / `scan_maven_pom` / `scan_requirements` / `scan_node_deps` | 什么配置算出哪一条依赖、**顺序**、`host_is_local`、精确项与提示项的合并 |
-| compose 模板 | `service_block` / `_healthcheck_block` | 16 类依赖的环境变量 / 端口 / 健康检查（镜像与端口来自 `services/registry.py`） |
-| **落盘字节形状** | `generate_deps_compose` | `yaml.safe_dump(..., allow_unicode=True, sort_keys=False)` 的**逐字节**产物：缩进、序列位置、空容器的 flow 形状、每个标量用不用引号 |
-| **端口递增** | `generate_deps_compose` 的 `host_base = int(dep.port or DEP_KINDS[kind][1]) + n` | 同 kind 第二个实例 `3306→3307`、服务名 `mysql→mysql1`、**kafka 的 `ADVERTISED_LISTENERS` 跟着宿主端口走** |
-| 起停与等待 | `ensure_deps` / `_wait_port` / `down_deps` | compose 命令的 **argv**、就绪等待的**轮询次数**（假时钟）、两种失败形状 |
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `manager.subprocess.run` | 假子进程（argv + 超时 + cwd + env **逐字进 `calls`**；可声明 OSError） |
-| `manager.time.monotonic` / `time.sleep` | **假时钟**（等待窗口的轮询次数由此进契约） |
-| `manager.resolve_compose` | 假 compose 命令解析（**真探测会起 `docker compose version` 子进程**） |
-| `verify.engine._port_reachable` | 假端口探测（`(port, timeout)` 逐字进 `calls`） |
-| 传给各 `scan_*` / `generate_deps_compose` / `ensure_deps` 的 `root` / `out_path` | **假文件系统**（读**写**两面 + `rglob` + `exists`；写面会改虚拟文件表所以能**读回产物**） |
-
-**一次真子进程、一次真连接、一次真写盘都没有。**
-纯函数与**放行的仓库数据文件**用真实现：`re` / `yaml.safe_load`（只在"读回产物算服务顺序"时用）/
-`services.registry` 的 `SERVICES` 表（`versions.toml` 在 import 期读过一次 —— 它是
-**单一事实来源**，重造一份必然与脚手架漂移，§10.4 第 84/133 条）/ `render_placeholders` /
-`services.compose.with_file`。
-
-**生产闸门不进本域契约**：生产原语（子进程 / 端口探测 / 写盘）各自挂闸门（默认关着），
-金标重放走的永远是**注入的假件**；"闸门关着时一次都不碰机器 + 措辞是'没做'而不是'起不来'"
-由 `internal/deps` 的哨兵单测与真机验收单独钉。
-
-**异常分支只冻类名**（掩码成 `<EXC>`，不带正文，§10.2）：本域的错误分支全是参考实现里
-**未捕获**的异常（写盘失败 / 未知依赖类型 / package.json 不是对象）——那是"崩溃"，
-Go 侧的 `error` 文本（没有 `[Errno 13] Permission denied` 这种 Python 形状）本来就不该逐字对齐；
-金标冻的是"**这一条会响亮报错，而不是静默返回成功值**"。
-"""
 from __future__ import annotations
 
 import argparse
@@ -53,7 +10,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -137,12 +94,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, home: str):
-    """把用例里的两个占位符换成真值。
-
-    - `<LIVE_HOME>` → 固定的 `/home/tester`（与其余域口径一致，金标与机器无关）；
-    - `<REAL_HOME>` → **跑 regen 这台机器**的真 home（§10.4 第 124 条：掩码必须被真值喂过；
-      掩码坏了 → `expected.json` 里出现真 home → `build()` 的敏感值自查当场抛）。
-    """
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", PYHOME)
     if isinstance(value, dict):
@@ -170,7 +121,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（§10.4 第 131 条 —— 字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -227,8 +177,6 @@ class FakePath:
         return self._value in FS_FILES or self._value in FS_DIRS
 
     def read_text(self, encoding="utf-8", errors=None):
-        # 只记路径：编码/errors 是 Python 侧的调用细节（`errors="ignore"` 的口径已在
-        # 包文件头登记为有意差异），Go 侧的 `FS.ReadText` 没有这两个参数。
         CALLS.append({"read_text": self._value})
         if self._value in FS_UNREADABLE or self._value not in FS_FILES:
             raise OSError(2, "No such file or directory")
@@ -358,12 +306,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：这**四**个模块级名字必须回到开跑前的身份（同域内的全局也要清空）。
-
-    `subprocess` / `time` 都是 **pytest 自己也会用**的模块级名字（`INTERNALERROR` 的先例见
-    §10.4 第 115 条），所以这一条是**同一次运行里唯一**能把矛头指向泄漏者的警报。
-    **键集必须一致**（第 131 条：字典静默压缩会让自检器失明）。
-    """
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -379,7 +321,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ────────────────────────────────────────────────────────────────
 DISPATCH: dict = {}
 
 
@@ -495,8 +436,6 @@ def _c_generate_deps_compose(case):
 
 @_register("wait_port")
 def _c_wait_port(case):
-    # `timeout_s` **显式**取值（不用 `or`）：参考实现那个 `or` 的假值语义会把
-    # `0` 吃掉（§10.4 第 127 条），而本层要冻的正是"0 秒窗口 → 一次都不探"这个边界。
     timeout = float(case["timeout_s"]) if "timeout_s" in case else 90.0
     ok = M._wait_port(int(case["port"]), timeout_s=timeout)
     return {"ok": bool(ok)}
@@ -536,7 +475,7 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])
     CALLS.clear()

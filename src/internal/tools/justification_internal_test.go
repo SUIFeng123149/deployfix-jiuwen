@@ -8,11 +8,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 本文件钉 v0.56.162 的「占位理由」拦截（`CURRENT.md` 下一轮候选 ⑨）。
-//
-// 两件事：① 哪些话算"等于没写"、哪些话**不许**误伤；② 被拦下时这条命令真的没跑，
-// 模型看到的是"没执行 + 该怎么写"，不是"失败了"。
-
 func TestPlaceholderJustificationCatchesWhiteFlags(t *testing.T) {
 	hits := []string{
 		"",
@@ -35,7 +30,6 @@ func TestPlaceholderJustificationCatchesWhiteFlags(t *testing.T) {
 		}
 	}
 
-	// 以下是**真实的一句话**：拦住它们就是冤案，比漏放一句更糟。
 	misses := []string{
 		"启动服务并确认 8080 能访问",
 		"构建前端产物，然后看 dist 有没有生成",

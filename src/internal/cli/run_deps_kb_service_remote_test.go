@@ -1,7 +1,5 @@
 package cli_test
 
-// 第十一批 · H 轨：`deps up|down` / `kb search|case` / `service *` / `remote *` 四条命令组的判据。
-
 import (
 	"errors"
 	"strconv"
@@ -17,8 +15,6 @@ import (
 	"deployfix/src/internal/remote"
 	"deployfix/src/internal/winservice"
 )
-
-// ── `deps up` / `deps down` ─────────────────────────────────────────────────
 
 func depsGroupDeps(t *testing.T) (cli.Deps, *[]string) {
 	t.Helper()
@@ -44,7 +40,6 @@ func depsGroupDeps(t *testing.T) (cli.Deps, *[]string) {
 	return depsOut, ensured
 }
 
-// TestDepsUpDetectsAndStarts ① 有依赖：`依赖: …` 一行 + 逐条 `✓`。
 func TestDepsUpDetectsAndStarts(t *testing.T) {
 	depsOut, ensured := depsGroupDeps(t)
 	code, out, _ := runCommandForTest(t, depsOut, "deps", "up", "/tmp/proj")
@@ -62,7 +57,6 @@ func TestDepsUpDetectsAndStarts(t *testing.T) {
 	}
 }
 
-// TestDepsUpNoDependencyIsNotFailure ② 没有依赖 → **退出码 0** + 那句黄字（不是错误）。
 func TestDepsUpNoDependencyIsNotFailure(t *testing.T) {
 	depsOut, ensured := depsGroupDeps(t)
 	depsOut.DepsDetect = func(string, string, string) ([]deps.Dependency, error) { return nil, nil }
@@ -78,7 +72,6 @@ func TestDepsUpNoDependencyIsNotFailure(t *testing.T) {
 	}
 }
 
-// TestDepsUpProjectFailureIsLoud ③ 项目接入失败 → 退出码 1（不进探测）。
 func TestDepsUpProjectFailureIsLoud(t *testing.T) {
 	depsOut, _ := depsGroupDeps(t)
 	depsOut.PrepareProject = func(string, *string) (*models.ProjectProfile, error) {
@@ -90,7 +83,6 @@ func TestDepsUpProjectFailureIsLoud(t *testing.T) {
 	}
 }
 
-// TestDepsDownPrintsTheLine ④ down 只有一行（`down_deps` 的返回值原样）。
 func TestDepsDownPrintsTheLine(t *testing.T) {
 	depsOut, _ := depsGroupDeps(t)
 	code, out, _ := runCommandForTest(t, depsOut, "deps", "down", "/tmp/proj")
@@ -101,7 +93,6 @@ func TestDepsDownPrintsTheLine(t *testing.T) {
 
 // ── `kb search` / `kb case` ─────────────────────────────────────────────────
 
-// TestKBSearchNotReadyIsLoud ① 知识库没就绪 → 红字 + **那句提示** + 退出码 1。
 func TestKBSearchNotReadyIsLoud(t *testing.T) {
 	depsOut := systemForTest(t)
 	depsOut.LoadConfig = func() (map[string]any, error) { return map[string]any{}, nil }
@@ -120,7 +111,6 @@ func TestKBSearchNotReadyIsLoud(t *testing.T) {
 	}
 }
 
-// TestKBSearchPrintsCasePanelAndHitsTable ② 命中：签名行 + BM25 那行 + 案例面板 + 参考来源表。
 func TestKBSearchPrintsCasePanelAndHitsTable(t *testing.T) {
 	depsOut := systemForTest(t)
 	depsOut.LoadConfig = func() (map[string]any, error) { return map[string]any{}, nil }
@@ -196,7 +186,6 @@ func TestKBSearchWithholdsWeakAnyTermFallback(t *testing.T) {
 	}
 }
 
-// TestKBSearchNoHitIsNotFailure ③ 无命中 → 那句引导话术 + **退出码 0**。
 func TestKBSearchNoHitIsNotFailure(t *testing.T) {
 	depsOut := systemForTest(t)
 	depsOut.LoadConfig = func() (map[string]any, error) { return map[string]any{}, nil }
@@ -212,7 +201,6 @@ func TestKBSearchNoHitIsNotFailure(t *testing.T) {
 	}
 }
 
-// TestKBCaseEmptyIsNotFailure ④ 空案例库 → 一句引导话术 + 退出码 0；有案例 → 表。
 func TestKBCaseEmptyIsNotFailure(t *testing.T) {
 	depsOut := systemForTest(t)
 	depsOut.LoadConfig = func() (map[string]any, error) { return map[string]any{}, nil }
@@ -301,7 +289,6 @@ func boolText(value bool) string {
 	return "false"
 }
 
-// TestServicePlanJSONAndFailure ① `--json` 走保序对象；生成不了计划 → 红字 + 1。
 func TestServicePlanJSONAndFailure(t *testing.T) {
 	depsOut, calls := serviceDeps(t)
 	code, out, _ := runCommandForTest(t, depsOut, "service", "plan", "myapp", "-c", "cmd /c run.cmd",
@@ -327,7 +314,6 @@ func TestServicePlanJSONAndFailure(t *testing.T) {
 	}
 }
 
-// TestServiceInstallDryRunAndConfirm ② `--dry-run` 只打计划不执行；`--yes` 跳过确认。
 func TestServiceInstallDryRunAndConfirm(t *testing.T) {
 	depsOut, calls := serviceDeps(t)
 	code, out, _ := runCommandForTest(t, depsOut, "service", "install", "myapp", "-c", "cmd",
@@ -363,7 +349,6 @@ func TestServiceInstallDryRunAndConfirm(t *testing.T) {
 	}
 }
 
-// TestServiceInstallCancelledIsExitOne ③ 回答"不" → `已取消` + 退出码 1（`--yes` 之外唯一出路）。
 func TestServiceInstallCancelledIsExitOne(t *testing.T) {
 	depsOut, calls := serviceDeps(t)
 	depsOut.Confirm = func(string, bool) (bool, error) { return false, nil }
@@ -376,7 +361,6 @@ func TestServiceInstallCancelledIsExitOne(t *testing.T) {
 	}
 }
 
-// TestServiceInstallAbortedGoesToStderr ④ 非交互 stdin（click 的 `Abort`）→ stderr 一行 + 退出码 1。
 func TestServiceInstallAbortedGoesToStderr(t *testing.T) {
 	depsOut, calls := serviceDeps(t)
 	depsOut.Confirm = func(string, bool) (bool, error) { return false, errors.New("Aborted!") }
@@ -395,11 +379,9 @@ func TestServiceInstallAbortedGoesToStderr(t *testing.T) {
 	}
 }
 
-// TestServiceUninstallAndStatus ⑤ uninstall 不判 `result.ok`；status 两档（人读 / `--json`）。
 func TestServiceUninstallAndStatus(t *testing.T) {
 	depsOut, calls := serviceDeps(t)
 	depsOut.ServiceApply = func(plan winservice.ServicePlan, _ bool) winservice.ServiceResult {
-		// 故意回一个**不 ok** 的结果：参考实现的 uninstall **不判**它。
 		return winservice.ServiceResult{Name: plan.Name, Failed: []winservice.Failure{
 			{Command: []string{"sc", "delete", "myapp"}, Code: 5, Output: "Access is denied"}}}
 	}
@@ -498,7 +480,6 @@ func remoteGroupDeps(t *testing.T) (cli.Deps, *[]string) {
 
 func itoaForTest(value int) string { return strconv.Itoa(value) }
 
-// TestRemoteAddForwardsEveryFlag ① 七个入参逐项转发 + 三行文案（含 `--password` 那句）。
 func TestRemoteAddForwardsEveryFlag(t *testing.T) {
 	depsOut, calls := remoteGroupDeps(t)
 	code, out, _ := runCommandForTest(t, depsOut, "remote", "add", "deploy@example.com:2222",
@@ -513,7 +494,6 @@ func TestRemoteAddForwardsEveryFlag(t *testing.T) {
 	}
 	for _, want := range []string{
 		"✓ 已登记 prod（deploy@example.com:22）（凭据：agent｜远端根 /opt/deployfix）",
-		// rich 在 80 列上会把这句折成两行 ⇒ 分段断言（逐字口径按折行前那句判）。
 		"密码目标：注册表里只记 keychain 引用；真值请用 ssh-agent",
 		"或系统凭据管理器（明文不落盘）",
 		"下一步：deployfix remote probe prod（体检）",
@@ -524,7 +504,6 @@ func TestRemoteAddForwardsEveryFlag(t *testing.T) {
 	}
 }
 
-// TestRemoteAddFailureIsLoud ② 登记失败 → `✗ 登记失败：` + 退出码 1。
 func TestRemoteAddFailureIsLoud(t *testing.T) {
 	depsOut, _ := remoteGroupDeps(t)
 	depsOut.RemoteAdd = func(string, connections.AddOptions) (connections.Entry, error) {
@@ -536,7 +515,6 @@ func TestRemoteAddFailureIsLoud(t *testing.T) {
 	}
 }
 
-// TestRemoteRemoveTwoFailureShapes ③ 没有这个目标 → 黄字 + 1；登记表错误 → 红字 + 1。
 func TestRemoteRemoveTwoFailureShapes(t *testing.T) {
 	depsOut, _ := remoteGroupDeps(t)
 	code, out, _ := runCommandForTest(t, depsOut, "remote", "remove", "nope")
@@ -552,7 +530,6 @@ func TestRemoteRemoveTwoFailureShapes(t *testing.T) {
 	}
 }
 
-// TestRemoteProbeExitCodeAndWriteBack ④ 单目标：可达 → 写回快照 + 退出码 0；不可达 → 退出码 1。
 func TestRemoteProbeExitCodeAndWriteBack(t *testing.T) {
 	depsOut, calls := remoteGroupDeps(t)
 	code, out, _ := runCommandForTest(t, depsOut, "remote", "probe", "prod", "--timeout", "7")
@@ -581,7 +558,6 @@ func TestRemoteProbeExitCodeAndWriteBack(t *testing.T) {
 	}
 }
 
-// TestRemoteProbeAllAndEmptyList ⑤ 不带名字 → check_all；一个目标都没有 → 那句暗色 + 退出码 0。
 func TestRemoteProbeAllAndEmptyList(t *testing.T) {
 	depsOut, calls := remoteGroupDeps(t)
 	code, _, _ := runCommandForTest(t, depsOut, "remote", "probe")
@@ -603,7 +579,6 @@ func TestRemoteProbeAllAndEmptyList(t *testing.T) {
 	}
 }
 
-// TestRemoteCapabilitiesTableAndNoTarget ⑥ 能力矩阵：维度行 + 每台一列 + errors 逐条；空 → 一句。
 func TestRemoteCapabilitiesTableAndNoTarget(t *testing.T) {
 	depsOut, calls := remoteGroupDeps(t)
 	code, out, _ := runCommandForTest(t, depsOut, "remote", "capabilities", "--name", "prod",
@@ -625,7 +600,6 @@ func TestRemoteCapabilitiesTableAndNoTarget(t *testing.T) {
 	if code != cli.ExitOK {
 		t.Fatalf("退出码 %d", code)
 	}
-	// `--no-local` 是**取反拼法**：必须转成 `local=false`（否则等于没接这个开关）。
 	if !strings.Contains(strings.Join(*calls, ","), "capabilities:local=false:") {
 		t.Errorf("`--no-local` 没有转成 local=false：%v", *calls)
 	}

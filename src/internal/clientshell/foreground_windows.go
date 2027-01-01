@@ -4,14 +4,6 @@ package clientshell
 
 import "syscall"
 
-// Windows 前台化（`_force_foreground` 里 `os.name == "nt"` 那一段）。
-//
-// 用标准库的 `syscall.NewLazyDLL`（**不引第三方依赖**）：`user32.dll` 的两个调用就是参考
-// 实现 `ctypes.WinDLL("user32")` 的对位。
-//
-// 参考实现写在 `try/except Exception: log.debug(...)` 里（前台失败不影响使用）——
-// 所以这里也**绝不抛**：拿不到 DLL / 调用失败都只是静默继续。
-
 type windowsForeground struct{}
 
 func systemForeground() ForegroundOps { return windowsForeground{} }

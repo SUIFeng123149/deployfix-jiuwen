@@ -1,10 +1,3 @@
-// Package services 是**服务定义与资源表**（行为等价迁移自 src/deployfix/services/registry.py + 三个 TOML）。
-//
-// 为什么它是"单一事实来源"：`deps/`（给项目起依赖服务）与 `intake/scaffold`（生成可部署工程）
-// 都要描述"同一个组件" —— 镜像与端口只在这里写一次，否则迟早漂移（工作区铁律 4）。
-//
-// 三个 TOML 由 regen 从 Python 侧**逐字节**拷进来 embed（`versions.toml` / `toolchains.toml` /
-// `container_backends.toml`），sha256 写进金标 —— 升级镜像只改 `versions.toml` 一处。
 package services
 
 import (
@@ -60,10 +53,6 @@ func mustLoadVersions(text string) map[string]any {
 	return out
 }
 
-// HealthCheck 是 compose healthcheck 定义。
-//
-// `Test` 里可用 `{ENV_VAR}` 引用 service_block 构造出的环境变量（如 MSSQL 的 sa 密码）；
-// 其它花括号（mongo 的 `{ping:1}`、compose 的 `${VAR}`）由 RenderPlaceholders 原样保留。
 type HealthCheck struct {
 	Test     []string
 	Interval string
@@ -75,18 +64,14 @@ type HealthCheck struct {
 type ServiceSpec struct {
 	Key      string // 唯一标识（= 依赖 kind / 组件 key）
 	Title    string
-	Category string       // database | cache | queue | search | storage | compute | proxy | ai | ops | monitor | config | app
-	Image    string       // 默认镜像（"" = 只做脚手架、不参与依赖编排）
-	Ports    []int        // 容器内端口；第一个是主端口（宿主端口默认与它相同）
+	Category string
+	Image    string // 默认镜像（"" = 只做脚手架、不参与依赖编排）
+	Ports    []int
 	Aliases  []string     // 自然语言别名（脚手架匹配用）
 	Health   *HealthCheck // 就绪探测（nil = 端口可连即视为就绪）
 	Dep      bool         // 是否参与依赖编排（deps/）；false = 仅脚手架组件
 }
 
-// 就绪探测（异构形态统一收在这里：shell 命令 / 多元素 CMD / 引用环境变量）。
-//
-// interval/timeout/retries 的默认值与 Python 的 HealthCheck 数据类一致（**必须显式写**：
-// Go 的零值 0 不是 Python 的默认 20，漏一个就等于改行为）。
 const (
 	defaultInterval = "5s"
 	defaultTimeout  = "3s"
@@ -120,7 +105,6 @@ func spec(key, title, category string, ports []int, aliases []string, health *He
 	}
 }
 
-// ServiceOrder 是组件的**声明顺序**（= Python dict 的插入序；`DEP_KEYS` 与界面展示都依赖它）。
 var ServiceOrder = []string{
 	"mysql", "mariadb", "postgres", "pgvector", "mssql", "oracle", "redis", "memcached",
 	"rabbitmq", "kafka", "mongo", "elasticsearch", "opensearch", "clickhouse", "minio",
@@ -155,7 +139,6 @@ var Services = map[string]ServiceSpec{
 	"wordpress": spec("wordpress", "WordPress", "app", []int{8080}, []string{"wordpress", "博客系统"}, nil, false),
 }
 
-// DepKeys 是参与依赖编排的组件（有镜像 **且** dep=true），顺序 = 声明序。
 var DepKeys = func() []string {
 	out := []string{}
 	for _, key := range ServiceOrder {
@@ -169,10 +152,6 @@ var DepKeys = func() []string {
 
 var placeholderRe = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_]*)\}`)
 
-// RenderPlaceholders 只替换 `{IDENT}` 形式的占位符，其余花括号原样保留。
-//
-// 不能用 Go 的 fmt 或 Python 的 `str.format_map`：它们会把 mongo 探测里的 `{ping:1}` 当成
-// "带格式说明的占位符"处理，也会动 `${VAR}` 里的部分。
 func RenderPlaceholders(text string, values map[string]any) string {
 	return placeholderRe.ReplaceAllStringFunc(text, func(match string) string {
 		key := placeholderRe.FindStringSubmatch(match)[1]
@@ -183,10 +162,6 @@ func RenderPlaceholders(text string, values map[string]any) string {
 	})
 }
 
-// pyStr 复刻 Python 的 `str(value)`（占位符替换与 version/default 取的就是它）。
-//
-// 两个易错点（docs/dev/go-architecture.md §10.4）：浮点要按 Python 的 repr（`1.0` 不是 `1`）；
-// JSON 解出来的数字是 json.Number，不能落到 `%v` 的默认分支（会变成 `{8080}` 之类的怪东西）。
 func pyStr(value any) string {
 	switch x := value.(type) {
 	case nil:
@@ -221,10 +196,6 @@ func pyStr(value any) string {
 	}
 }
 
-// isFalsy 复刻 Python 的 `if value:`（`x or default` 的语义）。
-//
-// 存在的意义：`str(entry.get("default") or "")` —— 表里写了 `default = 0` 或 `default = ""`
-// 时 Python 给的是 `""`，Go 的 `!= nil` 判断会给出 `"0"`。
 func isFalsy(value any) bool {
 	switch x := value.(type) {
 	case nil:
@@ -263,7 +234,6 @@ func isFalsy(value any) bool {
 	}
 }
 
-// pyStrList 复刻 `tuple(str(v) for v in (x or ()))`。
 func pyStrList(value any) []string {
 	out := []string{}
 	switch x := value.(type) {
@@ -304,7 +274,6 @@ func SpecImage(key string) string {
 	return spec.Image
 }
 
-// ImageFor 返回 versions.toml 里声明的镜像（**不要求**有 ServiceSpec）。
 func ImageFor(key string) string {
 	return images[strings.ToLower(strings.TrimSpace(key))]
 }
@@ -349,7 +318,6 @@ func ParsedResource(name string) (map[string]any, error) {
 	return out, nil
 }
 
-// SpecDump 把 spec 折成"可跨语言比对"的对象（金标与诊断用；键序 = Python 侧的字段序）。
 func SpecDump(spec ServiceSpec) *pyjson.Object {
 	ports := make([]any, len(spec.Ports))
 	for i, port := range spec.Ports {

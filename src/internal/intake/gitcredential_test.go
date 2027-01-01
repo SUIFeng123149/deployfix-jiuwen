@@ -6,7 +6,6 @@ import (
 	"deployfix/src/internal/secrets"
 )
 
-// fakeCreds 假的凭据管理器（真后端只在原生 Windows 上可用，见 `secrets.Backend`）。
 type fakeCreds struct{ values map[string]string }
 
 func (f fakeCreds) Available() bool                        { return true }

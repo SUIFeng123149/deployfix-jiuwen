@@ -13,12 +13,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// 写面（P3 第十四块）的**真原语**单测：真 sqlite 临时库、真 FTS5（trigram）、真只读读回。
-//
-// 为什么不打桩：金标 `kbharvest` 冻的是"写了哪几条 SQL + 参数"（假连接）；
-// "这些 SQL 在真库上真的建出表、真的落进去、真的能被检索到"只有真 sqlite 能回答
-// （docs §10.4 第 12 条：全树级/驱动级的东西不属于金标那一层）。
-
 // harvestFixture 造一个"写闸门开着"的生产装配 + 一个临时知识库目录。
 func harvestFixture(t *testing.T) (kb.HarvestDeps, map[string]any, string) {
 	t.Helper()
@@ -45,16 +39,12 @@ func harvestInput() kb.HarvestInput {
 		DeployMethod: "compose",
 		Stack:        "node",
 		Commands: []*pyjson.Object{
-			// 噪声（ls）→ 跳过
 			pyjson.NewObjectFrom(pyjson.F("argv", []any{"ls", "-la"}),
 				pyjson.F("exit_code", 0), pyjson.F("tier", 1)),
-			// 写级命令（argv 是**数组**：单测口径）→ 沉淀
 			pyjson.NewObjectFrom(pyjson.F("argv", []any{"docker", "compose", "up", "-d"}),
 				pyjson.F("exit_code", 0), pyjson.F("tier", 2)),
-			// 失败命令（exit_code != 0）→ 跳过
 			pyjson.NewObjectFrom(pyjson.F("argv", []any{"npm", "run", "build"}),
 				pyjson.F("exit_code", 1), pyjson.F("tier", 1)),
-			// 只读级（tier 0）→ 跳过
 			pyjson.NewObjectFrom(pyjson.F("argv", []any{"docker", "ps"}),
 				pyjson.F("exit_code", 0), pyjson.F("tier", 0)),
 		},
@@ -67,15 +57,12 @@ func harvestInput() kb.HarvestInput {
 		FailingOutput: "Error response from daemon: driver failed programming external connectivity",
 		EnvSnapshot: pyjson.NewObjectFrom(
 			pyjson.F("hostname", "box"),
-			// 打码是**按特征**匹配的（键名不进匹配面）：值本身得带 `key=value` 那种形状。
 			pyjson.F("password", "password=hunter2secret"),
 			pyjson.F("cpu_count", 8),
 		),
 	}
 }
 
-// TestHarvestSessionWritesRealCase 真 sqlite：案例真的落进 `cases` 表（14 列齐全），
-// 落库那一份**打了码**、返回那一份**没打码**（参考实现的实际行为，见 harvest.go 文件头）。
 func TestHarvestSessionWritesRealCase(t *testing.T) {
 	deps, config, dbPath := harvestFixture(t)
 	input := harvestInput()
@@ -110,7 +97,6 @@ func TestHarvestSessionWritesRealCase(t *testing.T) {
 	if strings.Join(caseRow.Steps, "|") != strings.Join(wantSteps, "|") {
 		t.Errorf("步骤不对：%v", caseRow.Steps)
 	}
-	// 返回那一份**没打码**（参考实现 `model_copy` 只改局部变量）。
 	if !strings.Contains(caseRow.Symptom, "token=abcdef123456") {
 		t.Errorf("返回的案例不该被打码（照抄参考实现）：%q", caseRow.Symptom)
 	}
@@ -121,7 +107,6 @@ func TestHarvestSessionWritesRealCase(t *testing.T) {
 		t.Errorf("返回的 env_snapshot 不该被打码：%v", value)
 	}
 
-	// 真库那一份：用**只读**读面读回来（这条链就是"知识库长了一条"）。
 	store, err := kb.NewKBStore(readFixture(), dbPath)
 	if err != nil {
 		t.Fatalf("只读打开真库失败：%v", err)
@@ -160,8 +145,6 @@ func TestHarvestSessionWritesRealCase(t *testing.T) {
 	}
 }
 
-// TestHarvestIndexCaseMakesCaseSearchable 真 FTS5：写完索引之后，真检索（trigram BM25）
-// 能命中新案例（write-through 索引的**用户可见后果**）。
 func TestHarvestIndexCaseMakesCaseSearchable(t *testing.T) {
 	deps, config, dbPath := harvestFixture(t)
 	caseRow, err := kb.HarvestSession(deps, config, harvestInput())
@@ -224,7 +207,6 @@ func TestHarvestIndexCaseConfigGate(t *testing.T) {
 	}
 }
 
-// TestHarvestSessionIdempotent 同一个 id 落两次 → 仍然只有一行（INSERT OR REPLACE）。
 func TestHarvestSessionIdempotent(t *testing.T) {
 	deps, config, dbPath := harvestFixture(t)
 	// 把 UUID 钉死，两次就落到同一个 id 上（生产是随机源；这里要的是"重复落不涨行数"）。
@@ -258,7 +240,6 @@ func TestHarvestStepsPythonSemantics(t *testing.T) {
 		wantErr  bool
 	}{
 		{
-			// 生产链上 argv 是**JSON 文本**（SessionStore.commands 不解析）⇒ Python 逐字符连接。
 			name: "argv 是 JSON 文本（生产真实形状）",
 			commands: []*pyjson.Object{pyjson.NewObjectFrom(
 				pyjson.F("argv", `["docker","up"]`), pyjson.F("exit_code", 0), pyjson.F("tier", 1))},
@@ -338,8 +319,6 @@ func TestHarvestStepsPythonSemantics(t *testing.T) {
 	}
 }
 
-// TestHarvestPatchSteps 补丁那一段：`+++`/`---` 不算增删行、最多 4 行、每行 120 码点、
-// 三行之间用 `" ... "` 连接（`str.splitlines` 的换行口径也在这里）。
 func TestHarvestPatchSteps(t *testing.T) {
 	diff := "--- a/f\r\n+++ b/f\n context\n-旧的一行" + strings.Repeat("长", 200) + "\n+新的一行\n"
 	steps, err := kb.HarvestSteps(nil, []*pyjson.Object{
@@ -362,7 +341,6 @@ func TestHarvestPatchSteps(t *testing.T) {
 	}
 }
 
-// TestCaseFromObjectRoundTrip `FixCase.Object()` → `CaseFromObject` 往返无损（agent 两个注入点之间）。
 func TestCaseFromObjectRoundTrip(t *testing.T) {
 	original := &kb.FixCase{
 		ID: "c1", SigHash: "h", Kind: "structured", Stack: "node", DeployMethod: "compose",
@@ -378,7 +356,6 @@ func TestCaseFromObjectRoundTrip(t *testing.T) {
 		t.Errorf("往返之后不一样：\n  %s\n  %s",
 			pyjson.CanonicalString(original.Object()), pyjson.CanonicalString(back.Object()))
 	}
-	// 缺列 → 响亮报错（不给半份案例）。
 	if _, err := kb.CaseFromObject(pyjson.NewObjectFrom(pyjson.F("id", "c1"))); err == nil {
 		t.Error("缺列必须响亮报错")
 	}
@@ -387,8 +364,6 @@ func TestCaseFromObjectRoundTrip(t *testing.T) {
 	}
 }
 
-// TestLegacyFTSMigratedToTrigram 真库上的老索引搬迁：unicode61 的 `kb_fts` 会重建成 trigram，
-// 且老行**不丢**（参考实现 `_migrate_legacy_fts`）。
 func TestLegacyFTSMigratedToTrigram(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "kb")
 	dbPath := filepath.Join(root, kb.DBFileName)
@@ -439,8 +414,6 @@ func TestLegacyFTSMigratedToTrigram(t *testing.T) {
 	}
 }
 
-// TestWriteDSNShape 可写 DSN 的形状（`?mode=rwc&_pragma=busy_timeout(5000)`，已是 DSN 的原样透传）
-// + **真连接上**核对那个 pragma 真的生效（照 Python `sqlite3.connect(timeout=5.0)`）。
 func TestWriteDSNShape(t *testing.T) {
 	if got := kb.WriteDSN("/srv/kb/kb.db"); got != "file:/srv/kb/kb.db?mode=rwc&_pragma=busy_timeout(5000)" {
 		t.Errorf("可写 DSN 形状变了：%q", got)

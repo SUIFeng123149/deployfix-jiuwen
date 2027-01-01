@@ -5,10 +5,6 @@ import (
 	"testing"
 )
 
-// 包内单测：金标钉"与参考实现一样"，这里钉 shlex 移植的**边界语义**（金标的用例是有限的，
-// 而 shlex 是手抄的状态机 —— 出错时最容易错在"没人想到的那条分支"）。
-// 期望值全部由**本机 CPython 3.10.12 的 shlex.split 实测**得到（参考实现就是它）。
-
 func TestShlexSplitPosixSemantics(t *testing.T) {
 	cases := []struct {
 		text string
@@ -25,7 +21,7 @@ func TestShlexSplitPosixSemantics(t *testing.T) {
 		{"''", []string{""}},
 		{"a\\ b", []string{"a b"}},
 		{"\"a\\\"b\"", []string{`a"b`}},
-		{"\"a\\nb\"", []string{`a\nb`}},    // 双引号里 \n 不是可转义对象 → 反斜杠保留
+		{"\"a\\nb\"", []string{`a\nb`}},
 		{"a # b", []string{"a", "#", "b"}}, // comments=False
 		{"中文 参数", []string{"中文", "参数"}},
 	}
@@ -57,7 +53,6 @@ func TestShlexSplitPosixErrors(t *testing.T) {
 	}
 }
 
-// 非 POSIX（Windows 用）的关键差别：反斜杠**不是**转义、引号字符留在 token 上。
 func TestShlexSplitNonPosixKeepsBackslashes(t *testing.T) {
 	got, err := shlexSplit(`dir C:\PROGRA~1\Java\jdk-21\bin`, false)
 	if err != nil {
@@ -72,7 +67,6 @@ func TestShlexSplitNonPosixKeepsBackslashes(t *testing.T) {
 	}
 }
 
-// `.ps1`（点在开头）在 Python 的 pathlib 里**没有后缀** —— 这正是它不算 PowerShell 脚本的原因。
 func TestPySuffixMatchesPathlib(t *testing.T) {
 	cases := map[string]string{
 		"deploy.ps1": ".ps1", "a.b.c": ".c", ".ps1": "", ".bashrc": "", "a.": "",
@@ -85,7 +79,6 @@ func TestPySuffixMatchesPathlib(t *testing.T) {
 	}
 }
 
-// 假绿检测器必须认得出真机见过的那几行（且不该被中文词字符骗到）。
 func TestLooksLikePSErrorBoundaries(t *testing.T) {
 	if !LooksLikePSError("+ CategoryInfo          : ObjectNotFound: (C:\\nope:String) []") {
 		t.Error("CategoryInfo 那一行必须被判成 PowerSHell 报错")

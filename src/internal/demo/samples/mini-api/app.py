@@ -1,9 +1,3 @@
-"""mini-api: DeployFix's intentionally broken demo service.
-
-The module must stay importable. Its startup failure is a missing configuration
-file, so DeployFix can exercise diagnosis, approval and verification rather than
-simply reporting a Python syntax or name-resolution error.
-"""
 import argparse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 

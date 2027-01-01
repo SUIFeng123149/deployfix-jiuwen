@@ -5,14 +5,6 @@ import (
 	"strings"
 )
 
-// IIS 托管画像（v0.56.148，`CURRENT.md` 产品能力审查 P6 的第一层）。
-//
-// 为什么要有这一层：IIS 站点的进程不在部署目录里 —— 它由 W3SVC/应用池拉起。所以产品能查的
-// 只有"应用侧"（构建、配置、文件在不在），**站点/应用池/绑定**这一层从来不在我们手上。
-// 过去这里只打一句"V1 仅提示、不做自动排障"，用户拿到那句话没有任何下一步。现在至少做到两件：
-// ① 认得出是哪一种托管（ASP.NET Core / .NET Framework），② 按认得的结果给出**能照做的检查单**。
-//
-// 仍然**不自动改** IIS 配置：那要管理员权限，而且站点归属不归部署目录管（`DECISIONS` ADR-7）。
 const (
 	IISHostingAspNetCore = "aspnet-core"
 	IISHostingFramework  = "aspnet-framework"
@@ -29,8 +21,6 @@ type IISProfile struct {
 	AppPool         string
 }
 
-// parseIISConfig 只做词法级解析：web.config 允许任意嵌套，我们只认几个标记，
-// 认不出就退化成子串判断 —— **不猜**（同 D81「先写观察、再写原因」）。
 func parseIISConfig(path, text string) IISProfile {
 	p := IISProfile{Path: path, Hosting: IISHostingUnknown}
 	sawAspNetCore := false
@@ -68,8 +58,6 @@ func parseIISConfig(path, text string) IISProfile {
 	if !sawFramework && strings.Contains(text, "<compilation") {
 		sawFramework = true
 	}
-	// 只有 <aspNetCore> 与 <compilation targetFramework> 能定案；只写了 <system.webServer>
-	// （重写规则、默认文档这类）说明不了托管模型 —— 宁可说"认不出"，也不猜。
 	switch {
 	case sawAspNetCore:
 		p.Hosting = IISHostingAspNetCore
@@ -88,8 +76,6 @@ func iisAttr(el xml.StartElement, name string) string {
 	return ""
 }
 
-// readIISProfile 读一次 web.config 并解析。读不出来只返回 Hosting=unknown 的空画像 ——
-// 调用方据此仍会说"检测到 IIS 标记"，只是说不出是哪一种。
 func readIISProfile(d Deps, root string) IISProfile {
 	path := hostJoin(root, "web.config")
 	text, err := d.DetectFS.ReadText(path)
@@ -99,8 +85,6 @@ func readIISProfile(d Deps, root string) IISProfile {
 	return parseIISConfig(path, text)
 }
 
-// iisNotes 把画像翻成**能照做**的检查单。每一条都必须"看完就知道下一条命令敲什么"，
-// 否则用户拿到的还是那句"仅提示"。命令按 PowerShell 写，appcmd 的等价写法附在括号里。
 func iisNotes(p IISProfile) []string {
 	model := "托管模型没认出来（web.config 里没有 aspNetCore / compilation 标记）"
 	switch p.Hosting {

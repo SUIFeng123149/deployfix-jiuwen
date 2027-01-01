@@ -1,16 +1,3 @@
-"""让**真 Python** 读一份 Go 写的登记表，打印规范化 dump（给 Go 侧的金标测试比对）。
-
-用法：
-  python3 readback.py --kind deployed --path <deployed.json>
-  python3 readback.py --kind procs --path <procs.json>
-
-输出（stdout，单个 JSON 对象）：
-  {"rows": [...], "views": [...]}    # rows = load() 后逐行 to_dict()；views = start_commands/known_ports
-
-为什么经"文件路径"而不是直接 import Go 的结构：`deployed.load()`/`procs.load()` 的路径来自
-`DEPLOYFIX_HOME`，所以这里把 env 指到目标文件所在目录再调**真实现** —— 与引擎自己读文件走的是
-**同一条代码路径**（含容错与字段过滤）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -19,8 +6,8 @@ import os
 import pathlib
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parents[3]   # <repo>/testdata/golden/registry/readback.py → <repo>
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()

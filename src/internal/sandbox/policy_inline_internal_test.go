@@ -5,13 +5,6 @@ import (
 	"testing"
 )
 
-// v0.56.165（CURRENT.md 下一轮候选 ⑧）：**当场写程序再跑**这一类，
-// 即使 `approval.tier2 = auto` 也必须问一次。
-//
-// 起因：`node -e "while(true){...}"` 单核满转 16 分 55 秒。它的档位其实没判错
-// （未知命令 ⇒ 默认 T2），错的是「这段代码是模型刚写的、事前没人看过」这件事
-// 没有任何地方表达出来，于是 `tier2=auto` 直接放行。
-
 func linuxAnalyzer() AnalyzerDeps {
 	return AnalyzerDeps{Platform: func() string { return "linux" }}
 }
@@ -43,7 +36,6 @@ func TestInlineProgramIsMarkedAndForcesAQuestion(t *testing.T) {
 	}
 }
 
-// TestInlineProgramIgnoresTheConfirmOnceMemo 记住一次等于以后都不问 —— 不许走备忘。
 func TestInlineProgramIgnoresTheConfirmOnceMemo(t *testing.T) {
 	analysis := mustAnalyze(t, "python3", "-c", "import os; os.system(\"id\")")
 	decision := DecideApproval(analysis, map[string]any{"tier2": "confirm-once"},
@@ -78,10 +70,6 @@ func TestVersionQueryStaysTierZeroAndAuto(t *testing.T) {
 	}
 }
 
-// TestPwshIsInTheReadOnlyRuleToo v0.56.171（CURRENT.md 下一轮候选 ③）：
-// `pwsh` 是 PowerShell 7 的可执行名，与 `powershell` 同义。规则里只写 `powershell`，
-// 同一条只读命令换个壳就落到「未知命令 ⇒ T2」多弹一次窗 —— 用户只会觉得这工具不讲道理。
-// 所以只读规则与版本查询规则都补上了 `pwsh`；只读例外也不许变成后门（见最后两条语句那段）。
 func TestPwshIsInTheReadOnlyRuleToo(t *testing.T) {
 	readOnly := mustAnalyze(t, "pwsh", "-NoProfile", "-Command", "Get-Process")
 	if readOnly.Tier != 0 {
@@ -105,9 +93,6 @@ func TestPwshIsInTheReadOnlyRuleToo(t *testing.T) {
 	}
 }
 
-// TestInlineWithSeveralStatementsIsAtLeastTierTwo
-// 单条只读语句（`Get-Process`）仍该是 T0；但里面再塞一条写操作就必须至少 T2 ——
-// 否则 T0 的只读例外会变成「把任意一段 PowerShell 伪装成只读」的后门。
 func TestInlineWithSeveralStatementsIsAtLeastTierTwo(t *testing.T) {
 	one := mustAnalyze(t, "powershell", "-NoProfile", "-Command", "Get-Process")
 	if one.Tier != 0 {
@@ -126,9 +111,6 @@ func TestInlineWithSeveralStatementsIsAtLeastTierTwo(t *testing.T) {
 	}
 }
 
-// TestToDictStaysFreeOfInlineForm `ToDict()` 是与 Python 参考实现的数据契约
-// （字段序 = dataclass 字段序），而参考实现没有「内联程序」这个概念 —— 加进去
-// 等于悄悄改契约、并让 `sandbox` / `analyze` 金标漂移。
 func TestToDictStaysFreeOfInlineForm(t *testing.T) {
 	analysis := mustAnalyze(t, "node", "-e", "1+1")
 	if analysis.InlineForm == "" {

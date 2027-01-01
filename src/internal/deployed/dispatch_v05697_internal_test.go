@@ -1,20 +1,5 @@
 package deployed
 
-// v0.56.97（在册候选②）：**一个会话对应多行登记**时，会话里"还开着"的命令必须按 `cwd`
-// 派回各自那一行 —— 否则点组件行的「启动」会把主项目的命令一起起起来（反之亦然）。
-//
-// 现场形状（v0.56.96 的组件分派写出来的样子，真机验收 `accept_v05696.sh` 第七段）：
-//
-//	deployed.json  两行共享同一个 session_id
-//	  主根行 root=<backend>    start_cmds=[[java -jar app.jar]]
-//	  组件行 root=<frontend>   start_cmds=[[npm run dev]]
-//	procs.json     两行的 root 恒是主根，只有 cwd 分岔
-//	  行1 cwd=<backend>   argv=[java -jar app.jar]
-//	  行2 cwd=<frontend>  argv=[npm run dev]
-//
-// 归属判据只有一条**事实来源**：`Deps.CommandCwds`（v0.56.83 记的"每条命令真跑过的 cwd"）。
-// 保守之处是判据的另一半 —— 拿不到事实时**原样返回**：宁可多留一条，也不凭空丢掉一条启动命令。
-
 import (
 	"os"
 	"path/filepath"
@@ -29,7 +14,6 @@ import (
 func sessionBackendArgv() []string  { return []string{"java", "-jar", "app.jar"} }
 func sessionFrontendArgv() []string { return []string{"npm", "run", "dev"} }
 
-// sessionRow 造一行登记（只填归属判据真正要读的那几格）。
 func sessionRow(id string, root string, sid string) *registry.Item {
 	item := registry.NewItem(registry.Deployed)
 	item.Set("id", id)
@@ -74,7 +58,6 @@ func sessionCommandsText(cmds [][]string) []string {
 	return out
 }
 
-// assertCommands 断言命令列表与期望逐条相同（顺序也是判据：会话顺序 = 真实启动顺序）。
 func assertCommands(t *testing.T, what string, got [][]string, want ...string) {
 	t.Helper()
 	text := sessionCommandsText(got)
@@ -90,8 +73,6 @@ func assertCommands(t *testing.T, what string, got [][]string, want ...string) {
 	}
 }
 
-// TestSessionCommandsForKeepsOnlyOwnComponentCommands 是本轮落点的正题：
-// 组件行只吸收"真跑在组件根下"的命令，主根行只吸收主根的 —— 两条谁也不许越界。
 func TestSessionCommandsForKeepsOnlyOwnComponentCommands(t *testing.T) {
 	backend := t.TempDir()
 	frontend := t.TempDir()
@@ -101,8 +82,6 @@ func TestSessionCommandsForKeepsOnlyOwnComponentCommands(t *testing.T) {
 	assertCommands(t, "主根行只该吸收自己的命令", c.env.sessionCommandsFor(mainRow), "java -jar app.jar")
 }
 
-// TestSessionCommandsForDeepestRootWins：组件套在主项目里面时（`<backend>/front`），
-// 落在组件里的命令归**最深**那一行 —— 否则组件行永远拿不到自己的命令（主根把它截走）。
 func TestSessionCommandsForDeepestRootWins(t *testing.T) {
 	backend := t.TempDir()
 	frontend := filepath.Join(backend, "front")
@@ -115,30 +94,24 @@ func TestSessionCommandsForDeepestRootWins(t *testing.T) {
 	assertCommands(t, "嵌套时主根行只留主根那条", c.env.sessionCommandsFor(mainRow), "java -jar app.jar")
 }
 
-// TestSessionCommandsForIsConservative 是判据的另一半：**没有事实就不许猜**。
-// 三种"拿不到事实"的形状都必须原样返回（老行为逐字节不变）。
 func TestSessionCommandsForIsConservative(t *testing.T) {
 	backend := t.TempDir()
 	frontend := t.TempDir()
 
-	// ① 整个 cwd 表都没有（会话记录没了 / 手搓 Env / 金标）。
 	t.Run("拿不到 cwd 表", func(t *testing.T) {
 		c, _, compRow := sessionDispatchCase(t, backend, frontend, "scons01")
 		c.env.Deps.CommandCwds = nil
 		assertCommands(t, "没有 cwd 表时原样返回", c.env.sessionCommandsFor(compRow), "java -jar app.jar", "npm run dev")
 	})
 
-	// ② 某条命令没有 cwd 记录。
 	t.Run("某条命令没有 cwd 记录", func(t *testing.T) {
 		c, _, compRow := sessionDispatchCase(t, backend, frontend, "scons02")
 		c.env.Deps.CommandCwds = func(string) map[string]string {
 			return map[string]string{CommandCwdKey(sessionBackendArgv()): backend}
 		}
-		// 前端那条没有事实 ⇒ 留着；主根那条有事实且归主根 ⇒ 摘掉。
 		assertCommands(t, "没记录的命令必须留着", c.env.sessionCommandsFor(compRow), "npm run dev")
 	})
 
-	// ③ 命令的 cwd 不在任何一行 root 下（例如跑在 /tmp 里的一次性命令）。
 	t.Run("cwd 不在任何 root 下", func(t *testing.T) {
 		c, _, compRow := sessionDispatchCase(t, backend, frontend, "scons03")
 		elsewhere := t.TempDir()
@@ -151,7 +124,6 @@ func TestSessionCommandsForIsConservative(t *testing.T) {
 		assertCommands(t, "归不到任何一行的命令必须留着", c.env.sessionCommandsFor(compRow), "npm run dev")
 	})
 
-	// ④ 会话只有一行登记（绝大多数老项目）—— 老行为。
 	t.Run("一个会话只有一行", func(t *testing.T) {
 		c := newMiddlewareCase(t, "", nil)
 		mainRow := sessionRow("dmain000001", backend, "scons04")
@@ -167,7 +139,6 @@ func TestSessionCommandsForIsConservative(t *testing.T) {
 		assertCommands(t, "一个会话一行时原样返回", c.env.sessionCommandsFor(mainRow), "java -jar app.jar", "npm run dev")
 	})
 
-	// ⑤ 被点的那一行自己不在表里（照理不该发生，但不能因此把命令全丢了）。
 	t.Run("自己那一行不在表里", func(t *testing.T) {
 		c, _, _ := sessionDispatchCase(t, backend, frontend, "scons05")
 		ghost := sessionRow("dghost00001", filepath.Join(t.TempDir(), "ghost"), "scons05")
@@ -175,7 +146,6 @@ func TestSessionCommandsForIsConservative(t *testing.T) {
 	})
 }
 
-// TestSessionCommandsForBlankSessionIsEmpty：会话号是空 / 空白 ⇒ 一条都不吸收（不去查库）。
 func TestSessionCommandsForBlankSessionIsEmpty(t *testing.T) {
 	backend := t.TempDir()
 	frontend := t.TempDir()
@@ -184,9 +154,6 @@ func TestSessionCommandsForBlankSessionIsEmpty(t *testing.T) {
 	assertCommands(t, "空会话号不该吸收任何命令", c.env.sessionCommandsFor(blank))
 }
 
-// TestRefreshStartCommandsKeepsComponentsSeparate 是**端到端**那一条：
-// 两行都已经记着自己的命令时，各自 `RefreshStartCommands` 之后**还是只有自己的**
-// （这正是用户看到的「点组件行的启动，却起了两份、前端端口冲突」那条现场）。
 func TestRefreshStartCommandsKeepsComponentsSeparate(t *testing.T) {
 	backend := t.TempDir()
 	frontend := t.TempDir()
@@ -203,11 +170,6 @@ func TestRefreshStartCommandsKeepsComponentsSeparate(t *testing.T) {
 		c.env.RefreshStartCommands(mainRow), "java -jar app.jar")
 }
 
-// TestRefreshStartCommandsUsesSessionCommandsFor 是**接线守卫**：`RefreshStartCommands`
-// 必须走 `sessionCommandsFor`（按 cwd 派回各自那一行），不许退回裸的 `SessionOpenCommands`。
-//
-// 为什么只能源码级：`deployed` 金标域的 `refresh_start` 三条用例都是**一个会话一行**
-// （没有组件概念），两种写法在它们那里结果完全相同 ⇒ 行为判据看不出来。
 func TestRefreshStartCommandsUsesSessionCommandsFor(t *testing.T) {
 	raw, err := os.ReadFile("lifecycle.go")
 	if err != nil {

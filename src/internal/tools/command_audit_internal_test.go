@@ -8,18 +8,12 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 本文件钉 v0.56.164（`CURRENT.md` 下一轮候选 ⑪）的三条口径：
-//
-//  1. 命令**开跑那一刻**先落一行（`exit_code` 为 NULL ⇒ "还在跑"），结束时回填真退出码；
-//  2. 命令**根本没起来**（闸门关着）⇒ 把预落的那行撤掉 —— 留一条 NULL 就是凭空说"它还在跑"；
-//  3. 没实现 `CommandAudit` 的装配**一个字节都不变**：还是结束时一次性 `AddCommand`。
-
 // auditFakeStore 同时实现 `AuditStore` 与 `CommandAudit`，记录两条路各自被怎么走。
 type auditFakeStore struct {
 	started   []string // 每次 StartCommand 的 argv 拼串
 	approvals []string // StartCommand / AddCommand 收到的 approval
 	finished  map[int64]int
-	reasons   map[int64]string // 没回填退出码时记的 end_reason（v0.56.171）
+	reasons   map[int64]string
 	dropped   []int64
 	added     int // 走老路（结束时一次性落库）的次数
 	nextID    int64
@@ -63,7 +57,7 @@ func auditCtx(t *testing.T, store AuditStore) *ToolContext {
 	root := t.TempDir()
 	ctx := NewToolContext(models.NewProjectProfile(root), models.NewEnvFingerprint(), root)
 	ctx.Store = store
-	ctx.SessionID = "s0123456789" // 没有会话 id 时审计整条跳过（`beginCommandAudit` 的第一道门）
+	ctx.SessionID = "s0123456789"
 	ctx.RequestApproval = func(ApprovalRequest) bool { return true }
 	return ctx
 }
@@ -75,8 +69,6 @@ func auditArgs() *pyjson.Object {
 	)
 }
 
-// TestExecCommandWritesTheAuditRowBeforeItRuns：真跑一条命令 ⇒ 先插 NULL 行、结束回填 0，
-// 而且**不许**再走一次 `AddCommand`（否则一条命令两条账）。
 func TestExecCommandWritesTheAuditRowBeforeItRuns(t *testing.T) {
 	store := newAuditFakeStore()
 	deps := System(SystemOptions{GateEnv: openGate})
@@ -102,8 +94,6 @@ func TestExecCommandWritesTheAuditRowBeforeItRuns(t *testing.T) {
 	}
 }
 
-// TestExecCommandDropsTheAuditRowWhenTheCommandNeverStarted：闸门关着时命令一个进程都没起，
-// 预落的那行必须撤掉 —— NULL 在 `deployed/lifecycle.go` 里的意思是"会话结束时还在跑"。
 func TestExecCommandDropsTheAuditRowWhenTheCommandNeverStarted(t *testing.T) {
 	store := newAuditFakeStore()
 	deps := System(SystemOptions{GateEnv: func(string) string { return "" }})
@@ -125,8 +115,6 @@ func TestExecCommandDropsTheAuditRowWhenTheCommandNeverStarted(t *testing.T) {
 	}
 }
 
-// TestExecCommandFallsBackWhenTheStoreHasNoStartRow：只实现 `AuditStore` 的装配（金标假件、
-// 老实现）保持逐字老行为 —— 结束时一次性落库。
 func TestExecCommandFallsBackWhenTheStoreHasNoStartRow(t *testing.T) {
 	store := &plainAuditStore{}
 	deps := System(SystemOptions{GateEnv: openGate})

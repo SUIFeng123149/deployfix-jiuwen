@@ -7,13 +7,6 @@ import (
 	"deployfix/src/internal/models"
 )
 
-// 服务单元部署型（systemd / Windows SCM）+ 它们的降级判据。
-
-// SystemdRunning 复刻 `_systemd_running`：宿主是否真正运行 systemd
-// （`/run/systemd/system` + PID1 双检）。
-//
-// 容器/WSL 常见"systemctl 存在但不是 PID1"的情况：单元状态不可信，
-// 此时降级为纯端口探测，避免把环境限制误判为部署失败。
 func SystemdRunning(deps Deps) (bool, error) {
 	if deps.NativeWindows() {
 		return false, nil // Windows 没有 systemd（走 SCM 分支）
@@ -31,10 +24,6 @@ func SystemdRunning(deps Deps) (bool, error) {
 	return strings.TrimSpace(out.Stdout) == "systemd", nil
 }
 
-// WindowsServiceState 复刻 `_windows_service_state` → `(state, exists, note)`。
-//
-// v0.23.0（P3）：Windows 上没有 systemd，但服务形态（`sc create` / nssm 注册的服务）
-// 照样要能验证。语义映射：`RUNNING` ≈ `active`；`NOT_INSTALLED` ≈ 单元未安装。
 func WindowsServiceState(deps Deps, unit string) (string, bool, string, error) {
 	if !deps.NativeWindows() {
 		return "", false, "非 Windows 宿主", nil
@@ -49,11 +38,6 @@ func WindowsServiceState(deps Deps, unit string) (string, bool, string, error) {
 	return state, true, "", nil
 }
 
-// VerifyServices 复刻 `verify_services`：服务单元部署 —— **systemd（POSIX）或 SCM（Windows）**
-// + 端口探测。
-//
-//   - Windows：`sc query` 查服务状态；服务不存在 → 明确提示"未安装到本机"；
-//   - POSIX 且宿主没跑 systemd（容器/WSL）→ 降级为纯端口探测（不把环境限制算失败）。
 func VerifyServices(deps Deps, targets []models.HealthTarget) (bool, []string, error) {
 	unitNames := unitNamesOf(targets)
 	if deps.NativeWindows() {
@@ -72,7 +56,6 @@ func unitNamesOf(targets []models.HealthTarget) []string {
 	return out
 }
 
-// verifyWindowsServices 复刻 `_verify_windows_services`。
 func verifyWindowsServices(deps Deps, unitNames []string,
 	targets []models.HealthTarget) (bool, []string, error) {
 	lines := []string{"Windows 服务部署方式：SCM 服务状态 + 端口探测"}
@@ -91,11 +74,7 @@ func verifyWindowsServices(deps Deps, unitNames []string,
 		case state == "RUNNING":
 			lines = append(lines, "服务 "+unit+": "+state+" ✓")
 		case state == "NOT_INSTALLED":
-			// v0.29.0：别只说"去建个服务"—— 直接把**能复制的命令/路径**给出来，并如实说要不要管理员
-			// （本项目不代提权）；命令里的启动命令是占位符，真实计划用 `deployfix service plan`。
 			placeholder := "<你项目的启动命令>"
-			// **必须显式 platform="win32"**：这是 Windows 分支，计划要按 Windows 生成
-			// （否则在 WSL/CI 上跑会按宿主平台给出 POSIX 方案）。
 			plan, err := deps.PlanInstall(unit, placeholder, "win32", elevatedValue, "")
 			if err != nil {
 				return false, lines, err
@@ -140,8 +119,6 @@ func verifyWindowsServices(deps Deps, unitNames []string,
 	return ok, lines, nil
 }
 
-// joinFirstStep 复刻 `' '.join(steps[0])`（**没有步骤时参考实现会 IndexError**：
-// 那是"计划生成不出来"的响亮信号，Go 侧如实回空串并在 `winservice.go` 里挡住未知机制）。
 func joinFirstStep(steps [][]string) string {
 	if len(steps) == 0 {
 		return ""
@@ -149,10 +126,6 @@ func joinFirstStep(steps [][]string) string {
 	return strings.Join(steps[0], " ")
 }
 
-// VerifySystemd 复刻 `verify_systemd`：核查服务单元 active 状态 + 端口探测（有目标才检查）。
-//
-// 宿主未运行 systemd（容器/WSL）→ 降级：跳过单元状态，以端口探测为准并提示；
-// 单元 inactive 且 `systemctl cat` 找不到 → 明确提示"单元未安装到宿主机"。
 func VerifySystemd(deps Deps, targets []models.HealthTarget) (bool, []string, error) {
 	unitNames := unitNamesOf(targets)
 	lines := []string{"systemd 部署方式：服务单元状态 + 端口探测"}

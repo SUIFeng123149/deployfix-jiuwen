@@ -1,25 +1,5 @@
 package install_test
 
-// v0.56.94 的两条守卫 —— 都是**真文件系统**判据（临时根，不碰用户目录）。
-//
-// 背景（真机抓到）：`client_installer status` 会印
-//
-//	⚠ 有 N 个文件与安装时不一致（用户改过？）：install.json
-//
-// 而用户**什么都没改**。两个独立成因，各一条守卫：
-//
-//	① `clientHashFiles` 把**清单自身**记进了 `files` 表：更新走 `keep_root=True`
-//	   （`release.ApplyUpdate` → `ClientInstallBridge` → `ClientInstallOptions.KeepRoot`），
-//	   那条路**不清安装根** ⇒ 算哈希时上一代的 `install.json` 还在盘上 ⇒ 记进去
-//	   之后新清单又覆盖它 ⇒ 那份哈希永远对不上。
-//	② 同一个函数把安装根里的 `engine.zip` 也记了进去 —— 而它是**装机之后**才铺的
-//	   **用户可维护载荷**（`win_setup` 的提示原话：「要远程部署就把 engine.zip 放到安装根」）
-//	   ⇒ 用户换一份就被报「被改过」。
-//
-// 另外钉住同一行输出上的第二个缺陷：`installPyInt` 漏了 `json.Number` 那一档
-// ⇒ 从盘上读回来的 `file_count` / `size_bytes` 静默退回 0 ⇒
-// 印成「0 个文件｜0.0 MB」，而 `--json` 面是对的。
-
 import (
 	"bytes"
 	"encoding/json"
@@ -51,11 +31,6 @@ func clientPayloadFixture(t *testing.T, marker string) string {
 	return source
 }
 
-// TestClientStatusStaysCleanAfterKeepRootUpdate ① + ② + 缺陷二的合并判据。
-//
-// 复刻真机那条路：装一次 → 铺 `engine.zip`（装机脚本/向导的动作）→ 让位替换
-// （`app/` 改名、`keep_root` 再装一次）→ 用新版覆盖 `engine.zip` → `status`。
-// **用户全程什么都没改，`changed_count` 必须是 0。**
 func TestClientStatusStaysCleanAfterKeepRootUpdate(t *testing.T) {
 	deps := openInstallDeps()
 	root := filepath.Join(t.TempDir(), "inst")
@@ -66,7 +41,6 @@ func TestClientStatusStaysCleanAfterKeepRootUpdate(t *testing.T) {
 		t.Fatalf("第一次安装：%v", err)
 	}
 
-	// 装机脚本 / 向导在**清单写完之后**才把引擎分发包铺进安装根（`win/setup.go:391-393`）。
 	engineZip := filepath.Join(root, install.EngineBundleName)
 	if err := os.WriteFile(engineZip, []byte("PK\x03\x04-old-engine"), 0o644); err != nil {
 		t.Fatalf("铺 engine.zip：%v", err)
@@ -96,7 +70,6 @@ func TestClientStatusStaysCleanAfterKeepRootUpdate(t *testing.T) {
 			changedCount, changed)
 	}
 
-	// 清单的 `files` 表里**不许**出现这两样（它们是"这次安装"之外的东西）。
 	raw, err := os.ReadFile(filepath.Join(root, install.ManifestName))
 	if err != nil {
 		t.Fatalf("读清单：%v", err)
@@ -118,7 +91,6 @@ func TestClientStatusStaysCleanAfterKeepRootUpdate(t *testing.T) {
 		t.Errorf("file_count(%d) 应当等于 files 表条数(%d)", manifest.FileCount, len(manifest.Files))
 	}
 
-	// 缺陷二：人类可读那一行的两个数字必须与清单一致（**不是** 0）。
 	buffer := &bytes.Buffer{}
 	if code := install.RunClientMain(deps, []string{"status", "--root", root}, buffer); code != 0 {
 		t.Fatalf("status 应当回 0，实得 %d（%q）", code, buffer.String())

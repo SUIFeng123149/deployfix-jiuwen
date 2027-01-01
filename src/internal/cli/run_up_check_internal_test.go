@@ -1,16 +1,5 @@
 package cli_test
 
-// v0.56.158（CURRENT.md 下一轮候选 ② 部署后守望 · A 档）：up 的收尾体检。
-//
-// 钉的是行为契约，不是排版：
-//   - 部署成功 ⇒ 先写清单（Init=true），再按清单验一遍，并告诉用户以后怎么自查；
-//   - 体检没过 ⇒ 退出码翻成非 0（up 承诺的是「成功部署并运行」，服务刚起来就死不能报 0）；
-//   - 查不动（清单写不下去 / 跑不起来）⇒ 如实说，但**不**翻退出码（查不动 ≠ 查出来是坏的）；
-//   - 部署本身失败 ⇒ 一个字都不体检（不能用体检掩盖部署失败）；
-//   - 排障（diagnose）⇒ 不留清单（那是部署的收尾，不是排障的副作用）。
-//
-// 未覆盖：真去 intake 项目再跑探针 —— 那是 internal/checker 自己的金标域（46 例）。
-
 import (
 	"errors"
 	"strings"
@@ -145,11 +134,6 @@ func TestDiagnoseDoesNotLeaveAHealthCheck(t *testing.T) {
 	}
 }
 
-// TestUpForwardsTheDeclaredPortIntoTheHealthCheck 钉「`up --port` 那个端口要进收尾体检」。
-//
-// 缺陷 1（2026-12-18）：两档（agent / direct）都走 `check --init` + 执行，而 `check` 会
-// **重新** `PrepareProject` —— 从磁盘推出来的画像里没有用户声明的那个端口。不递进去，
-// 清单就只剩「无自动探针」占位 ⇒ 服务真的起来了却判失败。
 func TestUpForwardsTheDeclaredPortIntoTheHealthCheck(t *testing.T) {
 	deps, rec := upDeps(t)
 	seen := []checker.CommandOptions{}

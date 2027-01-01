@@ -1,9 +1,3 @@
-"""store 金标的参考侧生成器：跑真实 `src/deployfix/core/session.py`，产出 expected.json。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/store/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/store
-  python3 testdata/golden/store/regen.py --check --out-dir <同上>
-"""
 from __future__ import annotations
 
 import argparse
@@ -31,7 +25,6 @@ def run_sequence(case: dict) -> dict:
         schema = _ops.schema_digest(store._conn)
         store._conn.commit()
         store._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        # 重新打开再读一遍：确认"写盘 → 再读"这一路也一致（WAL 里没丢东西）
         store2 = SessionStore(db)
         reopen = _ops.canon_bundle(store2, case["ops"])
         store2._conn.close()

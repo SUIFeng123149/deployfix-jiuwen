@@ -8,19 +8,6 @@ import (
 	"deployfix/src/internal/pyyaml"
 )
 
-// YAML 解析面（PyYAML `yaml.safe_load` 的语义）金标重放（P2 第十八块）。
-//
-// 这一层冻的是"文本 → 值"的全部可观察语义：隐式类型解析（bool/null/int/float/timestamp/
-// merge/value 七张表）、引号与块标量、显式标签、重复键、锚点/别名、合并键（映射与列表）、
-// 多文档、未知标签报错、非字符串键的折法。
-//
-// **期望值是"形状树"**（类型 + 值 + 键序，见 `pyyaml.ShapeOf`）：`CanonicalString` 会按 key
-// 排序、按值归一数字（`1` 与 `1.0` 都成 `1`），于是"类型"与"顺序"两类判据在值级金标里
-// 是隐形的（docs §10.4 第 107 条）—— 形状树把它们显式化（`["int","1"]` vs `["float","1.0"]`、
-// dict 按声明序展开）。
-//
-// **本域一次机器都不读**（纯文本 → 值）：`calls` 恒为空，参考侧也没有任何注入面
-// （真 PyYAML 就是被测面）；`regen.py` 的 `_assert_restored()` 自检的是"没改过 PyYAML 的表"。
 func TestGoldenYAML(t *testing.T) {
 	cases, expected, err := golden.Load("yaml")
 	if err != nil {
@@ -45,7 +32,6 @@ func TestGoldenYAML(t *testing.T) {
 		seen++
 		got := runYAMLCase(c)
 		if diff, overridden := allowed[id]; overridden {
-			// 被批准的差异：`go_result: error` 是**断言**（"Go 必须失败"），不是免死金牌。
 			if diff.GoResult == "error" && !isErrorResult(got) {
 				t.Errorf("%s 已批准差异（%s），但 Go 没有报错：%s", id,
 					firstChars(diff.Reason, 40), pyjson.CanonicalString(got))
@@ -61,10 +47,6 @@ func TestGoldenYAML(t *testing.T) {
 	}
 }
 
-// TestYAMLConstants 常量表也是契约：**PyYAML 的七张隐式解析正则 + 布尔拼写表**逐条对账。
-//
-// 为什么单独一条：正则决定"哪个文本算布尔/整数/时间戳"，改一个字符就会静默换答案，
-// 而用例未必覆盖到那一个组合（docs §10.4 第 103 条）。
 func TestYAMLConstants(t *testing.T) {
 	_, expected, err := golden.Load("yaml")
 	if err != nil {
@@ -87,8 +69,6 @@ func TestYAMLConstants(t *testing.T) {
 	}
 }
 
-// TestSafeLoadReturnsOrderedObject 顺序类契约：映射必须给**保序对象**（compose 的服务顺序、
-// k8s 的多份文档顺序都直接进用户可见的健康目标列表）。
 func TestSafeLoadReturnsOrderedObject(t *testing.T) {
 	value, err := pyyaml.SafeLoad("zeta: 1\nalpha: 2\nmiddle: 3\n")
 	if err != nil {

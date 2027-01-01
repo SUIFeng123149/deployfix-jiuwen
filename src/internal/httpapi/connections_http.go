@@ -1,17 +1,5 @@
 package httpapi
 
-// 连接管理写接口（`web/app.py` 的 `v1_connection_add` / `v1_connection_update` /
-// `v1_connection_probe` / `v1_connection_remove`；P3 第一块接线）。
-//
-// **为什么这四个端点的"路由体"在 httpapi**：参考实现里它们本来就是路由函数里的胶水
-// （校验文案 + spec 拼装 + 凭据引用），而登记表读写 / spec 解析 / 名称归一 / 体检 / 探测写回
-// 全在 `internal/connections`（P1 第九包已迁）。所以这一层只做 HTTP 胶水，
-// 判据一律不重造（§10.4 第 105 条：闸门按"危险原语"划，不按模块名划）。
-//
-// ⚠ **探针端点会真连远端**（`ssh -V` / `ssh-keyscan` / `ssh`）—— 本机事故原型之一（第 55 条）。
-// 闸门关着时**进门第一步**就如实回"未执行（闸门未开：…）"，绝不发起连接；
-// 生产原语（`Run`）自己也再挂一道同样的闸门（关着时一个进程都不起）。
-
 import (
 	"crypto/sha256"
 	"encoding/base64"
@@ -30,43 +18,27 @@ import (
 	"deployfix/src/internal/secrets"
 )
 
-// ConnectionsSubprocessGate 探针用的子进程闸门（与 intake / compose / tools / verify /
-// selfcheck / deps 那一批**逐字节同名** —— 装配守卫有相等断言）。
 const ConnectionsSubprocessGate = "DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS"
 
-// RunResult 是一次**读类**子进程的结局（对应 `subprocess.run(capture_output=True)`）。
-//
-// 与 `selfcheck.Run` 的区别：那个只回"首行"（`_run` 签名），而 `ssh -V` 与 `ssh-keyscan`
-// 需要**完整输出**（参考实现那两处用的就是 `capture_output=True`）。
 type RunResult struct {
 	Code     int
 	Out      string
 	Err      string
-	NotFound bool   // 对应 `FileNotFoundError`
-	FailText string // 对应"调用本身抛了"（TimeoutExpired / OSError）——探针把整段记进 note
+	NotFound bool // 对应 `FileNotFoundError`
+	FailText string
 }
 
 // ConnectionsWiring 是连接写接口要的那组原语（全部来自已迁的 `internal/connections` /
 // `internal/secrets`）。生产装配：`SystemConnections`（照 `System()` 模式 + `Require()` 点名）。
 type ConnectionsWiring struct {
-	// Deps 已迁的登记表 / 凭据引用 / 体检（`connections.System()`）。
 	Deps connections.Deps
 	// Run `ssh -V` / `ssh-keyscan` 的子进程原语（生产实现在闸门后面）。
-	Run func(argv []string, timeoutSeconds int) RunResult
-	// GateEnv 读闸门环境（nil → `os.Getenv`）。
-	GateEnv func(string) string
-	// ImportPrivateKey `_import_private_key`：落盘 `~/.deployfix/keys/<name>.pem` + 收紧权限。
-	// 返回落盘路径；内容不是私钥 → error（对应参考实现的 `ValueError` → 400）。
+	Run              func(argv []string, timeoutSeconds int) RunResult
+	GateEnv          func(string) string
 	ImportPrivateKey func(keyName, pemText string) (string, error)
-	// StoreSecret `_store_secret`：明文只进 OS 凭据库（存不进 → false，绝不假装成功）。
-	StoreSecret func(ref, secret string) bool
+	StoreSecret      func(ref, secret string) bool
 }
 
-// Require 逐项点名：缺哪个就 panic 报哪个。
-//
-// **必须逐项写 `== nil`**，不能装进 `any` 再判空（§10.4 第 69 条：值类型装箱进 `any`
-// 之后永远不等于 nil）。`Deps` 是值类型，它自己的注入点由 `connections.Require`-式守卫管
-// （见 connections 包的装配守卫）。
 func (w *ConnectionsWiring) Require() *ConnectionsWiring {
 	missing := []string{}
 	add := func(absent bool, name string) {
@@ -82,12 +54,6 @@ func (w *ConnectionsWiring) Require() *ConnectionsWiring {
 	add(w.GateEnv == nil, "GateEnv")
 	add(w.ImportPrivateKey == nil, "ImportPrivateKey")
 	add(w.StoreSecret == nil, "StoreSecret")
-	// `connections.Deps` 里**是方法的**（LoadRegistry / AddRemote / …）永远不为 nil ——
-	// 它们的缺口由 connections 自己的装配守卫管；这里只点名那个**最容易漂的字段**：
-	// `AppDir` 为 nil 时注册表会落到默认目录（`$DEPLOYFIX_HOME` 或 `~/.deployfix`）——
-	// 测试里就是"真写进用户目录"，所以它必须在装配期被点名。
-	// （`Keychain` **不**在这里要求：nil 时 `connections` 自己有"落到 OS 凭据库"的默认实现 ——
-	// 那是参考实现的行为，把它当成缺项会让生产装配永远 panic。）
 	add(w.Deps.AppDir == nil, "Deps.AppDir")
 	if len(missing) > 0 {
 		panic("httpapi: ConnectionsWiring 装配不全，缺：" + strings.Join(missing, "、") +
@@ -101,8 +67,6 @@ func (w *ConnectionsWiring) Require() *ConnectionsWiring {
 // "别悄悄少一个"）。
 func ConnectionsInjectionPointCount() int { return 5 }
 
-// SystemConnections 生产装配：已迁的 `connections` 面 + 私钥导入 + 凭据库写面 +
-// **挂闸门的**子进程原语。
 func SystemConnections(deps connections.Deps, gateEnv func(string) string) *ConnectionsWiring {
 	if gateEnv == nil {
 		gateEnv = defaultGetenv
@@ -117,7 +81,6 @@ func SystemConnections(deps connections.Deps, gateEnv func(string) string) *Conn
 	return wiring.Require()
 }
 
-// gatedRun 生产子进程原语：**闸门挂在它身上**（关着时一个进程都不起）。
 func gatedRun(gateEnv func(string) string) func([]string, int) RunResult {
 	return func(argv []string, timeoutSeconds int) RunResult {
 		if !gateenv.On(gateEnv, ConnectionsSubprocessGate) {
@@ -128,11 +91,6 @@ func gatedRun(gateEnv func(string) string) func([]string, int) RunResult {
 	}
 }
 
-// connectionsRunPrimitive 是"读类子进程"的唯一入口（`ssh -V` / `ssh-keyscan`）。
-//
-// **子进程只能从 `internal/proc` 起**（源码守卫 `TestNoBareExecOutsideProcPackage`：
-// 容错解码 + 隐藏控制台 + 超时 + 杀子进程只有那一处实现）。三档映射逐条对齐参考实现：
-// `FileNotFoundError → NotFound`、`TimeoutExpired → FailText`、其它 `OSError → FailText`。
 func connectionsRunPrimitive(argv []string, timeoutSeconds int) RunResult {
 	options := proc.Options{}
 	if timeoutSeconds > 0 {
@@ -152,11 +110,6 @@ func connectionsRunPrimitive(argv []string, timeoutSeconds int) RunResult {
 	return RunResult{Code: result.ReturnCode, Out: result.Stdout, Err: result.Stderr}
 }
 
-// systemImportPrivateKey 生产实现：`~/.deployfix/keys/<safe>.pem` + 收紧权限。
-//
-// 与参考实现逐条对齐的三件事：① 名字被清洗成 `[A-Za-z0-9._-]`（其余折成 `-`）、
-// 没有 `.pem` 后缀就补上；② 内容里必须有 `PRIVATE KEY` 标记，否则 `ValueError`；
-// ③ 权限**没收紧成功就如实说**（`ssh` 会拒用权限松的私钥）。
 func systemImportPrivateKey(deps connections.Deps) func(string, string) (string, error) {
 	return func(keyName, pemText string) (string, error) {
 		safe := privateKeyNameRe.ReplaceAllString(strings.TrimSpace(keyName), "-")
@@ -206,7 +159,6 @@ func systemStoreSecret(deps connections.Deps) func(string, string) bool {
 	}
 }
 
-// parseKeychainRef 复刻 `keychain.parse_ref`（`keychain:<service>/<account>`）。
 func parseKeychainRef(ref string) (string, string, bool) {
 	const prefix = "keychain:"
 	if !strings.HasPrefix(ref, prefix) {
@@ -220,9 +172,6 @@ func parseKeychainRef(ref string) (string, string, bool) {
 	return body[:index], body[index+1:], true
 }
 
-// authKind 复刻 `_auth_kind(credential)`（界面能显示的三种认证方式）。
-//
-// 注意它**不是** `Credential.Kind()`：那个对密码返回 `password-ref`，而界面口径是 `password`。
 func authKind(credential connections.Credential) string {
 	if credential.Identity != "" {
 		return "key"
@@ -235,7 +184,6 @@ func authKind(credential connections.Credential) string {
 
 // ── 端点 ─────────────────────────────────────────────────────────────────────
 
-// connectionsCreate `POST /api/v1/connections`：登记一个远程目标。
 func (s *Server) connectionsCreate(w http.ResponseWriter, r *http.Request) {
 	wire := s.deps.Connections
 	body, ok := decodeBodyObject(w, r)
@@ -350,10 +298,6 @@ func (s *Server) connectionsCreate(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// connectionsUpdate `PATCH /api/v1/connections/{name}`：只改**显式传了**的字段。
-//
-// `auth` 可以切换三种认证方式；改名会连带搬凭据引用（在 `connections.UpdateRemote` 里）；
-// 地址变了就清空上次探测结果并提示"重新测试连接"（`notes`）。
 func (s *Server) connectionsUpdate(w http.ResponseWriter, r *http.Request) {
 	wire := s.deps.Connections
 	name := r.PathValue("name")
@@ -491,7 +435,6 @@ func (s *Server) connectionsUpdate(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// connectionsRemove `DELETE /api/v1/connections/{name}`：只改本机登记表。
 func (s *Server) connectionsRemove(w http.ResponseWriter, r *http.Request) {
 	wire := s.deps.Connections
 	name := r.PathValue("name")
@@ -514,14 +457,6 @@ func (s *Server) connectionsRemove(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "connections": rows})
 }
 
-// connectionsProbe `POST /api/v1/connections/{name}/probe`：测试连接（只读）。
-//
-// 回答三件事：连通性 + 远端事实（`connections.CheckHealth`）、主机密钥 SHA256 指纹
-// （`ssh-keyscan`）、指纹**变化即告警**（存进 `last_probe["host_key"]`）。
-//
-// ⚠ 闸门关着时**一步都不做**（不跑 `ssh -V`、不跑 `ssh-keyscan`、不连远端），
-// 如实把闸门结论转成用户看得见的形状（`reachable=false` + 点名环境变量的 detail）——
-// **绝不返回**"连不上"那种"像探过了"的结果（§10.4 第 72 条同族）。
 func (s *Server) connectionsProbe(w http.ResponseWriter, r *http.Request) {
 	wire := s.deps.Connections
 	name := r.PathValue("name")
@@ -678,7 +613,6 @@ func (s *Server) connectionsProbe(w http.ResponseWriter, r *http.Request) {
 	out["host_key_before"] = previous
 	out["host_key_changed"] = fingerprint != "" && previous != "" && fingerprint != previous
 
-	// 写回登记表：探测快照 + 指纹（指纹要与快照一起留在 last_probe 里才能比对）。
 	if len(health.Probe) > 0 {
 		if _, err := wire.Deps.UpdateProbe(name, connections.ProbeFromDict(health.Probe),
 			connections.Options{}); err != nil {
@@ -709,10 +643,6 @@ func (s *Server) connectionsProbe(w http.ResponseWriter, r *http.Request) {
 // blankReasonRe 匹配"失败原因其实是空的"那种 ssh 输出（`… 退出码 255:` 结尾）。
 var blankReasonRe = regexp.MustCompile(`(退出码 \d+)?[:：]\s*$`)
 
-// isPortText 复刻 `port_value.isdigit() and 0 < int(port_value) < 65536`。
-//
-// **注意 `isdigit()` 不是 `Atoi`**：`"１２３"`（全角）在 Python 里 `isdigit()` 为真，
-// 而 `int()` 也认它；`"+22"` / `" 22"` 则都不认。这里照 Python 的口径写。
 func isPortText(text string) bool {
 	if text == "" {
 		return false
@@ -730,7 +660,6 @@ func isPortText(text string) bool {
 	return value > 0 && value < 65536
 }
 
-// round2 复刻 `round(x, 2)`（`elapsed_s`）。
 func round2(value float64) float64 {
 	return float64(int64(value*100+0.5)) / 100
 }
@@ -744,8 +673,6 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-// decodeBodyObject 读请求体对象：空 body → 空对象（参考实现的 `dict(payload or {})`）；
-// 解析失败 → FastAPI 的 422 `json_invalid` 形状（与 `/api/v1/detect` 同一族）。
 func decodeBodyObject(w http.ResponseWriter, r *http.Request) (*pyjson.Object, bool) {
 	raw := readBody(r)
 	if len(strings.TrimSpace(string(raw))) == 0 {

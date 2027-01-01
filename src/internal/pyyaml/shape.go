@@ -9,22 +9,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// ShapeOf 把一个 YAML/Python 值折成"形状树"：**类型 + 值 + 键序**三件事一次说清。
-//
-// 它是 `testdata/golden/yaml` 的契约视图，也是查差异时最好用的一双眼：
-//
-//	["none"]                                None
-//	["bool", "true"]                        True
-//	["int", "90"]                           1:30（六十进制）
-//	["float", "1.0"]                        1.0
-//	["str", "yes"]                          引号里的 "yes"（不是布尔）
-//	["list", …每一项的 shape…]               [a, b]
-//	["dict", ["k", …shape…], ["k2", …]]      映射（**键序 = 声明序**）
-//	["bytes", "6869"]                       PyYAML 的 `!!binary`（Go 侧是 raw 文本，见包注释）
-//
-// **为什么不用 JSON 值直接比**：`pyjson.CanonicalString` 会按键排序、按值归一数字
-// （`1` 与 `1.0` 都成 `1`）—— 顺序类与类型类判据在它眼里是隐形的（docs §10.4 第 107 条）。
-// 形状树把这两样都显式化了：`int` 与 `float` 分开、映射按声明序展开。
 func ShapeOf(value any) any {
 	switch item := value.(type) {
 	case nil:
@@ -43,7 +27,6 @@ func ShapeOf(value any) any {
 	case uint64:
 		return []any{"int", strconv.FormatUint(item, 10)}
 	case json.Number:
-		// 只可能是"超出 int64 的整数"（见 parseInt）——十进制文本原样。
 		return []any{"int", item.String()}
 	case float64:
 		return []any{"float", PyFloatStr(item)}

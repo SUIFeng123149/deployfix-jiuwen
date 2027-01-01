@@ -14,20 +14,6 @@ import (
 	"deployfix/src/internal/toolchain"
 )
 
-// 安装面的**闸门与生产装配**单测（P2 第十三块）。
-//
-// 铁律（用户明令，违反 = 这一轮白干）：**绝不许让这台机器断网**。历史事故是"真起子进程 /
-// 真出网探测"这类动作把 DSH Desktop 宿主应用打断网、只能重启电脑（§10.4 第 55 条）。
-//
-// 所以这一层分两半测，**两半都不出网**：
-//
-//   - **闸门关着**（生产默认）那条路：`Install` 在进门第一步就点名闸门返回；
-//     并且用**落痕判据**（目标目录有没有被建出来 / 文件有没有被写出来）证明
-//     "没下载、没解包、没写盘"，而不只是看返回值。
-//   - **闸门开着**那条路：用 `file://` 与**临时目录里现造的 tar/zip** 走真原语
-//     （真 `net/http` 那条分支一次都不碰）—— 于是"闸门不是写死的关着"与
-//     "生产装配接的是真实现"同时有证据。
-
 // closedGatesInstall 安装闸门关着（生产默认）。
 func closedGatesInstall(string) string { return "" }
 
@@ -56,9 +42,6 @@ func realSpec(t *testing.T, key string) *toolchain.Spec {
 	return spec
 }
 
-// ── 闸门关着：如实点名，且**一点副作用都没有** ────────────────────────────────
-
-// 闸门关着时 `Install` 在进门第一步返回，**连目标目录都不建**（落痕判据：磁盘副作用）。
 func TestInstallGateClosedRefusesBeforeAnyTouch(t *testing.T) {
 	base := t.TempDir()
 	config := map[string]any{"toolchain": map[string]any{"dir": base + "/tools"}}
@@ -80,7 +63,6 @@ func TestInstallGateClosedRefusesBeforeAnyTouch(t *testing.T) {
 	}
 }
 
-// 闸门关着时**诚实**：不许伪装成"源失败/装不上"那种业务结论（§10.4 第 72 条的同族）。
 func TestInstallGateClosedIsHonest(t *testing.T) {
 	spec := realSpec(t, "maven")
 	_, err := toolchain.Install(installDeps(closedGatesInstall), spec, nil,
@@ -98,7 +80,6 @@ func TestInstallGateClosedIsHonest(t *testing.T) {
 	}
 }
 
-// 三个装东西的原语在闸门关着时都**一次都不动**（目标文件/目录的落痕判据）。
 func TestGatedInstallPrimitivesNeverTouchDisk(t *testing.T) {
 	deps := installDeps(closedGatesInstall)
 	base := t.TempDir()
@@ -141,7 +122,6 @@ func TestPrepareUserToolAlsoGated(t *testing.T) {
 	}
 }
 
-// 闸门状态可查询（诊断/真机验收能说明结论来源）。
 func TestGateClosedInstallTruthTable(t *testing.T) {
 	if !toolchain.GateClosedInstall(closedGatesInstall) {
 		t.Fatal("空环境应当被认成「闸门关着」")
@@ -163,8 +143,6 @@ func TestGateClosedInstallTruthTable(t *testing.T) {
 	}
 }
 
-// ── 闸门开着：走真原语（**全是本地文件，一次网络都不碰**）────────────────────
-
 // 真下载器：`file://` 分支真的把文件拷到目标（证明闸门不是写死的关着 + 装配接的是真实现）。
 func TestGatedDownloaderUsesRealFilePrimitive(t *testing.T) {
 	base := t.TempDir()
@@ -177,7 +155,6 @@ func TestGatedDownloaderUsesRealFilePrimitive(t *testing.T) {
 		t.Fatalf("建目录失败：%v", err)
 	}
 
-	// 关着 → 什么都不做。
 	closed := installDeps(closedGatesInstall)
 	if err := closed.Downloader("file://"+source, dest, 5); !errors.Is(
 		err, toolchain.ErrInstallGateClosed) {
@@ -187,7 +164,6 @@ func TestGatedDownloaderUsesRealFilePrimitive(t *testing.T) {
 		t.Fatal("关着时不该落盘")
 	}
 
-	// 开着 → 真原语（file://，零网络）。
 	open := installDeps(openGatesInstall)
 	if err := open.Downloader("file://"+source, dest, 5); err != nil {
 		t.Fatalf("开着时应当走真原语：%v", err)
@@ -241,10 +217,6 @@ func TestGatedExtractorUsesRealArchivePrimitives(t *testing.T) {
 
 // ── 生产装配的写盘面是真的（不是兜底桩）──────────────────────────────────────
 
-// `WriteShim` / `ListInstalled` / `ToolchainEnv` / `Remove` 在**真文件系统**上跑一遍。
-//
-// 为什么必须真跑：金标里 WriteFS / Chmod / StatMode / HostOS 全是假件 ——
-// "生产装配忘了接"在金标眼里完全看不见（§10.4 第 33/43 条）。
 func TestProductionWriteFaceIsReal(t *testing.T) {
 	base := t.TempDir()
 	toolsDir := filepath.Join(base, "tools")
@@ -319,7 +291,6 @@ func TestProductionWriteFaceIsReal(t *testing.T) {
 		t.Fatal("shim 没被删掉（生产 Remove 是兜底桩？）")
 	}
 
-	// 认不出的 key → `(false, nil)`（参考实现的 None 分支）。
 	unknown, err := toolchain.Remove(deps, "ghost-tool", config)
 	if err != nil || unknown {
 		t.Fatalf("认不出的 key 应当是 (false, nil)：%v %v", unknown, err)
@@ -328,12 +299,6 @@ func TestProductionWriteFaceIsReal(t *testing.T) {
 
 // ── 小工具 ───────────────────────────────────────────────────────────────────
 
-// 顺序类契约（金标比对走 `CanonicalString`，**按键排序**，看不见字段顺序 → 只能单测钉住，
-// §10.4 第 49 条）。这三处的顺序都会**进用户可见的界面 / JSON**：
-//
-//   - `deployfix tools list` 的每一行（key/title/version/installed/host/shim）；
-//   - `toolchain_env` 返回的表（PATH → JAVA_HOME）；
-//   - 四个 `*_plan` 的结论（needed/host/installed/action/version[/path]/message）。
 func TestOrderContracts(t *testing.T) {
 	deps := installDeps(closedGatesInstall)
 
@@ -400,11 +365,6 @@ func TestOrderContracts(t *testing.T) {
 	}
 }
 
-// `AsURI` 的两种路径形态（**真机上补的**：Windows 上 `config.ExpandUser` 给的是盘符路径，
-// 第一版只认前导 `/` → 离线目录那个功能在 Windows 上直接报错）。
-//
-// 对账口径来自 Python：`PureWindowsPath("C:\\a b\\c.tar.gz").as_uri()` =
-// `file:///C:/a%20b/c.tar.gz`（`_scratch/p213_uri.py` 实测）。
 func TestAsURIBothFlavours(t *testing.T) {
 	cases := map[string]string{
 		"/home/x/off line/a.tgz":                        "file:///home/x/off%20line/a.tgz",

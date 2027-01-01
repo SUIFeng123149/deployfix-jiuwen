@@ -9,13 +9,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// TestDumpActualGoCalls 是**内循环工具**（不是守卫）：把每条用例的 Go 侧实际载荷
-// 逐条写成一个 JSON 文件，供 `_scratch/round_p4_1/rel_diff.py` 做定向对账。
-//
-// 为什么需要它：`go test` 的失败输出把长 `calls` 截断成 1600 字符，
-// "到底第几条记账开始岔"看不出来（§10.4 第 123 条：断言失败先怀疑断言的输入）。
-//
-// 只在显式给了 `RELEASE_DUMP_DIR` 时写盘（默认不写 —— 守卫测试不该有副作用）。
 func TestDumpActualGoCalls(t *testing.T) {
 	dir := os.Getenv("RELEASE_DUMP_DIR")
 	if dir == "" {

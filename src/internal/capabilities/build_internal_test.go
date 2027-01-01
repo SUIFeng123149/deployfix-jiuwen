@@ -8,15 +8,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 包内单测：`CacheKey` / `sortDeep` / `cacheKeyRepr` / `configAsDict` / `mapOf` / `cloneObject`
-// 这几个"只有包内才看得见"的帮手。
-//
-// 为什么需要它：`CacheKey` 的兜底分支（参考实现的 `repr(relevant)`）在真配置下**到不了**
-// （`sortDeep` 已经把未知标量按 `default=str` 折成文本），而"到不了"不等于"可以不写对" ——
-// 这里把两条分支的形态都钉住。
-
-// `json.dumps(..., sort_keys=True, ensure_ascii=False)` 的关键点：**嵌套**的键也要排序，
-// 而 `*pyjson.Object` 本身是保序的（字段序 = 插入序）→ 必须先 `sortDeep`。
 func TestCacheKeySortsNestedOrderedObjects(t *testing.T) {
 	cfg := pyjson.NewObjectFrom(
 		pyjson.F("llm", pyjson.NewObjectFrom(pyjson.F("z", 1), pyjson.F("a", 2))),
@@ -30,7 +21,6 @@ func TestCacheKeySortsNestedOrderedObjects(t *testing.T) {
 	}
 }
 
-// 只取"影响结论"的配置段，且**只对存在的键**生效（`if k in cfg`）：无关段不进键，缺段也不补。
 func TestCacheKeyOnlyRelevantKeys(t *testing.T) {
 	cfg := pyjson.NewObjectFrom(
 		pyjson.F("services", pyjson.NewObjectFrom(pyjson.F("x", 1))),
@@ -45,8 +35,6 @@ func TestCacheKeyOnlyRelevantKeys(t *testing.T) {
 	}
 }
 
-// `default=str` 的等价物：TOML 解出来的容器类型（`[]map[string]any`）要能递归；未知标量按
-// `pyStr` 折成文本（登记在案的差异：非 JSON 标量的 `str()` 只是近似）。
 func TestSortDeepHandlesGoContainersAndUnknownScalars(t *testing.T) {
 	value := sortDeep([]map[string]any{{"b": 1, "a": 2}})
 	text, err := pyjson.Serialize(value)
@@ -93,7 +81,6 @@ func TestConfigAsDictAndMapOf(t *testing.T) {
 	}
 }
 
-// 缓存命中回的是**浅拷贝**（参考实现的 `dict(hit[1])`）：改副本不动原件，嵌套值共享。
 func TestCloneObjectIsAShallowCopy(t *testing.T) {
 	nested := pyjson.NewObjectFrom(pyjson.F("ready", true))
 	original := pyjson.NewObjectFrom(pyjson.F("a", 1), pyjson.F("container_env", nested))
@@ -111,7 +98,6 @@ func TestCloneObjectIsAShallowCopy(t *testing.T) {
 	}
 }
 
-// `_safe_config()`：读配置失败 → 空配置（能力上报优先于精度）。
 func TestSafeConfigSwallowsEveryError(t *testing.T) {
 	if got := safeConfig(func() (any, error) { return nil, errors.New("配置坏了") }); got == nil {
 		t.Fatal("读配置失败应当降级成空配置（不是 nil）")

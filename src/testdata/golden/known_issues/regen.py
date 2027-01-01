@@ -1,16 +1,3 @@
-"""已知故障模式库金标的参考侧生成器（python: src/deployfix/known_issues.py）。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/known_issues/regen.py \
-      --out-dir /mnt/d/.new_project/deployfix/testdata/golden/known_issues \
-      --data-dir /mnt/d/.new_project/deployfix/internal/kb/known
-
-两个产物：
-  - `internal/kb/known/issues.json`：**12 条模式的数据本体**（逐字节从 Python 导出，Go 侧 //go:embed）。
-    为什么用数据文件而不是手抄成 Go 字面量：这 400 行是**内容**不是逻辑（同 services 的三个 TOML），
-    抄一份必然漂移；sha256 写进 expected.json 守住"Go 嵌的就是参考实现那一份"。
-  - `testdata/golden/known_issues/expected.json`：数据 sha + 行为面（match / render / checklist）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -21,7 +8,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -65,7 +52,6 @@ def match_dump(matches: list[K.IssueMatch]) -> list[dict]:
             "key": m.issue.key,
             "score": m.score,
             "line": m.line,
-            # groups 是 dict（保序）→ 折成 [[k, v], ...]，跨语言比序
             "groups": [[k, v] for k, v in m.groups.items()],
         }
         for m in matches

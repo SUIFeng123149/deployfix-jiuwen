@@ -1,18 +1,5 @@
 package intake_test
 
-// 交付面探测第四条证据源（`siblingFromRootDocs`）与"本项目假定后端在哪"（`ProxyTargets`）的判据
-// —— **真文件、真目录、真 io**，不打桩（v0.56.103，P0-③）。
-//
-// 靶子形状逐字取自两次真实事故的现场（`D:\LabSystem` ← `RuoYi-Vue3`，会话 `se10b382021`
-// 与 `s9a53d4386f`）：用户要"前后端全量部署"，前端起了、后端与 MySQL/Redis 一个都没配。
-// 现场里前三条证据源**一条都没命中**（没有 `.gitmodules`、子目录下一个 `.md` 都没有、
-// 接入时没有 compose），而后端指针就在 root README 第 15 行。
-//
-// 三条反证必须能"第一遍就红"：
-//  1. 把「配套后端」三个字删掉（只剩裸链接）⇒ 该候选必须消失；
-//  2. 后端地址换成与本仓库同名的自镜像（`RuoYi-Vue3`）⇒ 必须消失；
-//  3. 纯静态站（没有任何关系词）⇒ **必须回空**（认不出不猜）。
-
 import (
 	"os"
 	"path/filepath"
@@ -23,10 +10,6 @@ import (
 	"deployfix/src/internal/intake"
 )
 
-// labSystemREADME 复刻 `D:\LabSystem\README.md` 的关键行（真实事故现场的原文）。
-//
-// 第 5 行是**自我描述**（「本仓库为前端技术栈…」）—— 故意带一个"前端"字，用来证明
-// 裸的「前端」二字**不足以**成为证据（真收了它就会把自己当成交付单元）。
 const labSystemREADME = `<h1 align="center">RuoYi v3.9.2</h1>
 <h4 align="center">基于SpringBoot+Vue3前后端分离的Java快速开发框架</h4>
 <p align="center">
@@ -41,18 +24,12 @@ const labSystemREADME = `<h1 align="center">RuoYi v3.9.2</h1>
 | **仓库地址**  | [RuoYi-Vue2](https://gitcode.com/yangzongzhuan/RuoYi-Vue2) | [RuoYi-Vue3](https://gitcode.com/yangzongzhuan/RuoYi-Vue3) | [RuoYi-Vue3-TypeScript](https://gitcode.com/yangzongzhuan/RuoYi-Vue3/tree/typescript) |
 `
 
-// siblingWriteGitConfig 造一份最小的 `.git/config`（本仓库自己的 remote）。
-//
-// 为什么判据必须有它：`package.json` 的 `repository.url` 在 ruin 现场写的是**后端**仓库
-// （`https://gitee.com/y_project/RuoYi-Vue.git`）—— 拿它当"自己"，恰好会把后端指针误判成
-// 自镜像而不报。`.git/config` 才是"这块盘是哪个仓库"的权威来源。
 func siblingWriteGitConfig(t *testing.T, root string, remote string) {
 	t.Helper()
 	siblingWrite(t, filepath.Join(root, ".git", "config"),
 		"[core]\n\trepositoryformatversion = 0\n[remote \"origin\"]\n\turl = "+remote+"\n\tfetch = +refs/heads/*\n")
 }
 
-// TestSiblingReposFindsBackendPointerInRootReadme 是 P0-③ 的**正样本**（真机现场逐字）。
 func TestSiblingReposFindsBackendPointerInRootReadme(t *testing.T) {
 	root := siblingTree(t)
 	siblingWrite(t, filepath.Join(root, "README.md"), labSystemREADME)
@@ -82,8 +59,6 @@ func TestSiblingReposFindsBackendPointerInRootReadme(t *testing.T) {
 		if !strings.HasPrefix(source, "https://") {
 			t.Errorf("第 %d 条 source 应当是可用地址，实际 %q", index+1, source)
 		}
-		// `evidence` 必须**指得回盘上那一行**（`文件:行`）—— 这里照它去读那一行，
-		// 逐字核它确实是"配套后端"那句（说不出来源的条目就是假警报）。
 		evidence := siblingGet(item, "evidence")
 		line := siblingEvidenceLine(t, root, evidence)
 		if !strings.Contains(line, "配套后端") {
@@ -96,7 +71,6 @@ func TestSiblingReposFindsBackendPointerInRootReadme(t *testing.T) {
 	}
 }
 
-// siblingEvidenceLine 照 `文件:行` 证据把那一行原文读回来（判据用的唯一读盘问法）。
 func siblingEvidenceLine(t *testing.T, root string, evidence string) string {
 	t.Helper()
 	index := strings.LastIndex(evidence, ":")
@@ -119,10 +93,6 @@ func siblingEvidenceLine(t *testing.T, root string, evidence string) string {
 	return lines[number-1]
 }
 
-// TestSiblingReposRootDocsNeedsRelationWord 反证①：**把「配套后端」四个字删掉** ⇒ 必须消失。
-//
-// 这一条同时钉住"裸链接不算证据"：README 里那 4 条 `gitee.com/y_project/RuoYi-Vue`
-// （徽章 / 版本对比表 / 克隆命令）在失去关系词之后一条都不许进来。
 func TestSiblingReposRootDocsNeedsRelationWord(t *testing.T) {
 	root := siblingTree(t)
 	siblingWrite(t, filepath.Join(root, "README.md"),
@@ -137,10 +107,6 @@ func TestSiblingReposRootDocsNeedsRelationWord(t *testing.T) {
 	}
 }
 
-// TestSiblingReposRootDocsSkipsOwnMirrors 反证②：关系词在，但地址是本仓库的自镜像 ⇒ 必须消失。
-//
-// 真实形状：RuoYi README 的版本对比表里，三行是**同一个仓库的 Vue2/Vue3/TS 三个版本**
-// （末段 `RuoYi-Vue2` / `RuoYi-Vue3` / `tree`），而本仓库自己就叫 `RuoYi-Vue3`。
 func TestSiblingReposRootDocsSkipsOwnMirrors(t *testing.T) {
 	root := siblingTree(t)
 	siblingWrite(t, filepath.Join(root, "README.md"),
@@ -154,9 +120,6 @@ func TestSiblingReposRootDocsSkipsOwnMirrors(t *testing.T) {
 	}
 }
 
-// TestSiblingReposRootDocsDoesNotBreakStaticSite 反证③：纯静态站（没有任何关系词）⇒ 空。
-//
-// 与 `TestSiblingReposDoesNotGuess` 同一纪律，但靶子换成本次新增的**root 文档**那条路。
 func TestSiblingReposRootDocsDoesNotBreakStaticSite(t *testing.T) {
 	root := siblingTree(t)
 	siblingWrite(t, filepath.Join(root, "README.md"),
@@ -169,10 +132,6 @@ func TestSiblingReposRootDocsDoesNotBreakStaticSite(t *testing.T) {
 	}
 }
 
-// TestCapabilityEvidenceFindsMiddlewarePages 复刻真实事故里**唯一存在**的那一路证据。
-//
-// `D:\LabSystem` 的 `package.json` 里 mysql/redis 命中 0（前端确实不直接连数据库），可它的
-// root README 第 70/72 行写着「缓存监控」「连接池监视」，`src/api/monitor/cache.js` 也在盘上。
 func TestCapabilityEvidenceFindsMiddlewarePages(t *testing.T) {
 	root := siblingTree(t)
 	siblingWrite(t, filepath.Join(root, "README.md"), labSystemREADME+
@@ -198,7 +157,6 @@ func TestCapabilityEvidenceFindsMiddlewarePages(t *testing.T) {
 	}
 }
 
-// TestCapabilityEvidenceEmptyOnPlainStaticSite 反证：普通静态站（没有任何管理界面）⇒ 空。
 func TestCapabilityEvidenceEmptyOnPlainStaticSite(t *testing.T) {
 	root := siblingTree(t)
 	siblingWrite(t, filepath.Join(root, "README.md"),
@@ -215,10 +173,6 @@ func TestCapabilityEvidenceEmptyOnPlainStaticSite(t *testing.T) {
 	}
 }
 
-// ── ProxyTargets：前端把请求打到哪儿 ────────────────────────────────────────
-// TestProxyTargetsReadsViteProxyVariable 复刻真机形状：变量赋值 + `target: baseUrl`。
-//
-// 逐字取自 `D:\LabSystem\vite.config.js:5/50-51`。
 func TestProxyTargetsReadsViteProxyVariable(t *testing.T) {
 	root := siblingTree(t)
 	siblingWrite(t, filepath.Join(root, "vite.config.js"),
@@ -253,10 +207,6 @@ func TestProxyTargetsReadsViteProxyVariable(t *testing.T) {
 	}
 }
 
-// TestProxyTargetsEnvBaseAPI 反证：`.env*` 的 `*_BASE_API` 是**路径**时不许编出端口。
-//
-// 真实形状：`.env.development` 的 `VITE_APP_BASE_API = '/dev-api'` —— 它证明"前端假定后端在
-// 某个前缀后面"，但**说不出后端在哪**。端口只认显式写法，协议默认端口**不补**。
 func TestProxyTargetsEnvBaseAPI(t *testing.T) {
 	root := siblingTree(t)
 	siblingWrite(t, filepath.Join(root, ".env.development"),
@@ -277,7 +227,6 @@ func TestProxyTargetsEnvBaseAPI(t *testing.T) {
 	}
 }
 
-// TestProxyTargetsEmptyOnMissingRoot root 不是目录 ⇒ 空切片（不是 nil）。
 func TestProxyTargetsEmptyOnMissingRoot(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "not-created-yet")
 	targets := intake.System(intake.SystemOptions{}).ProxyTargets(root)

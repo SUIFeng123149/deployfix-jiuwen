@@ -10,11 +10,6 @@ import (
 	"deployfix/src/internal/verify"
 )
 
-// 装配守卫（每个新包两条，逐项点名）——
-// 一个注入点没接上就是**假判据**（缺 Connect 会把"探不了"当成"端口 CLOSED"），
-// 所以这里既钉"全接上"，也钉"少一个必须点名 panic"（§10.4 第 69 条）。
-
-// TestSystemHasEveryInjectionPoint 生产装配 16 项逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	deps := verify.System(verify.SystemOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -40,7 +35,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := verify.System(verify.SystemOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -93,7 +87,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestGateConstantsAreByteIdentical 闸门常量**逐字节相同**（重复的常量要么收口、要么加守卫）。
 func TestGateConstantsAreByteIdentical(t *testing.T) {
 	if verify.EnvAllowSubprocess != tools.EnvAllowSubprocess {
 		t.Errorf("子进程闸门名不一致：verify=%q tools=%q",
@@ -105,10 +98,6 @@ func TestGateConstantsAreByteIdentical(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverTouchesPrimitives 闸门关着时**一个进程都不起、一次连接都不发**。
-//
-// **判据是落痕哨兵**（不是"返回值长什么样"）：把闸门判定从生产原语上摘掉，
-// 这条立刻红 —— 而它红的时候**不会真的碰到机器**（哨兵在真起进程/真连接之前就 +1）。
 func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	verify.ResetSentinels()
 	deps := verify.System(verify.SystemOptions{GateEnv: func(string) string { return "" }})
@@ -142,10 +131,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesPrimitives 闸门**开着**时走的是注入的真原语（证明闸门不是写死的）。
-//
-// 这里注入**自己的假原语**（真起进程/真探端口会碰机器，验收纪律见 §10.4 第 55 条），
-// 断言"原语被调到了" —— 与 `internal/tools` 的同名单测同一手法。
 func TestGateOpenUsesPrimitives(t *testing.T) {
 	openEnv := func(string) string { return "1" }
 	if verify.GateClosedSubprocess(openEnv) || verify.GateClosedNetwork(openEnv) {

@@ -1,27 +1,3 @@
-r"""`packaging.py::find_engine_bundle` 金标的参考侧生成器（P2 第十九块）。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/packaging/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/packaging
-
-Go 侧对位的包是 `internal/packaging`（入口 `Deps.FindEngineBundle`）。
-
-**这一块会真读这台机器的文件系统**（找 `engine.zip` / `engine/bundle.json` 的候选，
-`rglob` 求和、读 `bundle.json`、开 zip）——所以参考侧把"读机器"全换掉：
-假 `pathlib.Path.cwd/resolve/is_dir/is_file/exists/glob/rglob/stat/read_text`、
-假 `os.environ`、假 `sys.executable`、假 `packaging.__file__`、假 `zipfile.ZipFile`。
-**一次真读盘都没有。**
-
-**三条纪律**：
-
-1. **候选顺序是契约**：`环境变量 → 冻结客户端安装根 → LOCALAPPDATA → 仓库 dist/artifacts
-   （按名字**倒序**）→ 老布局 dist/engine.zip / dist/engine → 当前目录 → extra`。
-   每一段的先后、以及 `sorted(..., reverse=True)` 都在 `calls` + `candidates` 里逐字冻住。
-2. **`roots` 给定时只走那一档**（参考实现：`roots = []` + `env = None` 两个赋值把默认搜索整个跳过）
-   —— 本域大半用例走这一档（确定性最高，且不碰 `sys.executable` / `__file__`）。
-3. **找不到不是错误**：返回 `found=False` + 完整候选清单 + "怎么生成一个"的提示
-   （远端可能已经装过引擎了）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -37,7 +13,7 @@ import zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -139,8 +115,6 @@ def _fake_read_text(self, encoding=None, errors=None):
 
 def _fake_glob(self, pattern, **kwargs):
     CALLS.append({"glob": [str(self), str(pattern)]})
-    # 实测（Python 3.10.12）：`Path("/不存在").glob("*.zip")` 给 **[]**（pathlib 内部
-    # `_ignore_error` 吞掉 OSError）—— 不抛。假件照样给空表（"目录不存在"不是异常分支）。
     if not TREE.is_dir(str(self)):
         return []
     return [pathlib.Path(item) for item in TREE.glob(str(self), str(pattern))]
@@ -156,12 +130,6 @@ def _fake_resolve(self, strict=False):
 
 
 def _fake_cwd(cls=None):
-    """假 `Path.cwd()`。
-
-    签名收 `cls`：`classmethod(f)` 的调用约定就是 `f(cls)`（`Path.cwd` 本身是
-    `@classmethod def cwd(cls)`）。自检器比的是**底层函数**（`__func__`）——
-    classmethod 每次属性访问都会新建一个绑定方法，`is` 比较对不上。
-    """
     CALLS.append({"cwd": True})
     return pathlib.Path(CWD)
 
@@ -206,8 +174,6 @@ def _snapshot() -> dict:
         "glob": pathlib.Path.glob,
         "rglob": pathlib.Path.rglob,
         "resolve": pathlib.Path.resolve,
-        # `Path.cwd` 是 classmethod：每次属性访问都是一个**新的绑定方法**，
-        # 所以自检器拿底层函数（`__func__`）比身份。
         "cwd": pathlib.Path.cwd.__func__,
         "environ": os.environ,
         "executable": sys.executable,
@@ -224,8 +190,6 @@ def injected(case: dict):
     global TREE, ZIPS, ENVIRON, EXECUTABLE, MODULE_FILE, CWD
     saved = _snapshot()
     TREE = Tree(case)
-    # `zips` 在**用例顶层**（与 `fs` 平级）：它描述的是"这个 zip 路径里有哪些条目"，
-    # 不是文件树的一部分。
     ZIPS = {str(k): dict(v or {}) for k, v in (case.get("zips") or {}).items()}
     ENVIRON = {str(k): str(v) for k, v in (case.get("env") or {}).items()}
     EXECUTABLE = str(case.get("executable") or "/usr/bin/python3")
@@ -240,9 +204,6 @@ def injected(case: dict):
     pathlib.Path.rglob = _fake_rglob
     pathlib.Path.resolve = _fake_resolve
     pathlib.Path.cwd = classmethod(_fake_cwd)
-    # 换掉 `os.environ` 是这一域的**注入面本身**（参考实现读 `DEPLOYFIX_ENGINE_BUNDLE` /
-    # `LOCALAPPDATA`）；ruff 的 B003 针对的是"想清空环境变量"的误用，这里是**成对
-    # `finally` 还原**的假件，语义不同。
     os.environ = types.SimpleNamespace(get=fake_environ_get)  # noqa: B003
     sys.executable = EXECUTABLE
     PK.__file__ = MODULE_FILE
@@ -259,7 +220,7 @@ def injected(case: dict):
         pathlib.Path.rglob = saved["rglob"]
         pathlib.Path.resolve = saved["resolve"]
         pathlib.Path.cwd = classmethod(saved["cwd"])
-        os.environ = saved["environ"]  # noqa: B003 —— 与上面那处成对的还原
+        os.environ = saved["environ"]
         sys.executable = saved["executable"]
         PK.__file__ = saved["module_file"]
         zipfile.ZipFile = saved["zipfile"]
@@ -273,12 +234,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：**十三个模块级名字 + 六个用例输入全局**必须都回到开跑前的身份。
-
-    注意 `os.environ` / `sys.executable` / `pathlib.Path.stat` 三个是**全局**共享的
-    （pytest 自己也在用 `Path.stat`）—— 漏还原的后果按 docs §10.4 第 115 条那次实测，
-    可能是"后面的域迟到地红"，也可能是 **pytest INTERNALERROR**。见反证脚本的阴性对照。
-    """
     now = _snapshot()
     leaked = [name for name, value in ORIGINALS.items() if now[name] is not value]
     if TREE is not None:
@@ -295,7 +250,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ─────────────────────────────────────────────────────────────────
 def dispatch(case: dict):
     fn = case["fn"]
     if fn == "find_engine_bundle":

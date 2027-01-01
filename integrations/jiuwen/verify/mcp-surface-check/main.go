@@ -1,5 +1,3 @@
-// Command mcp-surface-check compares the built MCP binary's discovery and
-// schema surfaces with the product tool registry.
 package main
 
 import (

@@ -1,15 +1,5 @@
 package cli_test
 
-// `setup` 命令体的判据（P5 —— `setup_wizard.py` 整模块迁移）。
-//
-// 为什么它单开一个文件：与 `pick-folder` / `engine serve` 同一档 —— 这一条**在已实现清单里
-// 但不在 `testdata/golden/cli` 的用例里**（那一屏是 rich 面板 + 活的机器探测，没法在 click
-// 的进程内重放；`testdata/golden/cli` 是既有金标域，本轮不碰）。于是它的判据只能在这里：
-// 用**注入的** `SetupRun` / `SetupInteractive` / `SetupPrompt` 钉住
-// "交互判定 / flag 转发 / `--json` 键序 / 阻断项退出码 / 渲染形状"。
-//
-// 判据本体（三步编排、话术、闸门）在金标域 `setupwizard`（96 例）与真机 `acceptance/50`。
-
 import (
 	"bytes"
 	"errors"
@@ -65,9 +55,6 @@ func runSetupCommand(t *testing.T, deps cli.Deps, argv ...string) (int, string) 
 	return code, stdout.String()
 }
 
-// TestSetupCommandReadOnlyWhenNotTTY ① 非 TTY ⇒ **纯只读** + 如实告诉用户。
-//
-// 参考实现的原话：「未检测到交互终端：以只读模式运行（不写配置、不装东西）」。
 func TestSetupCommandReadOnlyWhenNotTTY(t *testing.T) {
 	recorder := &setupRecorder{}
 	prompts := []string{}
@@ -102,13 +89,10 @@ func TestSetupCommandReadOnlyWhenNotTTY(t *testing.T) {
 	}
 }
 
-// TestSetupCommandInteractiveUsesPrompt ② TTY + 没有 --yes/--json ⇒ 交互档（Ask 接上）。
 func TestSetupCommandInteractiveUsesPrompt(t *testing.T) {
 	recorder := &setupRecorder{}
 	prompts := []string{}
 	deps := setupDeps(t, recorder, true, &prompts)
-	// 提问发生在**向导运行期间**（`llm_step` / `container_step` 里）—— 这里照那个时序走，
-	// 才能判"提示原文落在输出流上"。
 	answer := ""
 	deps.SetupRun = func(options setupwizard.RunSetupOptions) (*setupwizard.SetupResult, error) {
 		recorder.called = true
@@ -137,13 +121,11 @@ func TestSetupCommandInteractiveUsesPrompt(t *testing.T) {
 	if len(prompts) != 1 || prompts[0] != "粘贴 API key: " {
 		t.Errorf("提示应当逐字转给 SetupPrompt：%v", prompts)
 	}
-	// 提问落在 **stdout**（参考实现 `typer.prompt` 就是写 stdout）。
 	if !strings.Contains(out, "粘贴 API key: ") {
 		t.Errorf("提示原文应当落在输出流上：%q", out)
 	}
 }
 
-// TestSetupCommandYesForcesReadOnly ③ `--yes` ⇒ 即使 TTY 也只读（客户端首启 / CI 用）。
 func TestSetupCommandYesForcesReadOnly(t *testing.T) {
 	for _, argv := range [][]string{{"setup", "--yes"}, {"setup", "-y"}} {
 		recorder := &setupRecorder{}
@@ -165,8 +147,6 @@ func TestSetupCommandYesForcesReadOnly(t *testing.T) {
 	}
 }
 
-// TestSetupCommandJSONOutput ④ `--json`：**键序是契约**（`steps` / `config_path` /
-// `blocked` / `next`），退出码恒 0，且**不提问、不打进度**（客户端壳读它）。
 func TestSetupCommandJSONOutput(t *testing.T) {
 	recorder := &setupRecorder{
 		result: &setupwizard.SetupResult{
@@ -214,7 +194,6 @@ func TestSetupCommandJSONOutput(t *testing.T) {
 	}
 }
 
-// TestSetupCommandBlockedExitsOne ⑤ 有阻断项 ⇒ 退出码 **1**（业务失败，与"未迁移"的 3 分开）。
 func TestSetupCommandBlockedExitsOne(t *testing.T) {
 	recorder := &setupRecorder{
 		result: &setupwizard.SetupResult{
@@ -244,7 +223,6 @@ func TestSetupCommandBlockedExitsOne(t *testing.T) {
 	}
 }
 
-// TestSetupCommandReadyShape ⑥ 全 ok ⇒ 退出码 0 + 面板 + "可以开始用了"那句。
 func TestSetupCommandReadyShape(t *testing.T) {
 	recorder := &setupRecorder{
 		result: &setupwizard.SetupResult{
@@ -324,8 +302,6 @@ func TestSetupCommandErrorsExitOne(t *testing.T) {
 	}
 }
 
-// TestSetupWithoutHooksPanicsByName ⑨ 没有装配好的三条钩子时必须**点名 panic**，
-// 不许静默回一个"看起来成功"的退出码（本层的装配纪律）。
 func TestSetupWithoutHooksPanicsByName(t *testing.T) {
 	for _, drop := range []struct {
 		name   string

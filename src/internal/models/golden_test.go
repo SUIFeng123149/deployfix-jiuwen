@@ -10,10 +10,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 数据模型金标对账（阶段二）：字段名即 payload JSON 的键，所以三组都要对：
-//  1. **constants**：三个词表逐字一致（顺序也是契约）；
-//  2. **fields**：字段名与顺序（Go 的 struct 声明序 == Python 的字段声明序）+ 非工厂默认值；
-//  3. **validate**：输入 JSON → dump（规范化文本 + **键序**）或"该报错就报错"。
 func TestGoldenModels(t *testing.T) {
 	cases, expected, err := golden.Load("models")
 	if err != nil {
@@ -112,7 +108,6 @@ func TestGoldenModels(t *testing.T) {
 	})
 }
 
-// parseAndDump 解析输入并把实例 dump 成 `*pyjson.Object`（等价 model_dump(mode="json")）。
 func parseAndDump(modelName string, input []byte) (*pyjson.Object, error) {
 	var raw []byte
 	switch modelName {

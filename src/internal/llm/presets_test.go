@@ -1,10 +1,5 @@
 package llm
 
-// 用户第 3 条：供应商预设表的判据。
-//
-// 这张表是**界面下拉框的唯一来源**（界面不给第二份），所以"表本身对不对"必须自己钉住：
-// 地址写错 = 用户选了预设也连不上，而那种错误在真机上只会表现为"拉不到模型"。
-
 import (
 	"strings"
 	"testing"
@@ -38,7 +33,6 @@ func TestPresetsTableIsCompleteAndSelfConsistent(t *testing.T) {
 		if item.Model == "" {
 			t.Errorf("%s 缺默认模型（预设的意义就是「选中即可用」）", item.ID)
 		}
-		// 地址只许两种：真 https，或**本机回环**（只有 Ollama 那种本地服务）。
 		switch {
 		case strings.HasPrefix(item.BaseURL, "https://"):
 		case strings.HasPrefix(item.BaseURL, "http://localhost"),
@@ -94,7 +88,6 @@ func TestPresetsReturnsACopy(t *testing.T) {
 	}
 }
 
-// TestPresetsPayloadKeepsFieldOrder 钉住这一条响应**自己的**键序契约（界面按这些键取名）。
 func TestPresetsPayloadKeepsFieldOrder(t *testing.T) {
 	payload := PresetsPayload()
 	if len(payload) != 9 {

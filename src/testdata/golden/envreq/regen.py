@@ -1,29 +1,3 @@
-r"""`intake/env_requirements.py`（277 行）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/envreq/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/envreq
-
-Go 侧对位的包是 `internal/intake`（`envreq.go`）。
-
-**这一层唯一的机器读是只读文件系统**，参考侧把它整个换掉：
-
-| 注入面 | 换成 | 记进 `calls` 的字段 |
-|---|---|---|
-| `intake.env_requirements.Path` | 假件 `FakePath`（`is_file` / `read_text` / `glob`） | `is_file` / `read` / `glob` |
-
-**一次真读盘都没有**（也没有子进程 / 网络 / 时钟 —— 版本比较全是纯函数）。
-用例声明的树只有"文件在不在 + 正文是什么"两件事。
-
-**两条纪律**：
-
-1. **顺序也是契约**：`extract_requirements` 的需求源顺序 = `package.json → .nvmrc →
-   pom.xml → build.gradle → Dockerfile FROM → go.mod → pyproject.toml`；去重键是
-   `(name, spec)`，**第一次出现的出处赢**。`calls` 把每一问逐条记下来。
-2. **一处如实登记的差异**：`package.json` 顶层不是对象时，参考实现抛**未捕获的**
-   `AttributeError`（`list.get` 不存在）⇒ 这里按仓库既有口径冻成 `{"error": "<EXC>"}`
-   （只冻类名，与 `docs` §10.2 一致）；Go 侧改成返回 error 交调用方，不静默当空。
-"""
 from __future__ import annotations
 
 import argparse
@@ -35,7 +9,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -162,7 +136,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ─────────────────────────────────────────────────────────────────
 def _root(case: dict) -> FakePath:
     return FakePath(str(case.get("root") or "/proj"))
 
@@ -170,7 +143,7 @@ def _root(case: dict) -> FakePath:
 def _call(fn, *args, **kwargs) -> dict:
     try:
         return {"result": jsonable(fn(*args, **kwargs)), "error": None}
-    except Exception as exc:                      # noqa: BLE001 —— 只冻类名（见文件头）
+    except Exception as exc:
         return {"result": None, "error": "<EXC>", "message": str(exc)}
 
 

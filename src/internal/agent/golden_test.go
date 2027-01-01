@@ -19,30 +19,7 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// `agent` 金标重放（P3 第四块）。
-//
-// 冻的是**五维判据**（`prompt.md` §3.11「数值即契约」）：
-//
-//   - **状态机**：11 态 × 11 事件的去向（`state_row_*`）、非法转移的告警文案、
-//     `_StateFlow.go` 的落库/事件次序（含 `state_changed.from` **恒等于新态**那处怪形状）；
-//   - **护栏档位**：`guard_*` 用例把真命令喂进 `sandbox.AnalyzeCommand` +
-//     `sandbox.DecideApproval`（**单一事实来源**，本包不重判），再看 Agent 的处置
-//     （"有推进"/EXECUTE 转移/修复尝试计数）；含 T3 边界样例与 `sudo/su` 直拒；
-//   - **预算**：token 占比 / 收口预留，含"warn 只发事件、
-//     ask 才询问"与"迟到选择在下一轮闸门生效"（D16：**只有命令审批阻塞**）；
-//   - **压缩**：触发阈值、剪切点、保留段对齐、摘要内容、协议自检不合法就放弃；
-//   - **终局判定**：成功（verify_probe 过 → SUCCESS→HARVEST）/ 失败 / 待用户输入。
-//     外加回滚（`rollback_*`）与两段"用户要求"文本块（`text_blocks_*`）。
-//
-// **注入面与 regen.py 一一对应**：假 LLM 网关（消息序列 + schemas + 是否流式逐字进
-// `calls`）、假工具执行器（名字 + 参数 + 档位判定结果）、假时钟（`monotonic` / `sleep` /
-// `now_utc_iso`）、假文件系统（`transcript.jsonl` 的 open/write/close）、假会话库、
-// 假审批/预算应答器、假 compose 探测、假项目事实探测、假 KB 沉淀。
-//
-// `GateEnv` 一律"全开"—— 金标重放走的是**注入的假件**，生产闸门与落痕哨兵由
-// `assembly_test.go` 单独钉（别在金标里验闸门）。
 func TestGoldenAgent(t *testing.T) {
-	// 与 cases.json 对账 —— 改完 cases.json 记得同步改这里。
 	const wantCases = 88
 
 	cases, expected, err := golden.Load("agent")
@@ -50,7 +27,6 @@ func TestGoldenAgent(t *testing.T) {
 		t.Fatalf("装载金标失败：%v", err)
 	}
 	cases = replaceAgentHome(cases)
-	// 允许差异清单必须**逐条写理由**（能改 Go 就别登记差异）。
 	if allowed, err := golden.LoadAllowed("agent"); err != nil {
 		t.Fatalf("装载允许差异清单失败：%v", err)
 	} else if len(allowed) != 0 {
@@ -102,15 +78,6 @@ func TestRemovedRoundLimitIsIgnored(t *testing.T) {
 	_ = legacy // 旧字段若再进入 Agent 状态，构造函数本身就会编译/装配失败。
 }
 
-// dumpGoldenCase 是**改契约时的一次性工具**（给 `GOLDEN_DUMP=<目录>` 才动）：
-// 把每条用例的**实际** `{calls,result}` 写成 `<目录>/<id>.json`。
-//
-// 为什么要有它：金标是"从参考实现冻下来的"，有意改 Go 侧契约时必须**逐条**把期望值改对；
-// 而失败信息只打印**第一处**不同（整串 diff 几万字符，`reportCallDiff` 也是为此）。
-// 有了实际值，才能拿脚本只改**该改的那几条**，并把"除了预期的那几处，其余逐字节没动"
-// 当成一次可复核的断言（2026-10-22 候选③ 就是这么改 agent 域的）。
-//
-// 平时不设这个环境变量 ⇒ 一个字节都不写。
 func dumpGoldenCase(id string, got any) {
 	dir := os.Getenv("GOLDEN_DUMP")
 	if dir == "" {
@@ -131,8 +98,6 @@ func shortenAgent(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// reportCallDiff 把 `calls` 两条序列逐位对账，打印**第一处**不同 —— 金标失败时
-// 一眼看到"哪一次调用开始走歪"（整串 diff 有几万字符，人工读不动）。
 func reportCallDiff(t *testing.T, id string, got any, want any) {
 	t.Helper()
 	gotCalls := golden.Arr(objOrNil(got), "calls")
@@ -155,16 +120,11 @@ func reportCallDiff(t *testing.T, id string, got any, want any) {
 		t.Errorf("  %s 调用条数不同：参考 %d / Go %d（前 %d 条逐条相同）",
 			id, len(wantCalls), len(gotCalls), limit)
 	}
-	// 调用完全一致 → 差异在 `result`。
 	t.Errorf("  %s 的 calls 逐条相同，差异在 result：\n    参考: %s\n    Go  : %s", id,
 		shortenAgent(pyjson.CanonicalString(golden.Value(objOrNil(want), "result")), 900),
 		shortenAgent(pyjson.CanonicalString(golden.Value(objOrNil(got), "result")), 900))
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧：`<LIVE_HOME>` → 固定 home、`<REAL_HOME>` → 跑 regen 那台机器的真 home，
-// 掩码之后两者都变成 `<HOME>`（与 engine / cli 的 `replaceXxxHome` 同思路）。
 func replaceAgentHome(cases *pyjson.Object) *pyjson.Object {
 	return replaceAgentObject(cases)
 }
@@ -201,17 +161,11 @@ func replaceAgentAny(value any) any {
 	return value
 }
 
-// ── 假件 ────────────────────────────────────────────────────────────────────
-//
-// 字段名与顺序以 regen.py 为准；**Go 侧多记一个字段 = 每条用例都红**。
-
 const (
 	agentFixedISO = "2026-01-01T00:00:00Z"
 	agentFixedHex = "00112233445566778899aabbccddeeff"
 )
 
-// pyErr 是"参考实现里那种异常"的对位（**类名要逐字对账**：它进用户可见的
-// `state_warning`，所以 Go 侧也得报得出 Python 的类名）。
 type pyErr struct {
 	name    string
 	message string
@@ -491,7 +445,6 @@ func objectField(obj *pyjson.Object, key string) any {
 	return value
 }
 
-// pyStr 复刻 `str(x)`（金标里只用于命令 argv 的元素 —— 全是字符串）。
 func pyStr(value any) string {
 	if text, ok := value.(string); ok {
 		return text
@@ -600,8 +553,6 @@ func (f *agentFake) refreshFacts(project models.ProjectProfile) (models.ProjectP
 			return models.ProjectProfile{}, nil, pyErr{"DiscoverNotMigrated", message}
 		}
 	}
-	// ⚠ 次序是契约：参考实现是 `self.ctx.project = refresh_facts(...)` **之后**才调
-	// `facts_of(self.ctx.project)` —— 所以 `facts_of` 看到的是**新画像**。
 	updated := project
 	if f.factsEntry != nil {
 		if patch := objOrNil(golden.Value(f.factsEntry, "project")); patch != nil {
@@ -737,8 +688,6 @@ func (f *agentFake) readText(path string) (string, error) {
 	return text, nil
 }
 
-// ── 审批 / 预算应答器（**非阻塞**：推卡片即返回）────────────────────────────
-
 func (f *agentFake) requestApproval(req tools.ApprovalRequest) bool {
 	f.rec("request_approval", pyjson.NewObjectFrom(
 		pyjson.F("kind", req.Kind),
@@ -784,7 +733,6 @@ func (f *agentFake) cancelled() bool {
 	return f.cancelAfter > 0 && f.cancelCount >= f.cancelAfter
 }
 
-// deps 把假件折成 `agent.Deps`（**19 个注入点全接上**）。
 func (f *agentFake) deps() agent.Deps {
 	return agent.Deps{
 		Chat:           f.chat,
@@ -826,7 +774,6 @@ type agentSnapshot struct{ lines []string }
 
 func (s agentSnapshot) RollbackFiles() []string { return append([]string{}, s.lines...) }
 
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
 func runAgentCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
 	fake := newAgentFake(t, c)
@@ -951,7 +898,6 @@ func boolPointer(c *pyjson.Object) *bool {
 	return &value
 }
 
-// agentContext 按用例声明造会话上下文（项目画像 / 环境指纹 / 部署要求逐条对位）。
 func agentContext(t *testing.T, c *pyjson.Object, fake *agentFake) *agent.Context {
 	t.Helper()
 	project := projectOf(t, c)
@@ -1019,7 +965,6 @@ func envOf(t *testing.T, c *pyjson.Object) models.EnvFingerprint {
 	return env
 }
 
-// caseConfig 复刻 regen 侧 `_config_of`：**真默认值**打底，用例的段级覆盖盖上去。
 func caseConfig(t *testing.T, c *pyjson.Object) map[string]any {
 	t.Helper()
 	out := config.Defaults()

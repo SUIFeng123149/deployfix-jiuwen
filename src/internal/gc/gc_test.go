@@ -12,10 +12,6 @@ import (
 	"deployfix/src/internal/store"
 )
 
-// 终态集合：漏一个就是"这类会话永远不回收"，多一个就是"运行中的被删"。
-//
-// v0.56.126：判据搬到 `internal/sessionstate`（R4 的唯一词表），这里验的是**接线**——
-// `gc.Recyclable` 必须与那张词表同口径（搬走之后最容易留下的就是他留一份 set）。
 func TestRecyclableStates(t *testing.T) {
 	for _, state := range []string{"HARVEST", "ESCALATE", "SUCCESS", "CANCELLED", "ERROR", "BLOCKED"} {
 		if !gc.Recyclable(state) {
@@ -53,7 +49,6 @@ func TestWriteReadBGPIDsRoundTrip(t *testing.T) {
 	}
 }
 
-// 兜底登记（v0.8.17）：kill -9 没走 finally 时，日志文件名就是登记册。
 func TestBGPIDsFromLogs(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "logs"), 0o755); err != nil {
@@ -67,8 +62,6 @@ func TestBGPIDsFromLogs(t *testing.T) {
 			t.Fatalf("写日志名 %s 失败：%v", name, err)
 		}
 	}
-	// 目录（不是文件）也要算：Python 侧 `glob("bg-*.log")` 不区分文件与目录，
-	// 所以 `bg-dir-999-1.log` 这个**目录**在两侧都会贡献 pid 999。
 	if err := os.MkdirAll(filepath.Join(dir, "logs", "bg-dir-999-1.log"), 0o755); err != nil {
 		t.Fatalf("建同名目录失败：%v", err)
 	}
@@ -90,7 +83,6 @@ func TestBGPIDsFromLogs(t *testing.T) {
 	}
 }
 
-// **防 pid 复用误杀**（v0.8.16 的历史事故）：日志里没有对应 argv 的登记 → 绝不发终止。
 func TestKillPIDsRefusesUnverifiedProcess(t *testing.T) {
 	sessionDir := filepath.Join(t.TempDir(), "s")
 	if err := os.MkdirAll(filepath.Join(sessionDir, "logs"), 0o755); err != nil {
@@ -109,7 +101,7 @@ func TestKillPIDsRefusesUnverifiedProcess(t *testing.T) {
 			if pid == 4321 {
 				return "/usr/bin/java"
 			}
-			return "/usr/bin/nginx" // 复用者：日志里没有它的登记
+			return "/usr/bin/nginx"
 		},
 	}
 	result := gc.KillPIDs(deps, []int{4321, 4322}, sessionDir)
@@ -186,9 +178,6 @@ func TestPruneSessionsWithRealStore(t *testing.T) {
 	}
 }
 
-// 孤儿目录（DB 无行）：崩溃中断/手动删库留下的磁盘泄漏要能清掉，别人的目录不动。
-//
-// `minAgeDays=0` = **不设年龄闸门**（冻结金标口径）；闸门本身见下一条。
 func TestPruneOrphanDirsKeepsKnown(t *testing.T) {
 	sessionsDir := filepath.Join(t.TempDir(), "sessions")
 	for _, name := range []string{"known-1", "known-2", "orphan"} {
@@ -217,11 +206,6 @@ func TestPruneOrphanDirsKeepsKnown(t *testing.T) {
 	}
 }
 
-// v0.56.101 年龄闸门（在册候选②）：`knownIDs` 只是**一次快照** —— 行还在写（失败不阻断会话）、
-// 库被换/回滚、刚删掉一行，都会让**有证据的**目录看起来是孤儿，而 `RemoveAll` 不可逆。
-//
-// 三条都要成立：① 年轻目录留着；② 整棵树都老了的才回收；
-// ③ **目录自身旧、后代还在写** 也要留着（只看目录 mtime 的实现会在这里误杀）。
 func TestPruneOrphanDirsAgeGate(t *testing.T) {
 	sessionsDir := filepath.Join(t.TempDir(), "sessions")
 	fresh := filepath.Join(sessionsDir, "s-fresh")
@@ -238,8 +222,6 @@ func TestPruneOrphanDirsAgeGate(t *testing.T) {
 		}
 	}
 	old := time.Now().UTC().AddDate(0, 0, -30)
-	// `s-nested`：**先写文件再把目录自身的时间推旧** —— 于是"目录旧、后代新"，正是只看目录
-	// mtime 会误杀的形状（往 `logs/` 追加日志同理：不改父目录 mtime）。
 	for _, dir := range []string{stale, nested} {
 		if err := os.Chtimes(dir, old, old); err != nil {
 			t.Fatalf("推旧目录时间失败：%v", err)
@@ -255,14 +237,12 @@ func TestPruneOrphanDirsAgeGate(t *testing.T) {
 			t.Errorf("%s 里的证据不该被删：%v", name, err)
 		}
 	}
-	// 同一个目录树，闸门关掉（`minAgeDays=0`）⇒ 剩下两个立刻被回收（冻结口径没被改掉）。
 	removed = gc.PruneOrphanDirs(sessionsDir, map[string]bool{}, 0, time.Now().UTC())
 	if len(removed) != 2 {
 		t.Fatalf("不设闸门时剩下的两个孤儿都该回收，实际：%v", removed)
 	}
 }
 
-// `PruneSessions` 的 keep 短路：行数 ≤ keep 时**连超期也不动**（用户最近在看的东西）。
 func TestPruneSessionsKeepsRecentRowsEvenWhenStale(t *testing.T) {
 	fake := &fakeStore{rows: []*pyjson.Object{rowOf(
 		"id", "only", "state", "SUCCESS", "created_at", "2020-01-01T00:00:00+00:00")}}
@@ -295,7 +275,6 @@ func TestCollectStaleBGPIDsSkipsLiveSessions(t *testing.T) {
 	}
 }
 
-// rowOf 按 `key, value, key, value…` 造一行（键序就是参数序，与金标一致）。
 func rowOf(pairs ...string) *pyjson.Object {
 	fields := make([]pyjson.Field, 0, len(pairs)/2)
 	for i := 0; i+1 < len(pairs); i += 2 {

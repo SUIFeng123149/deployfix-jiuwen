@@ -1,19 +1,5 @@
 package ui_test
 
-// 装配守卫（P4 第八块）：这一层最危险的错误不是"某一句话术算错"，而是**注入点悄悄缺一个** ——
-// 缺 `TargetEncoding` 就永远按 utf-8 判（GBK 控制台重新蹦出 `✓`、整条命令崩）、
-// 缺 `CanEncode` 就永远"能编码"（符号降级一次都不发生）、缺 `ReadFile` 回放直接空转。
-//
-// 四条判据：① 生产装配逐项非 nil（且与 `InjectionPointCount` 对账）；
-// ② 逐项 drop → `Require()` 必须 **panic 且点名那一个**；
-// ③ **本层一道闸门都没有**：全包**零个 `DEPLOYFIX_` 字面量**、零个 `Gate*` 标识符、
-//    危险原语调用**逐个白名单**（第 176 / 193 条：没有原语可挂的闸门 = 假账，
-//    所以"零闸门"这件事本身也要能被机械判）；
-// ④ `harden_streams` 留在「Go 版不需要」表里，而且**不许有人造出空壳步骤**（AST 判）。
-//
-// ⚠ **值类型装箱进 `any` 之后不等于 nil**（§10.4 第 69 条）：drop 那一条必须在 `*Deps` 上
-// **直接置 nil**，不能走 `any` 中转。
-
 import (
 	"go/ast"
 	"go/parser"
@@ -35,7 +21,6 @@ func systemForTest(t *testing.T) ui.Deps {
 	return ui.System(ui.SystemOptions{Stdout: io.Discard})
 }
 
-// TestSystemHasEveryInjectionPoint 生产装配逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	deps := systemForTest(t)
 	checks := []struct {
@@ -59,8 +44,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestInjectionPointCountMatchesStruct 是**清单自己的锚**：`Deps` 的函数字段数必须等于
-// `InjectionPointCount`（"加了钩子忘了改那个数"当场红）。
 func TestInjectionPointCountMatchesStruct(t *testing.T) {
 	typ := reflect.TypeOf(ui.Deps{})
 	funcFields := []string{}
@@ -76,7 +59,6 @@ func TestInjectionPointCountMatchesStruct(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := systemForTest(t)
 	drops := []struct {
@@ -118,8 +100,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestMakeConsoleRefusesMissingHost 没有宿主 Console 时**当场 panic 点名**（不静默退回
-// "什么都不打印" —— 那就是"看起来做过了"）。
 func TestMakeConsoleRefusesMissingHost(t *testing.T) {
 	defer func() {
 		if recover() == nil {
@@ -129,8 +109,6 @@ func TestMakeConsoleRefusesMissingHost(t *testing.T) {
 	ui.MakeConsole(systemForTest(t), nil)
 }
 
-// TestNotNeededTableIsLoudAndHasNoShellStep ④ `harden_streams` 留在「Go 版不需要」表里，
-// 而且**不许造空壳步骤**（用 AST 判：全包没有 `HardenStreams` 这个标识符）。
 func TestNotNeededTableIsLoudAndHasNoShellStep(t *testing.T) {
 	if ui.NotNeededIsEmpty() {
 		t.Error("NotNeededSteps() 被清空了 —— 「Go 版不需要」也必须逐条写理由")
@@ -157,10 +135,6 @@ func TestNotNeededTableIsLoudAndHasNoShellStep(t *testing.T) {
 	}
 }
 
-// ── ③ 本层没有原语 ⇒ 一道闸门都不许造（机械判据）─────────────────────────────
-
-// 危险原语调用的白名单：本包**只许**出现这些（全部是只读查询 / 往调用方给的 Writer 写字）。
-// 每加一项都要问："它是不是"起子进程 / 写盘 / 出网 / 改注册表 / 提权"？"
 var allowedCalls = map[string]string{
 	"os.ReadFile":             "读会话目录里的 transcript.jsonl（只读）",
 	"os.Getenv":               "读 locale 环境变量（只读）",
@@ -172,11 +146,6 @@ var allowedCalls = map[string]string{
 	"syscall.Stderr":          "标准错误句柄（查询控制台状态）",
 }
 
-// TestNoGateAndNoDangerousPrimitive ③ 全包零闸门 + 危险原语逐个白名单。
-//
-// 这一条是"**没有原语可挂的闸门不许造**"（第 176 / 193 条）的机械判据：不是"忘了加闸门"，
-// 而是"数过原语了：一个都没有"。判据自身也可断言 —— 谁往本包塞一个 `DEPLOYFIX_*_ALLOW_*`
-// 或一次 `os.WriteFile` / `exec.Command`，这里当场红。
 func TestNoGateAndNoDangerousPrimitive(t *testing.T) {
 	dir := filepath.Dir(sourceFile(t))
 	files, err := filepath.Glob(filepath.Join(dir, "*.go"))
@@ -244,7 +213,6 @@ func renderedSelector(expr *ast.SelectorExpr) string {
 	return pkg.Name + "." + expr.Sel.Name
 }
 
-// TestNoDangerousImports ③ 续：本包**不许** import 这些包（起子进程 / 出网 / 数据库 / 提权）。
 func TestNoDangerousImports(t *testing.T) {
 	forbidden := map[string]string{
 		"os/exec":                           "起子进程",
@@ -262,8 +230,6 @@ func TestNoDangerousImports(t *testing.T) {
 
 // ── 生产实现那一面（真值：本机 locale / 真编解码器可得性）──────────────────────
 
-// TestProductionTargetEncodingResolvesOnThisHost 生产 `TargetEncoding` **自己兜底**，
-// 而且解析出来的名字本包必须认识（否则整层退化成全 `?`）。
 func TestProductionTargetEncodingResolvesOnThisHost(t *testing.T) {
 	deps := systemForTest(t)
 	encoding := deps.TargetEncoding("stdout")
@@ -278,7 +244,6 @@ func TestProductionTargetEncodingResolvesOnThisHost(t *testing.T) {
 	}
 }
 
-// TestProductionCanEncodeTiers 真值喂三档：能编码 / 不可表示 / **编解码器不可用**。
 func TestProductionCanEncodeTiers(t *testing.T) {
 	deps := systemForTest(t)
 	cases := []struct {
@@ -320,15 +285,13 @@ func TestProductionCanEncodeTiers(t *testing.T) {
 	}
 }
 
-// TestSafeTextChainWithProductionDeps 真值喂降级链：utf-8 原样 / ascii 符号降级 + `?` /
-// 编解码器不可用全 `?`。这三档**两平台一致**（不依赖 GBK）。
 func TestSafeTextChainWithProductionDeps(t *testing.T) {
 	deps := systemForTest(t)
 	cases := []struct{ text, encoding, want string }{
 		{"✓ 状态 ⚠", "utf-8", "✓ 状态 ⚠"},
 		{"✓ 状态", "ascii", "OK ??"},
 		{"✓ abc", "x-no-such-codec", "??????"},
-		{"✓ abc", "", "✓ abc"}, // encoding 为空 ⇒ 本机的目标编码（utf-8 环境）⇒ 原样
+		{"✓ abc", "", "✓ abc"},
 	}
 	for _, item := range cases {
 		encoding := item.encoding
@@ -368,7 +331,6 @@ func uiImports(t *testing.T) []string {
 	return out
 }
 
-// uiPackageIdentifiers 列出全包**声明出来的**顶层标识符（类型 / 函数 / 常量 / 变量）。
 func uiPackageIdentifiers(t *testing.T) []string {
 	t.Helper()
 	dir := filepath.Dir(sourceFile(t))

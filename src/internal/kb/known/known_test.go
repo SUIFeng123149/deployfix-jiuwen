@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// 包内单测：金标钉"与参考实现一样"，这里钉**翻译器与聚合逻辑的边界**。
-
 func TestPyPatternToRE2RejectsUnsupported(t *testing.T) {
 	cases := []string{
 		`a\bb`, // 中间的 \b：没有 lookaround，必须人工确认
@@ -44,7 +42,6 @@ func TestPyPatternToRE2Translations(t *testing.T) {
 	}
 }
 
-// 类首的 `]` 是字面量（`[^]]`）—— 第一版没处理会让整个类提前闭合。
 func TestPyPatternToRE2ClassWithLeadingBracket(t *testing.T) {
 	got, err := pyPatternToRE2(`[^]]+\w`)
 	if err != nil {
@@ -96,7 +93,6 @@ func TestMatchLimitAndEmptyInput(t *testing.T) {
 	}
 }
 
-// 同分时保持**声明序**（Python 的 sort 是稳定的）。
 func TestMatchIsStableOnTies(t *testing.T) {
 	text := "docker: 'compose' is not a docker command\n日志命令无输出"
 	matches := Match(text, 3)

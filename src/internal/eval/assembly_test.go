@@ -9,24 +9,10 @@ import (
 	"deployfix/src/internal/eval"
 )
 
-// 装配守卫（每个新包必须的两条，逐项点名）——
-// 一个注入点没接上就是**假判据**（缺一个原语 = 那一步悄悄不做，而调用方以为做了），
-// 所以这里既钉"全接上"，也钉"少一个必须点名 panic"。
-//
-// `internal/eval` 的 **22 个**注入点（与 `Deps` 的字段一一对应）：
-//
-//	FS / Run / RunWindows / ListenPort / Now / Sleep / NativeWindows / KillPID / SignalPID /
-//	ListenersWithPID / PrepareProject / CollectEnv / NewStore / NewSnapshot / NewRunIO /
-//	NewEvents / NewToolContext / NewGateway / BuildRegistry / RunAgent / ResolveCompose / GateEnv
 func evalSystemForTest() eval.Deps {
 	return eval.System(eval.SystemOptions{GateEnv: func(string) string { return "" }})
 }
 
-// TestSystemHasEveryInjectionPoint 生产装配逐项非 nil。
-//
-// ⚠ **每一项都直接判自己的字段**，一处 `any` 中转都没有：这些字段的静态类型大多是函数类型，
-// 装箱进 `any` 之后 `== nil` **恒假**（`go-lessons` 第 69 / 222 条）—— 那会让这条守卫
-// 退化成"永远绿的摆设"，而且 R2 结构面守卫（`x.value == nil`）也专门掐死那种写法。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := evalSystemForTest()
 	checks := []struct {
@@ -67,8 +53,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestInjectionPointCountMatchesStruct 是**清单自己的锚**：`Deps` 的函数字段数必须等于
-// `InjectionPointCount`（`reflect` 按结构现算 —— "加了钩子忘了改那个数"当场红）。
 func TestInjectionPointCountMatchesStruct(t *testing.T) {
 	fields := reflectNilableFields(t, eval.Deps{})
 	if len(fields) != eval.InjectionPointCount() {
@@ -84,7 +68,6 @@ func TestInjectionPointCountMatchesStruct(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := evalSystemForTest()
 	drops := []struct {
@@ -143,17 +126,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// ── 闸门守卫（本层**新增两道**、复用一道）────────────────────────────────────
-//
-// ① 闸门名属于家族（`DEPLOYFIX_*_ALLOW_*`）；
-// ② 与**既有每一道**都不同名 —— 撞名 = 两道闸门联动，用户开一道连带开了另一道；
-// ③ 闸门关着的错误文案必须**点名环境变量**，措辞是"这一步没做"（不是"试过了但失败"）；
-// ④ 闸门关着时**零落痕**（三个哨兵恒 0），且哨兵在真起进程 / 真占端口 / 真写盘**之前** +1；
-// ⑤ 闸门**开着**时走的是真原语（证明闸门不是写死的）。
-//
-// 既有的闸门名（2026-09-22 用
-// `grep -rho "DEPLOYFIX[A-Z0-9_]*" internal/ --include=*.go | sort -u` 实测抄下来的
-// **28 道**；`acceptance/56` 会把这一份按源码树**现算一遍**，那是不会腐坏的那一半判据）。
 var existingGateNames = []string{
 	"DEPLOYFIX_AGENT_ALLOW_WRITE",
 	"DEPLOYFIX_CAPS_ALLOW_CONTAINER",
@@ -185,7 +157,6 @@ var existingGateNames = []string{
 	"DEPLOYFIX_WINSERVICE_ALLOW_WRITE",
 }
 
-// TestGateNamesAreNewAndFamilyShaped ① 家族 + ② 不撞名 + 复用那道**逐字节同名**。
 func TestGateNamesAreNewAndFamilyShaped(t *testing.T) {
 	newGates := eval.NewGateNames()
 	if len(newGates) != 2 {
@@ -215,7 +186,6 @@ func TestGateNamesAreNewAndFamilyShaped(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverTouchesPrimitives ③ + ④：关着时**零落痕**，文案点名环境变量、措辞是"未执行"。
 func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	eval.ResetSentinels()
 	closed := eval.System(eval.SystemOptions{GateEnv: func(string) string { return "" }})
@@ -265,7 +235,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesRealPrimitive ⑤：闸门开着时走的是**真原语**（闸门不是写死的）。
 func TestGateOpenUsesRealPrimitive(t *testing.T) {
 	open := func(string) string { return "1" }
 
@@ -279,7 +248,6 @@ func TestGateOpenUsesRealPrimitive(t *testing.T) {
 		t.Errorf("写盘闸门开着时哨兵没有 +1：%d", eval.WriteCalls())
 	}
 
-	// 占端口：用 0（内核分配的临时端口），拿完立刻关 —— 真原语、零持久副作用。
 	system := eval.System(eval.SystemOptions{GateEnv: open})
 	binding, err := system.ListenPort(0)
 	if err != nil {
@@ -292,7 +260,6 @@ func TestGateOpenUsesRealPrimitive(t *testing.T) {
 		t.Errorf("占端口闸门开着时哨兵没有 +1：%d", eval.PortOccupyCalls())
 	}
 
-	// 子进程：`/bin/echo` 在 Linux 沙盒里恒存在；Windows 上这一格由真机验收覆盖。
 	if runtime.GOOS == "windows" {
 		t.Log("Windows：跳过子进程那一格（/bin/echo 不存在；acceptance/56 在真机上核 ⑤）")
 		return
@@ -309,11 +276,6 @@ func TestGateOpenUsesRealPrimitive(t *testing.T) {
 	}
 }
 
-// reflectNilableFields 按**声明序**取 `Deps` 里"静态类型可 nil"的字段名
-// （`func` 与 `interface` 两档；`string` / 数值这类不可 nil，本包的 `Deps` 里没有）。
-//
-// 这里用 `reflect` 是**合法的**：它看的是 `Deps` **类型本身**的字段声明，不是"某个值的动态类型"
-// （`go-lessons` 第 222 条讲的是后者 —— `any` 装箱只保留动态类型）。
 func reflectNilableFields(t *testing.T, deps eval.Deps) []string {
 	t.Helper()
 	kind := reflect.TypeOf(deps)
@@ -328,9 +290,6 @@ func reflectNilableFields(t *testing.T, deps eval.Deps) []string {
 	return out
 }
 
-// TestDefaultRunAgentIsLoud 是本层的**装配缺口判据**（不是"看起来没了"）：
-// `System()` 没拿到 `RunAgent` 时，交回的必须是**点名它**的"未装配"错误 ——
-// **绝不**是一个"跑过了、没问题"的假成功（`go-lessons` 第 75 / 209 条）。
 func TestDefaultRunAgentIsLoud(t *testing.T) {
 	system := evalSystemForTest()
 	if system.RunAgent == nil {

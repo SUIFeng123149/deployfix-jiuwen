@@ -1,22 +1,5 @@
 package verify
 
-// M5 · C2（v0.56.186）：Ingress TLS 证书的**链校验**判据。
-//
-// 位置说明：这一条放在 internal 包（verify）而不是 verify_test 外部包 —— 它要直接调
-// 未导出的 checkTLSSecret / chainVerdict / parsePEMChain（判据就长在那几个函数里），
-// 而 k8sdeep_test.go（外部包 verify_test）保留原来的四条黑盒判据不动。
-//
-// 三种结局都是**三态**（D74 / D78 / D81）：
-//
-//	链完整且验得过 → 静默通过（不判失败）
-//	链完整但签名验不过 → 「确认不了」+ 说明，**不判失败**
-//	链不全 / 无根 / bundle 读不到 → 「确认不了」+ 说明，**不判失败**
-//
-// 反证要求（挖空后必须变红）：
-//   - 删掉 chainVerdict 调用 ⇒ 断链那条红（它拿不到「确认不了」那句话）；
-//   - 把链不全折成 return false ⇒ 断链那条的 ok 断言红；
-//   - 把 bundle 读不到折成「用系统根池硬验」⇒ bundle 缺失那条红（它必须说「读不到」）。
-
 import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -105,8 +88,6 @@ func fakeSecretDeps(t *testing.T, tlsCRTPEM []byte, env map[string]string) Deps 
 	}
 }
 
-// TestTLSChainSelfSignedRootInBundle C2 ①：自签链（根 + 叶子，根在 --ca 指的 bundle 里）
-// ⇒ 链验得过，**静默通过**（不判失败、也不写「确认不了」）。
 func TestTLSChainSelfSignedRootInBundle(t *testing.T) {
 	before, after := validWindow()
 	root, rootKey, rootDER := makeCert(t, certSpec{"Miaoshou Test Root", true, before, after}, nil, nil)
@@ -132,14 +113,11 @@ func TestTLSChainSelfSignedRootInBundle(t *testing.T) {
 	}
 }
 
-// TestTLSChainDetectsBrokenChain C2 ②：**断链**（叶子由一张不在 bundle 里的 CA 签发）
-// ⇒ 「确认不了」，但 ok 仍为 true（**不判失败**，与今天同一档）。
 func TestTLSChainDetectsBrokenChain(t *testing.T) {
 	before, after := validWindow()
 	otherRoot, otherKey, _ := makeCert(t, certSpec{"Another Root", true, before, after}, nil, nil)
 	_, _, leafDER := makeCert(t, certSpec{"app.example.com", false, before, after}, otherRoot, otherKey)
 
-	// bundle 里放的是**另一张**根：叶子那条链验不到它。
 	trustedRoot, _, trustedDER := makeCert(t, certSpec{"Trusted Root", true, before, after}, nil, nil)
 	_ = trustedRoot
 	dir := t.TempDir()
@@ -160,8 +138,6 @@ func TestTLSChainDetectsBrokenChain(t *testing.T) {
 	}
 }
 
-// TestTLSChainMissingBundleIsUnknown C2 ③：--ca 指的 bundle **读不到** ⇒ 「确认不了」，
-// 点名环境变量，且**不许**退化成"用系统根池硬验"（那会把用户的私有 CA 冤枉成断链）。
 func TestTLSChainMissingBundleIsUnknown(t *testing.T) {
 	before, after := validWindow()
 	root, rootKey, _ := makeCert(t, certSpec{"Miaoshou Test Root", true, before, after}, nil, nil)
@@ -184,8 +160,6 @@ func TestTLSChainMissingBundleIsUnknown(t *testing.T) {
 	}
 }
 
-// TestTLSChainExpiredStillFails C2 ④：过期仍然是**失败**（今天那条判据一字不动），
-// 且链校验不掩盖它。
 func TestTLSChainExpiredStillFails(t *testing.T) {
 	oldBefore := time.Date(2018, 1, 1, 0, 0, 0, 0, time.UTC)
 	oldAfter := time.Date(2019, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -202,15 +176,12 @@ func TestTLSChainExpiredStillFails(t *testing.T) {
 	}
 }
 
-// TestTLSChainParsesWholeBundle C2 ⑤：tls.crt 里塞了整条链（叶子 + 中间证书）时**都要解出来** ——
-// 只看第一块的话，每个真集群的链都验不到根，等于这一条白做。
 func TestTLSChainParsesWholeBundle(t *testing.T) {
 	before, after := validWindow()
 	root, rootKey, rootDER := makeCert(t, certSpec{"Miaoshou Test Root", true, before, after}, nil, nil)
 	inter, interKey, interDER := makeCert(t, certSpec{"Miaoshou Intermediate", true, before, after}, root, rootKey)
 	_, _, leafDER := makeCert(t, certSpec{"app.example.com", false, before, after}, inter, interKey)
 
-	// 证书包顺序故意打乱（真机上手写的证书包不保证叶子在前、中间在后）。
 	bundlePEM := append(pemOf(interDER), pemOf(leafDER)...)
 	certs, err := parsePEMChain(bundlePEM)
 	if err != nil {
@@ -219,7 +190,6 @@ func TestTLSChainParsesWholeBundle(t *testing.T) {
 	if len(certs) != 2 {
 		t.Fatalf("两块的证书包应当解出两张（叶子 + 中间），实际 %d 张", len(certs))
 	}
-	// 真实场景里 K8s 的叶子一定排第一；这里直接按"叶子在第一"再组一次，验链能走通。
 	dir := t.TempDir()
 	bundle := filepath.Join(dir, "ca.pem")
 	if err := os.WriteFile(bundle, pemOf(rootDER), 0o644); err != nil {
@@ -236,8 +206,6 @@ func TestTLSChainParsesWholeBundle(t *testing.T) {
 	}
 }
 
-// TestTLSChainNoHostnameCheck C2 ⑥：**不做主机名校验** —— Ingress 的 host 与证书 SAN
-// 对不上是常见部署形态（先用默认证书上线、再补 SAN），硬判会造假红。
 func TestTLSChainNoHostnameCheck(t *testing.T) {
 	before, after := validWindow()
 	root, rootKey, rootDER := makeCert(t, certSpec{"Miaoshou Test Root", true, before, after}, nil, nil)
@@ -260,8 +228,6 @@ func TestTLSChainNoHostnameCheck(t *testing.T) {
 	}
 }
 
-// TestTLSChainNoBundleFallsBackToSystemRoots C2 ⑦：不设 bundle ⇒ 只用系统根池
-// （默认行为与今天一致）；自签叶子在系统根池里找不到 ⇒ 「确认不了」而不是失败。
 func TestTLSChainNoBundleFallsBackToSystemRoots(t *testing.T) {
 	before, after := validWindow()
 	root, rootKey, _ := makeCert(t, certSpec{"Miaoshou Test Root", true, before, after}, nil, nil)

@@ -15,15 +15,8 @@ import (
 	"deployfix/src/internal/reuse"
 )
 
-// 生产装配的守卫（金标冻不住装配）。
-//
-// 为什么要单独一组：金标与 `TestGoldenTemplates` 里的注入点**永远是注入的**，于是
-// "生产装配漏一处"在它们眼里完全看不见 —— 兜底桩会给出"看着像成功"的假结论
-// （缺 FS → 静默不落盘、缺 Secrets → 把密码写进工程目录、缺 Templates → 整张注册表为空）。
 func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 	deps := intake.System(intake.SystemOptions{})
-	// **逐项写 `== nil`**，不能装进 `any` 再判空：Go 里"值为 nil 的函数/接口"装箱进接口后
-	// **不等于 nil**（类型有了），那样这份清单会静默失效（§10.4 第 69 / 80 条）。
 	checks := []struct {
 		name  string
 		value any
@@ -39,13 +32,10 @@ func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 		{"YAML", deps.YAML, deps.YAML == nil},
 		{"Templates", deps.Templates, deps.Templates == nil},
 		{"GateEnv", deps.GateEnv, deps.GateEnv == nil},
-		// P2 第十七块：`discover` 本机面的三个新注入点。
 		{"Runner", deps.Runner, deps.Runner == nil},
 		{"CloneRepo", deps.CloneRepo, deps.CloneRepo == nil},
 		{"AppDir", deps.AppDir, deps.AppDir == nil},
-		// P2 第十八块：复用判定（`intake/reuse.py` 那一层）。
 		{"Reuse", deps.Reuse, deps.Reuse == nil},
-		// P3 第十块：三个补盲模块（`intent` / `deploy_options` / `env_requirements`）。
 		{"ClassifyGateway", deps.ClassifyGateway, deps.ClassifyGateway == nil},
 		{"PortProbe", deps.PortProbe, deps.PortProbe == nil},
 	}
@@ -57,11 +47,9 @@ func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 	if got := len(deps.Templates.Templates()); got != 16 {
 		t.Errorf("生产注册表应当有 16 个模板，实际 %d", got)
 	}
-	// 闸门默认关着（这是**事实**，不是配置）：`System` 不带 GateEnv 时读环境变量。
 	if !intake.GateClosedLLM(os.Getenv) {
 		t.Skip("本机把 DEPLOYFIX_INTAKE_ALLOW_LLM 打开了 —— 闸门默认关着这条判据不成立")
 	}
-	// 三道子进程/出网闸门的**环境变量名**在两层之间不许漂（同一道闸门挂两处）。
 	sharedCompose := intake.EnvAllowSubprocess == compose.EnvAllowSubprocess
 	sharedReuse := intake.EnvAllowSubprocess == reuse.EnvAllowSubprocess
 	if !sharedCompose || !sharedReuse {
@@ -70,7 +58,6 @@ func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestSystemRequiresEveryInjectionPoint 逐项 drop：缺哪个必须 panic 并且**点名**哪个。
 func TestSystemRequiresEveryInjectionPoint(t *testing.T) {
 	drops := []struct {
 		name string
@@ -112,11 +99,6 @@ func TestSystemRequiresEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestLLMGateClosedNeverTouchesExternalPrimitives 是**落痕哨兵**：闸门关着时
-// `GenerateWithLLM` 连 gateway / YAML / compose 三个原语都不许碰。
-//
-// 单测拿不到"真的出网了没有"，但拿得到"碰没碰那个原语" —— 而生产装配的三个原语
-// 各自会给 `intake.ExternalCalls()` +1。把闸门那道 `if` 拆掉，这一条立刻红。
 func TestLLMGateClosedNeverTouchesExternalPrimitives(t *testing.T) {
 	deps := intake.System(intake.SystemOptions{GateEnv: func(string) string { return "" }})
 	intake.ResetExternalCalls()
@@ -136,8 +118,6 @@ func TestLLMGateClosedNeverTouchesExternalPrimitives(t *testing.T) {
 	}
 }
 
-// TestLLMGateOpenUsesInjectedPrimitives 闸门**开着**时走注入的原语（假件，零网络）：
-// 证明那道闸门不是"写死关着"。
 func TestLLMGateOpenUsesInjectedPrimitives(t *testing.T) {
 	tree := emptyTree()
 	deps := testDeps(tree)
@@ -163,25 +143,17 @@ func TestLLMGateOpenUsesInjectedPrimitives(t *testing.T) {
 	}
 }
 
-// TestRealPrimitivesAreLoud 三处原语在**生产装配**下的真实现（P2 第十八块起**没有**
-// 任何"响亮登记的未迁移"了）：
-//
-//   - `Gateway` → `internal/llm`（**它自己那道出网闸门**关着 → 一次 HTTP 都不发）；
-//   - `YAML` → `internal/pyyaml`（PyYAML 语义；不读机器，任何闸门下都能用）；
-//   - `ComposeCmd` → `internal/compose`（子进程闸门关着 → "没探到" → 调用方回落 `docker compose`）。
 func TestRealPrimitivesAreLoud(t *testing.T) {
 	deps := intake.System(intake.SystemOptions{GateEnv: func(string) string { return "" }})
 	intake.ResetExternalCalls()
 	compose.ResetProbeCalls()
 	compose.InvalidateCache()
 
-	// 真 gateway：provider 链来自真配置，但**闸门关着 → 一次 HTTP 都不发**。
 	if _, err := deps.Gateway.Chat([]intake.ChatMessage{{Role: "user"}}, 0); err == nil {
 		t.Error("真 gateway 在出网闸门关着时应当报错")
 	} else if !strings.Contains(err.Error(), "DEPLOYFIX_LLM_ALLOW_NETWORK") {
 		t.Errorf("gateway 的错误应当点名**那层**的闸门，实际 %v", err)
 	}
-	// 真 YAML：解析出保序的服务表（**不读机器** → 哨兵不涨）。
 	parsed, err := deps.YAML("services:\n  zeta: {}\n  alpha: {}\n")
 	if err != nil {
 		t.Fatalf("真 YAML 解析不该报错：%v", err)
@@ -202,7 +174,6 @@ func TestRealPrimitivesAreLoud(t *testing.T) {
 	if strings.Join(order, ",") != "zeta,alpha" {
 		t.Errorf("YAML 映射必须保序（声明序）：%v", order)
 	}
-	// 真 compose 探测：闸门关着 → "没探到" → 回落默认命令（**一个进程都不起**）。
 	cmd, err := deps.ComposeCmd()
 	if err != nil {
 		t.Fatalf("compose 探测（闸门关着）不该报错：%v", err)
@@ -239,8 +210,6 @@ func TestProductionRegistryIsValid(t *testing.T) {
 	}
 }
 
-// TestReadMetaAndGenerateOnRealFileSystem 生产装配的**真文件系统**这条路：
-// 在临时目录里真渲染一份工程骨架 → 真读回 `.deployfix-scaffold.json`。
 func TestReadMetaAndGenerateOnRealFileSystem(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "mysql")
 	deps := intake.System(intake.SystemOptions{GateEnv: func(string) string { return "" }})
@@ -258,7 +227,6 @@ func TestReadMetaAndGenerateOnRealFileSystem(t *testing.T) {
 	if got, _ := meta.Get("component"); got != "mysql" {
 		t.Errorf("元数据的 component 应当是 mysql，实际 %v", got)
 	}
-	// 目录非空且未 force → 报错文案逐字（真文件系统那一路也走同一条判据）。
 	if _, err := deps.GenerateProject(deps.Templates.Get("mysql"), intake.GenerateOptions{
 		OutDir: root, HasOutDir: true}); err == nil {
 		t.Error("目录非空且未 force 时应当报错")
@@ -287,7 +255,6 @@ func TestTemplateRowsAddsDefaultRoot(t *testing.T) {
 	}
 }
 
-// TestPreviewUnknownKeyIsLoud 不存在的模板 → 点名 key 的错误（HTTP 层折成 404 原样文案）。
 func TestPreviewUnknownKeyIsLoud(t *testing.T) {
 	deps := intake.System(intake.SystemOptions{GateEnv: func(string) string { return "" }})
 	_, err := deps.Preview("nope")
@@ -300,15 +267,6 @@ func TestPreviewUnknownKeyIsLoud(t *testing.T) {
 	}
 }
 
-// TestDetectFaceNeverTouchesExternalPrimitives 是形态识别面的**落痕哨兵**。
-//
-// 为什么这一面**不需要闸门**（与 toolchain / llm 那两批不同，见 docs §12.15 的说明）：
-// `locations` / `stack_detect` / `deploy_detect` 三个模块里**没有**探端口、起子进程、出网、
-// 写盘的路径 —— 它们只读"调用方指过来的那个项目目录"（这就是功能本身）。
-// 唯一会碰外部原语的是 `derive_health_targets` 的 YAML 装载点（下面单独一条）。
-//
-// 这一条把上面那句话变成可执行判据：真文件系统上跑一遍**绝大多数**形态识别函数，
-// `intake.ExternalCalls()` 必须恒为 0（碰了 gateway / yaml / compose 就会涨）。
 func TestDetectFaceNeverTouchesExternalPrimitives(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "deploy.sh"), []byte("PORT=8080\n"), 0o644); err != nil {
@@ -343,9 +301,6 @@ func TestDetectFaceNeverTouchesExternalPrimitives(t *testing.T) {
 	}
 }
 
-// TestDeriveHealthTargetsParsesRealCompose 生产装配下 `YAML` 是**真实现**（`internal/pyyaml`）：
-// compose 的健康目标真的从 YAML 里推出来（`ports` 优先 `expose`、`healthcheck` 标记、
-// **按服务声明序**），而"解析失败 / 打开失败"两条**既有**分支仍然静默给空表。
 func TestDeriveHealthTargetsParsesRealCompose(t *testing.T) {
 	root := t.TempDir()
 	compose := filepath.Join(root, "docker-compose.yml")
@@ -377,13 +332,11 @@ func TestDeriveHealthTargetsParsesRealCompose(t *testing.T) {
 	if calls := intake.ExternalCalls(); calls != 0 {
 		t.Errorf("YAML 是纯文本解析（不读机器），不该落痕，实际 %d", calls)
 	}
-	// 文件不存在（参考实现的"打开失败静默 []"那条既有分支）→ 不报错、也不碰 YAML。
 	missing := filepath.Join(root, "nope.yml")
 	targets, err = deps.DeriveHealthTargets(&missing, "unknown")
 	if err != nil || len(targets) != 0 {
 		t.Errorf("打开失败应当静默给空表，实际 targets=%v err=%v", targets, err)
 	}
-	// YAML 坏掉（参考实现的 `except yaml.YAMLError` 那条既有分支）→ 同样静默给空表。
 	broken := filepath.Join(root, "broken.yml")
 	if err := os.WriteFile(broken, []byte("services:\n  web: [1,\n"), 0o644); err != nil {
 		t.Fatalf("造坏 YAML 失败：%v", err)
@@ -430,7 +383,6 @@ func TestParseWorkloadsParsesRealManifests(t *testing.T) {
 		workloads[0].Namespace != "default" {
 		t.Fatalf("应当只有 app/Deployment/default（Service 不算工作负载），实际 %v", workloads)
 	}
-	// 整条链（`prepare_project` 本机分支）也要给出**完整**画像：k8s 目录 → 一条 k8s 健康目标。
 	profile, err := deps.PrepareProject(root, nil)
 	if err != nil || profile == nil {
 		t.Fatalf("k8s 目录的画像推导不该报错：profile=%v err=%v", profile, err)
@@ -448,22 +400,11 @@ func TestParseWorkloadsParsesRealManifests(t *testing.T) {
 	if calls := intake.ExternalCalls(); calls != 0 {
 		t.Errorf("k8s 解析不读机器，不该落痕，实际 %d", calls)
 	}
-	// `SplitDocs` 自己**不**碰 YAML（纯文本切分）—— 读不到文件也不报错。
 	if docs := deps.SplitDocs(filepath.Join(root, "nope.yaml")); len(docs) != 0 {
 		t.Errorf("读不到的清单应当给空切片，实际 %v", docs)
 	}
 }
 
-// ── P2 第十七块：`discover` 本机面的**两道闸门**（用户明令，见 docs §10.4 第 55 条）──
-//
-// 这一层真的会碰外部世界（与形态识别面不同）：`git clone`（**出网**）与
-// `git -C <root> rev-parse HEAD`（**子进程**）。两道闸门**默认都关着**：
-//
-//	DEPLOYFIX_INTAKE_ALLOW_CLONE=1       真 clone
-//	DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS=1  真起子进程
-
-// TestCloneGateClosedNeverTouchesPrimitives 闸门关着时：**进门第一步**就回点名闸门的错误，
-// `CloneRepo` 一次都不被调用（更不会返回参考实现里"试过了都失败"那个形状）。
 func TestCloneGateClosedNeverTouchesPrimitives(t *testing.T) {
 	deps := intake.System(intake.SystemOptions{GateEnv: func(string) string { return "" }})
 	intake.ResetExternalCalls()
@@ -488,7 +429,6 @@ func TestCloneGateClosedNeverTouchesPrimitives(t *testing.T) {
 	if calls := intake.ExternalCalls(); calls != 0 {
 		t.Errorf("闸门关着时碰了 %d 次外部原语（落痕哨兵响了）", calls)
 	}
-	// 本地目录形态**不受克隆闸门影响**（那一半一个字节都不出网）—— 空目录照样给画像。
 	profile, err = deps.PrepareProject(t.TempDir(), nil)
 	if err != nil {
 		t.Fatalf("本机目录不该受克隆闸门影响：%v", err)
@@ -501,16 +441,9 @@ func TestCloneGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestSubprocessGateClosedNeverTouchesPrimitives 子进程闸门关着时：`HeadCommit` 不碰 runner
-// （闸门在**生产原语**里，所以这里**故意不注入 runner** —— 观测点是落痕哨兵）。
-//
-// **有意差异**（登记在 docs §12.16）：闸门关着时 `HeadCommit` 折成 `nil`（= 参考实现那条
-// "git 说不上来 → None"的**既有**分支），而不是把整个画像打成错误 —— 与 `toolchain.ProbeVersion`
-// 同族。这条测试同时钉住"折了，但**没碰**原语"。
 func TestSubprocessGateClosedNeverTouchesPrimitives(t *testing.T) {
 	deps := intake.System(intake.SystemOptions{GateEnv: func(string) string { return "" }})
 	intake.ResetExternalCalls()
-	// runner 本身（生产原语）关着闸门时点名回错 —— 这是"没碰原语"的直接证据。
 	if _, err := deps.Runner([]string{"git", "--version"}, time.Second); !errors.Is(err, intake.ErrSubprocessGateClosed) {
 		t.Fatalf("生产 runner 关着闸门时应当回 ErrSubprocessGateClosed，实际 %v", err)
 	}
@@ -541,10 +474,8 @@ func TestSubprocessGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestDiscoverGatesOpenUseInjectedPrimitives 闸门**开着**时走注入的原语（**假件**，零网络、
-// 零真子进程）—— 证明那两道闸门不是"写死关着"，而且生产原语**真的会**去调它们。
 func TestDiscoverGatesOpenUseInjectedPrimitives(t *testing.T) {
-	cache := t.TempDir() // 真 `FS` 会**真建** `projects/` → 只能落在临时目录里
+	cache := t.TempDir()
 	deps := intake.System(intake.SystemOptions{
 		GateEnv: func(name string) string {
 			if name == intake.EnvAllowClone || name == intake.EnvAllowSubprocess {
@@ -593,8 +524,6 @@ func TestDiscoverGatesOpenUseInjectedPrimitives(t *testing.T) {
 	}
 }
 
-// TestSubprocessGateBypassIsObservable 落痕哨兵对**生产原语**的作用：闸门关着时它们自己
-// 也拒绝（"原语不许被绕过"），一次都不落痕 —— 拆掉那一句 `if` 就会真起子进程 / 真出网。
 func TestSubprocessGateBypassIsObservable(t *testing.T) {
 	deps := intake.System(intake.SystemOptions{GateEnv: func(string) string { return "" }})
 	intake.ResetExternalCalls()

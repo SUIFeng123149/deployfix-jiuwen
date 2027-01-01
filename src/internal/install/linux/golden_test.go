@@ -16,21 +16,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// `linux_package` 金标重放（P4 第二块）。
-//
-// 冻的是【判据 → 参考实现 → 冻住的是什么】，逐条见 `testdata/golden/linux_package/regen.py`
-// 文件头的表：`.deb` 的 `control` 字节形状（**`Depends:` 恒空** / `Architecture` / `Suggests`）、
-// Debian 架构名与产物平台词表**两套**、`.deb`/AppImage 的 argv 与落点（**命名只认 artifacts**）、
-// staging / AppDir 的树形状与枚举顺序、AppImage 的权限归一化与 ELF 偏移、runtime 取用与
-// sha256 拒绝、zip 条目顺序与权限位、`bundle.json` 键序与树哈希、干净环境自检的 env 白名单。
-//
-// **注入面与 regen.py 一一对应**：假 `Path`（读**写**两面 + `cwd`/`home` + 枚举顺序）/
-// 假 `shutil`（which / copy2 / rmtree / copyfileobj）/ 假 `subprocess.run`
-// （argv + timeout + cwd + env 逐字进 calls）/ 假 `tempfile.mkdtemp` / 假 `platform` /
-// 假 `os`（environ.get）/ 假 `_http_get_bytes` 与假 fetcher / 假 `zipfile`（只记条目名与
-// 元数据，**不真打包**）/ 假时钟（**localtime 钉成 UTC**，免得金标随构建机时区漂移）。
-// 生产闸门一律"全开"—— 金标重放走的是**注入的假件**，生产闸门由 `assembly_test.go`
-// 与 `internal/packaging/build_assembly_test.go` 的哨兵单测单独钉（别在金标里验闸门）。
 func TestGoldenLinuxPackage(t *testing.T) {
 	const wantCases = 91
 
@@ -39,7 +24,6 @@ func TestGoldenLinuxPackage(t *testing.T) {
 		t.Fatalf("装载金标失败：%v", err)
 	}
 	cases = replaceLinuxPackageHome(cases)
-	// 允许差异清单必须**逐条写理由**（能改 Go 就别登记差异）
 	allowed, err := golden.LoadAllowed("linux_package")
 	if err != nil {
 		t.Fatalf("装载允许差异清单失败：%v", err)
@@ -71,10 +55,6 @@ func TestGoldenLinuxPackage(t *testing.T) {
 	}
 }
 
-// compareLinuxPackageCase 逐条对账：**先比 calls**（照发生顺序逐条比），再比 result。
-//
-// 分开比是为了让诊断落在**第一个分歧的那一条调用**上（整段 canonical 串对不上时，
-// 读日志的人得自己找是哪一步开始歪的）。
 func compareLinuxPackageCase(t *testing.T, id string, got, want *pyjson.Object) {
 	t.Helper()
 	gotCalls := golden.Arr(got, "calls")
@@ -132,11 +112,6 @@ func shortenLinuxPackage(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧：`<LIVE_HOME>` → 固定 home、`<REAL_HOME>` → **跑 regen 那台机器**的真 home，
-// 掩码之后两者都变成 `<HOME>`。Go 侧把两个占位符都换成 `<HOME>`（**键与值都要换** ——
-// 假文件系统的键就是路径本身），于是两侧比的是**掩码之后**的文本。
 func replaceLinuxPackageHome(cases *pyjson.Object) *pyjson.Object {
 	return replaceLinuxPackageObject(cases, 0)
 }
@@ -177,11 +152,6 @@ func replaceLinuxPackageAny(value any, depth int) any {
 	}
 	return value
 }
-
-// ── 假件 ────────────────────────────────────────────────────────────────────
-//
-// 每一个假件的记录形状**必须与 regen.py 的 `rec(...)` 逐字段一致**：
-// `{op: 单值}` 或 `{op: [多值]}`；`calls` 的**条数与顺序**都是契约。
 
 type fakeNode struct {
 	kind  string // "file" | "dir"
@@ -255,7 +225,6 @@ func containsString(items []string, want string) bool {
 	return false
 }
 
-// loadFS 复刻 regen.py 的 `_load_fs`。
 func (f *pkgFake) loadFS(spec *pyjson.Object) {
 	f.nodes = map[string]*fakeNode{}
 	f.order = []string{}
@@ -330,9 +299,6 @@ func caseFloat(c *pyjson.Object, key string, fallback float64) float64 {
 	return fallback
 }
 
-// fnmatch 复刻 Python `fnmatch.fnmatch` 的两条通配（`*` 跨 `/`、`?` 一个字符）。
-//
-// Go 的 `path.Match` **不跨 `/`**，直接用会让 `rglob("*")` 一条都匹配不上。
 func fnmatch(pattern string, name string) bool {
 	var builder strings.Builder
 	builder.WriteString("^")
@@ -707,8 +673,6 @@ func (c packClock) Gmtime(seconds float64) packaging.TimeParts {
 	return partsAt(seconds)
 }
 
-// Localtime **钉成 UTC**（与 regen 的假时钟同口径）：zip 条目契约是 `date_time` 的
-// 六元组形状，不是构建机的时区。
 func (c packClock) Localtime(seconds float64) packaging.TimeParts {
 	c.f.rec("localtime", seconds)
 	return partsAt(seconds)
@@ -890,8 +854,6 @@ func (f *pkgFake) runCommon(argv []string, timeout *int, env map[string]string) 
 	}
 	return int(golden.Int(spec, "rc")), golden.Str(spec, "stdout"), golden.Str(spec, "stderr"), nil
 }
-
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）──────────────
 
 func runLinuxPackageCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
@@ -1208,7 +1170,6 @@ func runLinuxPackageCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 			pyjson.F("target", target), pyjson.F("entries", entries)))
 
 	case "constants":
-		// 常量表不碰机器 → `calls` 必须为空表（与 regen 侧 `_c_constants` 对齐）。
 		return ok(constantsLinuxPackage())
 
 	default:
@@ -1314,8 +1275,6 @@ func stringsToAny(items []string) []any {
 	return out
 }
 
-// constantsLinuxPackage 走**生产的那两份**常量表（测试不许自己造一张表 ——
-// 那样测的是"测试自己的表"，生产改错了也照样绿）。
 func constantsLinuxPackage() *pyjson.Object {
 	merged := pyjson.NewObject()
 	for _, field := range linux.Constants().Fields() {

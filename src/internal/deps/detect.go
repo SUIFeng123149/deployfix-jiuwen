@@ -1,17 +1,5 @@
 package deps
 
-// 依赖探测（参考实现 `deps/detect.py`，322 行）：从项目配置**静态**提取部署所需的服务依赖。
-//
-// 四条探测路子（对应四种技术栈）：
-//
-//	Spring   `application*.yml|yaml|properties` 的 datasource URL + username/password（**精确参数**）
-//	Maven    `pom.xml` 里的连接器依赖（mysql-connector / postgresql / spring-data-redis…）（类型提示）
-//	Python   `requirements.txt` 驱动（pymysql / psycopg2 / redis…）（类型提示）
-//	Node     `package.json` 的 dependencies/devDependencies（类型提示）
-//
-// 合并语义（`_merge_prefer_exact`，**一处历史 bug 的修法**）：同 kind 精确项优先，
-// 提示项作补充 —— 原实现"spring 命中即返回"会让 Spring 项目 pom 里的其他依赖全部漏编。
-
 import (
 	"encoding/json"
 	"regexp"
@@ -24,28 +12,15 @@ import (
 	"deployfix/src/internal/services"
 )
 
-// ── 正则（与参考实现逐条对齐）───────────────────────────────────────────────
-//
-// **登记在案**：Go 的 `\d` / `\s` / `\w` 只认 ASCII，Python 是 Unicode 语义
-// （同 intake / sandbox / tools / verify / selfcheck 那几批）。下面几条都用了显式字符类，
-// 所以这一档差异在这里不会显现。
-
 var (
-	// jdbcRe 复刻 `_JDBC_RE`。
-	jdbcRe = regexp.MustCompile(`(?i)jdbc:(mysql|postgresql|mariadb|sqlserver|clickhouse)://([^:/?#]+)(?::(\d+))?(?:/([^?]+))?`)
-	// oracleJDBCRe 复刻 `_ORACLE_JDBC_RE`（Oracle 风格与标准 JDBC URL 不同，单独解析）。
+	jdbcRe       = regexp.MustCompile(`(?i)jdbc:(mysql|postgresql|mariadb|sqlserver|clickhouse)://([^:/?#]+)(?::(\d+))?(?:/([^?]+))?`)
 	oracleJDBCRe = regexp.MustCompile(`(?i)jdbc:oracle:(?:thin|oci):@(?://)?([^:/?#]+)(?::(\d+))?(?:/[^?#]+)?`)
-	// mssqlDBRe 复刻 `_MSSQL_DB_RE`。
-	mssqlDBRe = regexp.MustCompile(`(?i)databaseName=([^;?]+)`)
-	// mongoURIRe 复刻 `_MONGO_URI_RE`。
-	mongoURIRe = regexp.MustCompile(`(?i)mongodb(?:\+srv)?://([^:/?#]+)(?::(\d+))?`)
-	// esURIRe 复刻 `_ES_URI_RE`。
-	esURIRe = regexp.MustCompile(`(?i)https?://([^:/?#]+)(?::(\d+))?`)
-	// kvRe 复刻 `_parse_simple_kv` 里那句 `re.match(r"(\s*)([A-Za-z0-9_.\-]+)\s*[:=]\s*(.*)$", s)`。
-	kvRe = regexp.MustCompile(`^(\s*)([A-Za-z0-9_.\-]+)\s*[:=]\s*(.*)$`)
+	mssqlDBRe    = regexp.MustCompile(`(?i)databaseName=([^;?]+)`)
+	mongoURIRe   = regexp.MustCompile(`(?i)mongodb(?:\+srv)?://([^:/?#]+)(?::(\d+))?`)
+	esURIRe      = regexp.MustCompile(`(?i)https?://([^:/?#]+)(?::(\d+))?`)
+	kvRe         = regexp.MustCompile(`^(\s*)([A-Za-z0-9_.\-]+)\s*[:=]\s*(.*)$`)
 )
 
-// mavenChecks 复刻 `scan_maven_pom` 里的 `checks` 字典（**顺序 = 声明序**，产物顺序由它决定）。
 var mavenChecks = []struct {
 	Kind    string
 	Needles []string
@@ -68,7 +43,6 @@ var mavenChecks = []struct {
 	{"qdrant", []string{"qdrant", "io.qdrant"}},
 }
 
-// requirementsNeedles 复刻 `scan_requirements` 里的那个元组（**顺序 = 声明序**）。
 var requirementsNeedles = []struct {
 	Needle string
 	Kind   string
@@ -87,7 +61,6 @@ var requirementsNeedles = []struct {
 	{"qdrant-client", "qdrant"},
 }
 
-// nodeDepNeedles 复刻 `_NODE_DEP_NEEDLES`（Node 客户端库 → 依赖类型）。
 var nodeDepNeedles = []struct {
 	Needle string
 	Kind   string
@@ -111,11 +84,6 @@ var nodeDepNeedles = []struct {
 
 // ── Spring 配置探测 ────────────────────────────────────────────────────────
 
-// ScanSpringConfigs 复刻 `scan_spring_configs`：
-// 解析 `application*.yml/properties` 的 `spring.datasource.url` / username / password，
-// 以及 mongo / kafka / elasticsearch 连接。
-//
-// 三次 `rglob` 的**顺序**是契约（yml → yaml → properties），且都在任何一次 `read_text` 之前。
 func ScanSpringConfigs(d Deps, root string) []Dependency {
 	out := []Dependency{}
 	files := []string{}
@@ -148,11 +116,6 @@ func ScanSpringConfigs(d Deps, root string) []Dependency {
 				}
 			}
 			defaults, _ := DepKindOf(kind)
-			// **登记在案（死分支）**：参考实现这里是 `int(m.group(3) or DEP_KINDS[kind][1])`
-			// —— 驱动不在 `DEP_KINDS` 且 URL 里**没写端口**时会抛 `KeyError`。但 `_JDBC_RE`
-			// 只认 `mysql|postgresql|mariadb|sqlserver|clickhouse` 五个驱动，而它们
-			// **全部**在 `JDBC_KIND` → `DEP_KINDS` 里，所以那条 `KeyError` 走不到
-			// （§10.4 第 118 条同族：参考实现里的死条目/死分支也要照抄并说明）。
 			port := defaults.Port
 			if match[3] != "" {
 				port = atoiOr(match[3], defaults.Port)
@@ -239,10 +202,6 @@ func ScanSpringConfigs(d Deps, root string) []Dependency {
 	return out
 }
 
-// ParseSimpleKV 复刻 `_parse_simple_kv`：properties 与 YAML 嵌套风格通用解析
-// （按缩进拼出点分键，两种写法产出同一个键）。
-//
-// 返回**保序**的键值对（Python 的 dict 保序；§10.4 第 128 条：顺序类契约要编码进数组）。
 func ParseSimpleKV(raw string) [][2]string {
 	kv := [][2]string{}
 	type frame struct {
@@ -297,7 +256,6 @@ func ParseSimpleKV(raw string) [][2]string {
 
 // ── pom / requirements / package.json ──────────────────────────────────────
 
-// ScanMavenPom 复刻 `scan_maven_pom`：`[root] + 存在的 LOCAL_SUBDIRS` 各看一个 `pom.xml`。
 func ScanMavenPom(d Deps, root string) []Dependency {
 	found := []Dependency{}
 	for _, base := range candidateBases(d, root) {
@@ -320,10 +278,6 @@ func ScanMavenPom(d Deps, root string) []Dependency {
 	return found
 }
 
-// ScanRequirements 复刻 `scan_requirements`。
-//
-// **注意子目录那一句与 pom 不同**：参考实现判的是 `(root / n / "requirements.txt").is_file()`
-// —— 也就是"**这个文件存在**才算候选"，而 pom 判的是 `(root / n).is_dir()`（§10.4 第 140 条同族）。
 func ScanRequirements(d Deps, root string) []Dependency {
 	found := []Dependency{}
 	bases := []string{root}
@@ -350,12 +304,6 @@ func ScanRequirements(d Deps, root string) []Dependency {
 	return found
 }
 
-// ScanNodeDeps 复刻 `scan_node_deps`：从 `package.json` 的 dependencies/devDependencies 探测。
-//
-// **两条"未捕获异常"的对位**（参考实现会崩，Go 如实交回 error，不静默跳过）：
-//   - 顶层 JSON 不是对象 → 参考实现 `data.get(...)` 抛 `AttributeError`；
-//   - `dependencies` / `devDependencies` 是**真值但不是映射** → `{**x}` 抛 `TypeError`
-//     （空列表 / `null` / `""` 是假值，会走 `or {}` 那条路，不报错）。
 func ScanNodeDeps(d Deps, root string) ([]Dependency, error) {
 	found := []Dependency{}
 	files := []string{hostpath.Concat(root, "package.json")}
@@ -414,7 +362,6 @@ func (e *NonMappingJSONError) Error() string {
 	return e.What + "：" + e.Path
 }
 
-// pyFalsy 复刻 Python 的真值判定（`None` / `False` / `0` / `""` / 空容器都是假）。
 func pyFalsy(value any) bool {
 	switch typed := value.(type) {
 	case nil:
@@ -435,10 +382,6 @@ func pyFalsy(value any) bool {
 
 // ── 聚合 ────────────────────────────────────────────────────────────────────
 
-// DetectDependencies 复刻 `detect_dependencies`（聚合探测）。
-//
-// `deploy_method != "local"` → 空（**只给本机直跑的项目编排依赖**）；
-// 否则：Spring 配置（精确参数）与 pom/requirements/package.json（类型提示）**全量扫描后合并**。
 func DetectDependencies(d Deps, root string, stack string, deployMethod string) ([]Dependency, error) {
 	if deployMethod != "local" {
 		return []Dependency{}, nil
@@ -460,8 +403,6 @@ func DetectDependencies(d Deps, root string, stack string, deployMethod string) 
 	return MergePreferExact(exact, found), nil
 }
 
-// MergePreferExact 复刻 `_merge_prefer_exact`：同 kind 合并，精确项覆盖同 kind 提示项；
-// 跨源按 `kind:port:database` 去重（**保序**）。
 func MergePreferExact(exact []Dependency, hints []Dependency) []Dependency {
 	exactKinds := map[string]bool{}
 	for _, item := range exact {
@@ -487,7 +428,6 @@ func MergePreferExact(exact []Dependency, hints []Dependency) []Dependency {
 	return merged
 }
 
-// Dedupe 复刻 `_dedupe`（参考实现里目前**没有读者** —— 死代码也照抄，§10.4 第 118 条同族）。
 func Dedupe(items []Dependency) []Dependency {
 	seen := map[string]bool{}
 	out := []Dependency{}
@@ -501,10 +441,6 @@ func Dedupe(items []Dependency) []Dependency {
 	return out
 }
 
-// DeepSpringConfigs 复刻 `_deep_spring_configs`：Spring 配置可能在任何子目录（backend/server…）。
-//
-// **两次 `is_dir()` 是两条不同的判据**（§10.4 第 120 条"调用次数本身是契约"）：
-// 列表推导里那次决定"要不要把这个子目录算作候选"，循环体里那次决定"要不要真的扫它"。
 func DeepSpringConfigs(d Deps, root string) []Dependency {
 	out := []Dependency{}
 	for _, base := range candidateBases(d, root) {
@@ -516,16 +452,8 @@ func DeepSpringConfigs(d Deps, root string) []Dependency {
 	return out
 }
 
-// ComposePathFor 复刻 `compose_path_for(root)`。
 func ComposePathFor(root string) string { return hostpath.Concat(root, DepsFileName) }
 
-// ── 常量表（进金标 `constants`）────────────────────────────────────────────
-
-// Constants 把本层的常量表折成保序对象（金标 `constants` 段对账用）。
-//
-// **形状照抄 Python 的 dict**：`DEP_KINDS` 是"保序 dict，值是二元组"，而保序对象里的
-// 键序在 `CanonicalString` 下会被抹平（§10.4 第 128 条）—— 所以这里折成
-// `[[kind, [name, port]], …]` 的**数组**，让键序本身进契约。
 func Constants() *pyjson.Object {
 	kinds := []any{}
 	for _, kind := range DepKinds {
@@ -559,7 +487,6 @@ func Constants() *pyjson.Object {
 
 // ── 小工具 ──────────────────────────────────────────────────────────────────
 
-// candidateBases 复刻 `[root] + [root / n for n in LOCAL_SUBDIRS if (root / n).is_dir()]`。
 func candidateBases(d Deps, root string) []string {
 	bases := []string{root}
 	for _, name := range LocalSubdirs {
@@ -571,12 +498,10 @@ func candidateBases(d Deps, root string) []string {
 	return bases
 }
 
-// trimQuotes 复刻 `.strip("'\"")`（**只去首尾**，不是去全部）。
 func trimQuotes(text string) string {
 	return strings.Trim(text, "'\"")
 }
 
-// containsAny 复刻 `any(n in text for n in needles)`。
 func containsAny(text string, needles []string) bool {
 	for _, needle := range needles {
 		if strings.Contains(text, needle) {
@@ -586,7 +511,6 @@ func containsAny(text string, needles []string) bool {
 	return false
 }
 
-// partition 复刻 `str.partition(":")`（返回 (head, sep, tail)，无分隔符时 tail 为空）。
 func partition(text string, sep string) (string, string) {
 	index := strings.Index(text, sep)
 	if index < 0 {
@@ -595,13 +519,11 @@ func partition(text string, sep string) (string, string) {
 	return text[:index], text[index+len(sep):]
 }
 
-// lastSegment 复刻 `s.split("/", n)[-1]`。
 func lastSegment(text string, sep string, limit int) string {
 	parts := strings.SplitN(text, sep, limit+1)
 	return parts[len(parts)-1]
 }
 
-// isASCIIDigits 复刻 `str.isdigit()` 的 ASCII 那一档（§10.4 第 119 条同族：Python 认 Unicode 数字）。
 func isASCIIDigits(text string) bool {
 	if text == "" {
 		return false
@@ -625,5 +547,4 @@ func atoiOr(text string, fallback int) int {
 	return value
 }
 
-// itoa 复刻 `str(int)`（本层要它进 `kind:port:database` 那个去重键与 compose 端口串）。
 func itoa(value int) string { return strconv.Itoa(value) }

@@ -10,24 +10,6 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// v0.56.110（架构审查剩下的 P0/P1 小账）的 agent 侧判据。
-//
-// 这一组钉的是"**判据本身**"，不重复金标：金标冻的是"给定输入产生什么形状"，
-// 而这里四条各自回答一个"改前是假的/是死的"的问题 ——
-//   - `report.Iterations` 到底用的是哪个单位（P0-④）；
-//   - 告警阈值与停止阈值的关系（P0-④ 的另一半）；
-//   - `closure_reserve_pct` 写的 20% 是否真的生效（P1-⑦）；
-//   - `mark_done` 写的验证目标能不能走到 `verify_probe`（P0-②）；
-//   - `contextObject` 里那格恒空的 `evidence` 是不是还在（P1-⑤）。
-
-// ── P0-④ 之一：`Iterations` 只有一个单位 = 工具调用轮次 ──────────────────────
-
-// TestEscalateReportsTurnCountNotMessageCount 是 P0-④ 的**行为判据**：
-// 转人工路径的 `Iterations` 必须来自主循环的轮次计数器（`iterationNow`），
-// 而不是"消息数组里有几条 assistant"。
-//
-// 改前这里数 assistant 消息：同一个字段在成功路径是"工具调用数"、在转人工路径是
-// "模型说了几句话"，下游三处（界面 / eval 聚合 / 验收）当同一个数用，两个数字不可比。
 func TestEscalateReportsTurnCountNotMessageCount(t *testing.T) {
 	a, _, _ := gapAgent(nil, true, "ok")
 	// 三条 assistant 消息只为证明"不再按条数算"。
@@ -45,8 +27,6 @@ func TestEscalateReportsTurnCountNotMessageCount(t *testing.T) {
 	}
 }
 
-// TestIterationNowStartsAtZero 是**取消发生在第一轮之前**那条路的判据：
-// 一个工具都没调过时，报 0 才是如实的（改前会报 1 = "有一条 assistant 消息"）。
 func TestIterationNowStartsAtZero(t *testing.T) {
 	a, _, _ := gapAgent(nil, true, "ok")
 	msgs := []any{msg("assistant", "我还没动手就被叫停了")}
@@ -55,8 +35,6 @@ func TestIterationNowStartsAtZero(t *testing.T) {
 		t.Fatalf("零轮次会话必须报 0，实得 %d", final.Iterations)
 	}
 }
-
-// ── P0-④ 之二：warn 阈值必须不超过 stop ─────────────────────────────────────
 
 // TestClampGuardsTightensWarnThresholds 钉住 warn ≤ stop。
 // DeployFix 自设的轮次预算已移除，不再拿轮数去缩小护栏。
@@ -110,12 +88,6 @@ func TestClampGuardsTightensWarnThresholds(t *testing.T) {
 	}
 }
 
-// ── P1-⑦：`closure_reserve_pct` 必须真的生效 ────────────────────────────────
-
-// TestClosureThresholdHonoursReserve 钉住"预留是硬约束"的口径。
-//
-// 改前是 `max(100-reserve, ask)`：reserve=20 + ask=85 ⇒ 收口点被抬到 85%，
-// 实际预留只剩 15%，而告警文案还写着"预留收口 20%"（一个不存在的数字）。
 func TestClosureThresholdHonoursReserve(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -137,12 +109,6 @@ func TestClosureThresholdHonoursReserve(t *testing.T) {
 	}
 }
 
-// ── P0-②：`mark_done` 的验证目标必须走到 `verify_probe` ─────────────────────
-
-// TestOnMarkDonePassesVerifyTargets 是 P0-② 的**行为判据**（不是源码字符串守卫）。
-//
-// 改前 `onMarkDone` 里那次内部验证是 `executeTool("verify_probe", pyjson.NewObjectFrom(), true)`
-// —— 参数恒为空对象，模型在 `mark_done` 里写 `port: 8085` 与引擎实际探什么之间没有通路。
 func TestOnMarkDonePassesVerifyTargets(t *testing.T) {
 	a, _, _ := gapAgent(nil, true, "ok")
 	var captured []*pyjson.Object
@@ -179,8 +145,6 @@ func TestOnMarkDonePassesVerifyTargets(t *testing.T) {
 	}
 }
 
-// TestOnMarkDoneWithoutTargetsKeepsOldShape 是**反证**：模型没写验证目标时，
-// 内部那次 `verify_probe` 收到的必须还是**空对象**（既有金标逐字节不变的前提）。
 func TestOnMarkDoneWithoutTargetsKeepsOldShape(t *testing.T) {
 	a, _, _ := gapAgent(nil, true, "ok")
 	var captured []*pyjson.Object
@@ -201,13 +165,6 @@ func TestOnMarkDoneWithoutTargetsKeepsOldShape(t *testing.T) {
 	}
 }
 
-// ── P1-⑤：恒空的 `evidence` 格已经删掉 ──────────────────────────────────────
-
-// TestContextObjectHasNoDeadEvidenceCell 是 P1-⑤ 的守卫。
-//
-// 那格 `evidence` 永远是空数组（`contextObject` 只在 `Run` 进门时被调一次，那时还没有
-// 任何"观察到的错误"），而它对应的提示词整段因此是死代码。删掉之后**不许**有人
-// 不接生产者又把它加回来 —— 加回来必须同时给出"数据从哪来"。
 func TestContextObjectHasNoDeadEvidenceCell(t *testing.T) {
 	a := &Agent{
 		deps: Deps{ComposeHint: func() string { return "" }},

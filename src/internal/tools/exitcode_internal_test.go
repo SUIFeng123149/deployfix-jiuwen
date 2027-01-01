@@ -1,10 +1,5 @@
 package tools
 
-// v0.56.167（候选 ①）：命令结束了却拿不到退出码时，账本记 ExitCodeUnknown（-1），不写 NULL。
-//
-// 判据只钉一件事：四条错误路径落库的值必须是 -1 —— NULL 会被 deployed/lifecycle.go 读成
-// 「还在跑」，点一下「启动」就把已经死掉的命令再拉一遍。
-
 import (
 	"os/exec"
 	"strings"
@@ -45,8 +40,6 @@ func TestErrorPathsRecordAnUnknownExitCode(t *testing.T) {
 			if code != ExitCodeUnknown {
 				t.Fatalf("%s：没有退出状态的命令应当记 %d，实际 %d", c.name, ExitCodeUnknown, code)
 			}
-			// v0.56.171：光记 -1 还不够 —— `-1` 也是「被信号杀死」的值，四条路各自为什么
-			// 拿不到退出码只有 `end_reason` 说得清（`OpenCommands` 靠它区分「还在跑」）。
 			if reason != c.reason {
 				t.Fatalf("%s：结束原因应当记 %q，实际 %q", c.name, c.reason, reason)
 			}

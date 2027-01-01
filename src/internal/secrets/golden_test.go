@@ -16,21 +16,11 @@ import (
 	"deployfix/src/internal/secrets"
 )
 
-// 敏感数据仓金标（P1 第六包）。
-//
-// 这一层是「密钥永不落盘」与「私钥 0600 / Windows ACL」的落地处，三条真机事故在这里：
-// v0.49.1（Windows 收紧权限把用户自己锁在外面）、v0.56.46（`USERNAME` 为空时 icacls 静默把
-// `BUILTIN\BUILTIN` 授成完全控制 → OpenSSH 拒用私钥）、以及"松不松要看主体不看权限字母"。
-//
-// 注入面：平台判定（`_is_windows`）+ 命令执行（whoami/icacls，**记录 argv**）——于是
-// **命令形态**在 Linux 上也能逐字对账；**POSIX 分支跑真 chmod/stat**（金标里就是真文件权限）。
 func TestGoldenSecrets(t *testing.T) {
 	cases, expected, err := golden.Load("secrets")
 	if err != nil {
 		t.Fatalf("装载金标失败：%v", err)
 	}
-	// **整个域共用一个临时根**：用例各自的目录是 `<root>/<id>`，掩码只把 `root` 换成 `<TMP>`
-	// —— 与 regen 的 `case_root()` 完全一致（每条用例一个子目录，避免 chmod/删文件互相干扰）。
 	root := t.TempDir()
 
 	t.Run("constants", func(t *testing.T) {
@@ -337,8 +327,6 @@ func fileMode(path string) string {
 	return "0o" + strconv.FormatInt(int64(info.Mode().Perm()), 8)
 }
 
-// normalizeErr 与 regen 的 `ERR_TEXT_RE` **同一条规则**：报错文案不进契约（§10.2），
-// 只钉"说了哪件事"（读不到 / 旧文件不可读），细节掩成 `<ERR>`。
 var errTextRe = regexp.MustCompile(`((?:读不到|旧文件不可读)[^（）]*)（[^）]*）`)
 
 func normalizeErr(text string) string {
@@ -367,8 +355,6 @@ func deepSubst(value any, home string) any {
 	return value
 }
 
-// maskPath 与 regen 的 `mask()` 同一套：临时根 → `<TMP>`、真实 home → `<HOME>`
-// （`dir_override_tilde` 会把 `~` 展开成真实 home，不掩就会把本机用户名带进仓库）。
 func maskPath(text, home string) string {
 	out := strings.ReplaceAll(text, home, "<TMP>")
 	if real, err := os.UserHomeDir(); err == nil && real != "" && real != "/" {
@@ -412,7 +398,6 @@ func substText(c *pyjson.Object, key, home string) string {
 	return text
 }
 
-// toStringMap 把金标里的对象折成 `map[string]string`（`values`/`existing` 这类键值对）。
 func toStringMap(value any) map[string]string {
 	out := map[string]string{}
 	for key, item := range toMap(value) {
@@ -473,7 +458,6 @@ func stringList(value any) []string {
 	return out
 }
 
-// secretValues 金标里的 `secrets` 既可能是数组（一组值）也可能是对象（`{键: 值}`）。
 func secretValues(value any) []string {
 	if obj, ok := value.(*pyjson.Object); ok {
 		out := []string{}

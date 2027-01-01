@@ -20,11 +20,6 @@ func NewConfigError(format string, args ...any) *ConfigError {
 // ErrConfigExists：`WriteDefaultConfig` 在文件已存在且未 force 时返回（对应 Python FileExistsError）。
 var ErrConfigExists = errors.New("配置文件已存在")
 
-// LoadConfig 读取配置：文件不存在 → 纯默认值；否则与默认值**深合并**。
-//
-// `path` 为空 = **真实用户配置**（先 `EnsureUserConfig` 保证文件存在 —— 新机器/解压包第一次跑
-// 任何命令就会生成 `config.toml`，而不是让用户撞"文件不存在"）。显式传 path 的调用方
-// （测试、只读快照）不产生副作用。
 func LoadConfig(path string) (map[string]any, error) {
 	if path == "" {
 		resolved, err := EnsureUserConfig("")
@@ -68,10 +63,6 @@ func WriteDefaultConfig(path string, force bool) (string, error) {
 	return path, nil
 }
 
-// EnsureUserConfig **幂等**确保配置文件存在（缺就按默认模板生成，已存在则一字不动）。
-//
-// 为什么需要它（v0.56.16，用户报的）：客户端 zip 解压到新机器后 `config.toml` 并不存在，
-// 而"改设置"这条路要求文件先存在 —— 于是新机器上什么都改不了，报的却是「先运行 deployfix init」。
 func EnsureUserConfig(path string) (string, error) {
 	if path == "" {
 		path = ConfigPathOf(nil)

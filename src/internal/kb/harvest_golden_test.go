@@ -10,25 +10,12 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 金标域 `kbharvest` 的 Go 侧重放（P3 第十四块）：**Agent 成功路径的两个写面**。
-//
-// 冻的是（详见 `testdata/golden/kbharvest/regen.py` 文件头的判据表）：
-//  1. 案例落库那一次写（SQL + 14 列参数，**打码之后**的）+ 返回的案例（**没打码**的那一份）；
-//  2. 命令/补丁记录的筛选与截断（噪声命令、`exit_code == 0`、`int(tier) >= 1`、
-//     `[:200]` / `[:120]` / 最多 4 行）；
-//  3. write-through 索引的 `[kb].index_on_harvest` 假值回落 + 正文拼法 + 500/50 分块 +
-//     每个分块三条写语句（`DELETE` → `kb_chunks` → `kb_fts`）的次序与参数。
-//
-// **假件与 regen 侧一一对应**：假**可写**连接（connect 的 DSN 进 `opens`、DML 的 SQL+参数进
-// `calls`；建表/`commit`/`sqlite_master` 探测**不进**契约 —— 那是驱动形态）、假 uuid、
-// 假时钟。`GateEnv` 一律"全开" —— 金标重放走的是注入的假件，生产闸门由 `assembly_test.go`
-// 的哨兵单测单独钉。
 func TestGoldenKBHarvest(t *testing.T) {
 	cases, expected, err := golden.Load("kbharvest")
 	if err != nil {
 		t.Fatalf("装载金标失败：%v", err)
 	}
-	cases = liveHomeReplace(cases) // `<LIVE_HOME>` / `<REAL_HOME>` → `<HOME>`（与 regen 的掩码口径一致）
+	cases = liveHomeReplace(cases)
 	bucket := golden.Obj(golden.Value(expected, "cases"))
 	if bucket == nil {
 		t.Fatal("金标里没有 cases")
@@ -68,9 +55,6 @@ func (f *hbFake) Open(dsn string) (kb.SQLiteConn, error) {
 	return &hbConn{owner: f}, nil
 }
 
-// hbDDLPrefixes 与 regen 的 `_WRITE_DDL_PREFIXES` 逐字一致：
-// 建表 / pragma / 事务控制**不进契约**（Go 侧只有 Execute 一个原语，参考实现是
-// `executescript` + `commit` —— 驱动形态不同，见 regen 文件头第 1 条）。
 var hbDDLPrefixes = []string{"create", "drop", "pragma", "begin", "commit"}
 
 type hbConn struct{ owner *hbFake }
@@ -92,11 +76,8 @@ func (c *hbConn) Execute(sql string, args ...any) (kb.SQLiteCursor, error) {
 	return hbCursor{}, nil
 }
 
-// Close **刻意不进 calls**：参考实现从不 close（Go 侧必须 close，关闭时机不是判据）。
 func (c *hbConn) Close() {}
 
-// hbCursor 是写语句的游标：Go 侧必须把结果集读干净（`database/sql` 的连接释放），
-// 参考实现不读 —— **不记 calls**（驱动形态）。
 type hbCursor struct{}
 
 func (hbCursor) FetchOne() (kb.Row, bool, error) { return nil, false, nil }
@@ -105,7 +86,6 @@ func (hbCursor) FetchAll() ([]kb.Row, error)     { return []kb.Row{}, nil }
 func (f *hbFake) IsFile(string) bool { return false }
 func (f *hbFake) IsDir(string) bool  { return false }
 
-// hbExpandUser 与 regen 的 `os.path.expanduser` 假件同形（`~` 展开成金标里的 `<HOME>`）。
 func hbExpandUser(path string) string {
 	if strings.HasPrefix(path, "~") {
 		return "<HOME>" + path[1:]
@@ -134,8 +114,6 @@ func (f *hbFake) harvestDeps(c *pyjson.Object) kb.HarvestDeps {
 		NowUTCISO:   func() string { return golden.Str(c, "now") },
 	}
 }
-
-// ── 逐条用例 ────────────────────────────────────────────────────────────────
 
 func runKBHarvestCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
@@ -193,8 +171,6 @@ func hbObjectsOf(value any) []*pyjson.Object {
 	return out
 }
 
-// hbFixCaseOf 复用**生产的那一份** `kb.CaseFromObject`（键名与列序同一个事实来源）：
-// 补齐 14 列再解回 `*kb.FixCase`，而不是在测试里手搓一个转换。
 func hbFixCaseOf(c *pyjson.Object) *kb.FixCase {
 	given := asKBObject(golden.Value(c, "case"))
 	fields := []pyjson.Field{
@@ -222,7 +198,6 @@ func hbFixCaseOf(c *pyjson.Object) *kb.FixCase {
 	return row
 }
 
-// hbCase 把结果与 `calls` / `opens` 折成一条金标行（`result == nil` 表示"这一条必须报错"）。
 func hbCase(fake *hbFake, result *pyjson.Object) *pyjson.Object {
 	callsAny := make([]any, 0, len(fake.calls))
 	for _, item := range fake.calls {
@@ -238,7 +213,6 @@ func hbCase(fake *hbFake, result *pyjson.Object) *pyjson.Object {
 	)
 }
 
-// hbConstants 走**生产的那一份**常量（§10.4 第 133 条：测试要重放生产那一份）。
 func hbConstants() *pyjson.Object {
 	noise := []any{}
 	for _, item := range kb.HarvestNoiseCommands {

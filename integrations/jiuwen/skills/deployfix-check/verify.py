@@ -1,10 +1,3 @@
-"""Skill 自检（判据 N5 的机器部分）。
-
-三条：
-  1. skill.yaml 声明的 tools 必须在 MCP 工具表里（拼错名字 = 跑起来才发现，太晚）；
-  2. version 必须合法且与 changelog 最后一条一致（版本号不许漂）；
-  3. entrypoint 必须真实存在且可执行（README 说的一条命令要真能敲）。
-"""
 from __future__ import annotations
 
 import contextlib
@@ -498,7 +491,6 @@ def test_failed_probe_does_not_write_or_keep_success_artifact(tmp_path):
 
 
 def test_refused_probe_is_not_run_not_unhealthy():
-    """闸门关着的探针是「没跑」——报成「未通过」会让人去修没坏的东西。"""
     module = _load_skill_run()
     verdict, detail = module._probe_verdict({
         "ok": False,
@@ -531,7 +523,6 @@ def test_degraded_probe_is_not_healthy_despite_ok_true():
 
 
 def test_verdict_token_separates_closed_loop_from_project_health():
-    """SKILL_RESULT=PASS 说的是闭环跑完，不是项目好了 —— 两个 token 必须分开。"""
     module = _load_skill_run()
     assert module._verdict_token("通过", "x") == "healthy"
     assert module._verdict_token("未通过", "x") == "unhealthy"

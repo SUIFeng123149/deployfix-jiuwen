@@ -26,13 +26,6 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// 装配守卫（每个新包两条，逐项点名）——
-// 一个注入点没接上就是**假判据**（缺一个原语 = 那一步悄悄不做，而调用方以为做了），
-// 所以这里既钉"全接上"，也钉"少一个必须点名 panic"。
-//
-// 清单必须与 `agent.InjectionPointCount()`（19）逐项对账 —— 对不上就说明漏了一个。
-
-// TestSystemHasEveryInjectionPoint 生产装配逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := agent.System(agent.SystemOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -70,10 +63,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
-//
-// **值类型装箱进 `any` 之后不等于 nil** —— 所以这里必须在 `Deps` 上直接置 nil 再判，
-// 不能走 `any` 中转（中转过的 nil 判不出来，这条守卫会退化成永远绿的摆设）。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := agent.System(agent.SystemOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -201,21 +190,12 @@ func assemblyProject() models.ProjectProfile {
 
 func assemblyEnv() models.EnvFingerprint { return models.NewEnvFingerprint() }
 
-// TestSystemSmoke 走**生产的那一份**自检（`SystemSmoke`）—— 单测与真机验收共用它，
-// 避免"测试自己列一张表"。
 func TestSystemSmoke(t *testing.T) {
 	if err := agent.SystemSmoke(); err != nil {
 		t.Fatalf("生产装配自检失败：%v", err)
 	}
 }
 
-// ── 闸门守卫（本层**新增了一道**写闸门；另两道沿用既有的名字）──────────────────
-
-// TestGateConstantsAreByteIdentical 闸门名属于家族 / 与既有每一道都不同名。
-//
-// 撞名 = 两道闸门联动（用户开一道连带开了另一道），所以这里逐个对账：
-// 出网那道**必须**与 llm 的逐字节相同（同一根原语）；子进程那道必须与 intake/engine
-// 的逐字节相同（全树只有这一个名字）；写盘那道是**本层新增**，必须与其余写闸门都不同名。
 func TestGateConstantsAreByteIdentical(t *testing.T) {
 	if agent.EnvAllowNetwork != llm.EnvAllowNetwork {
 		t.Errorf("出网闸门名必须与 internal/llm 逐字节相同：%q vs %q",
@@ -244,8 +224,6 @@ func TestGateConstantsAreByteIdentical(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverTouchesPrimitives 闸门关着时**零落痕**，且措辞是
-// "未执行（闸门未开：…=1）"（不是"试过了但失败"）。
 func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	agent.ResetSentinels()
 	deps := agent.System(agent.SystemOptions{GateEnv: func(string) string { return "" }})
@@ -286,8 +264,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesInjectedPrimitives 闸门**开着**时走的是注入的真原语
-// （证明闸门不是写死的"永远关"）。
 func TestGateOpenUsesInjectedPrimitives(t *testing.T) {
 	agent.ResetSentinels()
 	deps := agent.System(agent.SystemOptions{GateEnv: func(string) string { return "1" }})
@@ -309,11 +285,6 @@ func TestGateOpenUsesInjectedPrimitives(t *testing.T) {
 	}
 }
 
-// TestProductionPrimitivesOweTheGates 生产原语自己也要守闸门，且**哨兵在动作之前**。
-//
-// 为什么还要有这一条（业务层已经有 `TestGateClosedNeverTouchesPrimitives`）：业务层在
-// **进门第一步**就拦住了，所以"原语的哨兵次序写反"（先落痕再看闸门）在业务层看不见 ——
-// 而那一层一旦被人改松（少检一道闸门），它就成了"闸门关着也照写盘 / 照起进程"的假防护。
 func TestProductionPrimitivesOweTheGates(t *testing.T) {
 	agent.ResetSentinels()
 	deps := agent.System(agent.SystemOptions{GateEnv: func(string) string { return "" }})
@@ -331,13 +302,6 @@ func TestProductionPrimitivesOweTheGates(t *testing.T) {
 	}
 }
 
-// ── 两个写面的接线（P3 第十四块）：W6 重新探测 / W5 案例落库 ────────────────────
-
-// TestRefreshFactsIsWiredToRealProbe W6：`System().RefreshFacts` **真的**重新探测
-// （旧装配回的是 `NotMigratedError` ⇒ "clone 之后才看出是 compose"永远识别不回来）。
-//
-// **判别性**：同一格上拿"空壳/未迁移"那一份再走一遍，必须当场露馅
-// （真实现回真值、空壳回错误/空画像）。
 func TestRefreshFactsIsWiredToRealProbe(t *testing.T) {
 	root := t.TempDir()
 	compose := filepath.Join(root, "docker-compose.yml")
@@ -345,7 +309,6 @@ func TestRefreshFactsIsWiredToRealProbe(t *testing.T) {
 	if err := os.WriteFile(compose, []byte(body), 0o644); err != nil {
 		t.Fatalf("造 compose 样例失败：%v", err)
 	}
-	// 接入那一刻的画像：目录还不存在 / 什么都没有 ⇒ 三样全是 unknown（正是真机上那次 bug）。
 	before := models.ProjectProfile{Root: root, Stack: "unknown", DeployMethod: "unknown",
 		Warnings: []string{intake.WarnNoManifest, intake.WarnEmptyUnknown}}
 
@@ -354,7 +317,6 @@ func TestRefreshFactsIsWiredToRealProbe(t *testing.T) {
 		t.Errorf("生产装配的 RefreshFacts 没有真的重新探测：%v", err)
 	}
 
-	// 判别性：把那一格换回"未迁移"的空壳 → 同一格必须红。
 	shell := system
 	shell.RefreshFacts = func(models.ProjectProfile) (models.ProjectProfile, *pyjson.Object, error) {
 		return models.ProjectProfile{}, nil, agent.NotMigratedError{
@@ -376,8 +338,6 @@ func TestRefreshFactsIsWiredToRealProbe(t *testing.T) {
 	}
 }
 
-// refreshFactsContract 是那一格的判据：真探测必须把 `unknown` 变成 compose，
-// 并且 `facts_of` 里带着同一份结论（**空画像 / 原样返回**都过不了）。
 func refreshFactsContract(deps agent.Deps, before models.ProjectProfile) error {
 	updated, facts, err := deps.RefreshFacts(before)
 	if err != nil {
@@ -405,17 +365,10 @@ func refreshFactsContract(deps agent.Deps, before models.ProjectProfile) error {
 	return nil
 }
 
-// TestHarvestWiringWritesRealKBCase W5：`System().HarvestCase` / `HarvestIndex`
-// **真的**把案例写进 `kb.db`（旧装配回 `NotMigratedError` ⇒ 用户看到"案例沉淀失败"、
-// 知识库永远不增长）。
-//
-// 真原语：真 sqlite 临时库 + 生产只读面读回 + 真 FTS5 检索。
-// **判别性**：把这两格换回"未迁移空壳"，同一份判据必须红。
 func TestHarvestWiringWritesRealKBCase(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "kb")
 	dbPath := filepath.Join(root, "kb.db")
 	config := map[string]any{"kb": map[string]any{"path": root}}
-	// 只开 **kb 的写闸门**：agent 自己的写闸门（transcript）保持关着 —— 两道的独立性也在这一条里。
 	getenv := func(name string) string {
 		if name == kb.EnvAllowWrite {
 			return "1"
@@ -436,7 +389,6 @@ func TestHarvestWiringWritesRealKBCase(t *testing.T) {
 		t.Errorf("生产装配的 HarvestCase/HarvestIndex 没有真的落案例：%v", err)
 	}
 
-	// 判别性 ①：未迁移空壳（旧 `NotMigratedError` 的形状）。
 	shell := system
 	shell.HarvestCase = func(agent.HarvestInput) (*pyjson.Object, error) {
 		return nil, agent.NotMigratedError{Module: "kb/harvest.py（harvest_session）",
@@ -445,7 +397,6 @@ func TestHarvestWiringWritesRealKBCase(t *testing.T) {
 	if err := harvestContract(shell, input, filepath.Join(t.TempDir(), "kb", "kb.db")); err == nil {
 		t.Error("未迁移空壳的 HarvestCase 在同一格上竟然过了")
 	}
-	// 判别性 ②：只发事件、**什么都没写**的空壳（"静默假成功"最危险的那一种）。
 	idle := system
 	idle.HarvestCase = func(input agent.HarvestInput) (*pyjson.Object, error) {
 		return pyjson.NewObjectFrom(pyjson.F("id", "c0123456789"),
@@ -457,7 +408,6 @@ func TestHarvestWiringWritesRealKBCase(t *testing.T) {
 	}
 }
 
-// harvestContract 是那一格的判据：落库 → 只读读回 → 真 FTS5 检索命中。
 func harvestContract(deps agent.Deps, input agent.HarvestInput, dbPath string) error {
 	harvested, err := deps.HarvestCase(input)
 	if err != nil {
@@ -501,7 +451,6 @@ func harvestContract(deps agent.Deps, input agent.HarvestInput, dbPath string) e
 	return nil
 }
 
-// objectStr 取保序对象里的字符串字段（读不到 → 空串）。
 func objectStr(object *pyjson.Object, key string) string {
 	if object == nil {
 		return ""
@@ -514,16 +463,6 @@ func objectStr(object *pyjson.Object, key string) string {
 	return text
 }
 
-// TestSystemSourceWiresThreeSlots 结构面：`internal/agent` 的生产装配里
-// **两个写面 + 一处刷新**是**真的接上了**（不是靠注释说的），而且这一层**不再构造**
-// `NotMigratedError` —— 那是"两个槽位不再是未迁移"的可断言形式（§10.4 第 215 条：
-// 类型名/登记会变成假账，所以负向断言要单独钉一条）。
-//
-// 正面用的是 **AST**（不是字符串匹配）：`System()` 函数体里必须出现这几个**被调用**的
-// 选择器链 —— `kb.HarvestSession` / `kb.HarvestIndexCase` / `kb.CaseFromObject` /
-// `intakeDeps.RefreshFacts` / `intake.FactsOf`。
-// 行为面与判别性由 `TestRefreshFactsIsWiredToRealProbe` / `TestHarvestWiringWritesRealKBCase`
-// 负责（真原语 + 空壳露馅），真机面由 `acceptance/48` ①/③/④ 复跑。
 func TestSystemSourceWiresThreeSlots(t *testing.T) {
 	parsed, err := parser.ParseFile(token.NewFileSet(), "system.go", nil, 0)
 	if err != nil {
@@ -558,7 +497,6 @@ func TestSystemSourceWiresThreeSlots(t *testing.T) {
 		}
 	}
 
-	// 负向：**非测试源码**里不再有 `NotMigratedError` 的复合字面量。
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatalf("列源码失败：%v", err)
@@ -618,10 +556,6 @@ func TestBudgetStateKeepsKeyOrder(t *testing.T) {
 // TestControlToolSchemasKeepKeyOrder 控制类工具的 schema 直接进 LLM 的函数表。
 func TestControlToolSchemasKeepKeyOrder(t *testing.T) {
 	schemas := agent.ControlToolSchemas()
-	// v0.56.190：加上 ask_user（用户在部署过程中能回答模型的问题）⇒ 3 → 4。
-	//
-	// 这条断言的意义不是"数字"，而是"schema 直接进 LLM 的函数表，多一个就等于给模型
-	// 多一种行动方式" —— 所以它必须跟着 `ControlToolNames` 一起变，不许静默增减。
 	if len(schemas) != 4 {
 		t.Fatalf("控制类工具必须是 4 个：%d", len(schemas))
 	}
@@ -640,8 +574,6 @@ func TestControlToolSchemasKeepKeyOrder(t *testing.T) {
 	}
 }
 
-// TestMessagesValidRejectsOrphanTool 协议自检：孤立 tool / 未配对 tool_calls 都不合法
-// （不合法就放弃压缩 —— 否则会把坏消息喂给 LLM 导致 400 连环失败）。
 func TestMessagesValidRejectsOrphanTool(t *testing.T) {
 	orphan := []any{pyjson.NewObjectFrom(
 		pyjson.F("role", "user"), pyjson.F("content", "hi")),

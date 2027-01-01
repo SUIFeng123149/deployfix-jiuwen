@@ -1,17 +1,5 @@
 package httpapi
 
-// P3 第九块 · **跨包一致性守卫**（`go-lessons.md` 第 198 条 = `DECISIONS.md` D36 的待收敛清单）。
-//
-// 守的是什么：`internal/httpapi` 的 `pyStr` → `pythonFloatText`（= 参考实现的 `str(value)`，
-// HTTP 装配面上"值 → 用户可见文本"的唯一入口，例如 `connections_http.go` 的端口/标签）里的
-// **float64 档**必须与共享原语 `pyjson.FormatRepr`（Python `str(float)` == `repr(float)`）逐字节一致。
-//
-// 改动前这里是**第二份实现**（Go `'g'` 档 + "无 `.`/`e` 补 `.0`"）：阈值 6（Python 16）
-// ⇒ `|exp| >= 6` 与 Python 不一致；非有限值退化成 `NaN` / `+Inf`（Python 是 `nan` / `inf`）。
-//
-// 两重断言：① 与真解释器量出来的字面量比（`_scratch/round_p3_9/gen_float_tables.py` 的 A 表）；
-// ② 与 `pyjson.FormatRepr` 比 —— 谁把这一处改回 `'g'` 档，这里当场红。
-
 import (
 	"math"
 	"strconv"
@@ -62,7 +50,6 @@ func TestPythonFloatTextIsByteIdenticalToPyJSON(t *testing.T) {
 		if err != nil {
 			t.Fatalf("用例字面量 %q 解析失败：%v", c.in, err)
 		}
-		// 标称调用点（`pyStr` 的 float64 档 → 本函数）两处都钉：谁改坏哪一层都看得见。
 		for name, got := range map[string]string{
 			"pythonFloatText": pythonFloatText(value),
 			"pyStr":           pyStr(value),

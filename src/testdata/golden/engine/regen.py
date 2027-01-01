@@ -1,67 +1,3 @@
-r"""`engine/*`（`src/deployfix/engine.py` 621 行）金标的参考侧生成器（P3 第三块）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    # 一致性检查（内循环最常用 —— 走 inner.sh；别手敲 uv run：那会去校验/同步依赖）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen engine
-
-    # 重新生成（改完 cases.json 或参考实现之后）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen engine \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/engine
-
-Go 侧对位的包是 `internal/engine`：守卫在 `assembly_test.go`，重放在 `golden_test.go`。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| 文件布局 | `_app_dir` / `engine_dir` / `token_path` / `log_path` / `pid_path` / `info_path` | 四个文件名的**路径形状**（`$DEPLOYFIX_HOME/engine/…`）与"每个路径助手都会建目录" |
-| `engine.json` 字节形状 | `_write_info` | **键序**（host/port/pid/started_at/version/home）、`indent=2`、末尾换行、**原子写**（`.tmp` → `replace`）、**token 不在里面**、`engine.pid` 的 `"{pid}\n"` |
-| token 文件 | `write_token` / `read_token` | `0600` + 32 hex + 覆盖旧值 + 显式 `chmod` 收紧；空文件/缺文件 → None |
-| 读回（真实解码器） | `read_info` | 缺失 / 坏 JSON / 不是对象 / 字段不全 / `port` 非数字 → None；`int()` 的逐档口径（`json.Number` 那一族） |
-| **端口顺延** | `_pick_port` / `_occupant_note` | 8988..8998 逐候选探测、**每换一个端口为什么**（本机实例 / 未知进程）、11 个全占的报错、显式端口被占**绝不静默换** |
-| 可用性判定 | `is_alive` / `_ready_reason` / `status` | `pid 存活 + health 200 + 当前 token 被接受` 三者缺一即不可用；**僵死保留 engine.json**、死 pid 清文件 |
-| **幂等 start** | `start` | 已有实例（四条件全真）→ 直接复用（**不换 token、不重启**）；陈旧 → 先 `stop(5.0)` 再重启；端口不满足就报错退出（**不留副作用**）；就绪失败 → 杀子进程 + 清理 + 带日志尾部的报错 |
-| 停止语义 | `stop` / `_terminate` | `_CHILDREN` 优先（本进程亲手拉起的才能正确回收僵尸）、**防 pid 复用**（cmdline 无关 → 拒绝）、SIGTERM → 等待 → SIGKILL 的**次序**、清 engine.json/pid 而**保留** token/log |
-| 前台入口 | `self_command` / `serve` | 开发态 `python -c …` vs 冻结态 `<产物> engine serve host port`；`serve` 的 token **幂等**（没有才生成） |
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `engine.Path` | **假文件系统**（读**写**两面 + `mkdir` + `replace` + `unlink`；写面会改虚拟文件表所以能**读回产物**） |
-| `engine.os`（`open`/`write`/`close`/`chmod`/`environ`） | 假 `os`（`open`/`write`/`close`/`chmod` 逐条进 `calls`；`O_*` 常量仍是**真的**，但记进契约的是**符号名**（`O_WRONLY\|O_CREAT\|O_TRUNC`）—— 位值跨平台不同，记位值就是假红） |
-| `engine.subprocess.Popen` | 假子进程（`argv` + **完整 env** + `start_new_session` + `close_fds` + stdout/stderr 目标 逐字进 `calls`；`poll`/`terminate`/`kill`/`wait` 也逐条记） |
-| `engine.socket`（经 `_port_free`） | 假端口探测（`(host, port)` 逐字进 `calls`） |
-| `engine.httpx.get` | 假 HTTP（**完整 URL + timeout + trust_env + 请求头** 逐字进 `calls`；一次真连接都没有） |
-| `engine._pid_alive` / `engine._cmdline` / `engine._signal_pid` | 假原语（`pid` / `(pid, sig)` 进 `calls`） |
-| `engine.time` | **假时钟**（`monotonic` + `sleep` → 等待窗口的**轮询次数**进契约） |
-| `engine._now_iso` | 假时钟（固定 ISO —— 格式由真机验收按 `Clock.NowISO` 单独钉） |
-| `engine.secrets.token_hex` | 假 token 源（**每次真生成一个随机 token**，然后被掩码成 `<SECRET>` —— 见下面"敏感值"） |
-| `engine.sys`（`executable` / `frozen`） | 假 `sys`（argv 形状的输入） |
-| `engine.cfg`（`APP_DIR`） | 假数据根（`<LIVE_HOME>/.deployfix` 或 **`<REAL_HOME>/.deployfix`**） |
-| `engine.logger.warning` | 假 logger（**渲染后的整句**进 `calls` —— 端口顺延不静默） |
-| `engine._CHILDREN` | 每个用例一张新表 |
-| `deployfix.config.bootstrap_home` | 假（记一条 `bootstrap_home`） |
-| `deployfix.winhost.ensure_hidden_console` | 假（记一条 `ensure_hidden_console`） |
-| `deployfix.web.app.create_app` / `uvicorn.run` | 假（`serve` 的 token 幂等与 `uvicorn.run` 的实参进契约） |
-
-**一次真子进程、一次真连接（TCP / DNS 都算）、一次真写盘都没有。**
-
-**敏感值**：token 是**真生成**的（`secrets.token_hex` 走真实现，只是把结果记进 `SECRETS`），
-掩码把它换成 `<SECRET>`；`build()` 的泄漏自查把**这次真的生成过的每一个 token** 也算进禁用词
-—— 所以"掩码坏了"会当场抛，而不是悄悄在 `expected.json` 里留下一个 32 hex。
-`<REAL_HOME>` 用例同理（掩码必须被真值喂过）。
-
-**生产闸门不进本域契约**：生产原语（子进程 / 端口 / HTTP / 写盘）各自挂闸门（默认关着），
-金标重放走的永远是**注入的假件**；"闸门关着时一次都不碰机器 + 措辞是'没做'而不是'起不来'"
-由 `internal/engine` 的哨兵单测与真机验收 `acceptance/33` 单独钉。
-（三道闸门常量是 Go 侧新增的，参考实现里**没有**它们 —— 所以它们不进本域契约。）
-
-**异常分支只冻类名**（掩码成 `<EXC>`，不带正文）：Go 的 `error` 文本本来就不该逐字对齐
-Python 的异常形状；金标冻的是"这一条会**响亮报错**，而不是静默返回一个成功值"。
-（异常里的用户可见文案由 `internal/engine` 的单测与真机验收单独钉。）
-"""
 from __future__ import annotations
 
 import argparse
@@ -74,13 +10,12 @@ import sys
 import types
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# ── 参考实现（**逐文件 import**，不许 `import deployfix`）──────────────────────
 import uvicorn as U  # noqa: E402
 
 from deployfix import config as C  # noqa: E402
@@ -106,10 +41,6 @@ CASE_TOKEN = ""
 
 
 def rec(op: str, *payload) -> None:
-    """`calls` 记账宏：一条调用 = `{op: 参数}`（一个参数）或 `{op: [参数, …]}`（多个）。
-
-    **注入面里不许直接 `CALLS.append`**：手写容易漏字段，而"哪一条没记账"是看不出来的洞。
-    """
     if len(payload) == 0:
         CALLS.append({op: True})
     elif len(payload) == 1:
@@ -118,7 +49,6 @@ def rec(op: str, *payload) -> None:
         CALLS.append({op: [jsonable(item) for item in payload]})
 
 
-# ── 通用小工具（照抄已有域，别改口径）────────────────────────────────────────
 def jsonable(value):
     if isinstance(value, FakePath):
         return str(value)
@@ -177,14 +107,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, home: str):
-    """把用例里的两个**机器相关**占位符换成真值。
-
-    - `<LIVE_HOME>` → 固定的 `home`（默认 `/home/tester`，与其余域口径一致，金标与机器无关）；
-    - `<REAL_HOME>` → **跑 regen 这台机器**的真 home（掩码必须被真值喂过：
-      掩码坏了 → `expected.json` 里出现真 home → `build()` 的敏感值自查当场抛）。
-
-    `<TOKEN>` 不在这里换：它是**每条用例现生成**的随机值（在 `injected()` 里换）。
-    """
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", PYHOME)
     if isinstance(value, dict):
@@ -213,7 +135,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -307,12 +228,6 @@ class FakePath:
 
 # ── 假 os（`open`/`write`/`close`/`chmod`/`environ`）──────────────────────────
 def _flag_names(flags: int) -> str:
-    """把 `os.O_*` 位掩码折成**符号名**。
-
-    为什么不记位值：`O_CREAT` 在 Linux 与 Windows 上不同 —— 记位值就是"金标在另一个平台上
-    假红"（§10.4 第 123 / 143 条同族：路径/位掩码既是输入也是期望值时，跨平台比较必须先归一）。
-    符号名两侧都在各自的生产代码里算。
-    """
     names = []
     for name in ("O_WRONLY", "O_RDWR", "O_CREAT", "O_TRUNC", "O_APPEND", "O_EXCL"):
         value = getattr(_real_os, name, None)
@@ -354,7 +269,6 @@ def fake_os_chmod(path, mode):
 
 
 def fake_os_module():
-    """每个用例一份假 `os`（`O_*` 常量仍是**真的**，只有五个动作被顶掉）。"""
     return types.SimpleNamespace(
         devnull="/dev/null",
         environ=dict(CASE_ENV),
@@ -402,11 +316,6 @@ class FakeProcess:
 
 
 def _stream_name(handle) -> str:
-    """`stdout=` / `stderr=` 的目标：`os.open` 给的是 **fd**，这里翻回**路径**。
-
-    记路径而不是 fd 号：fd 号是实现细节（两个假件都不会给出同样的数字），
-    而"子进程的输出落到哪个文件"才是契约。
-    """
     if isinstance(handle, int):
         entry = OPEN_FILES.get(handle)
         return entry["path"] if entry else "<closed-fd>"
@@ -424,11 +333,6 @@ def fake_popen(cmd, **kwargs):
 
 
 def _env_pairs(env) -> list:
-    """子进程环境的**全量**（排序后）——`dict(os.environ)` 再盖上 `DEPLOYFIX_HOME`。
-
-    排序是刻意的：Python 的 dict 有插入序、Go 的 map 没有；"环境"这件事不该因为
-    容器类型而看起来不同（两侧都按 `KEY=VALUE` 升序记）。
-    """
     if not env:
         return []
     return sorted(f"{key}={value}" for key, value in env.items())
@@ -567,11 +471,6 @@ def fake_uvicorn_run(app, host=None, port=None, log_level=None):
 
 # ── 注入 / 还原 ──────────────────────────────────────────────────────────────
 def _snapshot() -> dict:
-    """开跑前把**这一域要顶掉的每一个模块级名字**存下来（身份比对用）。
-
-    少登记一项 = 那个泄漏没人看得见（`_assert_restored` 的键集比对会先拦住"键集变了"，
-    但"本来就忘了登记"只有靠人读这张表）。
-    """
     saved: dict = {}
     _put(saved, "engine_Path", M.Path)
     _put(saved, "engine_os", M.os)
@@ -686,14 +585,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**，同域全局也必须清空。
-
-    `time` / `os` / `sys` 这类模块级名字**pytest 自己也会用**，所以这一条是
-    **同一次运行里唯一**能把矛头指向泄漏者的警报 —— **不许省，也不许为了让它变绿而放宽**。
-
-    键集必须一致（字典静默压缩会让自检器失明）：`_snapshot()` 少登记一项，
-    这里就少看见一项。
-    """
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -707,7 +598,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例（`fn` 分派：cases.json 的 `fn` 与下面 _register 的名字**一一对应**）──
 DISPATCH: dict = {}
 
 
@@ -724,7 +614,6 @@ def _cfg(case):
 
 @_register("constants")
 def _c_constants(case):
-    """常量表：把这一层所有会被用户看见的口径常量逐个列出来（缺一个就是一个漂移入口）。"""
     return {
         "ENGINE_DIR_NAME": M.ENGINE_DIR_NAME,
         "DEFAULT_PORT": M.DEFAULT_PORT,
@@ -744,7 +633,6 @@ def _c_constants(case):
 
 @_register("paths")
 def _c_paths(case):
-    """文件布局：四个文件名 + `$DEPLOYFIX_HOME/engine`（**每个路径助手都会建目录**）。"""
     config = _cfg(case)
     return {
         "app_dir": str(M._app_dir(config)),
@@ -764,7 +652,6 @@ def _c_base_url(case):
 
 @_register("as_dict")
 def _c_as_dict(case):
-    """`as_dict()` 的**键序**（含 token）—— 客户端壳 / CLI 直接消费它。"""
     return info_from(case.get("info")).as_dict()
 
 
@@ -776,13 +663,11 @@ def _c_write_token(case):
 
 @_register("read_token")
 def _c_read_token(case):
-    """`read_token`：缺文件 / 空文件 → None；有值 → 去掉首尾空白。"""
     return M.read_token(_cfg(case))
 
 
 @_register("read_info")
 def _c_read_info(case):
-    """`read_info`：缺失 / 坏 JSON / 不是对象 / 字段不全 / `port` 非数字 → None。"""
     return info_dict(M.read_info(_cfg(case)))
 
 
@@ -795,14 +680,12 @@ def _c_write_info(case):
 
 @_register("cleanup")
 def _c_cleanup(case):
-    """`_cleanup_files`：删 engine.json / engine.pid，**保留** token 与 log。"""
     M._cleanup_files(_cfg(case))
     return None
 
 
 @_register("log_tail")
 def _c_log_tail(case):
-    """`_log_tail`：末尾 limit **个码位**（不是字节）。"""
     return M._log_tail(_cfg(case), int(case.get("limit", 2000)))
 
 
@@ -815,13 +698,11 @@ def _c_occupant_note(case):
 
 @_register("pick_port")
 def _c_pick_port(case):
-    """`_pick_port`：8988..8998 逐候选、顺延记 WARNING、显式端口被占**绝不静默换**。"""
     return M._pick_port(str(case.get("host", "127.0.0.1")), int(case.get("port", 0)), _cfg(case))
 
 
 @_register("ready_reason")
 def _c_ready_reason(case):
-    """`_ready_reason`：`""` = 就绪；否则给未就绪原因（**直接进错误信息**）。"""
     return M._ready_reason(info_from(case.get("info")))
 
 
@@ -833,7 +714,6 @@ def _c_is_alive(case):
 
 @_register("status")
 def _c_status(case):
-    """`status`：可用 → 连接信息；pid 已死 → 清陈旧文件 + None；pid 活但不可用 → 保留 + None。"""
     return info_dict(M.status(_cfg(case)))
 
 
@@ -845,7 +725,6 @@ def _c_self_command(case):
 
 @_register("start")
 def _c_start(case):
-    """`start`：**幂等**（已有实例直接复用）、端口顺延、token 轮换、就绪失败清理 + 报错。"""
     args = case.get("args") or {}
     options = {}
     if "host" in args:
@@ -861,7 +740,6 @@ def _c_start(case):
 
 @_register("stop")
 def _c_stop(case):
-    """`stop`：`_CHILDREN` 优先、防 pid 复用、SIGTERM → 等待 → SIGKILL、清文件保留 token/log。"""
     args = case.get("args") or {}
     options = {}
     if "timeout" in args:
@@ -871,7 +749,6 @@ def _c_stop(case):
 
 @_register("serve")
 def _c_serve(case):
-    """`serve`：隐藏控制台 → 对齐数据目录 → token **幂等** → `create_app` → `uvicorn.run`。"""
     M.serve(str(case.get("host", "127.0.0.1")), int(case.get("port", 8988)))
     return None
 
@@ -887,9 +764,8 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
-        # 掩码必须在 `with` **里面**做：`SECRETS` 在退出时就被清空了。
         masked_result = _mask_obj(jsonable(result), CASE_HOME)
         masked_calls = _mask_obj(jsonable([dict(item) for item in CALLS]), CASE_HOME)
     CALLS.clear()
@@ -934,7 +810,6 @@ def artifacts(cases: dict, *, out_dir: pathlib.Path | None = None) -> dict:
 
 
 def _require_reference() -> None:
-    """**默认红的闸门**：参考实现还没 import 就退出。"""
     if not hasattr(M, "engine_dir"):
         raise SystemExit("参考实现尚未 import：见 regen.py 的 import 段")
 

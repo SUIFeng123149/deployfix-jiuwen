@@ -2,8 +2,6 @@ package cli
 
 import "testing"
 
-// remoteDeployNames 的边界：逗号分隔、空白去掉、空项丢掉、重名只留第一次
-// （同名跑两遍没有意义，还会并发抢同一份远端目录）。
 func TestRemoteDeployNamesSplitsAndDedupes(t *testing.T) {
 	cases := []struct {
 		input string

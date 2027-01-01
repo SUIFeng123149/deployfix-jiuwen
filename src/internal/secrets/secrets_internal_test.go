@@ -9,12 +9,7 @@ import (
 	"time"
 )
 
-// 金标之外的那几条：目录解析的**兜底分支**、脱敏的便捷入口。
-// Python 字符串语义（`splitlines`/`repr`/`quote`）已收口到 `internal/pytext` 的单测；
-// POSIX 私钥权限在金标里跑的是**真 chmod/stat**，这里不重复。
-
 func TestSecretsDirFallsBackToDefaultHome(t *testing.T) {
-	// 没有 config、也没有 appDir → `~/.deployfix/secrets`（Python 的 except 分支）
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Skip("拿不到 home")
@@ -117,33 +112,12 @@ func TestEnsurePrivateKeyOnRealPOSIXFile(t *testing.T) {
 	if info.Mode().Perm() != 0o600 {
 		t.Fatalf("权限应为 0600，实得 %v", info.Mode().Perm())
 	}
-	// 再跑一次：已经合规 → 不改动
 	again := EnsurePrivateKey(path, System())
 	if again["ok"] != true || again["changed"] != false {
 		t.Fatalf("已合规时应当「查过就算」：%v", again)
 	}
 }
 
-// TestWindowsACLLooseOnRealDeviceText 用**真机抄下来的** icacls/whoami 原文钉住判定。
-//
-// 现场（2026-09-19，真机 Windows 11 中文版，用户 `hanxue\22768`）：
-//
-//	whoami /user /fo csv /nh → "hanxue\22768","S-1-5-21-2931782541-2890308036-2246484722-1001"
-//	icacls <私钥>（收紧成功后）：
-//	  <盘符路径> BUILTIN\Administrators:(F)
-//	             NT AUTHORITY\SYSTEM:(F)
-//	             HANXUE\22768:(F)
-//	  （空行）已成功处理 1 个文件; 处理 0 个文件时失败
-//
-// **两处都在这里钉住**（本轮真机验收连续抓到的）：
-//
-//	① 第一行是「<文件路径> <主体>:(权限)」——**路径里就有冒号**（`C:`），所以必须**先按我们
-//	   知道的路径去掉前缀**再切主体；否则"文件路径"被当成外来主体 → 任何 Windows 路径上的私钥
-//	   都被判成「松」（`ensure_private_key` 于是永远以为要修、修完又永远报失败）；
-//	② 汇总行是**本地化**的（`已成功处理 1 个文件; …`），要能跳过（它没有冒号，本来就跳过了，
-//	   但前缀表里也补上，免得某些区域设置给它加冒号）。
-//
-// 为了让"路径里有冒号"这件事在 Linux 上也成立，文件名里就带一个 `C:`（Linux 允许）。
 func TestWindowsACLLooseOnRealDeviceText(t *testing.T) {
 	whoamiOut := "\"hanxue\\22768\",\"S-1-5-21-2931782541-2890308036-2246484722-1001\"\r\n"
 	for label, extra := range map[string]string{

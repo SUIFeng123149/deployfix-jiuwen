@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// 一份贴近真机的 applicationHost.config 片段：两个站点 + 两个应用池，一个在跑、一个停着。
 const applicationHostFixture = `<?xml version="1.0" encoding="utf-8"?>
 <configuration>
   <system.applicationHost>

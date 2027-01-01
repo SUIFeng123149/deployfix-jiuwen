@@ -1,14 +1,3 @@
-// SSE 服务（N6）：把编排层的事件按 Server-Sent Events 推给只读面板。
-//
-// # 为什么是独立 mux
-//
-// 既有 HTTP 面 59 条路由钉在 `docs/dev/web-api.md` 与 `docs_routes_test.go` 的双向守卫上。
-// 协同事件是评审用的只读视图，塞进去等于让那条守卫每天红一次 —— 所以它是**独立 mux**。
-//
-// # 只读不变量
-//
-// 这条路由**只有一个方法**：GET。POST / PUT / DELETE / PATCH 一律 405，
-// 面板上没有「重跑」「取消」「批准」之类的入口 —— 评审看的是发生了什么，不是操控台。
 package panel
 
 import (
@@ -117,10 +106,6 @@ func streamEvents(events []Event, watcher *AppendWatcher) http.HandlerFunc {
 	}
 }
 
-// Handler 保留现行 SSE 入口，便于已有调用方使用。
-//
-// 流式语义：先发 `retry:` 让浏览器按 1s 重连，再逐条发 `data: <json>\n\n`，
-// 随后保持连接，由请求 context 收尾。
 func Handler(events []Event) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc(EventsPath, finiteEvents(events))
@@ -157,7 +142,6 @@ func finiteEvents(events []Event) http.HandlerFunc {
 	}
 }
 
-// eventFrame 是送给面板的 JSON 形状（与 spec §3 N6 的字段名逐字一致）。
 type frame struct {
 	Seq       int    `json:"seq"`
 	TS        int64  `json:"ts"`
@@ -168,8 +152,6 @@ type frame struct {
 	Scenario  string `json:"scenario,omitempty"`
 }
 
-// eventFrame 折成帧。**没给理由就如实留空** —— 面板自己会标「（未给理由）」，
-// 这里不许替它编一个（编理由比没理由是更坏的一种）。
 func eventFrame(event Event) frame {
 	stamp := event.TS
 	if stamp <= 0 {

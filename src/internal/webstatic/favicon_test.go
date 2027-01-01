@@ -1,20 +1,5 @@
 package webstatic_test
 
-// 第十九条轨道：`/favicon.ico`（Go 侧新增的那条路由）的判据。
-//
-// 为什么加这条路由（用户 2026-09-23 报「任务栏与窗口上显示的图标还是黑色框的文件图标」）：
-// D45 的窗口档是 **Edge 应用模式**（`msedge --app=<url>`），而**真机实测**（`WM_GETICON`
-// 把那个窗口的图标取回来存 PNG）证明：它的任务栏/标题栏图标取自**页面 favicon**。
-// 参考实现的界面跑在 pywebview（原生窗，图标来自 exe），所以它没有 favicon 也不缺什么；
-// 换成 Edge 应用窗口之后，没有 favicon ⇒ Chromium 的默认空白页图标 —— 那正是用户看到的形状。
-//
-// 四条判据：
-//
-//	① 路由真的在：`GET /favicon.ico` → 200 + `image/x-icon` + 字节与嵌入的那份一致；
-//	② 方法口径：非 GET（含 HEAD）→ 405 + `Allow: GET`（路由存在，只是不认别的方法）；
-//	③ 别的路径不受影响：`/index.html` 之类照旧透传给 next（404 形状归 httpapi）；
-//	④ **drift**：嵌入的那份与 `assets/deployfix.ico` **逐字节相同**（改了图标不重新拷 ⇒ 红）。
-
 import (
 	"bytes"
 	"net/http"
@@ -54,7 +39,6 @@ func TestFaviconIsServedAtRootPath(t *testing.T) {
 		t.Errorf("响应体与嵌入的图标不一致：%d 字节 vs %d 字节",
 			recorder.Body.Len(), len(embedded))
 	}
-	// `.ico` 的魔数（`00 00 01 00`）—— 顺带证明发的真是图标而不是别的什么。
 	if recorder.Body.Len() < 6 || recorder.Body.Bytes()[0] != 0 || recorder.Body.Bytes()[1] != 0 ||
 		recorder.Body.Bytes()[2] != 1 || recorder.Body.Bytes()[3] != 0 {
 		t.Errorf("响应体不像 .ico（头 6 字节：% x）", recorder.Body.Bytes()[:min(6, recorder.Body.Len())])
@@ -97,13 +81,6 @@ func TestFaviconDoesNotSwallowOtherPaths(t *testing.T) {
 	}
 }
 
-// TestEmbeddedFaviconMatchesAssets 是 **drift 守卫**：
-// `internal/webstatic/static/favicon.ico` 与 `assets/deployfix.ico` 必须逐字节相同。
-//
-// 为什么必须有：换了图标只改 `assets/deployfix.ico`（客户端 exe 的 `.syso` 由
-// `scripts/mkwinres` 从它生成）而忘了拷这一份，任务栏图标就会与 exe 图标**不一致** ——
-// 那种漂移只有在用户眼里才看得见。判据落成红：`cp assets/deployfix.ico
-// internal/webstatic/static/favicon.ico`。
 func TestEmbeddedFaviconMatchesAssets(t *testing.T) {
 	system := webstatic.System(systemOptions(nil))
 	embedded, err := system.FaviconBytes()

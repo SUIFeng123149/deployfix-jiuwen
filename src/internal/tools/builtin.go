@@ -12,26 +12,14 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// 本文件是**只读工具**：`read_file` / `list_dir` / `search` / `env_info` / `logs_fetch`
-// （参考实现 `tools/builtin.py` 的"只读工具"那一节，零审批）。
-//
-// 它们的共同点：**只碰调用方指过来的项目目录 + 会话目录**，不起子进程（`logs_fetch`
-// 的 docker/systemd 两条分支要起，所以走 `Deps.Runner` = 生产原语上的那道闸门）。
-
 // ReadFile 读项目内文件（相对项目根；`offset` 起读、`max_lines` 分段）。
 func ReadFile(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	raw := argString(args, "path")
 	path, ok := ResolveProjectPath(deps, ctx, raw)
 	if !ok {
-		// ⑩「会话读不到自己的日志」（v0.56.99，真机 se10b382021）：会话**自己的**目录也是
-		// 只读工具的合法范围（详情见 `ResolveSessionPath`）。
 		path, ok = ResolveSessionPath(deps, ctx, raw)
 	}
 	if !ok {
-		// ⚠ 这一格**只**代表"越界"：`ResolveProjectPath` 从不检查存在性（见它的注释）。
-		// 改前的文案是"路径越界或不存在"，真机上模型据此以为"文件可能存在、只是路径写法不对"，
-		// 转头去 shell 里 `type` 了一个根本不存在的文件（同一个路径，`logs_fetch` 那侧说的是
-		// "日志文件不存在" ⇒ 两个工具两个错因）。说清**一个**原因，别并列两种。
 		return ToolResult{OK: false, Output: "路径越界: " + raw + "（只读工具只碰项目目录与本会话目录）"}
 	}
 	if !deps.FS.IsFile(path) {
@@ -44,7 +32,6 @@ func ReadFile(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	if err != nil {
 		return ToolResult{OK: false, Output: "不是文件: " + path}
 	}
-	// 大二进制（截图/数据库）read_text 会输出乱码垃圾 → 明确拒绝并提示
 	head := data
 	if len(head) > 8192 {
 		head = head[:8192]
@@ -95,19 +82,6 @@ func ReadFile(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	return ToolResult{OK: true, Output: shown}
 }
 
-// ListDir 列**一层**目录内容（不递归）：看项目结构、确认文件/目录到底在不在。
-//
-// 为什么必须有这个工具（v0.56.108 P1-⑥）：改前只有 `read_file` / `search` 两条只读路，
-// 而 `read_file` 对目录只回「不是文件」、`search` 是 rglob 且只返回命中行 ——
-// **没有一个工具能让模型看见"目录里到底有什么"**。真机上模型为了列目录只能
-// `exec_command` 跑 `ls`/`dir`（要 justification、可能过审批），或者干脆凭印象猜路径。
-// 审计里这一条被列为「充足性」的头号硬缺口。
-//
-// 三块细节值得记：
-//   - 目录**空也要如实说**：「Docker 挂载点是个空目录」正是历史真 bug 的形态，
-//     而 `AllFiles`（rglob、跳过目录）对空目录完全看不见。
-//   - 顺序**自己排**（目录在前、各自字典序）：`os.ReadDir` 的序不是契约。
-//   - 不做递归 —— 递归交给 `search`；这里只负责"看这一层的结构"。
 func ListDir(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	raw := argString(args, "path")
 	path, ok := ResolveProjectPath(deps, ctx, raw)
@@ -134,7 +108,6 @@ func ListDir(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	if err != nil {
 		return ToolResult{OK: false, Output: "无法读取目录: " + path + "（" + err.Error() + "）"}
 	}
-	// 目录在前、文件在后，各自按名字字典序 —— 让输出可复现（ReadDir 的序不是契约）。
 	sort.SliceStable(entries, func(i int, j int) bool {
 		if entries[i].IsDir != entries[j].IsDir {
 			return entries[i].IsDir
@@ -216,12 +189,6 @@ func Search(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	return ToolResult{OK: true, Output: Cap(ctx, strings.Join(hits, "\n"))}
 }
 
-// EnvironmentInfo 返回**已采集**的环境指纹（OS/docker/运行时/端口）。
-//
-// v0.56.108（P1-⑪）：`refresh=true` 时再对当前健康目标端口做一次**即时探测**，
-// 把"现在还有没有人在监听"补在输出尾部。默认 false ⇒ 输出**逐字节不变**
-// （接入快照就是当时的证据，历史不可改写；但"接入时有 8080 被占、现在没了"
-// 这种事模型只能靠重新探一次知道）。
 func EnvironmentInfo(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	env := ctx.Env
 	lines := []string{
@@ -249,14 +216,6 @@ func EnvironmentInfo(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResul
 	return ToolResult{OK: true, Output: strings.Join(lines, "\n")}
 }
 
-// probeLivePorts 对当前健康目标端口做即时探测，返回要追加的行（可能为空）。
-//
-// 设计取舍：
-//   - **只探健康目标端口**，不扫全表 —— 「哪些端口该有服务」这个知识只在目标里；
-//     全表扫描既慢又答非所问（用户要的是"我要用的那个端口现在通不通"）。
-//   - **不写回 `ctx.Env.PortsInUse`**：那是接入一刻的快照，是历史证据；改它等于
-//     把"接入时被占"和"现在被占"混成一件事（那正是本次审计要修的那种脱节）。
-//   - 探测出错（闸门关着 / 原语起不来）**如实说未执行**，不把"没探"说成"没开"。
 func probeLivePorts(deps Deps, ctx *ToolContext) []string {
 	if ctx == nil {
 		return nil
@@ -353,7 +312,6 @@ func LogsFetch(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		}
 		if strings.TrimSpace(text) == "" {
 			if grep != "" && len(rawLines) > 0 {
-				// 区分"命令没输出"与"grep 把输出全过滤了"（真机上模型为此多烧了 2 轮）
 				return ToolResult{OK: false, Output: "grep 过滤后无匹配：在最近 " +
 					strconv.Itoa(len(rawLines)) + " 行里没有包含 " + pytext.Repr(grep) + " 的行（命令 " +
 					strings.Join(cmd, " ") + "）\n提示：① 去掉 grep 看原始输出；② 报错可能更早 → 提高 tail 重取；" +
@@ -375,11 +333,6 @@ func LogsFetch(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		}
 		return ToolResult{OK: true, Output: Cap(ctx, text)}
 	case "container":
-		// v0.56.108（P1-⑨）：`docker run` / `docker compose` 之外的容器形态（以及
-		// "只看某一个容器"的场景）没有日志通道 —— 改前只能靠 `exec_command docker logs`。
-		//
-		// `docker logs` 把容器的 stdout 与 stderr **分两条流**返回，很多应用（Java/Node）
-		// 的异常栈其实在 stderr 里，只取 stdout 会得到一片"看起来很干净"的日志 ⇒ 两股合流。
 		name := argString(args, "container")
 		if strings.TrimSpace(name) == "" {
 			name = strings.TrimSpace(service) // 容错：模型常把容器名塞进 service
@@ -423,10 +376,6 @@ func LogsFetch(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		raw := argString(args, "path")
 		path, ok := ResolveProjectPath(deps, ctx, raw)
 		if !ok {
-			// v0.56.157（CURRENT.md 下一轮候选 ②，真机 s6b0cf12492）：会话**自己的**目录也是合法范围。
-			// `read_file` / `list_dir` 在 v0.56.99 就把这一格开出来了，`logs_fetch` 漏了一格 ——
-			// 模型指自己刚起的进程日志（`sessions/<id>/logs/bg-*.log`，绝对路径），这里回
-			// 「日志文件不存在」而文件就躺在那儿，模型只好先 `ls` 再用 exec_command 绕。
 			path, ok = ResolveSessionPath(deps, ctx, raw)
 		}
 		if !ok {
@@ -436,7 +385,6 @@ func LogsFetch(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		if !deps.FS.Exists(path) {
 			return ToolResult{OK: false, Output: "日志文件不存在: " + raw}
 		}
-		// 日志文件可能是 GBK（Windows 应用/中文日志）→ 用容错解码，别丢中文
 		data, err := deps.FS.ReadBytes(path)
 		if err == nil {
 			lines := pytext.SplitLines(decodeOutput(data))
@@ -459,7 +407,6 @@ func LogsFetch(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		}
 		return ToolResult{OK: true, Output: Cap(ctx, body)}
 	case "systemd":
-		// systemd 部署形态的专用日志通道（journalctl -u <unit>）；宿主无 systemd → 降级提示
 		cmd := []string{"journalctl", "--no-pager", "-n", strconv.Itoa(tail)}
 		if unit != "" {
 			cmd = append(cmd, "-u", unit)
@@ -483,7 +430,6 @@ func LogsFetch(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		"（支持 docker | container | file | systemd）"}
 }
 
-// runnerFailure 把子进程的失败折成参考实现那两句（`FileNotFoundError` / 超时各有自己的文案）。
 func runnerFailure(err error, timeoutText string, missingText string) ToolResult {
 	if isTimeout(err) {
 		return ToolResult{OK: false, Output: timeoutText}
@@ -510,9 +456,6 @@ func argString(args *pyjson.Object, key string) string {
 	return pyStr(value)
 }
 
-// pyStr 复刻 Python 的 `str(x)`：字符串**原样**、`None` → "None"、`True`/`False`、
-// 数字按 Python 的 repr。**千万别用 `pyjson.CanonicalString`** —— 它给字符串加引号
-// （`str(["cmd"])` 是 `cmd`，不是 `"cmd"`；真机验收里 argv 会因此全带引号、规则一条都不命中）。
 func pyStr(value any) string {
 	switch typed := value.(type) {
 	case nil:
@@ -537,7 +480,6 @@ func pyStr(value any) string {
 	}
 }
 
-// orNone 复刻 `value or fallback`（`None` 与空串都算"没有"）。
 func orNone(value *string, fallback string) string {
 	if value == nil || *value == "" {
 		return fallback
@@ -615,8 +557,6 @@ func pyFloat(value any, fallback float64) float64 {
 	return fallback
 }
 
-// replaceInvalidUTF8 复刻 `bytes.decode("utf-8", errors="replace")`
-// （**每个非法字节**一个 U+FFFD，见 docs §12.19 的登记）。
 func replaceInvalidUTF8(data []byte) string {
 	return decodeUTF8Replace(data)
 }
@@ -670,11 +610,6 @@ func deref(value *string) string {
 	return *value
 }
 
-// sortedKeys 按**字典序**给 map 的键。
-//
-// **登记在案**（docs §12.19）：参考实现的 `env.runtimes` 是 Python dict，**按插入序**打印；
-// Go 的 `models.EnvFingerprint.Runtimes` 是 map，没有插入序 → 这里按键排序，
-// 让"同一份指纹"在任何进程里给出同一段文本（`env_info_runtimes_map_order` 全量登记差异）。
 func sortedKeys(table map[string]*string) []string {
 	out := make([]string, 0, len(table))
 	for key := range table {

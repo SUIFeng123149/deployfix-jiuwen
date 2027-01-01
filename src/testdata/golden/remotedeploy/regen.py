@@ -1,52 +1,3 @@
-r"""远端编排链（`src/deployfix/remote_deploy.py`，350 行）金标的参考侧生成器（P3 第十五块）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    bash /mnt/d/.new_project/_scratch/inner.sh regen remotedeploy               # --check
-    bash /mnt/d/.new_project/_scratch/inner.sh regen remotedeploy \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/remotedeploy   # 重新生成
-
-Go 侧对位的包是 **`internal/connections`**（不是 `internal/remote`）—— 理由在
-`internal/connections/deploy.go` 的文件头：参考实现那两份 import 在 Go 里只有
-`connections → remote` 这一个方向可行（反过来成环）。重放在
-`internal/connections/deploy_golden_test.go`。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| 编排主循环 | `deploy` | `session.start` 的 params、事件流去重、EOF 后的两分支（终态 vs 掉线）、重连补发、`end_reason` 六档 |
-| 事件去重 | `_record` | **只对 int 且非 bool 的 `seq` 去重**（`seq=0` / 缺 `seq` 一律照收） |
-| 审批 | `_handle_approval` | 字段合并次序（`payload` → 帧顶层 `request_id`/`tier`/`danger` → `detail`→`description`→`command`）、`allow` 裁决、回传形状、记录里 `command[:200]` 与进度句里 `[:80]` |
-| 审批策略 | `make_approval_policy`（`connections.py`） | 「T0 只读且非 danger 且不含 sudo」才自动放行；**T3 / danger 永不自动放行** |
-| 空闲超时 | `_pump` | **先比较再重置**（v0.20.0 的那个真实 bug 的形状） |
-| 事件上限 | `_pump` | `max_events` 触顶就停（防远端循环输出刷爆内存） |
-| 补发 | `resume_session` | `replayable=False` 时**不许假装补齐**（`note` 如实进结果） |
-| 引导 | `_maybe_bootstrap` | 四档 `action`（reuse/blocked/push/skipped）+ `blocked` 短路 + `force` 只影响"要不要真的推" |
-| 结果视图 | `to_dict` / `summary_line` / `last_seq` / `ok` | 键序与**逐字文案**（含 `elapsed_s` 的 `round(x, 2)`、`:.1f`、`state or 未知`） |
-
-**注入面**（全部是"出网 / 起进程 / 真时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `open_channel` 形参 | 假 opener（按 `open.raise_times` 抛 `RuntimeError`，其余返回**协议级假通道**） |
-| 假通道的方法 | `call`（按 `channels[].responses` 查表 / `errors` 抛 `RemoteError`）、`read_event`（按 `events` 依次弹，`null` = EOF）、`respond_approval`、`close`、`on_approval` 可赋值 |
-| `remote_deploy.time` | 假 time 模块（`monotonic()` = `start + step × 第几次调用`、`sleep()` 只记账）—— `elapsed_s` 与超时才可复现 |
-| `remote.probe` | 假探测（罐头 `RemoteProbe` 或抛 `RuntimeError`） |
-| `remote.bootstrap` | 假推包（只记 `(label, force)`，可抛） |
-| `remote.plan_bootstrap` | **不注入**：它是纯函数（真实现），版本从 `bundle.json` 读 |
-| `decide` 形参 | 用例的 `decide`（true/false）；缺省 ⇒ `None` ⇒ 走真 `make_approval_policy` |
-
-**一次真 ssh、一次真出网、一次真写盘都没有**：`channels` 是纯内存假件，`probe`/`bootstrap`
-是假件，`bundle` 只在临时目录里造一份 `bundle.json`（供纯函数 `plan_bootstrap` 读版本）。
-**真通道（`remote.AgentChannel.open` → 真 ssh）没有任何一条用例走到** —— 本机 Windows OpenSSH
-在 DSH 沙箱进程树里被拦（`ssh -V` 返回 255 零输出），那一部分**没有真机证据**，
-如实写进 docs 与 `_scratch/round_p3_15/evidence.log`。
-
-**掩码**：临时目录 → `<TMP>`、真实 home/解释器/用户名/主机名 → `<HOME>`/`<EXE>`/`<USER>`/`<HOST>`。
-`calls` 里的异常类名**不掩**：两侧都靠"注入点把 Python 异常类名带进契约"对齐
-（Go 侧的假错误实现 `PyTypeName() string`，见 `folderpick` 域的同一手法）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -58,8 +9,8 @@ import tempfile
 import types
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -124,7 +75,6 @@ def _mask(text, tmp: str) -> str:
         import platform as _pl
 
         pairs.append((str(_pl.node()), "<HOST>"))
-    # **按长度倒序**：`.../bin/python` 是 `.../bin/python3` 的前缀（掩码顺序是经典坑）。
     pairs.sort(key=lambda item: -len(item[0]))
     for needle, replacement in pairs:
         if needle:
@@ -160,7 +110,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -322,15 +271,12 @@ def make_target(case: dict) -> R.RemoteTarget:
     )
 
 
-# ── 逐条用例 ─────────────────────────────────────────────────────────────────
 def run_case(case: dict, tmp: str) -> dict:
     bundle = ""
     if case.get("bundle"):
         bundle = str(pathlib.Path(tmp) / "bundle")
     kwargs = {}
     if not case.get("omit_mission"):
-        # **不写 `or "bringup"`**：`mission=""`（诊断）是一个合法值，用 `or` 会把它悄悄换成
-        # 部署托底 —— 那正是"Go 零值 ≠ Python 默认值"那条纪律的反面（参考实现自己会原样透传）。
         kwargs["mission"] = str(case["mission"]) if "mission" in case else "bringup"
     if not case.get("omit_auto_deploy"):
         kwargs["auto_deploy"] = bool(case.get("auto_deploy", True))
@@ -414,7 +360,6 @@ def main() -> int:
     ap.add_argument("--check", action="store_true")
     opts = ap.parse_args()
 
-    # **参考实现必须真的是它**（import 到自己头上了就是灾难）。
     if RD.__name__ != "deployfix.remote_deploy" or not hasattr(RD, "deploy"):
         raise SystemExit(f"参考实现 import 错了：{RD!r}")
 

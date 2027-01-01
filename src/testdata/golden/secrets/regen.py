@@ -1,15 +1,3 @@
-"""敏感数据仓金标的参考侧生成器（python: src/deployfix/secrets_store.py）。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/secrets/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/secrets
-
-注入点（`finally` 逐项还原 —— §11.1 的规矩）：
-  - `_is_windows`（平台分支）→ 让 Windows 的 ACL 分支在 Linux 上也能逐条对账；
-  - `subprocess.run`（**记录 argv + 按 argv 命中罐头输出**）→ whoami/icacls 的**命令形态**进契约；
-  - `os.environ`（`USERDOMAIN`/`USERNAME`/`SYSTEMROOT`）与 `getpass.getuser`（回落路径）。
-
-**POSIX 分支不注入**：真 chmod、真 stat —— 那部分本来就是真机行为。
-"""
 from __future__ import annotations
 
 import argparse
@@ -26,7 +14,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -61,9 +49,6 @@ def mask(value, tmp: str):
     return value
 
 
-# **报错文案不进契约**（§10.2 的老规矩）：这两条 `[secrets]` 提示里嵌着底层 OSError 的文案
-# （`[Errno 13] Permission denied: '…'`），两侧异常体系不同、文案没必要逐字对齐 ——
-# 只钉"说了哪件事"（读不到 / 旧文件不可读），细节掩成 `<ERR>`。Go 侧用同一条规则归一。
 ERR_TEXT_RE = re.compile(r"((?:读不到|旧文件不可读)[^（）]*)（[^）]*）")
 
 
@@ -105,8 +90,6 @@ def patched(facts: dict, tmp: str):
         for index, entry in enumerate(pending):
             if entry["argv"] != args:
                 continue
-            # **默认可重复命中**（`whoami` 这类纯查询一次部署里会被问好几遍），
-            # 要"按顺序给不同答案"的（`icacls <file>` 收紧前/收紧后）在 case 里标 `once`。
             if entry.get("once"):
                 pending.pop(index)
             return types.SimpleNamespace(stdout=entry["out"], stderr="",
@@ -156,8 +139,6 @@ def capture_stderr(fn, *args, **kwargs):
 
 
 def case_root(tmp: str, case_id: str) -> str:
-    """**每条用例一个自己的子目录**：用例会 chmod/删文件，共用路径会互相干扰
-    （第一版就踩了：上一条把 `<TMP>/k` 改成 0400，下一条写不进去）。"""
     path = os.path.join(tmp, case_id)
     os.makedirs(path, exist_ok=True)
     return path
@@ -197,8 +178,6 @@ def build(cases: dict) -> dict:
                         path = write_file(subst(case["file"], root), root)
                     result, stderr = capture_stderr(
                         S.ensure_private_key, subst(case["path"], root))
-                    # **整条都掩**（不只是 calls/stderr）：失败文案里内嵌着路径
-                    # （"没能收紧 <p> 的权限…" / "私钥文件不存在：<p>"）。
                     out["ensure"][case["id"]] = mask(jsonable({
                         "result": result,
                         "calls": calls,

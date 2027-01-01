@@ -9,14 +9,6 @@ import (
 	"deployfix/src/internal/registry"
 )
 
-// `deployed.Register` 是**写面**：金标里 `Load`/`Save`/`ExpandUser`/`NewRowID`/`Now` 全是注入的，
-// 所以"生产装配漏一个"这类缺口金标完全看不见（与 `System()` 那次同一个坑，见 system_test.go）。
-//
-// 三条判据：
-//   - 逐项非 nil（`Require()` 点名 panic）；
-//   - 缺哪个点哪个的名（**不是**一句笼统的"装配不全"）；
-//   - `RegisterSystem` 真的接上了生产实现（Home 落对、Save 真的写盘）。
-
 func TestRegisterSystemWiresEveryInjectionPoint(t *testing.T) {
 	home := t.TempDir()
 	deps := RegisterSystem(home).Require() // 缺一个就 panic，这里跑得过去即全部非 nil
@@ -27,7 +19,6 @@ func TestRegisterSystemWiresEveryInjectionPoint(t *testing.T) {
 		t.Fatalf("注入点个数变了：常量 %d —— 单测与 Require() 都要同步",
 			RegisterInjectionPointCount)
 	}
-	// 生产装配的 Load 真的读盘（**不是**静默空桩）：先写一行再读回来。
 	row := registry.NewItem(registry.Deployed)
 	row.Set("id", "dprobe")
 	row.Set("root", "/probe-root")
@@ -43,9 +34,6 @@ func TestRegisterSystemWiresEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRegisterRequireNamesEveryMissingPoint 逐项 drop → panic 且**点名那一个**。
-//
-// **值类型装箱进 `any` 之后不等于 nil**：这里逐项直接置零值再判（不能走 any 中转）。
 func TestRegisterRequireNamesEveryMissingPoint(t *testing.T) {
 	base := RegisterSystem(t.TempDir())
 	drops := []struct {
@@ -88,12 +76,6 @@ func TestRegisterRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// ── 行为判据（参考实现的三条"最容易顺手统一掉"的口径）────────────────────────
-
-// fakeRegisterDeps 造一份"内存登记表"的注入面。
-//
-// `Load` 每次都返回**表当前的副本**（`Save` 会换掉整张表）—— 否则"第二次登记"读到的还是
-// 第一次之前的旧表，去重判据会假绿。
 func fakeRegisterDeps(rows ...*registry.Item) (*RegisterDeps, *[]*registry.Item, *int) {
 	table := append([]*registry.Item{}, rows...)
 	saved := &table
@@ -122,11 +104,6 @@ func baseRegisterOptions() RegisterOptions {
 	}
 }
 
-// TestRegisterDeduplicatesByRootAndTarget 去重键是 **`(root, target)`** ——
-// 同一 root 重复登记必须是**更新**（表里仍然只有一条），而不是追加第二条。
-//
-// 这条判据是"我的项目"页面的地基：重复登记会让用户看到两条同名项目，
-// 而且点「启动」只会起其中一条。
 func TestRegisterDeduplicatesByRootAndTarget(t *testing.T) {
 	deps, saved, saveCalls := fakeRegisterDeps()
 	opts := baseRegisterOptions()
@@ -151,7 +128,6 @@ func TestRegisterDeduplicatesByRootAndTarget(t *testing.T) {
 	if got, _ := row.Get("source"); got != "https://example.com/a.git" {
 		t.Errorf("第二次的 source 没写进去：%v", got)
 	}
-	// 去重键的另一半：**换了 target 就是另一条**（同一 root 的远程目标是独立登记）。
 	opts.Target = "prod"
 	if _, err := Register(*deps, opts); err != nil {
 		t.Fatalf("换 target 登记失败：%v", err)
@@ -161,8 +137,6 @@ func TestRegisterDeduplicatesByRootAndTarget(t *testing.T) {
 	}
 }
 
-// TestRegisterMergesEnvPatchesByKey 环境补丁**按 key 合并、新值优先** ——
-// 整体替换会把上一次记的键丢掉（`JAVA_HOME` 与 `NODE_OPTIONS` 是分两次发现的）。
 func TestRegisterMergesEnvPatchesByKey(t *testing.T) {
 	deps, saved, _ := fakeRegisterDeps()
 	opts := baseRegisterOptions()
@@ -204,7 +178,6 @@ func TestRegisterMergesEnvPatchesByKey(t *testing.T) {
 	}
 }
 
-// TestRegisterLoudlyRefusesURLRoot `root` 是仓库/网址 → **响亮报错**（不是静默登记）。
 func TestRegisterLoudlyRefusesURLRoot(t *testing.T) {
 	deps, saved, _ := fakeRegisterDeps()
 	opts := baseRegisterOptions()
@@ -246,21 +219,11 @@ func TestRegisterKeepsOldFieldsWhenNewIsEmpty(t *testing.T) {
 			t.Errorf("%s 是空值时应当保留旧值，实际 %v", pair[0], got)
 		}
 	}
-	// `form` 是**无条件覆盖**那一档（参考实现里没有 `or`）。
 	if got, _ := row.Get("last_message"); asString(got) != "更新一次" {
 		t.Errorf("last_message 没更新：%v", got)
 	}
 }
 
-// TestRegisterKeepsLastResultWhenNewIsEmpty v0.56.99（P0-③）：合并路径上
-// `last_result` 是**空则不覆盖** —— 与 `entry`/`source`/`log_hint` 同一档。
-//
-// 为什么这条非有不可：`ask.go` 那条"用户刚点了确认、**还没有部署**"的登记会把 `last_result`
-// 传空（那一刻确实还没有结论）。改前它是无条件 `row.Set` ⇒ 用户重走一次确认流程，
-// 反而把上一轮真跑出来的 `ok`/`failed` **抹掉**了：卡片上的「上次结果」变成空白，
-// 而 `last_message` 还被无条件写成「已确认部署」—— 同一次登记里两格互相矛盾。
-//
-// 反证：把 `register.go` 合并路径的 `if opts.LastResult != ""` 改回无条件 ⇒ 本文件必红。
 func TestRegisterKeepsLastResultWhenNewIsEmpty(t *testing.T) {
 	existing := registry.NewItem(registry.Deployed)
 	existing.Set("id", "dold")
@@ -269,7 +232,6 @@ func TestRegisterKeepsLastResultWhenNewIsEmpty(t *testing.T) {
 	existing.Set("last_message", "上次真的失败了")
 	deps, saved, _ := fakeRegisterDeps(existing)
 
-	// ① `ask.go` 那一档：结论传空 ⇒ 上一轮的结论必须活下来。
 	opts := baseRegisterOptions()
 	opts.LastResult = ""
 	opts.LastMessage = "已确认部署"
@@ -284,8 +246,6 @@ func TestRegisterKeepsLastResultWhenNewIsEmpty(t *testing.T) {
 		t.Errorf("`last_message` 照旧无条件覆盖（它是「这一趟说了什么」），实际 %q", got)
 	}
 
-	// ② 判别性：**给了**结论就要覆盖 —— 包括 v0.56.99 新增的第三档 `partial`
-	//    （交付对账没到齐：探测到、却从未进过用户眼前的交付单元）。
 	opts.LastResult = "partial"
 	opts.LastMessage = "⚠ 未完成：本次探测到 1 个交付单元从未进入部署范围（前端）\n\n后端已就绪"
 	if _, err := Register(*deps, opts); err != nil {
@@ -300,7 +260,6 @@ func TestRegisterKeepsLastResultWhenNewIsEmpty(t *testing.T) {
 	}
 }
 
-// TestRegisterAppendsNewRowAtTheEnd 新增行 **append 在最后**，且 `port` 取归一化后的第一个。
 func TestRegisterAppendsNewRowAtTheEnd(t *testing.T) {
 	first := registry.NewItem(registry.Deployed)
 	first.Set("id", "d1")
@@ -317,7 +276,6 @@ func TestRegisterAppendsNewRowAtTheEnd(t *testing.T) {
 	}
 	row := (*saved)[1]
 	if got, _ := row.Get("id"); asString(got) != "d1" {
-		// 注意：新行的 id 来自 NewRowID（"d0123456789"），第一行保持不变。
 		_ = got
 	}
 	if got, _ := row.Get("id"); asString(got) != "d0123456789" {
@@ -326,7 +284,6 @@ func TestRegisterAppendsNewRowAtTheEnd(t *testing.T) {
 	if got, _ := row.Get("root"); asString(got) != "/b" {
 		t.Errorf("新行 root 不对：%v", got)
 	}
-	// 非法值（0 / 70000）与重复值丢掉；`port` = 第一个合法值。
 	portsRaw, _ := row.Get("ports")
 	ports, _ := portsRaw.([]any)
 	if len(ports) != 2 {
@@ -337,8 +294,6 @@ func TestRegisterAppendsNewRowAtTheEnd(t *testing.T) {
 	}
 }
 
-// TestRegisterKeepsStartCmdsCoherent `start_cmds` 是全量、`start_cmd` 始终等于第一条；
-// 给了 `start_cmds` 就不再单独看 `start_cmd`（参考实现是 `elif`）。
 func TestRegisterKeepsStartCmdsCoherent(t *testing.T) {
 	deps, saved, _ := fakeRegisterDeps()
 	opts := baseRegisterOptions()
@@ -360,8 +315,6 @@ func TestRegisterKeepsStartCmdsCoherent(t *testing.T) {
 	}
 }
 
-// TestRegisterLoadFailureIsNotSwallowed `Load` 报错 → 登记**响亮失败**
-// （调用方按"登记失败不影响部署"包着，但**不能**在这里吞成成功 —— 那会让用户看不到 warning）。
 func TestRegisterLoadFailureIsNotSwallowed(t *testing.T) {
 	deps, saved, _ := fakeRegisterDeps()
 	deps.Load = func() ([]*registry.Item, error) { return nil, errors.New("boom") }

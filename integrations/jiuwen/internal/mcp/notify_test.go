@@ -8,16 +8,6 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// 判据：**通知（notification）绝不许回响应**。
-//
-// 真机踩到（2026-11-29，openJiuwen 0.1.21 + MCP 1.30.0）：
-// 客户端发 `notifications/initialized`（JSON-RPC 通知，**没有 id**），
-// 我们回了一帧 `{"jsonrpc":"2.0","id":null,"error":{...}}` ——
-// 对端 pydantic 的 JSONRPCMessage 当场 9 条校验错误，连接直接失败：
-// "JSONRPCRequest.method Field required, input_value={'jsonrpc': '2.0', 'id': ...}"
-//
-// 规范说得很清楚：通知**没有 id，也不该有响应**。回一帧空 id 的错误，
-// 比不回更坏 —— 它会让对端把整条连接判成损坏。
 func TestNotificationGetsNoResponse(t *testing.T) {
 	reg := tools.DefaultRegistry()
 	handler := mcp.CallHandler{Registry: reg}
@@ -35,7 +25,6 @@ func TestNotificationGetsNoResponse(t *testing.T) {
 	}
 }
 
-// 有 id 的未知方法**必须**回 -32601（通知与请求的分界就在这个 id 上）。
 func TestUnknownMethodWithIDStillErrors(t *testing.T) {
 	reg := tools.DefaultRegistry()
 	handler := mcp.CallHandler{Registry: reg}
@@ -60,7 +49,6 @@ func TestUnknownMethodWithIDStillErrors(t *testing.T) {
 	}
 }
 
-// initialize / tools/list / tools/call 这些**有 id** 的照旧要响应。
 func TestRequestsWithIDStillRespond(t *testing.T) {
 	reg := tools.DefaultRegistry()
 	handler := mcp.CallHandler{Registry: reg}

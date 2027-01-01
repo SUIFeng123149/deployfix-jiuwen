@@ -17,23 +17,6 @@ import (
 	"deployfix/src/internal/toolchain"
 )
 
-// `preflight/selfcheck.py`（923 行）金标重放（P2 第二十二块）。
-//
-// 冻的是**部署前自检的三态结论**与**自动修复的每一条动作**（`prompt.md` §4.1 的 P2 行）：
-//
-//  1. `block` / `warn` / `ok` 的**判据**逐字照抄（哪些情况阻断部署、哪些只是告警）；
-//  2. 自动修复的**建议文案**逐字（用户复制出去执行的就是它）；
-//  3. **等待窗口的轮询次数**（假时钟把 `time` / `sleep` 也写进 `calls`）；
-//  4. 拉镜像的候选源顺序 / 单次超时 / NO_PROXY 重试 / 失败原因前 3 条；
-//  5. 改 compose 端口的两处**逐字细节**（`published:` 行连换行一起吃掉、`- 8080:` 的前向断言）；
-//  6. `Report` 的**顺序**（checks 是数组 → 顺序在 JSON 里保得住）。
-//
-// **注入面**（与 regen 侧一一对应）：假子进程（argv + 超时 + env + stream 逐字进 `calls`）/
-// 假 environ / 假 which / **假时钟** / 假平台 / 假文件系统（读写两面 + rglob + exists）/
-// 假出网（`ProbeLLM`）/ 假 container_env / 假 compose / 假 detect_local_kind / 假 toolchain
-// （GetSpec / ResolveTool / JavaPlan / InstallTool / PrepareContainerShim）。
-// `GateEnv` 一律"全开"—— 金标重放走的是**注入的假件**，生产闸门由 `assembly_test.go`
-// 的哨兵单测单独钉。
 func TestGoldenSelfcheck(t *testing.T) {
 	cases, expected, err := golden.Load("selfcheck")
 	if err != nil {
@@ -129,9 +112,6 @@ func selfcheckConstants() *pyjson.Object {
 	)
 }
 
-// TestCheckObjectKeyOrder 顺序类契约：`Check` 的七个字段顺序 = 数据类声明序
-// （CLI 表格 / HTTP 响应体都按它渲染）。`CanonicalString` 会抹平键序（§10.4 第 107 条），
-// 所以这条**必须**单独存在。
 func TestCheckObjectKeyOrder(t *testing.T) {
 	got := selfcheck.Check{Key: "k", Title: "t", Status: selfcheck.OK, Detail: "d",
 		Fix: "f", Fixed: true, Manual: true}.ToObject()
@@ -183,8 +163,6 @@ func assertFieldOrder(t *testing.T, name string, obj *pyjson.Object, want []stri
 		t.Errorf("%s 的键序不一致\n  参考: %v\n  Go  : %v", name, want, got)
 	}
 }
-
-// ── 逐条用例分发（与 regen 的 `DISPATCH` 一一对应）──────────────────────────
 
 func runSelfcheckCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
@@ -588,8 +566,6 @@ func (f *scFake) deps() selfcheck.Deps {
 		Now:   func() float64 { f.record(pyjson.F("time", f.clock)); return f.clock },
 		ProbeLLM: func(url string, timeoutSeconds float64) (int, string) {
 			timeout := any(timeoutSeconds)
-			// 参考实现是 `httpx.get(..., trust_env=False)`（`_probe_ollama`）——
-			// **必须忽略宿主代理**，否则本机探测全失败。
 			f.record(pyjson.F("httpx_get", []any{url, timeout, false}))
 			if f.httpxRaise {
 				return 0, ""
@@ -786,8 +762,6 @@ func (f *scFake) GlobSH(root string) []string {
 	return append([]string{}, f.glob[root]...)
 }
 
-// ── `<LIVE_HOME>` 占位符与掩码（§10.4 第 124 条）────────────────────────────
-
 const selfcheckLiveHome = "/home/tester"
 
 func liveHomeReplace(cases *pyjson.Object) *pyjson.Object {
@@ -865,7 +839,6 @@ func scFloatOr(c *pyjson.Object, key string, fallback float64) float64 {
 	value := golden.Value(c, key)
 	switch typed := value.(type) {
 	case json.Number:
-		// `pyjson.Decode` 为保精度把数字一律解成 `json.Number`（§10.4 第 3 条）。
 		if number, err := typed.Float64(); err == nil {
 			return number
 		}
@@ -879,7 +852,6 @@ func scFloatOr(c *pyjson.Object, key string, fallback float64) float64 {
 	return fallback
 }
 
-// scIntOr 是"用例没写就用参考实现的默认值"（Go 没有关键字默认值，测试这一侧补上）。
 func scIntOr(c *pyjson.Object, key string, fallback int64) int64 {
 	if c == nil || !golden.Has(c, key) || golden.Value(c, key) == nil {
 		return fallback

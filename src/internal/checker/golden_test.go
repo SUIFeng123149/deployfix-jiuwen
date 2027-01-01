@@ -15,16 +15,6 @@ import (
 	"deployfix/src/internal/verify"
 )
 
-// `checker` 金标重放（P4 第九块 · C 轨）。
-//
-// 冻的是【检查清单的**类型与顺序** + `yaml.safe_dump` 的逐字节正文 + 每一条探针的
-// 用户可见文案 + 聚合结论 `ok_all` 的取法 + `calls`（argv/cwd/整数秒超时/路径/YAML 文本）】。
-//
-// **注入面与 regen.py 一一对应**：假 `subprocess`（`run` 记 argv+cwd+timeout）、假 `_http_ok`、
-// 假 `yaml`（`safe_dump` 走**真 PyYAML 移植** `deps.DumpYAML`）、假 `resolve_compose`/`with_file`、
-// 假 `find_compose`、六个假 verify helper、假文件系统。
-// `GateEnv` 一律"全开"—— 金标重放走的是**注入的假件**，生产闸门由 `assembly_test.go`
-// 的哨兵单测单独钉（别在金标里验闸门）。
 func TestGoldenChecker(t *testing.T) {
 	const wantCases = 46
 
@@ -33,7 +23,6 @@ func TestGoldenChecker(t *testing.T) {
 		t.Fatalf("装载金标失败：%v", err)
 	}
 	cases = replaceCheckerHome(cases)
-	// 允许差异清单必须**逐条写理由**（能改 Go 就别登记差异）
 	allowed, err := golden.LoadAllowed("checker")
 	if err != nil {
 		t.Fatalf("装载允许差异清单失败：%v", err)
@@ -77,11 +66,6 @@ func shortenChecker(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧：`<LIVE_HOME>` → 固定 home、`<REAL_HOME>` → **跑 regen 那台机器**的真 home，
-// 掩码之后两者都变成 `<HOME>`。Go 侧把两个占位符都换成 `<HOME>`（**键与值都要换** ——
-// 假文件系统的键就是路径本身），于是两侧比的是**掩码之后**的文本。
 func replaceCheckerHome(cases *pyjson.Object) *pyjson.Object {
 	return replaceCheckerObject(cases, 0)
 }
@@ -154,7 +138,6 @@ func (f *checkerFake) callsOrEmpty() []any {
 	return f.calls
 }
 
-// ── 假文件系统（照抄 FakePath 的记账口径）────────────────────────────────────
 func (f *checkerFake) Exists(path string) bool {
 	f.record("exists", path)
 	if _, ok := f.files[path]; ok {
@@ -387,14 +370,12 @@ func newCheckerFake(c *pyjson.Object) *checkerFake {
 	return fake
 }
 
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
 func runCheckerCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
 	fake := newCheckerFake(c)
 	var result any
 	switch fn := golden.Str(c, "fn"); fn {
 	case "constants":
-		// 常量表不碰机器 → `calls` 必须为空表（与 regen 侧 `_c_constants` 对齐）。
 		result = checker.Constants()
 	case "init":
 		path, err := checker.InitCheck(fake.deps(), checkerProfile(c))
@@ -420,7 +401,6 @@ func runCheckerCase(t *testing.T, c *pyjson.Object) any {
 	return pyjson.NewObjectFrom(pyjson.F("result", result), pyjson.F("calls", fake.callsOrEmpty()))
 }
 
-// checkerProfile 用**假画像**喂 `InitCheck`（与 regen 侧的 SimpleNamespace 假件同形）。
 func checkerProfile(c *pyjson.Object) *models.ProjectProfile {
 	spec := golden.Obj(golden.Value(c, "profile"))
 	profile := &models.ProjectProfile{
@@ -466,7 +446,6 @@ func intPtrField(obj *pyjson.Object, key string) *int {
 	return &out
 }
 
-// boolValue 把 JSON 布尔折成 Go bool（照 Python 的真值口径：非零数字为真）。
 func boolValue(value any) bool {
 	if flag, ok := value.(bool); ok {
 		return flag
@@ -480,7 +459,6 @@ func boolValue(value any) bool {
 	return false
 }
 
-// pyText 把 JSON 标量折成 Go 字符串（金标里的路径/文本字段只有字符串）。
 func pyText(value any) string {
 	if text, ok := value.(string); ok {
 		return text

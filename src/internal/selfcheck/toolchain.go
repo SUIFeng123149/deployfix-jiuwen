@@ -4,16 +4,6 @@ import (
 	"deployfix/src/internal/toolchain"
 )
 
-// 本文件是"工具链环境对齐"那一段（参考实现的 `_check_toolchain` / `_check_java`）。
-//
-// 为什么要它（参考实现的原话）："部署托底的关键一环 —— 此前缺 mvn 只能在构建时炸，
-// 然后让用户 sudo 装（被策略禁止）"。四级兜底：`mvnw` → 本机 → 用户级安装 → 容器构建。
-//
-// ⚠ 两个**会改机器**的动作（用户级安装 / 写容器 shim）各自挂闸门：
-// 安装走 `toolchain` 的 `DEPLOYFIX_TOOLCHAIN_ALLOW_INSTALL`，shim 走本层的写盘闸门
-// `DEPLOYFIX_SELFCHECK_ALLOW_WRITE`。关着时**不尝试**，如实把那句话缀在结论后面。
-
-// ToolGates 是"这两个自动修复到底允不允许做"（关着时进门第一步就放弃，不碰原语）。
 type ToolGates struct {
 	// Install 允许自动安装（`toolchain` 的安装闸门开着）。
 	Install bool
@@ -24,10 +14,6 @@ type ToolGates struct {
 	ShimNote    string
 }
 
-// CheckToolchain 复刻 `_check_toolchain(root, config, *, auto_fix, say, installer=None)`。
-//
-// `NEED_MAP`（`internal/toolchain.NeedMap`）与 `supported_versions` 都**直接用已迁的那一份**，
-// 不在这里重造（§10.4 第 133 条：注册表/工厂/分派表要重放生产那一份）。
 func CheckToolchain(d Deps, root string, config map[string]any, autoFix bool,
 	gates ToolGates, say func(string)) []Check {
 	if root == "" {
@@ -46,7 +32,7 @@ func CheckToolchain(d Deps, root string, config map[string]any, autoFix bool,
 	for _, key := range tools {
 		spec, _ := d.GetSpec(key)
 		plan, planErr := d.ResolveTool(key, root, config)
-		if planErr != nil || plan == nil { // 参考实现的 `None` → 不产生结论
+		if planErr != nil || plan == nil {
 			continue
 		}
 		label := "工具链 " + plan.Title
@@ -131,11 +117,6 @@ func CheckToolchain(d Deps, root string, config map[string]any, autoFix bool,
 	return checks
 }
 
-// CheckJava 复刻 `_check_java(root, config, *, auto_fix, say, installer=None)`：
-// **JDK 版本对齐** —— 项目要的版本 vs 本机/已装，缺就装那个版本。
-//
-// 为什么单独一段：JDK 不在 `NEED_MAP` 里（它不是"构建工具"而是**运行时**），
-// 但它是 maven/gradle 的 `requires` —— 不检查就会出现"编译过了、跑起来行为不对"。
 func CheckJava(d Deps, root string, config map[string]any, autoFix bool,
 	gates ToolGates, say func(string)) []Check {
 	label := "工具链 JDK"
@@ -149,7 +130,6 @@ func CheckJava(d Deps, root string, config map[string]any, autoFix bool,
 			Detail: "JDK 检查失败：java_plan 没有结论"}}
 	}
 	action := objectStringOf(plan, "action")
-	// 参考实现的顺序：**先** `java_plan`，**再** `get_spec("java")`（`calls` 的顺序是契约）。
 	spec, _ := d.GetSpec("java")
 	message := objectStringOf(plan, "message")
 
@@ -199,8 +179,6 @@ func CheckJava(d Deps, root string, config map[string]any, autoFix bool,
 			"或在「设置 → 部署方式」改成容器化部署"}}
 }
 
-// DefaultToolInstaller 复刻 `_default_tool_installer(spec, config, say)`：
-// `install(spec, config, progress=say)`（**不带 version** —— 与 `_check_java` 那条不同）。
 func DefaultToolInstaller(d Deps, spec *ToolSpec, config map[string]any,
 	progress func(string)) (string, error) {
 	return d.InstallTool(spec, config, "", progress)

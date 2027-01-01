@@ -1,22 +1,3 @@
-// Package known 是**已知故障模式库**（行为等价迁移自 src/deployfix/known_issues.py，v0.46.0）。
-//
-// 它把排障阶段最常见的报错一次映射成「判定（属于哪一类问题）+ 取证要求 + 最小修复 + 验证方法」。
-// 为什么要有它（真机复盘）：排障走偏的往往不是"不会修"，而是
-//
-//	① 把**命令形态/工具自身**的问题（本机没有 `docker compose` 插件）记成项目缺陷；
-//	② 停在"进程还在跑"就宣布成功（`{"status":500}` 也是"在跑"）；
-//	③ 拿到报错却没有**异常首行**就下结论，或拿乱码当证据；
-//	④ 分不清「项目自身 / 配置缺项 / 环境缺失」，于是既不敢改项目、也修不对。
-//
-// **数据与逻辑分离**：13 条模式的长文案（400 行）由 `testdata/golden/known_issues/regen.py`
-// 从 Python 侧**逐字节**导出成 `issues.json`（本包 `//go:embed`），sha256 写进金标 —— 它们是
-// **内容**不是逻辑（同 services 的三个 TOML），手抄一份必然漂移。Go 侧只负责确定性匹配与渲染：
-// Python 正则里的 `\w`/`\d`/`\s`/`\b` 语义差在 `pyregex.go` 里统一翻译。
-// ⚠ 第 13 条 `db_charset_double_encoded`（v0.56.107）是**有意追加**：参考实现（D52 冻结）
-// 只有 12 条，`regen.py --check` 对它必然报"与参考实现不一致"，已登记进
-// `_scratch/verify_remote.sh` 的 `REGEN_DRIFT_REGISTERED` 与 `docs/dev/golden-snapshots.md` §5.2。
-//
-// 匹配**纯确定性**（正则，不依赖 LLM/网络）；未命中时给的是**取证清单**，不是"没问题"。
 package known
 
 import (
@@ -33,7 +14,6 @@ import (
 //go:embed issues.json
 var issuesJSON string
 
-// Group 是有序的"命名捕获"（Python 的 dict 保序 → 这里用切片，渲染顺序才是契约）。
 type Group struct {
 	Key   string
 	Value string
@@ -66,7 +46,7 @@ type IssueMatch struct {
 	Issue  *Issue
 	Score  int // 命中的 signature 数
 	Line   string
-	Groups []Group // 正则捕获（如 view=… path=…）；**被最后一个命中模式覆盖**（与 Python 一致）
+	Groups []Group
 }
 
 // dataPayload 是 issues.json 的形状。
@@ -116,7 +96,6 @@ func load() error {
 	return nil
 }
 
-// IssuesJSON 是内嵌的数据文件原文（金标按 sha256 守住"嵌的就是参考实现那一份"）。
 func IssuesJSON() string { return issuesJSON }
 
 // Issues 返回全部模式（声明序）。
@@ -136,11 +115,6 @@ func ScopeLabel(scope string) string {
 // EvidenceChecklistRaw 是未命中时的取证清单条目（数据本体）。
 func EvidenceChecklistRaw() []string { return payload.EvidenceChecklist }
 
-// firstHit 等价 Python 的 `_first_hit`。
-//
-// 两个容易抄错的点（都在金标里有专门用例）：
-//   - **line 与 groups 都只取"首个命中模式"**（Python 的赋值在 `if not line:` 块里）；
-//   - `line` 是"命中所在的那一行的 strip 后前 300 个**字符**"（不是字节）。
 func firstHit(text string, issue *Issue) (int, string, []Group) {
 	score := 0
 	line := ""
@@ -154,7 +128,6 @@ func firstHit(text string, issue *Issue) (int, string, []Group) {
 		if line == "" {
 			// Python: start = text.rfind("\n", 0, m.start()) + 1
 			start := strings.LastIndex(text[:loc[0]], "\n") + 1
-			// Python: end = text.find("\n", m.end())（-1 → 到结尾）
 			end := len(text)
 			if found := strings.Index(text[loc[1]:], "\n"); found >= 0 {
 				end = loc[1] + found
@@ -187,7 +160,6 @@ func Match(text string, limit int) []IssueMatch {
 			found = append(found, IssueMatch{Issue: issue, Score: score, Line: line, Groups: groups})
 		}
 	}
-	// Python 的 sort 是**稳定**排序 → 同分时保持 KNOWN_ISSUES 的声明序
 	sort.SliceStable(found, func(i, j int) bool { return found[i].Score > found[j].Score })
 	if limit < 1 {
 		limit = 1
@@ -219,7 +191,6 @@ func EvidenceChecklist() string {
 	return strings.Join(lines, "\n")
 }
 
-// RenderChecklist 未命中时的完整话术（**这不代表没问题**）。
 func RenderChecklist(reason string) string {
 	head := "未命中已知模式"
 	if reason != "" {
@@ -263,7 +234,6 @@ func RenderOne(m IssueMatch, index int) string {
 	return strings.Join(out, "\n")
 }
 
-// Render 渲染成给 LLM 的文本（未命中 → 取证清单）。
 func Render(matches []IssueMatch, text string) string {
 	if len(matches) == 0 {
 		return RenderChecklist("")

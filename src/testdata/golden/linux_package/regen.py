@@ -1,72 +1,3 @@
-r"""`linux_package.py` + `packaging.py` 构建面的金标参考侧生成器（P4 第二块）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    # 一致性检查（内循环最常用 —— 走 inner.sh；别手敲 uv run：那会去校验/同步依赖）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen linux_package
-
-    # 重新生成（改完 cases.json 或参考实现之后）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen linux_package \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/linux_package
-
-Go 侧对位的包是 `internal/install/linux`（三件产物：zip / .deb / AppImage 的 Linux 形态）
-与 `internal/packaging` 的**构建面**（`bundle.json` + 树哈希 + 干净环境自检 + zip）。
-守卫在 `internal/install/linux/assembly_test.go`（linux 层）与 `internal/packaging/build_assembly_test.go`
-（打包层），重放在 `internal/install/linux/golden_test.go`。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| `.deb` 的 `control` 字段与顺序 | `linux_package.control_text` | `Architecture: <deb 架构>`、**`Depends:` 恒空**（容器后端绝不进依赖，`DECISIONS.md` D5）、GTK 栈只 `Suggests`、描述续行缩进一格 |
-| Debian 架构名 vs 产物平台词表 | `linux_package.deb_arch` / `appimage_arch` / `artifacts.platform_key` | `x86_64→amd64`（包元数据）、`x86_64→x86_64`（文件名）；**两套词表不许混** |
-| `.deb` / AppImage 的 argv 与落点 | `build_deb` / `build_appimage` | `dpkg-deb --build --root-owner-group -Zxz <staging> <built>`、`mksquashfs … -root-owned -all-root -noappend -comp zstd -quiet`、缺省落 `dist/artifacts/`（**命名只认 `artifacts`**） |
-| staging / AppDir 的树形状 | `staging_tree` / `appdir_tree` / `_populate` | 每个**目标路径**、内容来源、**枚举顺序**（`sorted(rglob)`）、文件数 |
-| AppImage 的权限归一化 | `_normalize_modes` | **按角色**：`AppRun` 与主程序 0755，其余 0644（挂载盘上"源文件有执行位"不可信） |
-| AppImage 载荷偏移 | `appimage_offset` | ELF64 头 `e_shoff + e_shentsize*e_shnum`（**不执行**镜像就能定位 squashfs） |
-| AppImage 拼装 | `build_appimage` | **runtime 在前**、ELF 魔术字校验、runtime sha256 钉死（`--allow-unpinned-runtime` 才放行） |
-| runtime 取用 | `fetch_runtime` | 缓存命中 / 下载后校验 / 哈希不符**拒绝** / 重试两次 / 两条离线出路文案 |
-| zip 条目形状 | `packaging.zip_bundle` | 条目名（`/` 分隔）、**顺序**（`sorted(rglob)`）、`external_attr = (mode & 0xFFFF) << 16`（保住可执行位）、`date_time` 六元组 |
-| 引擎 bundle 清单 | `packaging.BundleManifest.to_dict` / `_tree_stats` | `bundle.json` 的**键序**、`packages` 按键排序、**树哈希** `sha256("rel:sha256(bytes)\n" …)` |
-| 干净环境自检 | `packaging.verify_bundle` | argv（`python -m deployfix version`）、**env 白名单**（刻意不带 `VIRTUAL_ENV`/`PYTHONHOME`）、`returncode==0 且 stdout 含 DeployFix` |
-| 依赖闭包 | `packaging.runtime_closure` | 只用 `dependencies`（**extras 不进闭包**）、传递去重、`sorted` |
-| 按 `RECORD` 取文件 | `packaging.collect_files` | 跳过绝对路径 / `..` / `*.pyc` / `__pycache__` / `RECORD` 自身；无 RECORD 才走按名兜底 |
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `linux_package.Path` / `artifacts.Path` / `packaging.Path` | 假 `Path`（读**写**两面：`is_file`/`is_dir`/`exists`/`is_symlink`/`stat`/`read_text`/`read_bytes`/`open`/`write_text`/`write_bytes`/`chmod`/`mkdir`/`rglob`/`glob`/`resolve`/`relative_to`/`cwd`/`home`/`with_suffix`，**写面会改虚拟文件表所以能读回产物**） |
-| `linux_package.shutil` / `packaging.shutil` | 假 `which`/`copy2`/`rmtree`/`copyfileobj`（`argv` 级实参逐字进 `calls`） |
-| `linux_package.subprocess` / `packaging.subprocess` | 假 `run`（`[argv, timeout, cwd, env]` 逐字进 `calls`；`rc/stdout/stderr` 由用例给） |
-| `linux_package.tempfile` | 假 `mkdtemp(prefix)`（返回用例给的 work 目录） |
-| `linux_package.platform` / `artifacts._platform` | 假 `machine()` / `system()` |
-| `linux_package.os` / `packaging.os` | 假 `environ.get` / `pathsep` / `sep` |
-| `linux_package._http_get_bytes` | 假件（`[url, timeout]` 进 `calls`；字节由用例给） |
-| `packaging.zipfile` | 假 `ZipFile`/`ZipInfo`（只记条目名、`date_time`、`external_attr`、`compress_type`、**字节数**，**不真打包**） |
-| `packaging.time` | 假时钟（`strftime`/`gmtime`/`localtime`） |
-| `packaging.sys` | 假 `sys.executable`（`verify_bundle` 的兜底解释器） |
-
-**一次真子进程、一次真连接、一次真写盘、一次真打包都没有。**
-
-**异常分支只冻类名**（掩码成 `<EXC>`，不带正文）：Go 的 `error` 文本本来就不该逐字对齐
-Python 的异常形状；金标冻的是"这一条会**响亮报错**，而不是静默返回一个成功值"。
-
-**三处口径写在这里（免得被当成 bug）**：
-
-1. `packaging._copy_by_name` 的 `variants` 在参考实现里是**集合**（`{name, name.replace("-","_"), …}`），
-   集合迭代序受 `PYTHONHASHSEED` 影响 ⇒ 本域**只用"变体折叠成一个字符串"的包名**
-   （如 `solo`）来冻兜底分支；带 `-`/`_` 的包名那一支**不进契约**（登记在 docs 小节）。
-2. `packaging._current_site_packages()`（读当前解释器的 site-packages）**不进契约** ——
-   Go 没有解释器。`build_bundle` 在两侧都**显式传** `site_packages`。
-3. 假时钟把 `localtime` **钉成 UTC**（与 `gmtime` 同源）：zip 条目契约是 `date_time` 的
-   **六元组形状**，不是构建机的时区 —— 用真 `localtime` 会让金标随构建机时区漂移。
-4. 假 `subprocess.run` 的 `runs[key].creates` 表示"这次子进程**产出了**哪个文件"
-   （`dpkg-deb` / `mksquashfs` 的成品）：假件只把节点写进虚拟文件表，**不真打包**。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查（掩码必须被真值喂过，
-否则"掩码坏了"与"没有敏感值"长得一模一样）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -79,13 +10,12 @@ import time as real_time
 import types
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# ── 参考实现（**逐文件 import**，不许 `import deployfix`）──────────────────────
 from deployfix import artifacts as A  # noqa: E402
 from deployfix import linux_package as M  # noqa: E402
 from deployfix import packaging as PK  # noqa: E402
@@ -116,10 +46,6 @@ REAL_TIME = real_time
 
 
 def rec(op: str, *payload) -> None:
-    """`calls` 记账宏：一条调用 = `{op: 参数}`（一个参数）或 `{op: [参数, …]}`（多个）。
-
-    **注入面里不许直接 `CALLS.append`**：手写容易漏字段，而"哪一条没记账"是看不出来的洞。
-    """
     if len(payload) == 0:
         CALLS.append({op: True})
     elif len(payload) == 1:
@@ -188,13 +114,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, home: str):
-    """把用例里的三个占位符换成真值。
-
-    - `<LIVE_HOME>` → 固定的 `home`（默认 `/home/tester`，与其余域口径一致，金标与机器无关）；
-    - `<REAL_HOME>` → **跑 regen 这台机器**的真 home（掩码必须被真值喂过：
-      掩码坏了 → `expected.json` 里出现真 home → `build()` 的敏感值自查当场抛）；
-    - `<LIVE_TMP>` → 固定的 `/tmp/deployfix-work`（假 `mkdtemp` 的落点）。
-    """
     if isinstance(value, str):
         return (value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", PYHOME)
                 .replace("<LIVE_TMP>", "/tmp/deployfix-work"))
@@ -223,7 +142,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -231,7 +149,6 @@ def _put(table: dict, key: str, value) -> None:
 
 # ── 假文件系统 ───────────────────────────────────────────────────────────────
 def _clean(text: str) -> str:
-    """`str(Path(x))` 的归一：折叠重复斜杠、去掉尾斜杠（**不解析 `..`** —— pathlib 也保留它）。"""
     while "//" in text:
         text = text.replace("//", "/")
     if len(text) > 1 and text.endswith("/"):
@@ -320,8 +237,6 @@ class FakePath:
         return tuple(self._value.split("/"))
 
     def expanduser(self):
-        # 纯字符串操作（`os.path.expanduser` 的 `~` 分支）—— 本域用例一律用绝对路径，
-        # 这条只是让 `Path(x).expanduser()` 在参考实现里跑得通。
         if self._value == "~" or self._value.startswith("~/"):
             return FakePath(FS_HOME + self._value[1:])
         return FakePath(self._value)
@@ -427,7 +342,6 @@ class FakePath:
                 out.append(FakePath(item))
         return sorted(out)
 
-    # ── 写面（记账；会改虚拟文件表 ⇒ 能读回产物）───────────────────────────
     def write_text(self, text, encoding="utf-8", newline=None):
         text = str(text)
         if newline == "\r\n":
@@ -480,7 +394,6 @@ def _put_file(path: str, data: bytes, mode: int = 0o100644, mtime: float = 0.0,
 
 
 class _FakeFile:
-    """`Path.open(...)` 的最小可读写句柄（**不碰真盘**）。"""
 
     def __init__(self, path, mode):
         self._path = str(path)
@@ -567,7 +480,6 @@ class FakeShutil:
 
 
 class FakeSubprocess:
-    """`subprocess.run` 的假件：**argv + timeout + cwd + env 逐字进 `calls`**。"""
 
     def run(self, args, **kwargs):
         argv = [str(item) for item in args]
@@ -624,7 +536,6 @@ class _ZipInfo:
 
 
 class _FakeZipFile:
-    """假 `zipfile.ZipFile`：只记条目名 / 时间 / 权限位 / 压缩类型 / **字节数**，**不真打包**。"""
 
     def __init__(self, path, mode="r", compression=0, *args, **kwargs):
         rec("zip", str(path), str(mode), int(compression))
@@ -663,9 +574,6 @@ class FakeTime:
         return REAL_TIME.gmtime(CLOCK if seconds is None else float(seconds))
 
     def localtime(self, seconds=None):
-        # **假时钟把 `localtime` 钉成 UTC**（与 `gmtime` 同源）：真机契约是 zip 条目
-        # `date_time` 那个**六元组形状**，不是构建机的时区 —— 用真 `localtime` 会让金标
-        # 随构建机时区漂移（金标必须与机器无关）。Go 侧照此用 `time.Unix(...).UTC()`。
         value = CLOCK if seconds is None else float(seconds)
         rec("localtime", value)
         return REAL_TIME.gmtime(value)
@@ -687,7 +595,6 @@ def fake_http_get(url, timeout=60.0):
 
 
 def make_fetcher():
-    """`fetch_runtime(fetcher=…)` 的假件（**函数参数是另一条缝**，见 §10.4 第 138 条）。"""
 
     def fetcher(url, timeout):
         rec("fetch", str(url), float(timeout))
@@ -841,12 +748,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：**16 个模块级名字 + 域内全局**必须都回到开跑前的身份。
-
-    这些名字（`subprocess` / `time` / `os` / `pathlib`）**pytest 自己也在用** —— 漏还原的
-    后果可能是"后面的域迟到地红"，也可能是 pytest 直接崩（§10.4 第 115/130 条）。
-    **不许省，也不许为了让它变绿而放宽。**
-    """
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -872,7 +773,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例（`fn` 分派：cases.json 的 `fn` 与下面 _register 的名字**一一对应**）──
 DISPATCH: dict = {}
 
 
@@ -884,7 +784,6 @@ def _register(name):
 
 
 def _tree_rows(tree: dict) -> list:
-    """把 `{target: (source|None, text)}` 转成**保序**的行（键序 = 参考实现的插入序）。"""
     return [{"target": target,
              "source": ("" if source is None else str(source)),
              "text": text}
@@ -893,7 +792,6 @@ def _tree_rows(tree: dict) -> list:
 
 @_register("deb_arch")
 def _c_deb_arch(case):
-    """Debian 包架构名（`x86_64 → amd64`）—— **与产物平台词表是两套**。"""
     return {"arch": M.deb_arch(case.get("machine_arg"))}
 
 
@@ -905,7 +803,6 @@ def _c_deb_version(case):
 
 @_register("control_text")
 def _c_control_text(case):
-    """`DEBIAN/control` 的**字节形状**：字段顺序、`Depends:` 恒空、`Suggests:` 只提示可选件。"""
     return {"text": M.control_text(version=case.get("version") or "",
                                    arch=case.get("arch") or "amd64",
                                    installed_kb=int(case.get("installed_kb") or 0),
@@ -927,13 +824,11 @@ def _c_desktop_text(case):
 
 @_register("readme_text")
 def _c_readme_text(case):
-    """包内 README（含"可选件刻意不自动安装"那一段 —— ADR-3 的用户可见面）。"""
     return {"text": M.readme_text(version=case.get("version") or "0.0.0")}
 
 
 @_register("staging_tree")
 def _c_staging_tree(case):
-    """staging 的**目标路径 → 内容**表（含 `DEBIAN/control` 与 `Installed-Size` 的 KiB 向上取整）。"""
     return {"entries": _tree_rows(M.staging_tree(
         case["artifact"], version=case.get("version") or "",
         arch=case.get("arch") or "amd64",
@@ -943,7 +838,6 @@ def _c_staging_tree(case):
 
 @_register("populate")
 def _c_populate(case):
-    """`_populate`：目录整棵拷 / 单文件拷 / 文本写三条语义 + **枚举顺序** + 文件数。"""
     tree = {}
     for row in case.get("tree") or []:
         source = row.get("source") or None
@@ -953,7 +847,6 @@ def _c_populate(case):
 
 @_register("artifact_version")
 def _c_artifact_version(case):
-    """产物自报版本：先读清单（四个候选路径），再**直接问产物**（正则取最后一个 `x.y.z`）。"""
     return {"version": M.artifact_version(case["artifact"], timeout=int(case.get("timeout") or 120))}
 
 
@@ -966,7 +859,6 @@ def _c_sane_permissions(case):
 
 @_register("build_deb")
 def _c_build_deb(case):
-    """`.deb` 构建：staging → 权限自检 → `dpkg-deb --build --root-owner-group -Zxz` → 拷回落点。"""
     result = M.build_deb(case["artifact"], out_dir=case.get("out_dir") or "",
                          version=case.get("version") or "",
                          maintainer=case.get("maintainer") or "",
@@ -976,13 +868,11 @@ def _c_build_deb(case):
 
 @_register("inspect_deb")
 def _c_inspect_deb(case):
-    """`dpkg-deb --info` / `--contents` 的输出解析（`split(None, 5)[-1]` 那条口径）。"""
     return M.inspect_deb(case["deb"])
 
 
 @_register("appimage_arch")
 def _c_appimage_arch(case):
-    """runtime 架构名（`x86_64` / `aarch64` —— 与 Debian 的 amd64/arm64 **不同**）。"""
     return {"arch": M.appimage_arch(case.get("machine_arg"))}
 
 
@@ -1000,7 +890,6 @@ def _c_runtime_cache_dir(case):
 
 @_register("fetch_runtime")
 def _c_fetch_runtime(case):
-    """取 runtime：缓存命中 / 下载后校验 / **哈希不符拒绝** / 重试两次 / 缺哈希拒绝。"""
     fetcher = None if case.get("use_default_http") else make_fetcher()
     return {"path": str(M.fetch_runtime(
         arch=case.get("arch") or "",
@@ -1013,7 +902,6 @@ def _c_fetch_runtime(case):
 
 @_register("apprun_text")
 def _c_apprun_text(case):
-    """`AppRun`：**先把载荷解到缓存再 exec**（FUSE 挂载随主进程消失，见真机那次失败）。"""
     return {"text": M.apprun_text()}
 
 
@@ -1033,13 +921,11 @@ def _c_appdir_tree(case):
 
 @_register("normalize_modes")
 def _c_normalize_modes(case):
-    """AppDir 权限归一化：**按角色**（`AppRun`/主程序 0755，其余 0644），不改符号链接。"""
     return {"changed": M._normalize_modes(FakePath(case["appdir"]))}
 
 
 @_register("build_appimage")
 def _c_build_appimage(case):
-    """AppImage 构建：AppDir → `mksquashfs` → **runtime 拼在前面** + ELF 魔术字校验。"""
     result = M.build_appimage(case["artifact"], out_dir=case.get("out_dir") or "",
                               version=case.get("version") or "",
                               icon=case.get("icon") or None,
@@ -1052,7 +938,6 @@ def _c_build_appimage(case):
 
 @_register("appimage_offset")
 def _c_appimage_offset(case):
-    """squashfs 载荷起点 = runtime ELF 的末尾（`e_shoff + e_shentsize*e_shnum`）—— **不执行**镜像。"""
     return {"offset": M.appimage_offset(case["image"])}
 
 
@@ -1064,7 +949,6 @@ def _c_inspect_appimage(case):
 
 @_register("pack_runtime_closure")
 def _c_pack_runtime_closure(case):
-    """运行时依赖闭包（只用 `dependencies`：**extras 不进闭包**）。"""
     return {"names": PK.runtime_closure(PK.Path(case["lock"]), case.get("root") or "deployfix")}
 
 
@@ -1086,14 +970,12 @@ def _c_pack_collect_files(case):
 
 @_register("pack_tree_stats")
 def _c_pack_tree_stats(case):
-    """树哈希：`sha256("相对路径:sha256(字节)\\n" …)`（排序后拼接）—— 安装完整性校验的唯一判据。"""
     count, size, digest = PK._tree_stats(PK.Path(case["root"]))
     return {"count": count, "size": size, "sha256": digest}
 
 
 @_register("pack_manifest_dict")
 def _c_pack_manifest_dict(case):
-    """`bundle.json` 的**键序** + `packages` 按键排序（键序在金标里另存一份 `order`）。"""
     manifest = PK.BundleManifest(
         version=str(case.get("version") or ""),
         created_at=str(case.get("created_at") or ""),
@@ -1112,7 +994,6 @@ def _c_pack_manifest_dict(case):
 
 @_register("pack_verify_bundle")
 def _c_pack_verify_bundle(case):
-    """干净环境自检：argv + **env 白名单**（刻意不带 `VIRTUAL_ENV`/`PYTHONHOME`）+ 判定口径。"""
     ok, output = PK.verify_bundle(case["out"], python_exe=case.get("python_exe") or None,
                                   timeout=int(case.get("timeout") or 120))
     return {"ok": ok, "output": output}
@@ -1120,14 +1001,12 @@ def _c_pack_verify_bundle(case):
 
 @_register("pack_zip_bundle")
 def _c_pack_zip_bundle(case):
-    """zip 的**条目顺序 / 名字 / 权限位 / 时间**（`external_attr` 保住可执行位）。"""
     target = PK.zip_bundle(case["out"], case.get("zip_path") or None)
     return {"target": str(target), "entries": list(ZIP_WRITTEN.get(str(target)) or [])}
 
 
 @_register("constants")
 def _c_constants(case):
-    """常量表：两个模块所有会被用户看见的口径常量 + 两个启动器正文（**一个都不许省**）。"""
     return {
         "PACKAGE_NAME": M.PACKAGE_NAME,
         "PAYLOAD_DIR": M.PAYLOAD_DIR,
@@ -1162,7 +1041,7 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])
     CALLS.clear()

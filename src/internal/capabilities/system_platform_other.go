@@ -8,11 +8,6 @@ import (
 	"strings"
 )
 
-// platformRelease 对应 `platform.release()`：Linux 上是内核版本（`uname -r`），
-// 从 `/proc/sys/kernel/osrelease` 读（与 `internal/containerenv` 同一个来源）。
-//
-// darwin 上如实空串：本轮只装配 Windows / Linux（没有 macOS 机器可验），
-// 与 `MacVer` 同一条登记（见 system.go 文件头）。
 func platformRelease() string {
 	if runtime.GOOS != "linux" {
 		return ""

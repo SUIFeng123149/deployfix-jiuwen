@@ -10,17 +10,6 @@ import (
 	"testing"
 )
 
-// 结构守卫：`internal/verify/winservice.go` 是 `internal/winservice` 的**薄转发**，
-// 不是第二份实现（P4 第六块把 `winservice.py` 全部机制迁走之后立的一条）。
-//
-// 判据（`go/parser`，**只扫代码不扫注释**）：本文件里**不许**再出现那些
-// "只属于 `internal/winservice`"的字面量 —— 它们一旦回来，就是第二份实现又长出来了：
-//
-//	"Microsoft" / "Startup" / "binPath=" / "schtasks" / "nssm" / "systemctl" /
-//	"deployfix-" / "startup-folder" / ".cmd" / "xdg-autostart"
-//
-// 同时钉住 `PlanInstall` 真的**调了** `winservice.PlanInstall`（装配面：
-// 只删掉转发、留下的东西不会报错，所以必须显式断言"它调了"）。
 func TestVerifyWinserviceIsAThinForwarder(t *testing.T) {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {

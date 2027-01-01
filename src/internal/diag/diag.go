@@ -1,17 +1,3 @@
-// Package diag 是「一键诊断包」的行为等价迁移（`src/deployfix/diagnostics.py`，v0.14.2 / P1 交付物 7）：
-// 把"排障需要的现场"打成一个可发送的 zip。
-//
-// **为什么要有它**：客户端产品最怕"用户说用不了，你这边什么都看不到"。安装包形态下没有 SSH、
-// 没有远程日志，用户能提供的只有一句话。这个包把**诊断所需的最小集合**收集起来：
-//
-//	meta.json / capabilities.json / config.redacted.toml / engine.json + engine.log（尾部）/
-//	toolchains.json / sessions.json / selfcheck.json（可选）/ README.txt
-//
-// **纪律（有金标钉住）**：**绝不打包密钥/token**（三道防线：按值形态抹 —— 含本轨加固的
-// `token=<hex>` 一档，见 `tokenQueryValueRe` —— 加按**键名**逐行兜底，后者只作用于
-// `config.redacted.toml` 那一路，与参考实现的分工一致）；
-// 路径里的用户名可用 `--anonymize` 抹掉；所有收集步骤失败都降级成"该项缺席 + 原因"，
-// 绝不因为某个文件读不到就产不出包。
 package diag
 
 import (
@@ -27,51 +13,23 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 默认值与密钥词表（与参考实现一字不差）。
 const (
 	DefaultLogTailBytes = 200_000
 	DefaultSessions     = 20
 	Redacted            = "***"
 )
 
-// SecretKeys 敏感的键名（**子串**匹配：`access_key_id` 也中，`secretary` 也中 —— 照抄）。
 var SecretKeys = []string{"api_key", "github_token", "token", "password", "secret", "access_key"}
 
 // secretValueRe 形如 sk-xxx / ghp_xxx / github_pat_xxx 的值，无论出现在哪个字段都抹掉。
 var secretValueRe = regexp.MustCompile(
 	`\b(?:sk|ghp|gho|ghu|ghs|github_pat|xoxb|glpat)[-_][A-Za-z0-9_\-]{8,}\b`)
 
-// tomlSecretLineRe TOML 行级兜底：`api_key = "…"` → `api_key = "***"`。
 var tomlSecretLineRe = regexp.MustCompile(
 	`(?im)^(\s*(?:` + strings.Join(SecretKeys, "|") + `)\s*=\s*)(.*)$`)
 
-// tokenQueryValueRe **本轨有意加固**（参考实现同源缺陷，见 docs/dev/go-architecture.md §13.19
-// 与 `testdata/golden/diag/allowed_differences.json`）：自由文本里 `token=<值>` 的**值**也抹掉。
-//
-// **为什么既有两道防线都漏**：`secretValueRe` 只认 `sk-`/`ghp_`/… 这类**前缀式**值形态，而引擎
-// 回环 token 是 `secrets.token_hex(16)` = **32 位纯 hex**（`src/deployfix/engine.py:147`）——
-// 没有任何前缀可认；`tomlSecretLineRe` 是**行级**规则，只用在 `config.redacted.toml` 那一路
-// （`diagnostics.py:181`），`engine.log` 走的是 `scrub()`（`diagnostics.py:200`），压根不过它。
-//
-// **产品里它真的会出现**（取证，一手）：`src/deployfix/client.py:64` 的
-// `ui_url()` 把 token 作为查询参数拼进 URL（`f"{base}/?token={token}"`），客户端壳用这个
-// 地址打开界面；于是 uvicorn 的 access log 会把整条 URL 记进 `engine.log`：
-//
-//	INFO:     127.0.0.1:5765 - "GET /?token=<32hex> HTTP/1.1" 200 OK
-//
-// 本机真实 `~/.deployfix/engine/engine.log` 实测命中 **3 条**（同一形态；值与 `engine/token`
-// 文件逐字节相同）；而诊断包**存在的意义就是发给支持者**（README 第 3 行）。
-//
-// **为什么保守**：只认 `token=` 后面**紧跟 ≥8 位 hex** 的值。产品里这一档的取值形态只有
-// `token_hex` 一种（`engine.py:147` 是唯一生成点，`web/app.py:1229` 按值比对），所以
-// **不需要**放宽成"任意非空白串"——那会误伤日志/文档里的普通 `token=abc` 文本。
-// 也刻意**不加** `Bearer` 一档：产品里 `Authorization: Bearer`（`kb/ingest.py:49` /
-// `llm/gateway.py:301` / `kb/search.py:80` / `rag/store.py:142`）走的是**请求头**，
-// uvicorn access log 不记头，且那几个 key 的形态已被 `secretValueRe` 覆盖 —— 没有取证就不加。
-// 替换文案保留键名（`token=***`），与既有 `***` 约定一致，且让人看得见"这里被抹过"。
 var tokenQueryValueRe = regexp.MustCompile(`(?i)\btoken=[0-9A-Fa-f]{8,}\b`)
 
-// README 给收包人看的"这是什么、怎么用"（逐字照抄参考实现；金标里钉 sha256）。
 const README = `DeployFix 诊断包
 =================
 
@@ -92,16 +50,11 @@ const README = `DeployFix 诊断包
 隐私：不含 API key / GitHub token / 引擎 token / 会话对话全文；--anonymize 会进一步抹掉路径中的用户名。
 `
 
-// scrubValues 按**值形态**抹一遍自由文本（参考实现只跑 `_SECRET_VALUE_RE` 一条；
-// Go 侧按本轨的有意加固多跑一条 `tokenQueryValueRe`，见它的注释）。
-//
-// **纯增益**：既有 `secretValueRe` 的判定与替换一字未改，只在它**之后**追加一层。
 func scrubValues(text string) string {
 	text = secretValueRe.ReplaceAllString(text, Redacted)
 	return tokenQueryValueRe.ReplaceAllString(text, "token="+Redacted)
 }
 
-// RedactTomlText TOML 文本脱敏：先按值形态抹，再按**键名**逐行兜底（两道防线）。
 func RedactTomlText(text string) string {
 	text = scrubValues(text)
 	return tomlSecretLineRe.ReplaceAllStringFunc(text, func(line string) string {
@@ -117,7 +70,6 @@ func RedactTomlText(text string) string {
 	})
 }
 
-// Redact 递归脱敏：敏感键 → `***`；任何字段里像密钥的值 → `***`。
 func Redact(value any) any {
 	switch item := value.(type) {
 	case map[string]any:
@@ -160,8 +112,6 @@ func Redact(value any) any {
 	return value
 }
 
-// dropToken 去掉引擎连接信息里的 `token`（**token 绝不进包**），并保留字段顺序。
-// 注意：Python 是 `payload.pop("token", None)` —— 键不在时也不报错。
 func dropToken(value any) any {
 	switch item := value.(type) {
 	case nil:
@@ -210,9 +160,6 @@ func TailBytes(path string, limit int) (string, error) {
 	}
 	size := len(raw)
 	window := raw[size-limit:]
-	// Python 原文：`head = fh.read(200)` 从**截断点**开始读 200 字节，再 `head[:80]`；
-	// 随后 `body = fh.read()` —— 文件指针已被 head 推走，所以 body 是**这 200 字节之后**
-	// 的剩余部分（尾部不足 200 字节时 body 为空串）。这是参考实现的实际行为，照抄。
 	headBytes := min(200, len(window))
 	head := decodeReplace(window[:headBytes])
 	runes := []rune(head)
@@ -228,8 +175,7 @@ func TailBytes(path string, limit int) (string, error) {
 type Bundle struct {
 	Files   map[string][]byte
 	Missing []map[string]string
-	// Meta 包的元信息（**保序对象**：写进 manifest.json / meta.json 的是文本，字段顺序是契约）。
-	Meta *pyjson.Object
+	Meta    *pyjson.Object
 }
 
 // NewBundle 造一个空包。
@@ -241,7 +187,6 @@ func NewBundle() *Bundle {
 // AddText 放进一个文本文件。
 func (b *Bundle) AddText(name, text string) { b.Files[name] = []byte(text) }
 
-// AddJSON 放进一个 JSON 文件（`ensure_ascii=False, indent=2` —— 与参考实现同形）。
 func (b *Bundle) AddJSON(name string, payload any) {
 	text, err := pyjson.Indent(reflectToPyJSON(payload), "  ")
 	if err != nil {
@@ -250,7 +195,6 @@ func (b *Bundle) AddJSON(name string, payload any) {
 	b.AddText(name, text)
 }
 
-// Skip 记一项缺席（**绝不因为某个文件读不到就产不出包**）。
 func (b *Bundle) Skip(name, reason string) {
 	b.Missing = append(b.Missing, map[string]string{"item": name, "reason": reason})
 }
@@ -274,21 +218,15 @@ type Deps struct {
 	// Executable 引擎自己的可执行文件路径（对应 `sys.executable`）。
 	Executable string
 	// Username 当前用户名（对应 `getpass.getuser()`）。
-	Username string
-	// AppDir 应用数据目录（对应被 patch 的 `config.APP_DIR`；nil → 按环境变量推）。
-	AppDir func() string
-	// ConfigPath 配置文件路径（对应被 patch 的 `config.CONFIG_FILE`；nil → 按环境变量推）。
+	Username   string
+	AppDir     func() string
 	ConfigPath func() string
 	// LoadConfig 读配置。
 	LoadConfig func() map[string]any
-	// BuildCaps 本机能力表（`capabilities.build_capabilities`）。
-	// 返回 `any`：写进包里的文件是**文本**，字段顺序也是文本的一部分 ——
-	// 要跟参考实现一字不差就得给 `*pyjson.Object`（map 会被按键排序）。
-	BuildCaps func(cfg map[string]any) (any, error)
+	BuildCaps  func(cfg map[string]any) (any, error)
 	// ConsoleState 引擎进程的控制台状态（`winhost.console_state()`）。
 	ConsoleState func() any
-	// EngineInfo 引擎连接信息（nil → 引擎没在跑）。
-	EngineInfo func() any
+	EngineInfo   func() any
 	// EngineLogPath 引擎日志路径。
 	EngineLogPath func() string
 	// ListToolchains 宿主工具链现状。
@@ -315,7 +253,6 @@ type CollectOptions struct {
 	Anonymize     bool
 }
 
-// Collect 收集诊断现场（**只读**；任何一步失败都降级为 `missing`，不抛异常）。
 func (d Deps) Collect(opts CollectOptions) *Bundle {
 	cfg := opts.Config
 	if cfg == nil {
@@ -357,7 +294,6 @@ func (d Deps) Collect(opts CollectOptions) *Bundle {
 
 	bundle := NewBundle()
 	environ := d.environ()
-	// ① meta（**字段顺序 = 参考实现 dict 字面量的顺序**：meta.json 是逐字节比对的契约）
 	bundle.Meta = pyjson.NewObjectFrom(
 		pyjson.F("generated_at", d.now().UTC().Format("2006-01-02T15:04:05Z")),
 		pyjson.F("deployfix", d.Version),
@@ -370,7 +306,6 @@ func (d Deps) Collect(opts CollectOptions) *Bundle {
 		pyjson.F("log_tail_bytes", tail),
 	)
 
-	// ② capabilities（本身不含密钥；仍然过一遍脱敏以防将来加字段）
 	if d.BuildCaps == nil {
 		bundle.Skip("capabilities.json", "<ERR>: 本机能力表未接线")
 	} else if caps, err := d.BuildCaps(cfg); err != nil {
@@ -379,7 +314,6 @@ func (d Deps) Collect(opts CollectOptions) *Bundle {
 		bundle.AddJSON("capabilities.json", scrubObj(caps))
 	}
 
-	// ②.5 控制台状态（v0.39.0：窗口版产物里"终端一直闪"的那种问题）
 	if d.ConsoleState == nil {
 		bundle.Skip("console.json", "<ERR>: 控制台状态未接线")
 	} else {
@@ -390,7 +324,6 @@ func (d Deps) Collect(opts CollectOptions) *Bundle {
 		}))
 	}
 
-	// ③ 用户配置（脱敏后）
 	configPath := d.configPath(environ)
 	if raw, err := os.ReadFile(configPath); err == nil {
 		bundle.AddText("config.redacted.toml", scrub(RedactTomlText(string(raw))))
@@ -400,7 +333,6 @@ func (d Deps) Collect(opts CollectOptions) *Bundle {
 		bundle.Skip("config.redacted.toml", errorKind(err)+": "+err.Error())
 	}
 
-	// ④ 引擎状态与日志尾部
 	var info any
 	if d.EngineInfo != nil {
 		info = dropToken(d.EngineInfo())
@@ -425,7 +357,6 @@ func (d Deps) Collect(opts CollectOptions) *Bundle {
 		bundle.Skip("engine.log", "尚无引擎日志")
 	}
 
-	// ⑤ 工具链现状
 	if d.ListToolchains == nil {
 		bundle.Skip("toolchains.json", "<ERR>: 工具链探测未接线")
 	} else if rows, err := d.ListToolchains(cfg); err != nil {

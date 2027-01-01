@@ -1,18 +1,3 @@
-"""设置项目录（`settings.py`）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/settings/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/settings
-
-**范围**：`GROUPS`/`ITEMS`（白名单目录）、`SCOPE_TEXT`、`coerce`（校验与"给人看"的报错）、
-`normalize_providers`（含 v0.50.0 那条"空列表拒绝覆盖"的安全网）、`snapshot`、
-`apply`（**只记录交给 config 写入器的参数** —— 文件字节由 `config` 域自己的金标冻住）。
-
-注入点（`finally` 逐项还原 —— §11.1 的规矩）：`settings.cfg.load_config` / `cfg.DEFAULTS` /
-`cfg.config_path` / `cfg.write_config_values`。
-
-另外把白名单目录落成 `internal/settings/catalog.json`（Go 侧 `//go:embed`，**sha256 进金标**）——
-40+ 条设置的文案不该手抄一遍（同 `kb/known/issues.json` 的做法）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -26,7 +11,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -95,7 +80,6 @@ def catalog() -> dict:
 
 @contextlib.contextmanager
 def patched(case: dict, tmp: str):
-    """换掉配置读取 / 默认值 / 配置文件路径 / 写入器（**全部还原**）。"""
     case = case or {}
     home = pathlib.Path(tmp) / ("cfg-" + str(case.get("id") or "case"))
     home.mkdir(parents=True, exist_ok=True)
@@ -197,11 +181,6 @@ def artifacts(cases: dict, *, out_dir: pathlib.Path | None = None) -> dict:
 
 
 def write_catalog(out_dir: pathlib.Path) -> pathlib.Path:
-    """把白名单目录落到**权威副本**的 `internal/settings/catalog.json`（`//go:embed` 用）。
-
-    路径按 `--out-dir` 推（`…/testdata/golden/settings` → `…/internal/settings/catalog.json`），
-    这样在沙盒里跑 `--out-dir /mnt/d/...` 时写的是 **D: 权威副本**，不会被下一次同步覆盖。
-    """
     out_dir = pathlib.Path(out_dir).resolve()
     repo = out_dir.parents[2]
     path = repo / "internal" / "settings" / "catalog.json"
@@ -211,7 +190,6 @@ def write_catalog(out_dir: pathlib.Path) -> pathlib.Path:
 
 
 def check_catalog(out_dir: pathlib.Path, expected: dict) -> list[str]:
-    """自检：`internal/settings/catalog.json` 的 sha256 必须等于金标里那个。"""
     out_dir = pathlib.Path(out_dir).resolve()
     path = out_dir.parents[2] / "internal" / "settings" / "catalog.json"
     want = (expected.get("constants") or {}).get("catalog_sha256", "")

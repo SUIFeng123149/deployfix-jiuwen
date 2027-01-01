@@ -8,11 +8,6 @@ import (
 	"deployfix/src/internal/store"
 )
 
-// v0.56.172（`CURRENT.md` 下一轮候选 ③）：报告要按原因说清「为什么没拿到退出码」，
-// 所以多一个**六键**读面。
-//
-// 五键那条（`Commands` / `OpenCommands`）是跟 Python 参考实现共用的契约、`stores` 金标
-// `bundleCanon` 冻着它 —— 报告这一条单独走六键，谁也不动谁。
 func TestCommandsWithReasonsCarriesTheSixthKey(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "sessions.db")
 	st, err := store.Open(dbPath)
@@ -60,7 +55,6 @@ func TestCommandsWithReasonsCarriesTheSixthKey(t *testing.T) {
 	if code, _ := rows[0].Get("exit_code"); code != nil {
 		t.Fatalf("没拿到退出码就该是 NULL（报告靠 end_reason 说话），实际 %v", code)
 	}
-	// 正常结束的那条：有真退出码，end_reason 必须是空 —— 报告不会把它当成「没拿到」。
 	if reason, ok := rows[1].Get("end_reason"); !ok || reason != nil {
 		t.Fatalf("正常结束那条不该有 end_reason，实际 %v（存在=%v）", reason, ok)
 	}

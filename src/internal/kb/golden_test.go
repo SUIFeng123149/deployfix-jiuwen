@@ -14,23 +14,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// `kb/*` + `rag/*` 的**本地面**金标重放（P2 第二十四块）。
-//
-// 冻的是 KB 检索面的四类判据：
-//
-//  1. **签名 fast-path**：报错文本 → `errs.ExtractSignature` → **先查自建案例**；
-//  2. **BM25 打分/排序口径**：`_escape` 的查询串、**读的那条 SQL + 参数**、
-//     `round(bm25(), 4)`、`text[:400]`；
-//  3. **只读 SQLite 的查询面**：五条 SQL 的文本与参数、行 → `FixCase` 的还原；
-//  4. **降级与融合**：RRF（K=60 / 0.6 / 0.4 / 稳定排序）、500/50 分块、
-//     **缺向量依赖 → 降级 BM25 并记 `vector_error`（不许崩）**、
-//     GitHub Search API 的 URL/请求头/12s 超时与结果裁剪。
-//
-// **注入面**（与 regen 侧一一对应）：假 sqlite3（DSN 进 `opens`，SQL+参数+fetch/fetchall
-// 进 `calls`；写面**不进契约**）/ 假 vector 后端（只回答装没装，绝不 import）/
-// 假出网原语（URL+请求头+超时逐字进 `calls`）/ 假 environ / 假 expanduser。
-// `GateEnv` 一律"全开" —— 金标重放走的是**注入的假件**，生产闸门由 `assembly_test.go`
-// 的哨兵单测单独钉。
 func TestGoldenKB(t *testing.T) {
 	cases, expected, err := golden.Load("kb")
 	if err != nil {
@@ -80,11 +63,6 @@ func shortenKB(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧：两个占位符都展开成**真 home**，掩码之后双双变成 `<HOME>`。
-// Go 侧把两个占位符都换成 `<HOME>`（**键与值都要换** —— `db` 字段就是路径），
-// 于是两侧比的是**掩码之后**的文本（docs §10.4 第 124 条）。
 func liveHomeReplace(cases *pyjson.Object) *pyjson.Object {
 	return replaceKBObject(cases, 0)
 }
@@ -164,7 +142,6 @@ var kbDDLPrefixes = []string{"create", "drop", "insert", "update", "delete", "pr
 func (c *kbFakeConn) Execute(sql string, args ...any) (kb.SQLiteCursor, error) {
 	owner := c.owner
 	lowered := strings.ToLower(strings.TrimLeft(sql, " \t\n\r"))
-	// `_migrate_legacy_fts` 的探测与建表**都是写面**（Go 侧只读，一条都不执行）→ 不进契约。
 	if strings.Contains(lowered, "sqlite_master") {
 		return &kbFakeCursor{owner: owner, record: false}, nil
 	}
@@ -186,7 +163,7 @@ func (c *kbFakeConn) Execute(sql string, args ...any) (kb.SQLiteCursor, error) {
 	return &kbFakeCursor{owner: owner, rows: rows, record: true}, nil
 }
 
-func (c *kbFakeConn) Close() {} // **刻意不进 calls**（参考实现从不 close，见 regen 文件头）
+func (c *kbFakeConn) Close() {}
 
 type kbFakeCursor struct {
 	owner  *kbFake
@@ -269,7 +246,6 @@ func (f *kbFake) http(req kb.HTTPGet) ([]byte, error) {
 
 func (f *kbFake) envLookup(name string) string { return f.env[name] }
 
-// expandUser：recgen 侧 `~` 展开成**真 home** 再掩码；Go 侧展开成金标里的那个 `<HOME>`。
 func (f *kbFake) expandUser(path string) string {
 	if strings.HasPrefix(path, "~") {
 		return "<HOME>" + path[1:]
@@ -277,7 +253,6 @@ func (f *kbFake) expandUser(path string) string {
 	return path
 }
 
-// deps 组装注入面（`GateEnv` 全开 —— 金标重放走假件，闸门由装配守卫单独钉）。
 func (f *kbFake) deps() kb.Deps {
 	return kb.Deps{
 		FS:             f,
@@ -408,8 +383,6 @@ func kbIntOr(c *pyjson.Object, key string, fallback int) int {
 	}
 	return fallback
 }
-
-// ── 逐条用例 ────────────────────────────────────────────────────────────────
 
 func runKBCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
@@ -588,7 +561,6 @@ func runKBCase(t *testing.T, c *pyjson.Object) any {
 	}
 }
 
-// kbCaseValue 把 `*kb.FixCase` 折成保序对象（nil → null）。
 func kbCaseValue(row *kb.FixCase) any {
 	if row == nil {
 		return nil
@@ -604,7 +576,6 @@ func kbObjectList(items []*pyjson.Object) []any {
 	return out
 }
 
-// kbConfigOf 把用例里的 `config` 折成 `map[string]any`（Go 侧接的是 CLI 那种口径）。
 func kbConfigOf(c *pyjson.Object) map[string]any {
 	out := map[string]any{}
 	table := golden.Obj(golden.Value(c, "config"))
@@ -621,7 +592,6 @@ func kbConfigOf(c *pyjson.Object) map[string]any {
 	return out
 }
 
-// kbCase 把结果与 `calls` / `opens` 折成一条金标行（`result == nil` 表示"这一条必须报错"）。
 func kbCase(fake *kbFake, result *pyjson.Object) *pyjson.Object {
 	callsAny := make([]any, 0, len(fake.calls))
 	for _, item := range fake.calls {
@@ -637,7 +607,6 @@ func kbCase(fake *kbFake, result *pyjson.Object) *pyjson.Object {
 	)
 }
 
-// kbConstants 走**生产的那一份**常量/常量表（§10.4 第 133 条：测试要重放生产那一份）。
 func kbConstants() *pyjson.Object {
 	columns := []any{}
 	for _, column := range kb.CaseColumns {
@@ -684,7 +653,6 @@ func kbConstants() *pyjson.Object {
 	)
 }
 
-// TestKBCasesCountMatchesCasesJSON 用例条数与 `cases.json` 对账（防"金标少了整组"）。
 func TestKBCasesCountMatchesCasesJSON(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(golden.Dir("kb"), "cases.json"))
 	if err != nil {

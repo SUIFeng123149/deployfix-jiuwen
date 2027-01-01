@@ -58,8 +58,6 @@ func TestDemoLocationStaysQuietWhenItCannotHelp(t *testing.T) {
 	}
 }
 
-// `up demo` 的解析必须发生在 **`runDiagnose` 之前**：先落地样例，再走正常接入。
-// 落在 `runDiagnose` 里的话，`diagnose demo` 也会顺手往数据目录写文件 —— 那是另一条命令的语义。
 func TestCommandUpResolvesTheSampleBeforeIntake(t *testing.T) {
 	body, err := os.ReadFile("run_diagnose.go")
 	if err != nil {

@@ -1,39 +1,3 @@
-r"""`env/fingerprint.py`（268 行）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/envfp/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/envfp
-
-Go 侧对位的包是 `internal/envfingerprint`（入口 `Deps.CollectEnv`）。
-
-**这一层全是"读这台机器"**：`shutil.which`（PATH）、`subprocess.run`（**真起子进程**：
-docker / kubectl / helm / node / df / ss / netstat.exe …）、`platform.*`、`os.environ`、
-`os.cpu_count`、`/proc/meminfo`、`/proc/sys/kernel/osrelease`、`/.dockerenv`、
-`winhost.native_windows/listen_ports/memory_mb`、`services.compose.resolve_compose`。
-参考侧把**每一个**都换成假件（见下方"注入面清单"），**一次真子进程、一次真出网、
-一次真读这台机器的盘都没有**。
-
-**生产闸门不进本域契约**：Go 侧生产原语 `systemRunner` 挂
-`DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS`（默认关着），而金标重放走的是**注入的假件**
-（= "开着时走真原语（假件）"那一档）。"闸门关着时一个进程都不起"由
-`internal/envfingerprint` 的哨兵单测与真机验收单独钉（`ExternalCalls()==0`）。
-
-**四条纪律**：
-
-1. **`calls` 是"读了哪些机器"的清单，不是执行流水账**：`which(name)` 每问一次记一笔；
-   `run(argv, timeout)` 记 argv + **整数秒**超时；`read`/`open`/`exists`/`environ`/
-   `platform`/`cpu_count`/`resolve_compose`/`winhost.*` 各记一笔。
-   注意 `_windows_listener_ports` 会**问两次** `which("netstat.exe")`（先查存在、再进 `_capture`）
-   —— 这一条顺序也是契约。
-2. **敏感值必须掩码**：指纹里天然带**主机名 / 用户名 / home 路径 / 临时目录**
-   （`platform.platform()`、`runtime_exec` 的解释器路径、候选路径）——本域逐条确认掩码到位
-   （`<HOME>` / `<HOST>` / `<USER>` / `<TMP>`），构建收尾还会自查一遍。
-3. **异常类名掩码成 `<EXC>`**、正文逐字（§10.2）。
-4. **成对 `finally` 还原 + `_assert_restored()` 自检**：本域动的模块级名字最多
-   （`shutil.which`、`subprocess.run`、`platform.*` 四个、`pathlib.Path.read_text/exists`、
-   `os.environ`/`os.cpu_count`（经本模块自己的 `os` 名）、`builtins` 之外的 `open`（模块全局）、
-   `compose.resolve_compose`、`winhost` 三个函数）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -47,7 +11,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -100,7 +64,6 @@ class _FakeCompleted:
 
 
 def _payload(spec: dict, key: str) -> bytes:
-    """用例可以给 `stdout`（按 UTF-8 编码）或 `stdout_hex`（**逐字节**，用来钉 GBK 回退）。"""
     hexed = spec.get(key + "_hex")
     if hexed is not None:
         return bytes.fromhex(str(hexed))
@@ -242,7 +205,6 @@ ORIGINALS = _snapshot()
 
 @contextlib.contextmanager
 def injected(case: dict):
-    """把"读这台机器"的输入全换掉，**finally 里逐项还原**（docs §11.1 / §10.4 第 47 条）。"""
     global WHICH, RUN, RUN_RAISE, RUN_DEFAULT, PLATFORM, ENVIRON, CPU_COUNT
     global MEMINFO, OSRELEASE, MARKERS, COMPOSE_BASE, WIN_NATIVE, WIN_PORTS, WIN_MEM
     saved = _snapshot()
@@ -317,7 +279,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：**十四个模块级名字 + 十三个用例输入全局**必须都回到开跑前的身份。"""
     now = _snapshot()
     leaked = [name for name, value in ORIGINALS.items() if now[name] is not value]
     for name, value, default in (("WHICH", WHICH, {}), ("RUN", RUN, {}),
@@ -338,10 +299,6 @@ def _assert_restored() -> None:
 
 # ── 掩码 ─────────────────────────────────────────────────────────────────────
 def _mask(text: str, home: str, extra: dict | None = None) -> str:
-    """把"这台机器"的敏感值换掉：home 路径 / 临时目录 / 主机名 / 用户名（逐个确认过）。
-
-    `extra` 是本用例声明的敏感串（例如假 platform 串里的主机名）。
-    """
     out = str(text)
     pairs = [(home, "<HOME>"), (str(pathlib.Path.home()), "<HOME>")]
     username = str(__import__("getpass").getuser())
@@ -372,7 +329,6 @@ def _mask_obj(value, home: str, extra: dict | None = None):
     return value
 
 
-# ── 逐条用例 ─────────────────────────────────────────────────────────────────
 def _argv(case: dict) -> list:
     return [str(item) for item in (case.get("argv") or [])]
 
@@ -423,11 +379,6 @@ def dispatch(case: dict) -> object:
 
 
 def _live_sensitive() -> list:
-    """**跑测试这台机器**的敏感值（home / 用户名 / 主机名 / 临时目录）。
-
-    它们是"不许进金标"的判据来源 —— 所以**从进程现场取**，绝不写进 `cases.json`
-    （写进去就等于把用户名/主机名落盘了，正是要防的事）。
-    """
     import getpass
     import socket
     import tempfile
@@ -445,13 +396,6 @@ def _live_sensitive() -> list:
 
 
 def live_expand(value, home: str):
-    """把用例里的 `<LIVE_HOME>` 占位符换成**跑 regen 这台机器**的 home。
-
-    为什么需要（这是本域**唯一**一处"真实敏感值进过内存"的地方）：掩码（`_mask`）如果坏了，
-    光靠编造的假值**根本测不出来**（假值里没有真 home）。所以专门有一条用例把
-    `<LIVE_HOME>` 喂进去：掩码正常 → 金标里是 `<HOME>`；掩码坏了 → 金标里出现真 home
-    → `build()` 的敏感值自查当场抛（**脱敏守卫**）。
-    """
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home)
     if isinstance(value, dict):
@@ -468,9 +412,6 @@ def run_case(case: dict, home: str) -> dict:
         result = dispatch(case)
         calls = jsonable([dict(item) for item in CALLS])
     CALLS.clear()
-    # 掩码只针对**这台机器**的敏感值（home / 用户名 / 主机名 / 临时目录）：
-    # 用例里那些假 platform 串是编的、稳定的，不掩（掩了反而会让"假值里的
-    # `C:\\Windows\\System32\\netstat.exe` 被 `<SYSTEM>` 切碎"这种假红混进来）。
     return {"result": _mask_obj(jsonable(result), home),
             "calls": _mask_obj(calls, home)}
 

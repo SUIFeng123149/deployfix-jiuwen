@@ -13,20 +13,6 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// BM25 关键词索引（参考实现 `rag/bm25.py` 82 行）的**只读面**。
-//
-// 索引本体就是 SQLite 的 **FTS5 虚表**（`tokenize='trigram'`，中文按 3 字滑窗切分，
-// 所以"端口 冲突"能命中"端口冲突"）—— Go 侧**不重造打分公式**，而是把**同一条 SQL**
-// 交给同一个 SQLite 引擎（`modernc.org/sqlite` 纯 Go 驱动，FTS5 + trigram 已 spike 验证：
-// `_scratch/spike_fts5*.sh` 在**真 kb.db** 上与 Python 的 `bm25()` 命中与排序逐行一致）。
-//
-// 为什么必须这样：`bm25()` 的打分口径是 SQLite 的（k1=1.2 / b=0.75 / 负数分数），
-// 手写一个"差不多"的 BM25 会让"排序"这一维与参考实现分叉 —— 而排序**是用户可见的**
-// （LLM 拿到的前 5 条来源顺序就是它）。金标把**读的那条 SQL 与参数**逐字冻住，
-// 于是"换表 / 换排序 / 改打分"这一步在 Go 侧当场红。
-//
-// 写面（`__init__` 建表 / `_migrate_legacy_fts` / `add`）**不迁**：那是往 `kb.db` 写。
-
 // BM25Index 是 `rag/bm25.py::BM25Index` 的只读对位（连接同样"打开一次、复用"）。
 type BM25Index struct {
 	deps   Deps
@@ -42,7 +28,6 @@ const (
 	SearchMatchAnyTerms SearchMatchMode = "any_terms"
 )
 
-// NewBM25Index 打开一个连接（`sqlite3.connect(db_path)`；**生产实现给只读连接**）。
 func NewBM25Index(deps Deps, dbPath string) (*BM25Index, error) {
 	conn, err := deps.SQLite.Open(dbPath)
 	if err != nil {
@@ -59,22 +44,11 @@ func (b *BM25Index) Close() {
 	}
 }
 
-// Search 复刻 `BM25Index.search(query, top_k=10)`：返回
-// `[{doc_id, title, url, text, score}]`，`text` 截到 400 字、`score` 是 `round(bm25(), 4)`。
-//
-// 两处照抄：
-//   - **查询失败如实回空**（参考实现 `except sqlite3.OperationalError: return []`）——
-//     Go 侧把该接口的**任何** error 都按"读不出来"折成空表（与 `internal/capabilities`
-//     的同一条登记同口径：Go 的 error 没有"只有 OperationalError 才吞"这种形状）；
-//   - **行与列数对不上就响亮报错**（参考实现是元组解包 `ValueError`，**不在** try 里，
-//     会一路冒到调用方）—— 静默跳过会让"库坏了"看起来像"没命中"。
 func (b *BM25Index) Search(query string, topK int) ([]*pyjson.Object, error) {
 	hits, _, err := b.SearchWithMode(query, topK)
 	return hits, err
 }
 
-// SearchWithMode 是 Search 的可解释版本；返回体形状不变，额外告诉调用方为什么命中。
-// OR 候选必须覆盖至少两个查询词；全部被过滤时如实返回空结果与 all_terms。
 func (b *BM25Index) SearchWithMode(query string, topK int) ([]*pyjson.Object, SearchMatchMode, error) {
 	terms := enhancedQueryTerms(query)
 	ftsTerms := ftsQueryTerms(terms)
@@ -180,11 +154,6 @@ func (b *BM25Index) DocumentText(url string) ([]string, error) {
 	return out, nil
 }
 
-// searchShortTerms 处理 FTS5 trigram 无法直接索引的短词与版本片段。
-// 只有查询全部由短词组成且每个词都按精确 token 边界出现在同一文档时才返回，
-// 避免仅凭产品名、单个泛化词或 11.25.40 里的 1.25.4 片段制造命中。
-// 候选先完整取回，再在 Go 侧过滤和截断；SQL LIMIT 放在精确过滤之前会漏掉
-// 被近似片段挤到后面的真实命中。结果保持 SQLite 的稳定行序。
 func (b *BM25Index) searchShortTerms(terms []string, topK int) ([]*pyjson.Object, SearchMatchMode, error) {
 	if len(terms) == 0 || topK <= 0 {
 		return []*pyjson.Object{}, SearchMatchAllTerms, nil
@@ -225,8 +194,6 @@ func (b *BM25Index) searchShortTerms(terms []string, topK int) ([]*pyjson.Object
 	return out, SearchMatchAllTerms, nil
 }
 
-// BM25QueryTerms 返回实际送入 FTS5 MATCH 的词项。
-// 评测覆盖率必须用这一份口径；否则诊断词和真正参与检索的词会出现不同分母。
 func BM25QueryTerms(query string) []string {
 	return enhancedQueryTerms(query)
 }
@@ -246,11 +213,6 @@ func ftsQueryTerms(terms []string) []string {
 	return out
 }
 
-// filterStrongAnyTermRows 丢弃只碰到少量查询词的松散 OR 命中。
-//
-// OR 兜底的目的，是在一个多余词让严格 AND 落空时保住真正相关的文档；
-// 只要任一词出现就返回，则会把大量无关 Issue 误报成知识库答案。
-// 至少命中两个查询词才保留。单个 OR 词没有"部分覆盖"语义，不在这里过滤。
 func filterStrongAnyTermRows(rows []Row, terms []string) []Row {
 	if len(terms) < 2 {
 		return rows
@@ -391,20 +353,10 @@ func containsDigit(text string) bool {
 	return false
 }
 
-// EscapeQuery 复刻 `BM25Index._escape`：把查询串折成 FTS5 的 `"词1" AND "词2"`。
-//
-// 三条口径（**都是判据**）：
-//   - 只留 `[\w\u4e00-\u9fff]+` 的连续段（带标点的 token，如 `0.0.0.0:8080` / `bind:`，
-//     在 trigram 分词后无法作为短语匹配，会让整条 AND 查询落空 —— 必须过滤）；
-//   - 长度按**码点**算，`>= 3`（trigram 最小匹配长度），上限 **12** 个词；
-//   - 一个词都不剩时给 `zznope`（保证 MATCH 不报语法错）。
 func EscapeQuery(query string) string {
 	return joinQuoted(queryTerms(query), " AND ")
 }
 
-// queryTerms 保留既有 EscapeQuery 的参考实现口径：仅保留码点长度 >= 3
-// 的连续 Unicode 词项，最多 12 个。生产检索的短词扩展走 enhancedQueryTerms，
-// 不改变该冻结函数的输出。
 func queryTerms(query string) []string {
 	words := []string{}
 	current := []rune{}
@@ -479,9 +431,6 @@ func enhancedQueryTerms(query string) []string {
 			add(term)
 		}
 	}
-	// A status code is high-information even inside a long natural-language
-	// query. Ports, versions, and issue numbers keep the stricter four-field
-	// exact-fragment limit.
 	if phrase, ok := exactHTTPErrorPhrase(query); ok {
 		for _, term := range queryTerms(phrase) {
 			if containsDigit(term) {
@@ -586,12 +535,6 @@ func joinQuoted(words []string, operator string) string {
 	return strings.Join(quoted, operator)
 }
 
-// isWordRune 是 Python `[\w\u4e00-\u9fff]` 的 Go 对位。
-//
-// Python 的 `\w` 是 Unicode 语义（字母 / 数字 / 下划线），Go 的 `\w` 只有 ASCII ——
-// 所以这里显式用 `unicode.IsLetter || unicode.IsDigit || '_'`（CJK 由 IsLetter 覆盖）。
-// **登记在案**：Python 的 `\w` 还包含 `Nl`/`No` 类字符（如 `²`），Go 的这两个谓词不含；
-// 那种字符在报错文本里出现得极少，且落到"被当分隔符"那一侧（与参考实现同向：都会被丢）。
 func isWordRune(char rune) bool {
 	if char == '_' {
 		return true
@@ -599,7 +542,6 @@ func isWordRune(char rune) bool {
 	return unicode.IsLetter(char) || unicode.IsDigit(char)
 }
 
-// DocIDFor 复刻 `rag/bm25.py::doc_id_for`：`sha1(f"{source}|{url}|{chunk_index}")[:16]`。
 func DocIDFor(source string, url string, chunkIndex int) string {
 	sum := sha1.Sum([]byte(source + "|" + url + "|" + strconv.Itoa(chunkIndex)))
 	return hex.EncodeToString(sum[:])[:16]

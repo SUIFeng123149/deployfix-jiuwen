@@ -1,14 +1,3 @@
-// Package panel 是**只读**的协同可视化数据源（N6）。
-//
-// # 为什么是独立 mux 而不是加进 internal/httpapi
-//
-// 既有 HTTP 面 59 条路由，每条都钉在 docs/dev/web-api.md 与 docs_routes_test.go 的双向守卫上。
-// 协同事件是**评审用的只读视图**，与产品的接口面不是一回事 —— 塞进去等于让那条守卫每天红一次。
-//
-// # 面版是只读的
-//
-// 这里**没有任何执行入口**：没有「重跑」「取消」「批准」之类的动作。评审看的是
-// 「哪个 Agent 在做什么、为什么交棒」，不是操控台。
 package panel
 
 import "fmt"
@@ -24,7 +13,6 @@ type Event struct {
 	Scenario  string
 }
 
-// Replay 把事件折成**可逐条比对**的文本行（同一输入永远同一输出）。
 func Replay(events []Event) []string {
 	lines := make([]string, 0, len(events))
 	for _, event := range events {
@@ -69,7 +57,6 @@ func quoteOrEmpty(reason string) string {
 }
 
 func agentOf(line string) string {
-	// 行格式固定为 "#<seq> <agent> → …"，取第二个字段即可（不引入正则，避免跨平台差异）。
 	fields := splitFields(line)
 	if len(fields) < 2 {
 		return ""

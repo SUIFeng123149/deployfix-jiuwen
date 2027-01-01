@@ -6,11 +6,6 @@ import (
 	"testing"
 )
 
-// v0.56.141（`CURRENT.md` 产品能力审查 P2）：验证**降级**时的结论判据。
-//
-// 这一组钉两件事：① 那句话本身必须说清「没验证」，而且**不许**出现「验证通过」；
-// ② `onMarkDone` 里那三处接线真的在（源码守卫）—— 金标覆盖不到降级这一档，
-// 少了守卫就是「代码写了、没人走」。
 func TestUnverifiedPrefixNamesTheUnknown(t *testing.T) {
 	got := unverifiedPrefix("环境未安装 kubectl：仅检测，不执行排障。")
 	for _, want := range []string{"部署动作已完成", "没有验证", "环境未安装 kubectl",
@@ -24,8 +19,6 @@ func TestUnverifiedPrefixNamesTheUnknown(t *testing.T) {
 	}
 }
 
-// TestMarkDoneCarriesTheDegradedVerdict 是**接线判据**（同 D87 的源码守卫形状）：
-// 三处缺一处，这个功能就是死的 —— 金标里没有任何一例走降级分支。
 func TestMarkDoneCarriesTheDegradedVerdict(t *testing.T) {
 	data, err := os.ReadFile("actions.go")
 	if err != nil {

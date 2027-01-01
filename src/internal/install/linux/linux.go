@@ -1,39 +1,3 @@
-// Package linux 是 `linux_package.py`（877 行）的 Go 实现（P4 第二块）：
-// **Linux 发行形态** —— 把客户端 onedir 产物打成 `.deb`（系统级）或 `.AppImage`（单文件），
-// 外加 zip 那一件的落点/命名（由 `internal/artifacts` 与 `internal/packaging` 提供）。
-//
-// 参考实现的三条纪律照抄（用户可见行为，不是内部整洁问题）：
-//
-//  1. **不静默装别人的东西**：`.deb` 的 `Depends` **留空**（产物自带解释器）；GUI 窗口要的
-//     GTK 栈放 `Suggests`（**不自动拉**）；容器后端（docker/podman）**绝不**写进依赖
-//     （ADR-3；`DECISIONS.md` D5 把这条钉成判据）。两种包都不能破例。
-//  2. **不改用户数据**：包里只有程序，`~/.deployfix` 由程序自己建，卸载/删文件**不动**它。
-//  3. **能验才算做完**：`.deb` 用 `dpkg-deb --info/-c` 看元数据；AppImage 用
-//     `unsquashfs -o <offset> -ll` 看清单（`-o` 不能省：镜像头部是 runtime）。
-//
-// # 注入面（这一层会读机器 / 写机器 / 起子进程 / 出网）
-//
-//	FS         `pathlib.Path` 的**读+写**两面（含 open/read/write/chmod/mkdir/rglob/cwd/home）
-//	Shutil     `shutil` 的 which / copy2 / rmtree / copyfileobj
-//	Run        `subprocess.run`（`dpkg-deb` / `mksquashfs` / `unsquashfs`）—— **只能从
-//	           `internal/proc` 起**（源码守卫盯着）
-//	TempDir    `tempfile.mkdtemp`
-//	Platform   `platform.machine()` / `platform.system()`
-//	Environ    `os.environ.get`
-//	HTTPGet    `_http_get_bytes`（AppImage runtime 的下载；`fetch_runtime` 的 `fetcher`
-//	           参数是**另一条缝** —— 参考实现把它当参数传进来，照抄）
-//	GateEnv    读三道闸门
-//
-// # 闸门（默认全关，挂在**生产原语**上）
-//
-//	Run            → `DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS`（与 intake / compose / reuse /
-//	                 envfp / sandbox / tools / verify / k8senv / selfcheck / deps **逐字节相同**）
-//	HTTPGet        → `DEPLOYFIX_LINUX_PACKAGE_ALLOW_NETWORK`（本层新增）
-//	FS 的**写面**   → `DEPLOYFIX_LINUX_PACKAGE_ALLOW_WRITE`（本层新增）
-//
-// 关着时原语自己如实回错（点名环境变量 + "未执行"），**不是**参考实现里
-// "找不到 dpkg-deb" / "mksquashfs 失败" 那个形状。落痕哨兵 `ExternalCalls()` /
-// `NetworkCalls()` / `WriteCalls()` 关着时恒 0。
 package linux
 
 import (
@@ -50,8 +14,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// ── 常量表（**逐字节照抄**参考实现；常量表也是契约）──────────────────────────
-
 const (
 	// PackageName 包名（`Package:` 字段与产物名共用）。
 	PackageName = "deployfix"
@@ -65,31 +27,18 @@ const (
 	DocDir = "/usr/share/doc/deployfix"
 	// LauncherName 启动器名。
 	LauncherName = "deployfix"
-	// LauncherMode 启动器落盘后的权限位。
-	//
-	// 启动器是**纯文本条目**（不是拷过来的文件），`WriteText` 只给 0644 ⇒ 不打这一下，
-	// 用户装完敲 `deployfix` 就是 `Permission denied`（v0.56.87 修；桌面入口的
-	// `Exec=deployfix` 同一条链）。参考实现当年也没打，所以是真装机才暴露的缺陷。
 	LauncherMode = 0o755
 	// ExeName 主程序名（产物里的可执行文件名）。
 	ExeName = "DeployFix"
 	// AppDirPayload AppDir 里的落点（与 `.deb` 的 `/opt/deployfix` 对齐）。
-	AppDirPayload = "opt/deployfix"
-	// AppImageRuntimeBase runtime 的下载地址模板。
-	//
-	// ⚠ **钉在版本 tag 上，不许改回 `continuous`**（v0.56.87 修）：`continuous` 是上游
-	// **可变标签** —— 2026-09-28 它被原地重新发布过（`runtime-x86_64` 换成另一个二进制），
-	// 于是"URL 指向可变标签 + 哈希钉死"这一对**必然漂移**：真出 AppImage 100% 报
-	// `runtime 的 sha256 不匹配（拒绝使用未校验的 runtime）`，读起来还像被投毒。
-	// 改成不可变的 `20251108` 之后，URL 与 `AppImageRuntimeSHA256` 一起冻住。
+	AppDirPayload      = "opt/deployfix"
 	AppImageRuntimeTag = "20251108"
 	// AppImageRuntimeBase 由 AppImageRuntimeTag 拼出（见上）。
 	AppImageRuntimeBase = "https://github.com/AppImage/type2-runtime/releases/download/" +
 		AppImageRuntimeTag + "/runtime-{arch}"
 	// AppImageMagic 拼出来的文件必须以 ELF 开头（runtime 在前）。
 	AppImageMagic = "\x7fELF"
-	// Suggests GTK 栈（**只提示可选件**，绝不写进 Depends）。
-	Suggests = "gir1.2-webkit2-4.0, python3-gi"
+	Suggests      = "gir1.2-webkit2-4.0, python3-gi"
 	// DefaultMaintainer `Maintainer:` 字段的缺省值。
 	DefaultMaintainer = "DeployFix <noreply@example.com>"
 	// DefaultDescription `Description:` 的缺省值（用户可见文案，逐字）。
@@ -97,12 +46,6 @@ const (
 		"自带运行时，装完即用；数据在 ~/.deployfix，卸载不会动它。"
 )
 
-// AppImageRuntimeSHA256 runtime 的哈希（**钉死在代码里**：这是从网上取的、会被执行的
-// 二进制，属于最敏感的一类下载，不做"下了就用"）。换 runtime 时必须**手动**更新这两个值。
-//
-// ⚠ 这两个值对应的是 `AppImageRuntimeTag`（**不可变版本 tag** `20251108`）的产物，
-// 不是 `continuous`。上游一重新发布 `continuous`，那边的哈希就会变（v0.56.87 实测：
-// `continuous` 的 x86_64 已漂到 `156f4bdbde9c52d0…`，而这里的旧值属于更早的某次发布）。
 var AppImageRuntimeSHA256 = map[string]string{
 	"x86_64":  "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d",
 	"aarch64": "00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444",
@@ -130,9 +73,6 @@ func packageErrorf(format string, args ...any) error {
 // ── 闸门（默认全关；命名沿用既有家族）───────────────────────────────────────
 
 const (
-	// EnvAllowSubprocess 闸门：真起子进程（`dpkg-deb` / `mksquashfs` / `unsquashfs`）。
-	// 与 intake / compose / reuse / envfingerprint / sandbox / tools / verify / k8senv /
-	// selfcheck / deps **逐字节相同**（装配守卫里有相等断言）。
 	EnvAllowSubprocess = "DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS"
 	// EnvAllowNetwork 闸门：真出网（取 AppImage runtime）。
 	EnvAllowNetwork = "DEPLOYFIX_LINUX_PACKAGE_ALLOW_NETWORK"
@@ -140,7 +80,6 @@ const (
 	EnvAllowWrite = "DEPLOYFIX_LINUX_PACKAGE_ALLOW_WRITE"
 )
 
-// GateNote 是"这一步没做，因为闸门关着"的如实措辞（**点名环境变量**）。
 func GateNote(env string) string { return "（未执行：闸门未开：" + env + "=1）" }
 
 // GateClosedError 生产原语在闸门关着时交回的 error。
@@ -153,7 +92,6 @@ func (e GateClosedError) Error() string {
 	return e.What + "未执行（闸门未开：" + e.Env + "=1）"
 }
 
-// Is 让 `errors.Is(err, ErrSubprocessGateClosed)` 按**闸门名**判等（值类型）。
 func (e GateClosedError) Is(target error) bool {
 	switch other := target.(type) {
 	case GateClosedError:
@@ -186,8 +124,6 @@ func GateClosedWrite(getenv func(string) string) bool {
 	return !gateenv.On(getenv, EnvAllowWrite)
 }
 
-// ── 落痕哨兵（闸门关着时恒 0；只在**生产**原语里 +1）────────────────────────
-
 var (
 	externalCalls atomic.Int64
 	networkCalls  atomic.Int64
@@ -203,7 +139,6 @@ func NetworkCalls() int64 { return networkCalls.Load() }
 // WriteCalls 生产写盘原语真的写了几次（staging / AppDir / 缓存）。
 func WriteCalls() int64 { return writeCalls.Load() }
 
-// ResetSentinels 把三个落痕哨兵清零（单测 / 验收分段测量用；生产代码不调）。
 func ResetSentinels() {
 	externalCalls.Store(0)
 	networkCalls.Store(0)
@@ -227,11 +162,9 @@ type FileHandle interface {
 	Read(size int) ([]byte, error)
 	// Write 写一段字节。
 	Write(data []byte) (int, error)
-	// Close 关掉（**不进契约**：参考实现从不显式 close，只是 `with` 退出）。
 	Close() error
 }
 
-// PathFS 是这一层的文件系统原语（**读+写两面**）。
 type PathFS interface {
 	IsFile(path string) bool
 	IsDir(path string) bool
@@ -244,10 +177,7 @@ type PathFS interface {
 	OpenRead(path string) (FileHandle, error)
 	// OpenWrite 对应 `Path(p).open("wb")`（截断）。
 	OpenWrite(path string) (FileHandle, error)
-	// Rglob 对应 `Path(root).rglob(pattern)`（递归；返回**完整路径**）。
 	Rglob(root string, pattern string) []string
-	// Glob 对应 `Path(base).glob(pattern)`（**一层**；结果已排序 —— 参考实现在调用点
-	// `sorted()` 过，本层把它收进原语，口径一致）。
 	Glob(base string, pattern string) []string
 	// Resolve 对应 `Path(p).resolve()`。
 	Resolve(path string) string
@@ -270,7 +200,6 @@ type PathFS interface {
 
 // ShutilOps 是 `shutil` 这一层用到的四个名字。
 type ShutilOps interface {
-	// Which 对应 `shutil.which(name)`（找不到 → 空串）。
 	Which(name string) string
 	// Copy2 对应 `shutil.copy2(src, dst)`。
 	Copy2(src string, dst string) error
@@ -278,7 +207,6 @@ type ShutilOps interface {
 	Rmtree(path string, ignoreErrors bool) error
 }
 
-// RunOptions 复刻参考实现真正传进去的两个关键字参数（**cwd 从不传** —— 照抄）。
 type RunOptions struct {
 	TimeoutSeconds *int
 	Env            map[string]string
@@ -300,12 +228,10 @@ type PlatformFacts interface {
 	System() string
 }
 
-// Fetcher 是 `fetch_runtime(fetcher=…)` 那条缝（**函数参数也是注入点**，§10.4 第 138 条）。
 type Fetcher func(url string, timeoutSeconds float64) ([]byte, error)
 
 // ── 注入面 ───────────────────────────────────────────────────────────────────
 
-// Deps 这一层的注入点（**逐个点名**，`Require()` 缺哪个 panic 哪个）。
 type Deps struct {
 	FS       PathFS
 	Shutil   ShutilOps
@@ -346,12 +272,6 @@ func InjectionPointCount() int { return 8 }
 
 // ── 小工具 ───────────────────────────────────────────────────────────────────
 
-// pyRound 复刻 Python 的 `round(x, ndigits)`（**半值取偶**，按 double 的**精确二进制值**舍入）。
-//
-// 不能直接用 `math.Round`（半值远离零）、不能先格式化再解析（0.15 的最短表示是 "0.15"，
-// 而它的精确值是 0.1499999…，两者在边界上给出不同答案），也不能用 `big.Float.Int`
-// （它**截断**：0.9536…×10 → 9，而 Python 给 10）。所以走 `big.Rat`（精确有理数）+
-// 显式的"半值取偶"。
 func pyRound(value float64, digits int) float64 {
 	if math.IsNaN(value) || math.IsInf(value, 0) {
 		return value
@@ -381,9 +301,6 @@ func pyRound(value float64, digits int) float64 {
 	return out
 }
 
-// IterFiles 复刻 `_iter_files(root)`：`sorted(root.rglob("*"))` 里的**文件**（保序）。
-//
-// **排序在调用点做**（参考实现的 `sorted()` 就在那里）：`Rglob` 原语给的是枚举顺序。
 func (d Deps) IterFiles(root string) ([]string, error) {
 	items := d.FS.Rglob(root, "*")
 	sort.Strings(items)
@@ -396,7 +313,6 @@ func (d Deps) IterFiles(root string) ([]string, error) {
 	return out, nil
 }
 
-// Sha256Of 对应 `sha256_of(path)`：按 1 MiB 块读（**读几次也是契约**），返回十六进制。
 func (d Deps) Sha256Of(path string) (string, error) {
 	handle, err := d.FS.OpenRead(path)
 	if err != nil {
@@ -417,9 +333,6 @@ func (d Deps) Sha256Of(path string) (string, error) {
 	return hex.EncodeToString(digest.Sum(nil)), nil
 }
 
-// ── 打包层的常量表（金标 `constants` 那一段用）───────────────────────────────
-
-// Constants 把这一层所有会被用户看见的口径常量交给金标对账。
 func Constants() *pyjson.Object {
 	sha := pyjson.NewObject()
 	for _, key := range []string{"x86_64", "aarch64"} {

@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// 金标层的地基：规范化文本必须"值等价即文本相同"，否则 Go/Python 的对账会误报。
 func TestCanonicalString(t *testing.T) {
 	cases := []struct {
 		name string
@@ -62,12 +61,6 @@ func TestFormatFloatPythonStyle(t *testing.T) {
 	}
 }
 
-// FormatFloat 必须与 Python `json.dumps` 的浮点分支**逐字节一致**（表驱动）。
-//
-// 这张表的**期望值取自金标域 `pyjson` 的用例**（`regen.py` 跑真 `json.dumps` 得到的
-// `repr`，生成脚本 `_scratch/round_p3_7/gen_float_table.py`）—— **不是**照抄 Go 实现的输出。
-// 表里同时钉住四条判据：阈值两侧（`1e15`/`1e16`、`0.0001`/`1e-5`）、指数写法（`e+16` / `e-05` /
-// `e+308`）、整数取值补 `.0`、`-0.0` 与非规格化极小/极大值。
 func TestFormatFloatMatchesPythonRepr(t *testing.T) {
 	cases := []struct {
 		in   string
@@ -130,7 +123,6 @@ func TestFormatFloatMatchesPythonRepr(t *testing.T) {
 		if got := FormatFloat(value); got != c.want {
 			t.Errorf("FormatFloat(%s) = %s，期望 %s（Python repr）", c.in, got, c.want)
 		}
-		// 用户可见字节走的是 `Serialize`（HTTP 响应体 / 落盘 JSON）⇒ 那条路一起钉。
 		text, err := Serialize(value)
 		if err != nil {
 			t.Fatalf("Serialize(%s) 报错：%v", c.in, err)
@@ -141,9 +133,6 @@ func TestFormatFloatMatchesPythonRepr(t *testing.T) {
 	}
 }
 
-// `decpt` 的两端就是"Go 的 'g' 档阈值 6"与"Python repr 的 16"之间的那一跳
-// （`go-lessons.md` 第 196 条 = `DECISIONS.md` D35 ①）。
-// 这一条把**判据本身**（不是它的某个输出）钉在名字上：改回 6 会在这里和上面那张表同时红。
 func TestReprThresholdsMatchCPython(t *testing.T) {
 	if reprDecptMax != 16 || reprDecptMin != -4 {
 		t.Errorf("CPython `format_float_short` 的 'r' 档判据是 decpt <= -4 || decpt > 16，"+
@@ -152,9 +141,6 @@ func TestReprThresholdsMatchCPython(t *testing.T) {
 	}
 }
 
-// 非有限值：`json.dumps` 写 `NaN` / `Infinity` / `-Infinity`（`allow_nan=True` 的默认），
-// **不是** `repr()` 的小写 `nan` / `inf` —— 这两层契约不同（`regen.py` 的用例只冻前一层，
-// 因为 `Serialize` / `Indent` 等价的是 `json.dumps`）。
 func TestFormatFloatNonFiniteUsesJSONLiterals(t *testing.T) {
 	cases := []struct {
 		in   float64
@@ -190,15 +176,6 @@ func TestFormatFloatNonFiniteUsesJSONLiterals(t *testing.T) {
 	}
 }
 
-// `FormatRepr` 是 P3 第九块新增的导出助手：服务的是 `repr(float)` / `str(float)` 那一层
-// （6 处调用点收敛到它，见 `go-lessons.md` 第 198 条 = D36 的待收敛清单）。
-//
-// 判据两条，实测数据在 `_scratch/round_p3_9/float_tables.log`（A 表）：
-//  1. **有限值**与 `FormatFloat` 逐字节相同（Python 3 起 `str(float)` 就是 `repr(float)`）
-//     —— 这一条同时保证"有限值那条路只有一份实现"（不是抄一遍，是复用 `formatFiniteFloat`）；
-//  2. **非有限值**走小写 `nan` / `inf` / `-inf`（`FormatFloat` 走 `json.dumps` 的大写字面量）。
-//
-// 两张表都**不是**手抄：期望值来自真解释器（`gen_float_tables.py`）。
 func TestFormatReprUsesPythonReprSemantics(t *testing.T) {
 	finite := []struct {
 		in   string
@@ -221,7 +198,6 @@ func TestFormatReprUsesPythonReprSemantics(t *testing.T) {
 		if got := FormatRepr(value); got != c.want {
 			t.Errorf("FormatRepr(%s) = %q，期望 %q（Python repr/str）", c.in, got, c.want)
 		}
-		// 有限值两层**必须**逐字节相同（判据只有一份实现；分叉 = 又造出第二份）。
 		if FormatRepr(value) != FormatFloat(value) {
 			t.Errorf("FormatRepr(%s) = %q，而 FormatFloat 是 %q —— 有限值这一档不许分叉",
 				c.in, FormatRepr(value), FormatFloat(value))
@@ -245,14 +221,9 @@ func TestFormatReprUsesPythonReprSemantics(t *testing.T) {
 	}
 }
 
-// `json.Number` 那一档**不许**被折进浮点格式化（`go-lessons.md` 第 158 条：
-// "漏一档 = 静默失效" —— 同族已 7 次复现）。
-//
-// `Decode` 出来的数字全是 `json.Number`：它的契约是**原字面量**（整数不丢精度、
-// `1e16` 不许被改写成 `1e+16`）。浮点格式化只对真正的 `float64` 生效。
 func TestNumberLiteralTierIsNotFoldedIntoFloat(t *testing.T) {
 	cases := []struct{ literal, want string }{
-		{"1e16", "1e16"},                         // 原字面量，**不是** Python repr 的 1e+16
+		{"1e16", "1e16"},
 		{"1700000000.5", "1700000000.5"},         // 与 float64 那条路在这里恰好同形
 		{"9007199254740993", "9007199254740993"}, // 2^53+1：整数精度不许丢
 		{"-0", "-0"},                             // 整数档的字面量原样（CanonicalString 才归一到 0）
@@ -267,7 +238,6 @@ func TestNumberLiteralTierIsNotFoldedIntoFloat(t *testing.T) {
 			t.Errorf("Serialize(json.Number(%q)) = %s，期望 %s（原字面量）", c.literal, text, c.want)
 		}
 	}
-	// `Decode` → `Serialize` 的往返：整数位一个都不许动。
 	value, err := Decode([]byte(`{"ts": 1700000000123, "ratio": 1700000000.5}`))
 	if err != nil {
 		t.Fatalf("Decode 失败：%v", err)

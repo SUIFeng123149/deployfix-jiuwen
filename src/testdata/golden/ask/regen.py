@@ -1,69 +1,3 @@
-r"""`ask/*` 金标的参考侧生成器（P3 第十一块的后半：`/api/ask` 本体）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    # 一致性检查（内循环最常用 —— 走 inner.sh；别手敲 uv run：那会去校验/同步依赖）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen ask
-
-    # 重新生成（改完 cases.json 或参考实现之后）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen ask \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/ask
-
-Go 侧对位的包是 `internal/web`（`ask.go` + `askhelpers.go`）。
-
-**做法**：`create_app()` 起**真 FastAPI app**，把 `POST /api/ask` 的**真端点函数**
-（`app.routes` 里那个 `endpoint`）取出来直接调用 —— 不起网络端口、不走 HTTP 层
-（HTTP 层的形状由 `http` 域与 `acceptance/311` 钉）。请求体用真的 `AskBody` 过一遍
-pydantic 校验，所以"校验之后的业务分支"是真参考实现给的。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| `status` + `body_text` | `web/app.py::ask` 的 13 条分支 | 状态码、**成功响应的键序**（`body_text` 是 Python `json.dumps(separators=(",",":"))` 的逐字节文本）、400/409 的**原样文案** |
-| `calls` | 下面那 22 个注入面 | "读了哪些机器、按什么顺序" —— 路径判定（`expanduser/exists/is_dir/iterdir`）、端口探测、复用扫描、登记、起会话的**先后** |
-| `constants` | `_PROJECT_MARKERS` | 25 个项目特征文件名（"存在但不是项目"那句诚实提醒的触发条件） |
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 | 记进 `calls` 的字段 |
-|---|---|---|
-| `web.app._load_cfg` | 假件（用例给的配置表） | `load_config` |
-| `web.app.os` | 假 `getcwd`（`os.path` 仍是真模块） | `getcwd` |
-| `web.app.Path` | 假件 `FakePath`（假目录树） | `expanduser` / `exists` / `is_dir` / `iterdir` |
-| `web.app.prepare_project` | 假件（入参进 calls） | `prepare_project` |
-| `web.app.collect_env` | 假件 | `collect_env` |
-| `web.app._selfcheck_payload` | 假件 | `selfcheck_payload` |
-| `web.app._spawn_session` | 假件 | `spawn_session` |
-| `intake.intent.gateway_for_config` | 假网关构造器（**逐字记 config**） | `build` |
-| 假网关的 `.chat` | **逐字记 messages + temperature** | `chat` |
-| `intake.deploy_options.Path` | **同一份** `FakePath`（`normalize` / `ensure_dir` 都走它） | 同上 |
-| `intake.deploy_options.probe_port_in_use` | 假件（**一次真 bind 都没有**） | `probe_port_in_use` |
-| `intake.deploy_options.detect_port` | 假件 | `detect_port` |
-| `intake.scaffold.generate_project` | 假件（**假落盘**：只回结果，不写一个字节） | `generate_project` |
-| `intake.scaffold.read_meta` | 假件 | `read_meta` |
-| `intake.scaffold.default_workspace` | 假件（`~` 那一半属于机器） | `default_workspace` |
-| `intake.discover.detect_deploy_method` + `intake.deploy_detect.detect_deploy_method` | 假件（两处名字都要顶掉 —— 参考实现分别 import 的） | `detect_deploy_method` |
-| `container_env.probe` | 假件（**不起 docker/wsl 子进程**） | `container_env_probe` |
-| `intake.reuse.inspect` | 假件（只读探测） | `inspect` |
-| `intake.reuse.same_origin` | 假件（**不起 git 子进程**） | `same_origin` |
-| `intake.reuse.remote_of` | 假件（**不起 git 子进程**） | `remote_of` |
-| `deployed.load` | 假件 | `deployed_load` |
-| `deployed.register` | 假件（**不写 `deployed.json`**） | `register` |
-| `deployed.port_conflict_report` | 假件（**不跑 netstat / 不取命令行**） | `port_conflict_report` |
-
-**一次真连接 / 真子进程 / 真写盘都没有**（`predictable()` 那两条自检：`socket.socket`
-与 `subprocess.Popen` 被换成**响亮的桩**，谁真去碰机器当场抛）。
-
-**两条有意差异**（写进 `docs_section.md`，都由 Go 侧同一个掩码对齐）：
-  ① `_location_warnings` 的"目录无法读取（…）"里那句异常细节（CPython 类名 + errno 正文）
-     —— 不冻正文，只冻前缀；
-  ② `「我的项目」登记失败（不影响部署）：<异常>` 的异常详情 —— 掩成 `<EXC>`
-     （Go 的 `error` 文本本来就不该逐字对齐 Python 的异常形状，同 `intake.MaskDegradeReason`）。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查（掩码必须被真值喂过，
-否则"掩码坏了"与"没有敏感值"长得一模一样）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -75,13 +9,12 @@ import sys
 import types
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# ── 参考实现（**逐文件 import**，不许 `import deployfix`）──────────────────────
 from deployfix import container_env as CE  # noqa: E402
 from deployfix import deployed as DP  # noqa: E402
 from deployfix.intake import deploy_detect as DD  # noqa: E402
@@ -106,10 +39,6 @@ CWD = DEFAULT_CWD
 
 
 def rec(op: str, *payload) -> None:
-    """`calls` 记账宏：一条调用 = `{op: 参数}`（一个参数）或 `{op: [参数, …]}`（多个）。
-
-    **注入面里不许直接 `CALLS.append`**：手写容易漏字段，而"哪一条没记账"是看不出来的洞。
-    """
     if len(payload) == 0:
         CALLS.append({op: True})
     elif len(payload) == 1:
@@ -118,7 +47,6 @@ def rec(op: str, *payload) -> None:
         CALLS.append({op: [jsonable(item) for item in payload]})
 
 
-# ── 通用小工具（照抄已有域，别改口径）────────────────────────────────────────
 def jsonable(value):
     if isinstance(value, FakePath):
         return str(value)
@@ -176,7 +104,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, home: str):
-    """把用例里的两个占位符换成真值（口径与其余域一致）。"""
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", str(pathlib.Path.home()))
     if isinstance(value, dict):
@@ -204,7 +131,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -236,10 +162,6 @@ class Tree:
 
 
 class FakePath:
-    """`web/app.py` / `intake/deploy_options.py` 里 `Path(...)` 的替身。
-
-    两处的 `Path` 都是**模块级名字** ⇒ 各自整份顶掉（读的同一棵假树、记同一个 `calls`）。
-    """
 
     def __init__(self, value):
         self._value = str(value)
@@ -273,7 +195,6 @@ class FakePath:
         return self._value.rsplit("/", 1)[-1]
 
     def is_absolute(self):
-        # **不记账**：判"是不是绝对路径"是纯字符串判定（与 deployopts / webapi 域同口径）。
         return self._value.startswith("/")
 
     def expanduser(self):
@@ -323,7 +244,6 @@ class FakeOS:
         return CWD
 
 
-# ── 假 LLM 网关（**逐字记 messages + temperature**）──────────────────────────
 class FakeGateway:
     def __init__(self, content):
         self._content = content
@@ -489,7 +409,6 @@ _INJECTED_NAMES = ("_load_cfg", "os", "Path", "prepare_project", "collect_env",
 
 
 def _snapshot() -> dict:
-    """开跑前把**每一个要被顶掉的模块级名字**存下来（身份比对用）。"""
     saved: dict = {}
     for name in _INJECTED_NAMES:
         _put(saved, "app_" + name, getattr(A, name, None))
@@ -583,11 +502,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：**每一个**注入面必须回到开跑前的身份，用例输入全局也必须清空。
-
-    少了这一条，"漏还原"会把上一条用例的假件泄漏给下一条，而金标照样全绿 ——
-    这是同一次运行里**唯一**能把矛头指向泄漏者的警报。
-    """
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -608,7 +522,6 @@ def _assert_restored() -> None:
 
 # ── 真的 `POST /api/ask` 端点 ────────────────────────────────────────────────
 def ask_endpoint():
-    """从**真 FastAPI app** 里取出 `POST /api/ask` 的端点函数（不起网络端口）。"""
     app = A.create_app()
     for route in app.routes:
         if getattr(route, "path", "") != "/api/ask":
@@ -618,7 +531,6 @@ def ask_endpoint():
     raise AssertionError("`create_app()` 里没有 POST /api/ask（参考实现被改坏了？）")
 
 
-# ── 掩码（**两侧同施**，逐条在文件头登记）────────────────────────────────────
 _MASK_REGISTER = re.compile(r"^(「我的项目」登记失败（不影响部署）：).*$")
 
 
@@ -639,7 +551,6 @@ def _mask_warnings(value):
     return value
 
 
-# ── 逐条用例 ─────────────────────────────────────────────────────────────────
 def run_case(case: dict, home: str, endpoint) -> dict:
     case = live_expand(case, home)
     CALLS.clear()
@@ -663,11 +574,6 @@ def run_case(case: dict, home: str, endpoint) -> dict:
 
 
 def probe_no_machine() -> dict:
-    """**响亮桩**：这一域一次真 socket / 真子进程都不许有。
-
-    做法：把 `socket.socket` 与 `subprocess.Popen` 换成调用即抛的桩 ——
-    谁真去碰机器，`build()` 当场炸（而不是"金标看着正常、其实连了网"）。
-    """
     import socket
     import subprocess
 
@@ -704,7 +610,6 @@ def build(cases: dict) -> dict:
         out[case["id"]] = run_case(case, home, endpoint)
     constants = {"PROJECT_MARKERS": list(A._PROJECT_MARKERS)}
     _assert_restored()
-    # 敏感值自查：跑过真参考实现之后，输出里不许出现**这台机器**的真值。
     forbidden = [item for item in _live_sensitive() if item != home]
     blob = json.dumps({"cases": out, "constants": constants}, ensure_ascii=False)
     leaked = [f"<敏感值 {len(needle)} 字符>" for needle in forbidden if needle in blob]

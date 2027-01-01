@@ -1,4 +1,3 @@
-"""Load bundled PyWin32 DLLs before the MCP SDK imports its Windows backend."""
 from __future__ import annotations
 
 import importlib

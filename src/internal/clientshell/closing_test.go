@@ -1,18 +1,5 @@
 package clientshell_test
 
-// v0.56.64（用户第 4 条）：「客户端关闭时并没有和引擎联动，按照docker的设计是应该在用户选择
-// 彻底关闭时加载一个关闭引擎的动画然后等待引擎关闭后再退出客户端」。
-//
-// `Shell.AwaitWindowClose` 是这一条的**唯一实现**，四种输入四条出口都要有判据：
-//
-//	① 不停引擎（`StopEngine=false`）⇒ 老形状：只把窗口留住（一个停引擎的调用都不许有）；
-//	② ⓪ 档 + 拦得住关窗 ⇒ 拦截 → `SetHTML(关闭页)` → 停引擎 → 等它真死 → 自己关窗；
-//	③ 拦不住关窗的那一档 ⇒ 没有动画，关窗后照样停引擎 + 等它真死；
-//	④ 窗口不归我们（Edge/浏览器）⇒ 同上，并且**如实说一行**。
-//
-// 假窗口把"用户点 X"实现成"调用钩子"，把 `Wait()` 实现成"阻塞到 `Close()` 被调用" ——
-// 与真窗口的时序一致（`WM_CLOSE` 被拦下 ⇒ 消息循环继续跑 ⇒ `Wait()` 不返回）。
-
 import (
 	"errors"
 	"strings"
@@ -71,7 +58,6 @@ func (w *closeFakeWindow) Show() bool {
 	return true
 }
 
-// hideCount / showCount：托盘那一档要量的就是"窗口是**藏**起来了还是关掉了"。
 func (w *closeFakeWindow) hideCount() int {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -98,10 +84,6 @@ func (w *closeFakeWindow) Wait() { <-w.waiting }
 func (w *closeFakeWindow) HWND() uintptr   { return 0x1234 }
 func (w *closeFakeWindow) Backend() string { return nativewindow.BackendName }
 
-// fireClose 模拟"用户点了 X"（WM_CLOSE）：回钩子的裁决（false = 被拦下）。
-//
-// ⚠ 拦不住的那一档（`hooked=false`）**钩子根本不会被装进窗口过程**，所以这里**不调用**它
-// ——照真窗口的时序：窗口直接关掉（这正是"这一档没有关闭动画"的原因）。
 func (w *closeFakeWindow) fireClose() bool {
 	w.mu.Lock()
 	hook := w.hook
@@ -131,20 +113,16 @@ func (w *closeFakeWindow) snapshot() (html []string, closed bool) {
 }
 
 type closeRecorder struct {
-	mu      sync.Mutex
-	stops   int
-	health  []string
-	says    []string
-	alive   bool // health 探针回什么（true = 引擎还在答）
-	stopOK  bool
-	stopErr error
-	// keepAlive 让 EngineStop **不**把 alive 翻成 false（模拟"停不掉"那一档）。
+	mu        sync.Mutex
+	stops     int
+	health    []string
+	says      []string
+	alive     bool // health 探针回什么（true = 引擎还在答）
+	stopOK    bool
+	stopErr   error
 	keepAlive bool
 }
 
-// deps 这一域只有一个"全套注入点"的假件（`golden_test.go` 的 `fake`）——
-// `NewShell` 走 `Deps.Require()`，缺一个就 panic（§10.4 第 33/43 条）。
-// 所以这里**复用**它，只把"停引擎"与"健康探针"两格换成这一次要量的假件。
 func newCloseShell(t *testing.T, recorder *closeRecorder) *clientshell.Shell {
 	t.Helper()
 	base := &fake{osname: "nt", home: clientshellGoldenHome, config: map[string]any{},
@@ -159,8 +137,6 @@ func newCloseShell(t *testing.T, recorder *closeRecorder) *clientshell.Shell {
 		recorder.mu.Unlock()
 		return recorder.stopOK, recorder.stopErr
 	}
-	// 健康探针走**注入的 HTTP 面**（`Deps.EngineHealthOK` 是方法、不是字段：
-	// 它把 `GET /api/v1/health` 包在 `HTTPProbe` 上）。
 	deps.HTTPProbe = func(url string, timeout float64) (int, []byte, error) {
 		recorder.mu.Lock()
 		defer recorder.mu.Unlock()
@@ -173,7 +149,6 @@ func newCloseShell(t *testing.T, recorder *closeRecorder) *clientshell.Shell {
 	return clientshell.NewShell(deps, recorder.shellOpts())
 }
 
-// errCloseProbeRefused 是"连接被拒"（引擎已经死了）——真实现里 `HTTPProbe` 就是回 error。
 var errCloseProbeRefused = errors.New("connection refused")
 
 func (r *closeRecorder) shellOpts() clientshell.ShellOptions {
@@ -194,16 +169,6 @@ func testSession() *clientshell.Session {
 	return clientshell.NewSession("http://127.0.0.1:8988", "tok")
 }
 
-// trayCapture 收下托盘那一档递上来的 `tray.Options`。
-//
-// ⚠ **必须自己上锁**：`ShellOptions.TrayIcon` 不是在测试的 goroutine 上被调的 ——
-// 生产代码里它是 `AwaitWindowClose` → `closeToTray`（`closing.go:263`）那一层**同步**
-// 调用的，而测试把 `AwaitWindowClose` 整个放进 `go func(){…}`，主 goroutine 再轮询
-// "挂上了没"。裸的 `got`/`created` 共享变量就是真竞态：第十七批 T8 轨跑
-// `go test -race ./...` 时抓到过这里三处 `WARNING: DATA RACE`（这个 bug 从 v0.56.65
-// 起就躺在测试里，只是 `-race` 此前从未在 `src` 布局下跑过一次）。
-//
-// 修法就是本类型：写入（`install`）与读取（`wait`）都在同一把锁里，读回来的是副本。
 type trayCapture struct {
 	mu    sync.Mutex
 	got   tray.Options
@@ -219,10 +184,6 @@ func (c *trayCapture) install(given tray.Options) (*tray.Icon, error) {
 	return &tray.Icon{}, nil
 }
 
-// wait 等托盘图标被挂上，回**副本**（调用方之后怎么读都不会再碰共享状态）。
-//
-// 语义与原来那个裸轮询逐字相同：最多等 2 秒、每 5ms 看一眼、不是恰好挂 1 次就 Fatal
-// ——"挂了 0 次"的 Fatal 消息里那个数字单独取，免得在 Fatal 里再读一次共享变量。
 func (c *trayCapture) wait(t *testing.T) tray.Options {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
@@ -244,7 +205,6 @@ func (c *trayCapture) wait(t *testing.T) tray.Options {
 	}
 }
 
-// ① 不停引擎 ⇒ 老形状：只把窗口留住。
 func TestAwaitWindowCloseKeepsTheEngineWhenNotAsked(t *testing.T) {
 	recorder := &closeRecorder{}
 	shell := newCloseShell(t, recorder)
@@ -260,7 +220,6 @@ func TestAwaitWindowCloseKeepsTheEngineWhenNotAsked(t *testing.T) {
 	}
 }
 
-// ② ⓪ 档 + 拦得住 ⇒ 拦截 → 关闭页 → 停引擎 → 等它真死 → 自己关窗。
 func TestAwaitWindowCloseShowsClosingPageThenStopsEngine(t *testing.T) {
 	recorder := &closeRecorder{}
 	shell := newCloseShell(t, recorder)
@@ -304,7 +263,6 @@ func TestAwaitWindowCloseShowsClosingPageThenStopsEngine(t *testing.T) {
 	}
 }
 
-// ③ 拦不住关窗 ⇒ 没有动画，但照样停引擎 + 等它真死（如实说一行）。
 func TestAwaitWindowCloseDegradesWhenCloseCannotBeHooked(t *testing.T) {
 	recorder := &closeRecorder{}
 	shell := newCloseShell(t, recorder)
@@ -323,7 +281,6 @@ func TestAwaitWindowCloseDegradesWhenCloseCannotBeHooked(t *testing.T) {
 	}
 }
 
-// ④ 窗口不归我们（Edge/浏览器档）⇒ 停引擎 + 等它真死 + 如实说一行。
 func TestAwaitWindowCloseWithoutOurOwnWindow(t *testing.T) {
 	recorder := &closeRecorder{}
 	shell := newCloseShell(t, recorder)
@@ -337,8 +294,6 @@ func TestAwaitWindowCloseWithoutOurOwnWindow(t *testing.T) {
 	}
 }
 
-// ⑤ 用户在**加载页阶段**就关窗（引擎还没就绪，`AwaitWindowClose` 还没轮到）⇒
-// 那一笔必须被记住，`AwaitWindowClose` 直接走收尾，**不许**再等第二次关窗（实测的缺口）。
 func TestAwaitWindowCloseHandlesACloseThatHappenedDuringTheSplash(t *testing.T) {
 	recorder := &closeRecorder{}
 	base := &fake{osname: "nt", home: clientshellGoldenHome, config: map[string]any{},
@@ -370,7 +325,7 @@ func TestAwaitWindowCloseHandlesACloseThatHappenedDuringTheSplash(t *testing.T) 
 		},
 	})
 	session := testSession()
-	shell.OpenUI(session, "t") // 这一步会装**早期钩子**（窗口一出来就装）
+	shell.OpenUI(session, "t")
 	if !window.hookInstalled() {
 		t.Fatal("`OpenUI` 之后窗口上就该有关窗钩子（早期那一枚）")
 	}
@@ -399,7 +354,6 @@ func TestAwaitWindowCloseHandlesACloseThatHappenedDuringTheSplash(t *testing.T) 
 	}
 }
 
-// 超时那一档也必须**如实说**（绝不假装"已停止"）。
 func TestAwaitWindowCloseReportsTimeoutsHonestly(t *testing.T) {
 	recorder := &closeRecorder{alive: true, keepAlive: true} // 引擎永远不答"停"（模拟停不掉）
 	shell := newCloseShell(t, recorder)
@@ -412,16 +366,6 @@ func TestAwaitWindowCloseReportsTimeoutsHonestly(t *testing.T) {
 	}
 }
 
-// ── v0.56.65（用户第 3 条）：关窗动作 = 收进托盘 / 彻底退出 ─────────────────────
-//
-// 用户原话：「客户端和引擎没有给用户设计关闭是最小化到托盘还是彻底退出的选项」。
-// 这一档要量四件事：
-//
-//	① 动作用哪个值（`given` > 现场重读配置 > `RunOptions` > 默认 tray）+ 认不出的值要如实说；
-//	② `tray`：窗口是**藏**起来的（不是关掉）、托盘挂上、引擎**继续跑**（一次都不许停）；
-//	③ 托盘里的「退出妙手」⇒ 才走收尾（停引擎 + 等它真死 + 关窗）；「打开界面」⇒ `Show`；
-//	④ `tray` 但这一档没有托盘（`TrayIcon` 没接线 / 窗口不归我们）⇒ 如实说 + 按"彻底退出"办。
-
 func (r *closeRecorder) shellOptsWithTray(
 	newIcon func(tray.Options) (*tray.Icon, error)) clientshell.ShellOptions {
 	opts := r.shellOpts()
@@ -429,7 +373,6 @@ func (r *closeRecorder) shellOptsWithTray(
 	return opts
 }
 
-// ① 关窗动作的取值链（认不出的值 ⇒ 默认 tray + `known=false`）。
 func TestCloseActionOfReadsTheClientSection(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -457,7 +400,6 @@ func TestCloseActionOfReadsTheClientSection(t *testing.T) {
 	}
 }
 
-// ② tray：藏窗口 + 挂托盘 + **引擎继续跑**；点了托盘里的「退出妙手」才走收尾。
 func TestAwaitWindowCloseTrayHidesAndKeepsTheEngineUntilQuit(t *testing.T) {
 	recorder := &closeRecorder{}
 	capture := &trayCapture{}
@@ -478,9 +420,6 @@ func TestAwaitWindowCloseTrayHidesAndKeepsTheEngineUntilQuit(t *testing.T) {
 		return 0, nil, errCloseProbeRefused
 	}
 	opts := recorder.shellOpts()
-	// 托盘菜单「导出诊断包」的生产闭包（第十七批 T4 轨）：这里记下**壳递进来的配置**，
-	// 断言"用的是壳正在用的那一份"（`Shell.Config()` 同一份，不重新读盘）。
-	// ⚠ 这个假件也是**从托盘那条 goroutine** 上被调的 ⇒ 计数器同样要上锁。
 	var diagMu sync.Mutex
 	var diagConfig map[string]any
 	diagCalls := 0
@@ -520,12 +459,10 @@ func TestAwaitWindowCloseTrayHidesAndKeepsTheEngineUntilQuit(t *testing.T) {
 	if got.Actions.Quit == nil {
 		t.Fatal("托盘菜单的「退出妙手」没有接上（那一项会点了没反应）")
 	}
-	// 「打开界面」⇒ Show（窗口回来）
 	got.Actions.Open()
 	if window.showCount() != 1 {
 		t.Errorf("托盘里的「打开界面」要把窗口叫回来（Show 调了 %d 次）", window.showCount())
 	}
-	// 「导出诊断包」⇒ 调生产闭包（入参必须是**壳正在用的那一份配置**）+ 把落点说出来
 	got.Actions.Diag()
 	diagMu.Lock()
 	calls := diagCalls
@@ -542,7 +479,6 @@ func TestAwaitWindowCloseTrayHidesAndKeepsTheEngineUntilQuit(t *testing.T) {
 		!strings.Contains(saysAfterDiag, "3 个文件") {
 		t.Errorf("「导出诊断包」没把落点与摘要如实说出来：%q", saysAfterDiag)
 	}
-	// 「退出妙手」⇒ 收尾：停引擎 + 等它真死 + 关窗 + 返回
 	got.Actions.Quit()
 	select {
 	case <-done:
@@ -567,11 +503,6 @@ func TestAwaitWindowCloseTrayHidesAndKeepsTheEngineUntilQuit(t *testing.T) {
 	}
 }
 
-// ★ v0.56.65 真机探针抓到的产品 bug：**进入托盘模式不许自己把窗口收走**。
-//
-// 收窗口这件事只该发生在**用户真点 X** 的那一刻（早期钩子的托盘分支）。
-// 这条判据把那个行为顺序钉死：先 `OpenUI`（装上早期钩子）→ 点 X ⇒ 窗口**藏**起来、
-// 而且**不**记"用户要退出"那一笔（否则 `AwaitWindowClose` 会走错路）。
 func TestTrayModeHidesTheWindowOnlyWhenTheUserClosesIt(t *testing.T) {
 	recorder := &closeRecorder{}
 	base := &fake{osname: "nt", home: clientshellGoldenHome, config: map[string]any{},
@@ -589,7 +520,7 @@ func TestTrayModeHidesTheWindowOnlyWhenTheUserClosesIt(t *testing.T) {
 	}
 	shell := clientshell.NewShell(deps, opts)
 	session := testSession()
-	shell.OpenUI(session, "t") // 装上**早期钩子**
+	shell.OpenUI(session, "t")
 	if window.hideCount() != 0 {
 		t.Fatal("`OpenUI` 之后不该已经藏过窗口")
 	}
@@ -611,9 +542,6 @@ func TestTrayModeHidesTheWindowOnlyWhenTheUserClosesIt(t *testing.T) {
 	}
 }
 
-// ④a tray 但**没有托盘**（`TrayIcon` 没接线）⇒ 如实说 + **保住用户要的那一半**：
-// 关窗就是关客户端，**引擎继续在后台跑**（绝不在"没托盘"这一档把引擎偷偷停掉 ——
-// 那与本档不可用时的"降级要如实、动作要最接近用户的选择"两条都不符）。
 func TestAwaitWindowCloseTrayWithoutATrayKeepsTheEngine(t *testing.T) {
 	recorder := &closeRecorder{}
 	shell := newCloseShell(t, recorder) // shellOpts 里没有 TrayIcon
@@ -633,11 +561,6 @@ func TestAwaitWindowCloseTrayWithoutATrayKeepsTheEngine(t *testing.T) {
 	}
 }
 
-// ④c 托盘菜单「导出诊断包」的两条**响亮**判据（第十七批 T4 轨）。
-//
-// 参考实现 `client._run_tray.on_diag` 用 `contextlib.suppress(Exception)` 把异常**吞掉**：
-// 点一下什么都没发生，用户只会以为"这个菜单项坏了"。Go 侧改成**响亮**（见 `Shell.exportDiag`）——
-// 这里钉两条：① 没接线（`ShellOptions.DiagExport` 为 nil）；② 生产闭包回了 error。
 func TestTrayDiagStaysLoudWhenNotWired(t *testing.T) {
 	recorder := &closeRecorder{}
 	base := &fake{osname: "nt", home: clientshellGoldenHome, config: map[string]any{},
@@ -646,7 +569,7 @@ func TestTrayDiagStaysLoudWhenNotWired(t *testing.T) {
 	deps.EngineStop = func(map[string]any) (bool, error) { return true, nil }
 	deps.HTTPProbe = func(string, float64) (int, []byte, error) { return 0, nil, errCloseProbeRefused }
 	var capture trayCapture
-	opts := recorder.shellOpts() // 故意**不**给 DiagExport（这一档就是没接线）
+	opts := recorder.shellOpts()
 	opts.TrayIcon = capture.install
 	shell := clientshell.NewShell(deps, opts)
 	window := newCloseFakeWindow(true)
@@ -708,7 +631,6 @@ func TestTrayDiagStaysLoudOnFailure(t *testing.T) {
 	}
 }
 
-// ④b `exit` 这个动作**本身就是**"关掉客户端也关掉引擎"（不依赖 `--stop-on-exit`）。
 func TestAwaitWindowCloseExitActionStopsTheEngine(t *testing.T) {
 	recorder := &closeRecorder{}
 	base := &fake{osname: "nt", home: clientshellGoldenHome, config: map[string]any{},
@@ -730,7 +652,6 @@ func TestAwaitWindowCloseExitActionStopsTheEngine(t *testing.T) {
 	shell := clientshell.NewShell(deps, recorder.shellOpts())
 	window := newCloseFakeWindow(true)
 	go func() { time.Sleep(20 * time.Millisecond); window.fireClose() }()
-	// ⚠ `StopEngine` 故意留 false：动作是 exit ⇒ 照样要停（用户在设置里选的就是"彻底退出"）。
 	shell.AwaitWindowClose(testSession(), window,
 		clientshell.CloseOptions{Action: clientshell.CloseActionExit})
 	stops, health, _ := recorder.counts()
@@ -739,7 +660,6 @@ func TestAwaitWindowCloseExitActionStopsTheEngine(t *testing.T) {
 	}
 }
 
-// ③ `CloseActionReader` 现场重读（用户在设置页改完不必重启客户端）。
 func TestCloseActionReaderIsConsultedAtCloseTime(t *testing.T) {
 	recorder := &closeRecorder{}
 	base := &fake{osname: "nt", home: clientshellGoldenHome, config: map[string]any{},
@@ -754,7 +674,6 @@ func TestCloseActionReaderIsConsultedAtCloseTime(t *testing.T) {
 	window := newCloseFakeWindow(true)
 	shell := clientshell.NewShell(deps, opts)
 	go func() { time.Sleep(20 * time.Millisecond); window.fireClose() }()
-	// `CloseOptions.Action` 故意留空 ⇒ **必须**现场问 Reader（"设置改完要重启"那个毛病就在这一格）。
 	shell.AwaitWindowClose(testSession(), window, clientshell.CloseOptions{})
 	if reads == 0 {
 		t.Error("关窗那一刻没有重读配置（`CloseActionReader` 一次都没被调）")

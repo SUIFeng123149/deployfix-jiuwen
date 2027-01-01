@@ -9,16 +9,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 取消响应性（v0.56.109，架构审查 P0-①）。
-//
-// 这一组判据钉的是**用户点「停止」之后多久能停**：
-//   - 进门时已经取消 ⇒ 一次 HTTP 都不发（不白花一次出网）；
-//   - 重试之间取消 ⇒ 不再开下一个请求；
-//   - 在途请求取消 ⇒ `systemHTTP.Do` 的 context 被掐掉（不是等满 240s 超时）。
-//
-// 第三条必须用**真** `systemHTTP`（真 `http.Client`）验：假件永远立刻返回，
-// "240 秒卡死"这件事在假件眼里完全看不见。
-
 // cancelFakeHTTP 是"记下请求、按剧本失败/成功"的假出网原语（零网络）。
 type cancelFakeHTTP struct {
 	response Response
@@ -75,9 +65,6 @@ func TestChatReturnsCancelledBeforeTouchingHTTP(t *testing.T) {
 	}
 }
 
-// TestChatStopsRetryingAfterCancel 重试之间取消 ⇒ 不再开下一个请求。
-//
-// 判据落在"发了几个请求"上：第一次失败（可重试）、退避期间取消 ⇒ 第二个请求不许发生。
 func TestChatStopsRetryingAfterCancel(t *testing.T) {
 	fake := &cancelFakeHTTP{err: errors.New("boom")}
 	cancelled := make(chan struct{})
@@ -119,7 +106,6 @@ func newSilentListener() (*silentListener, error) {
 			if err != nil {
 				return
 			}
-			// 挂住这条连接：不读、不写、不关 —— 直到本用例结束。
 			go func() {
 				<-holder.closed
 				_ = conn.Close()
@@ -172,9 +158,6 @@ func TestSystemHTTPAbortsInFlightRequest(t *testing.T) {
 	}
 }
 
-// TestSystemHTTPWithoutCancelWaitsForTimeout 反证：**不给**取消通道时不该提前返回。
-//
-// 这一条防的是"把 context 建错成已经取消的" —— 那样上面那条判据会假绿。
 func TestSystemHTTPWithoutCancelKeepsWaiting(t *testing.T) {
 	holder, err := newSilentListener()
 	if err != nil {

@@ -1,29 +1,3 @@
-"""五阶段闭环的**真实**编排（N5，TestOnly-Token 版本）。
-
-## 为什么逻辑在 Python 里而不是 shell
-
-五个阶段要**按前一步的结果决定下一步**（侦察到的形态决定编排什么；探针结果决定要不要
-排障）。shell 里写这种分支会变成一团 `if`，而且没法单测。所以 shell 只负责定位
-解释器与二进制，判断与调用都在这儿。
-
-## 三态判定（本文件最重要的一条纪律）
-
-探针有**三种**结局，混成两种就会撒谎：
-
-| 结局 | 含义 | 打印 |
-|---|---|---|
-| 通过 | 真的验了、真的起来了 | `project_verdict=healthy` |
-| 未通过 | 真的验了、没起来 | `project_verdict=unhealthy` |
-| **没跑** | 闸门关着 / 缺前置，探针根本没执行 | `project_verdict=not_run(<原因>)` |
-
-把第三种报成「未通过」是**假失败**（会让人去修一个没坏的东西）；
-报成「通过」是**假绿**（更坏）。所以它必须自成一档。
-
-## 闭环 vs 项目健康
-
-`SKILL_RESULT=PASS` 说的是**闭环跑完了**（五个阶段都执行了、结论带证据），
-**不是**「项目已经好了」。项目好不好看 `project_verdict` 那一行 —— 两件事分开报。
-"""
 from __future__ import annotations
 
 import argparse
@@ -52,7 +26,6 @@ _OUTPUT: list[str] = []
 
 #: 探针被拒绝时文本里必然出现的标记（闸门名 / 「默认不开」）。
 REFUSAL_MARKERS = ("DEPLOYFIX_JIUWEN_MCP_WRITE", "默认不开")
-#: verify_probe 明确说明只是降级结论时，不能把 ok=True 当作健康证据。
 DEGRADED_PROBE_MARKERS = ("已交付、未验证", "不要在收工说明里写「已验证通过」")
 #: The tool can return ok=True for an executed failed check. Evidence of a
 #: failed port/status must take precedence over the transport success flag.
@@ -227,9 +200,6 @@ def _run(project_arg: str, binary: pathlib.Path, client_type=None,
                 return _fail("preflight", mcp_error_type)
             _emit(f"[preflight] 工具面 {len(names)}/{EXPECTED_TOOLS}（MCP 发现，首个 {names[0]}）")
 
-            # -- deploy: inspect through MCP, then submit the deployment
-            # through exec_command. The MCP and engine approval paths still
-            # decide whether the action may run.
             stage = "deploy"
             listing = client.call("list_dir", {})
             if not listing.get("ok"):
@@ -287,10 +257,6 @@ def _run(project_arg: str, binary: pathlib.Path, client_type=None,
                       f"{_deploy_detail(deployed.get('text', ''), detail)}")
                 return _fail("deploy", mcp_error_type)
             _emit(f"[deploy] 已执行 {' '.join(command)}")
-            # The typed receipt is bound to this one subprocess. Subsequent
-            # read-only checks must run under the probe-only context.
-            # Reuse the preflight environment, not approved_env, so no
-            # deployment capability can leak into a probe or diagnose child.
             with client_type([str(binary), "--project-root", str(project)], env) as client:
                 probe_names = [t.get("name", "") for t in client.list_tools()]
                 if probe_names != names:
@@ -357,7 +323,6 @@ def _fail(stage: str, _mcp_error_type=None) -> int:
 
 
 def _probe_verdict(result: dict) -> tuple[str, str]:
-    """把探针结果折成三态之一。**拒绝 ≠ 未通过**（这是本函数存在的全部理由）。"""
     text = result.get("text", "") or ""
     if (result.get("ok") and
             not any(marker in text for marker in DEGRADED_PROBE_MARKERS) and
@@ -458,11 +423,6 @@ def _referenced_compose_files(project: pathlib.Path) -> set[pathlib.Path]:
 
 
 def _receipt_document_valid(receipt: dict, _token_path: pathlib.Path) -> bool:
-    """Check receipt shape before starting MCP.
-
-    The unpacking child performs the final proof, exact argv, and one-use
-    checks. No keyfile is available to this Skill process.
-    """
     try:
         if (receipt.get("schema") != "deployfix-approval-v2" or
                 receipt.get("version") != 1 or

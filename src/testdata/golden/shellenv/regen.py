@@ -1,14 +1,3 @@
-"""Shell 语义分流金标的参考侧生成器（python: src/deployfix/shellenv.py）。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/shellenv/regen.py \
-      --out-dir /mnt/d/.new_project/deployfix/testdata/golden/shellenv
-
-**所有平台判定都靠注入的 which 表**：金标因此不依赖"跑生成器的机器装了什么"。
-两处路径类输出做归一（否则每次跑都不同）：
-  - 临时目录前缀 → `<TMP>`（脚本夹具放在临时目录里）；
-  - `sys.executable` → `<PYTHON>`（Python 用它跑 `.py`；Go 侧没有对应物，见下）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -19,7 +8,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -71,7 +60,6 @@ def case_text(case: dict) -> str:
 
 
 def err(exc: BaseException) -> dict:
-    """报错只记**类型**（文案不进契约，见 docs/go-architecture.md §10.2）。"""
     return {"result": "error", "error": type(exc).__name__}
 
 
@@ -158,7 +146,6 @@ def build(cases: dict) -> dict:
 
 
 def plan_case(module, case: dict) -> dict:
-    """`plan_command` 可能抛 ValueError（未闭合引号 / 结尾反斜杠）—— 如实记成 error 用例。"""
     try:
         plan = module.plan_command(case["argv"], platform_name=case["platform"],
                                    exists=lambda p, allowed=set(case["existing"]): p in allowed)

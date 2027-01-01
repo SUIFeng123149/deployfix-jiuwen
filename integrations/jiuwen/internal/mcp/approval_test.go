@@ -327,9 +327,6 @@ func TestOpenJiuwenReviewPolicyAllowsOnlyInspectedProjectScript(t *testing.T) {
 	}) {
 		t.Fatal("resolved interpreter must not accept extra script arguments")
 	}
-	// A bare script argument is rewritten by Windows' command plan into a
-	// different executable rather than only resolving sh. It remains a
-	// separate explicit approval unless the full origin argv is preserved.
 	for _, command := range []string{
 		"sh -c 'echo ready'",
 		"sh -e deploy.sh",

@@ -20,12 +20,6 @@ import (
 	"deployfix/src/internal/verify"
 )
 
-// 装配守卫（逐项点名）——
-// 一个注入点没接上就是**假判据**（缺 `Run` 会产出一个没打过包的"成品"、缺 `FS` 的写面
-// 等于 staging 静默不落地、缺 `HTTPGet` 会把"没下到 runtime"伪装成"哈希不符"），
-// 所以这里既钉"全接上"，也钉"少一个必须点名 panic"（§10.4 第 69 条）。
-
-// TestSystemHasEveryInjectionPoint 生产装配 8 项逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := linux.System(linux.SystemOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -47,9 +41,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
-//
-// **值类型装箱进 `any` 之后不等于 nil** —— 所以这里必须在 `Deps` 上直接置 nil 再判。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := linux.System(linux.SystemOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -94,8 +85,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestGateConstantsAreByteIdentical 子进程那道闸门与全仓库**逐字节相同**；
-// 本层新增的两道与**既有的每一道都不同名**（撞名 = 两道闸门联动：用户开一道连带开了另一道）。
 func TestGateConstantsAreByteIdentical(t *testing.T) {
 	pairs := []struct {
 		what string
@@ -157,30 +146,21 @@ func TestGateConstantsAreByteIdentical(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverTouchesPrimitives 闸门关着时**一个进程都不起、一次连接都不发、
-// 一个字节都不写盘**，而且措辞是"这一步没做"（点名环境变量）——
-// **不是**参考实现里"找不到 dpkg-deb" / "dpkg-deb 构建失败" / "mksquashfs 失败"那个形状。
-//
-// **判据是落痕哨兵**：把闸门判定从生产原语上摘掉，这条立刻红；而它红的时候
-// **不会真的碰到机器**（哨兵在真起进程 / 真出网 / 真写盘之前就 +1）。
 func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	linux.ResetSentinels()
 	system := linux.System(linux.SystemOptions{GateEnv: func(string) string { return "" }})
 	root := t.TempDir()
 
-	// ① 子进程原语：如实回错 + 点名环境变量。
 	if _, err := system.Run([]string{"dpkg-deb", "--version"}, linux.RunOptions{}); err == nil {
 		t.Error("闸门关着时 Run 没有如实回错")
 	} else if !strings.Contains(err.Error(), linux.EnvAllowSubprocess) {
 		t.Errorf("子进程闸门关着的错误没有点名环境变量：%v", err)
 	}
-	// ② 出网原语：一次连接都不发。
 	if _, err := system.HTTPGet("https://example.invalid/runtime", 1); err == nil {
 		t.Error("闸门关着时 HTTPGet 没有如实回错")
 	} else if !strings.Contains(err.Error(), linux.EnvAllowNetwork) {
 		t.Errorf("出网闸门关着的错误没有点名环境变量：%v", err)
 	}
-	// ③ 写盘原语：一个字节都不写。
 	target := filepath.Join(root, "staging")
 	if err := system.FS.MkdirAll(target); err == nil {
 		t.Error("闸门关着时 FS.MkdirAll 没有如实回错")
@@ -190,7 +170,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	if _, statErr := os.Stat(target); statErr == nil {
 		t.Error("写闸门关着却真的落了盘")
 	}
-	// ④ 整条打包：闸门关着时**零外部调用**，且措辞点名闸门。
 	_, err := system.BuildDeb(root, linux.DebOptions{OutDir: root, Version: "1.0.0"})
 	if err == nil {
 		t.Fatal("闸门关着时 BuildDeb 竟然没报错")
@@ -204,7 +183,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 			t.Errorf("闸门关着时落进了「试过了但失败」的形状（%q）：%v", forbidden, err)
 		}
 	}
-	// ⑤ AppImage 与 runtime 下载同理。
 	_, err = system.BuildAppImage(root, linux.AppImageOptions{OutDir: root, Version: "1.0.0"})
 	if err == nil {
 		t.Fatal("闸门关着时 BuildAppImage 竟然没报错")
@@ -237,11 +215,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesPrimitives 闸门**开着**时走的是注入的原语（证明闸门不是写死的）。
-//
-// 这里注入**自己的假原语**（真起 `dpkg-deb` / 真下载 runtime 会碰机器，
-// 验收纪律见 §10.4 第 55 条），断言"原语被调到了"——与 `internal/deps` /
-// `internal/verify` / `internal/selfcheck` 的同名单测同一手法。
 func TestGateOpenUsesPrimitives(t *testing.T) {
 	linux.ResetSentinels()
 	openEnv := func(string) string { return "1" }
@@ -300,7 +273,6 @@ func TestGateOpenUsesPrimitives(t *testing.T) {
 		t.Errorf("闸门开着时 runtime 没落盘：%v", statErr)
 	}
 
-	// 落痕哨兵只在**生产**原语里 +1：这里用的是假件，所以仍然恒 0。
 	if calls := linux.ExternalCalls(); calls != 0 {
 		t.Errorf("假件不该动生产哨兵：%d", calls)
 	}
@@ -310,10 +282,6 @@ func TestGateOpenUsesPrimitives(t *testing.T) {
 	}
 }
 
-// TestConstantsCarryTheDecisionD5 判据 D5 的**正面断言**：
-// `.deb` 的 `Depends:` 恒空、容器后端绝不出现、GTK 栈只在 `Suggests`。
-//
-// 这条是"把容器后端塞进 Depends"那类回归的**第一道**防线（金标那条是第二道）。
 func TestConstantsCarryTheDecisionD5(t *testing.T) {
 	system := linux.System(linux.SystemOptions{GateEnv: func(string) string { return "" }})
 	text := system.ControlText(linux.Controller{Version: "0.1.0", Arch: "amd64", InstalledKB: 1})
@@ -328,7 +296,6 @@ func TestConstantsCarryTheDecisionD5(t *testing.T) {
 			t.Errorf("容器后端 %q 出现在 control 里（违反 ADR-3 / D5）：\n%s", forbidden, text)
 		}
 	}
-	// 架构字段是 **Debian 的 amd64**，不是产物平台词表的 x86_64。
 	amd64 := system.ControlText(linux.Controller{Version: "0.1.0", Arch: "amd64", InstalledKB: 1})
 	if !strings.Contains(amd64, "\nArchitecture: amd64\n") {
 		t.Errorf("Architecture 不是 Debian 的 amd64：\n%s", amd64)
@@ -341,13 +308,6 @@ func TestConstantsCarryTheDecisionD5(t *testing.T) {
 	}
 }
 
-// TestLauncherLandsExecutable 真铺一棵 staging，断言**权限位**是语义性质而非数字巧合：
-// `/usr/bin/deployfix` 是可执行的（0100），而桌面入口 / README / control 仍是 0644。
-//
-// 为什么单独立一条：启动器是**文本条目**（`WriteText` 只给 0644），少了那一下 chmod，
-// 用户装完敲 `deployfix` 就是 `Permission denied`（桌面入口的 `Exec=deployfix` 同链）。
-// 这个缺陷从参考实现一直抄到 Go 版，靠的是"**从未真装过一次 .deb**"——
-// 金标那条钉 calls，这条钉**落盘后的真实结果**（`v0.56.87`）。
 func TestLauncherLandsExecutable(t *testing.T) {
 	root := t.TempDir()
 	artifact := filepath.Join(root, "payload")
@@ -384,7 +344,6 @@ func TestLauncherLandsExecutable(t *testing.T) {
 			t.Errorf("%s 权限是 %o，期望 %o", path, got, want)
 		}
 	}
-	// 启动器少了可执行位就是**用户敲不动** —— 单独再点一次名，免得将来有人把上表的期望值改错。
 	if info, statErr := os.Stat(filepath.Join(staging, "usr", "bin", linux.LauncherName)); statErr == nil {
 		if info.Mode().Perm()&0o111 == 0 {
 			t.Errorf("启动器没有可执行位（%o）：装完 `%s` 会 Permission denied",

@@ -11,29 +11,11 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// 项目声明的版本 + 四个处置结论 —— `normalize_java_version` / `*_version_for` /
-// `installed_java_dirs` / `java_plan` / `node_plan` / `tool_plan`（`go_plan` / `python_plan`）。
-//
-// 为什么要单独一套（v0.56.36 的由来）：JDK 与 maven/gradle 不同 —— 它没有"wrapper"，
-// 项目要哪个版本由 `pom.xml` / `build.gradle` 决定；**装错版本**（装了 21、项目要 8）
-// 会以"编译通过但运行时行为不对"的方式埋雷。所以这里只做**声明式**读取：正则认不出就返回空，
-// `${...}` 这类变量替换**不做**（宁可读不到，也不要猜错版本 —— 猜错会装错 JDK）。
-//
-// 所有 `read_text` 走注入的 `ReadText`；`OSError` 一律**吞掉当没这个文件**（照抄
-// `contextlib.suppress(OSError)`），其余异常（JSON 坏掉之类）**照原样往上报**。
-
-// pySpaceClass 是 Python str 模式 `\s` 的等价字符类。
-//
-// Go 的 `\s` 只有 5 个 ASCII 字符，Python 的 `\s` 等于 `str.isspace()` 的集合
-// （含 U+00A0 / U+3000 等）。真项目文件里不会出现，但"看起来等价的写法"正是这一层最容易
-// 静默走样的地方（§10.4 第 14/17 条），所以显式展开（同 `internal/shellenv` 的做法）。
 const pySpaceClass = `[\s\x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}]`
 
-// JavaNormalize 是 `_JAVA_NORMALIZE`（老写法 `1.8` → `8` 这一档；进金标 constants）。
 var JavaNormalize = map[string]string{"1.8": "8", "1.7": "7", "1.6": "6", "1.5": "5"}
 
 var (
-	// `(\d+)(?:\.(\d+))?` —— 只认 ASCII 数字（Python 的 `\d` 含 Unicode 数字，登记在案）。
 	javaNormalizeRe = regexp.MustCompile(`([0-9]+)(?:\.([0-9]+))?`)
 	pomPatterns     = []*regexp.Regexp{
 		regexp.MustCompile(`<maven\.compiler\.release>` + pySpaceClass + `*([^<]+)`),
@@ -57,8 +39,6 @@ var (
 		pySpaceClass + `*["']([^"']+)`)
 )
 
-// NormalizeJavaVersion 复刻 `normalize_java_version(text)`：
-// `1.8`→`8`、`17.0.9`→`17`、`17`→`17`；认不出来返回空串。
 func NormalizeJavaVersion(text *string) string {
 	raw := strings.TrimSpace(orDefault2(ptrText(text), ""))
 	match := javaNormalizeRe.FindStringSubmatch(raw)
@@ -82,7 +62,6 @@ func NormalizeJavaVersion(text *string) string {
 	return strconv.Itoa(major)
 }
 
-// JavaVersionFor 复刻 `java_version_for(root)`：`pom.xml` / `build.gradle[.kts]` / `.java-version`。
 func JavaVersionFor(deps Deps, root *string) (string, error) {
 	deps.Require()
 	base, ok, err := projectRoot(deps, root)
@@ -140,10 +119,6 @@ func JavaVersionFor(deps Deps, root *string) (string, error) {
 	return "", nil
 }
 
-// NodeVersionFor 复刻 `node_version_for(root)`：项目要的 Node **大版本**。
-//
-// `.nvmrc` / `.node-version` 优先（那是项目自己钉的），其次 `package.json` 的 `engines.node`
-// 区间下限。只取大版本：小版本兼容性由包管理器管，部署只要"大版本对得上"。
 func NodeVersionFor(deps Deps, root *string) (string, error) {
 	deps.Require()
 	base, ok, err := projectRoot(deps, root)
@@ -175,7 +150,6 @@ func NodeVersionFor(deps Deps, root *string) (string, error) {
 		}
 		table, ok := decoded.(*pyjson.Object)
 		if !ok {
-			// 登记在案：参考实现这里会抛 `AttributeError`（不是被吞的那两类）；Go 当"读不到"。
 			return "", nil
 		}
 		engines, _ := table.Get("engines")
@@ -194,9 +168,6 @@ func NodeVersionFor(deps Deps, root *string) (string, error) {
 	return "", nil
 }
 
-// GoVersionFor 复刻 `go_version_for(root)`：`go.mod` 的 `go 1.22` 指令，其次 `go.work`。
-//
-// 只取 `major.minor`：Go 的工具链按 minor 兼容（1.22 能跑 1.21 的项目，反之不行）。
 func GoVersionFor(deps Deps, root *string) (string, error) {
 	deps.Require()
 	base, ok, err := projectRoot(deps, root)
@@ -219,8 +190,6 @@ func GoVersionFor(deps Deps, root *string) (string, error) {
 	return "", nil
 }
 
-// PythonVersionFor 复刻 `python_version_for(root)`：`.python-version`，其次 `pyproject.toml`
-// 的 `requires-python`（取 `major.minor`：`3.12.7` → `3.12`；`>=3.10` → `3.10`）。
 func PythonVersionFor(deps Deps, root *string) (string, error) {
 	deps.Require()
 	base, ok, err := projectRoot(deps, root)
@@ -248,7 +217,6 @@ func PythonVersionFor(deps Deps, root *string) (string, error) {
 	return "", nil
 }
 
-// projectRoot 复刻 `if not root: return ""` + `Path(root).is_dir()` 那两行（四种工具共用）。
 func projectRoot(deps Deps, root *string) (string, bool, error) {
 	if root == nil || *root == "" {
 		return "", false, nil
@@ -259,8 +227,6 @@ func projectRoot(deps Deps, root *string) (string, bool, error) {
 	return PosixJoin(*root), true, nil
 }
 
-// InstalledJavaDirs 复刻 `installed_java_dirs(config)`：
-// 已装的**版本化** JDK：`{"17": ~/.deployfix/tools/java-17, …}`。
 func InstalledJavaDirs(deps Deps, config map[string]any) *pyjson.Object {
 	deps.Require()
 	out := pyjson.NewObject()
@@ -283,19 +249,12 @@ func InstalledJavaDirs(deps Deps, config map[string]any) *pyjson.Object {
 	return out
 }
 
-// PlanOptions 是四个 `*_plan` 的关键字入参（`host_version` / `installed` / `prefix`）。
-//
-// **nil 与空值不是一回事**（§10.4 第 12/22 条）：
-//   - `HostVersion == nil` → 去探本机（`host_tool`）；`&""` = 明确"本机没有"；
-//   - `Installed == nil` → 去扫安装目录；非 nil（**含空表**）→ 用给的那份。
 type PlanOptions struct {
 	HostVersion *string
 	Installed   map[string]string
 	Prefix      string
 }
 
-// JavaPlan 复刻 `java_plan(root, config, *, host_version, installed)`：
-// `{needed, host, installed, action, version, [path], message}`（六种 action）。
 func JavaPlan(deps Deps, root *string, config map[string]any, opts PlanOptions) (*pyjson.Object, error) {
 	deps.Require()
 	spec, err := deps.Specs.Get("java")
@@ -348,7 +307,6 @@ func JavaPlan(deps Deps, root *string, config map[string]any, opts PlanOptions) 
 			"或在设置里把部署方式改成容器化"), nil
 }
 
-// NodePlan 复刻 `node_plan(root, config, *, host_version, installed)`（与 `java_plan` 同形）。
 func NodePlan(deps Deps, root *string, config map[string]any, opts PlanOptions) (*pyjson.Object, error) {
 	deps.Require()
 	spec, err := deps.Specs.Get("node")
@@ -414,11 +372,6 @@ func NodePlan(deps Deps, root *string, config map[string]any, opts PlanOptions) 
 			"或改用容器化部署"), nil
 }
 
-// ToolPlan 复刻 `tool_plan(key, root, config, *, needed, host_version, installed, prefix)`：
-// 通用的"需求 vs 本机/已装"结论（go/python 用它，少一份复制粘贴）。
-//
-// **照抄的一条怪癖**：`if installed is None or not installed:` —— 传进来的**空表**也会
-// 触发"去扫安装目录"（不是"用空表"）。
 func ToolPlan(deps Deps, key string, root *string, config map[string]any, needed string,
 	opts PlanOptions) (*pyjson.Object, error) {
 	deps.Require()
@@ -495,7 +448,6 @@ func ToolPlan(deps Deps, key string, root *string, config map[string]any, needed
 		"没有可用的 "+key+"：装一个（deployfix tools install "+key+"）或改用容器化部署"), nil
 }
 
-// GoPlan 复刻 `go_plan(root, config, **kw)`。
 func GoPlan(deps Deps, root *string, config map[string]any, opts PlanOptions) (*pyjson.Object, error) {
 	needed, err := GoVersionFor(deps, root)
 	if err != nil {
@@ -504,7 +456,6 @@ func GoPlan(deps Deps, root *string, config map[string]any, opts PlanOptions) (*
 	return ToolPlan(deps, "go", root, config, needed, opts)
 }
 
-// PythonPlan 复刻 `python_plan(root, config, **kw)`。
 func PythonPlan(deps Deps, root *string, config map[string]any, opts PlanOptions) (*pyjson.Object, error) {
 	needed, err := PythonVersionFor(deps, root)
 	if err != nil {
@@ -515,8 +466,6 @@ func PythonPlan(deps Deps, root *string, config map[string]any, opts PlanOptions
 
 // ── 小工具 ───────────────────────────────────────────────────────────────────
 
-// planObject 拼那一份结论（键序 = 参考实现里 dict 字面量的顺序；金标比对走
-// `CanonicalString`（按键排序）看不见顺序，所以另有单测钉住，§10.4 第 49 条）。
 func planObject(needed string, host *string, installed []string, action, version, path,
 	message string) *pyjson.Object {
 	obj := pyjson.NewObjectFrom(
@@ -533,7 +482,6 @@ func planObject(needed string, host *string, installed []string, action, version
 	return obj
 }
 
-// resolveHostVersion 复刻 `host_version if host_version is not None else (host_tool(spec)[1] if spec else None)`。
 func resolveHostVersion(deps Deps, spec *Spec, given *string) (*string, error) {
 	if given != nil {
 		return given, nil
@@ -544,7 +492,6 @@ func resolveHostVersion(deps Deps, spec *Spec, given *string) (*string, error) {
 	return HostTool(deps, spec).Version, nil
 }
 
-// supportedOf 复刻 `supported_versions(spec) if spec else []`。
 func supportedOf(spec *Spec) []string {
 	if spec == nil {
 		return []string{}
@@ -552,9 +499,6 @@ func supportedOf(spec *Spec) []string {
 	return SupportedVersions(spec)
 }
 
-// supportedText 复刻 `'、'.join(supported_versions(spec)) if spec else '（无）'`（Node 那条）。
-//
-// 注意判据是 **spec 在不在**，不是"版本表空不空" —— 空表照样 join 出空串（照抄）。
 func supportedText(spec *Spec) string {
 	if spec == nil {
 		return "（无）"
@@ -562,7 +506,6 @@ func supportedText(spec *Spec) string {
 	return strings.Join(SupportedVersions(spec), "、")
 }
 
-// orMissing 复刻 `own or '没有'`。
 func orMissing(value string) string {
 	if value == "" {
 		return "没有"
@@ -579,14 +522,12 @@ func keysOf(table map[string]string) []string {
 	return out
 }
 
-// sortedKeys 复刻 `sorted(installed)`（Python 的字符串排序 = 码点序）。
 func sortedKeys(table map[string]string) []string {
 	out := keysOf(table)
 	sort.Strings(out)
 	return out
 }
 
-// sortVersions 复刻 `sorted(installed, key=lambda v: parse_version(v))`（元组比较，稳定）。
 func sortVersions(items []string) []string {
 	out := append([]string{}, items...)
 	sort.SliceStable(out, func(i, j int) bool {
@@ -596,7 +537,6 @@ func sortVersions(items []string) []string {
 	return out
 }
 
-// tupleCompare 复刻 Python 的元组比较（前缀短的更小）。
 func tupleCompare(left []int, right []int) int {
 	for index := 0; index < len(left) && index < len(right); index++ {
 		if left[index] != right[index] {
@@ -634,7 +574,6 @@ func javaDirsToMap(obj *pyjson.Object) map[string]string {
 	return out
 }
 
-// ptrText 取出可选字符串的值（nil → ""）。
 func ptrText(value *string) string {
 	if value == nil {
 		return ""

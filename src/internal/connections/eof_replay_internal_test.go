@@ -1,15 +1,5 @@
 package connections
 
-// eof_replay_internal_test.go —— D6 / D7（v0.56.182）。
-//
-// D6：`pump` 拿到 EOF 之后，编排线还会在这条**已经死掉的通道**上发一次 `session.list` ——
-//     那一发必然失败，等于每次正常断线都白烧一次往返（然后才去重连）。
-//     判据：**通道已 EOF 时不许再发请求**；没 EOF 时照老路问一次（不许把这条路整个删掉）。
-//
-// D7：`Replayable` 以前由"note 是否为空"推断 —— 任何提示性 note 都会把可重放判成不可重放。
-//     现在按证据强弱分三档（见 `replayable` 的注释）：有 `buffered` ⇒ 可重放；
-//     只有 note（老对端）⇒ 保持老口径；两者都没有 ⇒ 可重放。
-
 import (
 	"testing"
 
@@ -52,9 +42,6 @@ func (c *eofChannel) ReadEvent() (map[string]any, bool, error) {
 // AtEOF 通道死没死（D6 判据问的就是它）。
 func (c *eofChannel) AtEOF() bool { return c.dead }
 
-// TestDeploySkipsSessionListOnDeadChannel D6：已 EOF 的通道上**不再**问 `session.list`。
-//
-// 反证：把 `deploy.go` 里那段 AtEOF 判断删掉，这条会红（askedList 变 1）。
 func TestDeploySkipsSessionListOnDeadChannel(t *testing.T) {
 	channel := &eofChannel{events: []map[string]any{{"type": "log", "seq": 1}}}
 	deps := System()
@@ -74,13 +61,9 @@ func TestDeploySkipsSessionListOnDeadChannel(t *testing.T) {
 	}
 }
 
-// TestDeployStillAsksSessionListOnLiveChannel 反向：通道**没**报 EOF 时照老路问一次。
-//
-// 这条挡的是"把整个 session.list 删掉"——那会让"会话跑完但 agent 还活着"这一档
-// 拿不到终态，退化成重连。
 func TestDeployStillAsksSessionListOnLiveChannel(t *testing.T) {
 	channel := &eofChannel{events: nil}
-	channel.dead = false // 没有 AtEOF 证据：照老路问
+	channel.dead = false
 	// 让 ReadEvent 报一次 EOF，但 AtEOF 恒 false（模拟不认识这个方法的对端/假件）。
 	live := &liveEOFChannel{eofChannel: channel}
 	deps := System()
@@ -102,7 +85,6 @@ type liveEOFChannel struct{ *eofChannel }
 
 func (c *liveEOFChannel) AtEOF() bool { return false }
 
-// TestReplayablePrefersBufferedEvidence D7：`buffered` 是**明确证据**，压过任何提示性 note。
 func TestReplayablePrefersBufferedEvidence(t *testing.T) {
 	cases := []struct {
 		name    string

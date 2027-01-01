@@ -1,14 +1,5 @@
 package web
 
-// v0.56.82：**中间件采集**这一半的白盒判据（`internal/deployed` 那半边另有其判据）。
-//
-// 为什么放在包内：采集进的是 `LiveSession` 的**会话级私有状态**，落盘走的是注入的
-// `WriteFile`（金标/单测零真写盘），两者都只有包内能钉。
-//
-// 现场事实（`~/.deployfix/sessions/s778e941daf/transcript.jsonl` 第 44/48 条）：
-// 中间件是 agent 用 `exec_command` 跑的一条 compose 命令起的 —— 所以采集点是
-// **同一个只读观察接缝**（`portObserverRegistry.Execute`），不是新造一个壳。
-
 import (
 	"os"
 	"path/filepath"
@@ -48,8 +39,6 @@ func execRegistry(t *testing.T, session *LiveSession, result tools.ToolResult) p
 	}
 }
 
-// TestMiddlewareObservedFromExecCommand 是采集那一条：真跑成功的 `docker compose … up -d mysql redis`
-// 必须进本会话的中间件采集器，且**服务名拆对**（`-f` / `--env-file` 的值不许被当成服务名）。
 func TestMiddlewareObservedFromExecCommand(t *testing.T) {
 	session := NewLiveSession("s1", "D:/yudao", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 	registry := execRegistry(t, session, tools.ToolResult{OK: true, Output: "容器已启动"})
@@ -73,11 +62,6 @@ func TestMiddlewareObservedFromExecCommand(t *testing.T) {
 	}
 }
 
-// TestMiddlewareCriterionRejectsNonMiddleware 是**判别性**那一条：只有"起中间件"那条命令收，
-// 别的 compose 调用（或不带服务名的 `up`）**一条都不收**。
-//
-// 为什么"不带服务名的 up"必须排除：`docker compose up -d` 起的是**整个项目**（含应用本身）
-// —— 把它当中间件会在启动面上重复起一遍，而且"停止中间件"会把项目自己的服务也停掉。
 func TestMiddlewareCriterionRejectsNonMiddleware(t *testing.T) {
 	cases := []struct {
 		name string
@@ -118,12 +102,6 @@ func TestMiddlewareTakesOnlySuccessfulCalls(t *testing.T) {
 	}
 }
 
-// TestMiddlewareSidecarAndScriptAreWrittenAtTeardown 是**判据 ①**（中间件那一半）：
-// 收尾时必须落 sidecar **并在项目内生成启动脚本**，且脚本里**先 cd 到项目根**、
-// 失败要透出退出码（`|| exit /b 1`）。
-//
-// 为什么必须收尾写：起跑那一刻中间件命令**还没跑过**（这正是 v0.56.78 只在起跑写、
-// 结果真机上一个 sidecar 都没落过的原因）。
 func TestMiddlewareSidecarAndScriptAreWrittenAtTeardown(t *testing.T) {
 	session := NewLiveSession("s1", "D:/yudao", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
 	sessionDir := t.TempDir()
@@ -134,10 +112,8 @@ func TestMiddlewareSidecarAndScriptAreWrittenAtTeardown(t *testing.T) {
 	registry.Execute("exec_command", argsOf(
 		"argv", realMiddlewareArgv(), "cwd", `D:\yudao`), &agent.Context{})
 
-	// 收尾那一笔（`writeFile = nil` 走回落链 ⇒ 与 `RunSession` 同一条写盘原语）。
 	session.publishMiddlewareSidecar(sessionDir, nil)
 
-	// ① sidecar 落盘且含 mysql/redis 与那条 argv。
 	raw, err := os.ReadFile(filepath.Join(sessionDir, MiddlewareFile))
 	if err != nil {
 		t.Fatalf("收尾没落 `middleware.json`：%v", err)
@@ -149,7 +125,6 @@ func TestMiddlewareSidecarAndScriptAreWrittenAtTeardown(t *testing.T) {
 		}
 	}
 
-	// ② 项目内脚本落盘，且顺序/退出码都对。
 	script := filepath.Join(root, middlewareDirName, MiddlewareScriptName)
 	scriptRaw, err := os.ReadFile(script)
 	if err != nil {
@@ -167,12 +142,10 @@ func TestMiddlewareSidecarAndScriptAreWrittenAtTeardown(t *testing.T) {
 	if !strings.Contains(scriptText, "|| exit /b 1") {
 		t.Error("脚本必须把失败透出退出码（否则「启动」永远显示 ✓）")
 	}
-	// ⚠ 停止**绝不许用 `down`**（用户拍板）：生成物里也不许出现。
 	if strings.Contains(scriptText, " down ") {
 		t.Error("生成的脚本里不许出现 `down`（删容器 ⇒ 数据丢失风险）")
 	}
 
-	// ③ 空集合 ⇒ **一个文件都不写**（既有路径零行为变化）。
 	emptyDir := t.TempDir()
 	emptyRoot := t.TempDir()
 	empty := NewLiveSession("s2", "D:/other", "bringup", pyjson.NewObject(), nil, fastTimeoutConfig())
@@ -186,11 +159,6 @@ func TestMiddlewareSidecarAndScriptAreWrittenAtTeardown(t *testing.T) {
 	}
 }
 
-// TestMiddlewareStopSubcommandIsStop 是**源码级**判据（web 侧那一半）：
-// `internal/deployed` 的停止子命令常量必须是 `stop`，**不许是 `down`**。
-//
-// 为什么要在 web 包里也钉一条：中间件面的**两端**（收尾落盘 / 启停执行）分在两个包，
-// 任一端把 `down` 写进来都是数据丢失风险 —— 这条跨越包边界把它钉住。
 func TestMiddlewareStopSubcommandIsStop(t *testing.T) {
 	raw, err := os.ReadFile("../deployed/middleware.go")
 	if err != nil {

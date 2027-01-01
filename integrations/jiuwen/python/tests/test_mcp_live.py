@@ -1,7 +1,3 @@
-"""真机判据：Python 侧通过 MCP 发现并调用 Go 侧的 14 个工具（N2-a）。
-
-二进制不在就 **skip**（不是 pass）——「没跑」不许被报成「通过」。
-"""
 from __future__ import annotations
 
 import asyncio
@@ -17,7 +13,7 @@ from openjiuwen.core.foundation.tool.mcp.client.stdio_client import StdioClient
 
 from ojw.mcp_client import MCPClient
 
-REPO = pathlib.Path(__file__).resolve().parents[4]  # tests → python → jiuwen → integrations → 仓库根
+REPO = pathlib.Path(__file__).resolve().parents[4]
 BINARY = REPO / "integrations" / "jiuwen" / "bin" / "deployfix-mcp.exe"
 BINARY_POSIX = REPO / "integrations" / "jiuwen" / "bin" / "deployfix-mcp"
 

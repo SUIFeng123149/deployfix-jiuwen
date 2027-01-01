@@ -1,24 +1,4 @@
 #!/usr/bin/env bash
-# verify.sh -- 提交闸门（本仓库版）。
-#
-# 对应工作区 _scratch/verify_remote.sh 的那一套，但**不依赖仓库外的 _scratch/**：
-# 本仓库是独立派生仓库，只有 src/ 与 docs/。
-#
-# 跑什么（与工作区闸门同口径）：
-#   ① gofmt -l（输出必须为空）
-#   ② go vet x 两个平台（linux / windows）-- Windows-only 文件在 Linux 上永远不编译，
-#      那边的类型错只有 GOOS=windows 才看得见（go-lessons 第 38 条）
-#   ③ GOOS=windows go build ./...
-#   ④ go test ./... -count=1（Linux 口径，走 WSL；快且接近 CI）
-#   ⑤ 金标快照指纹（python3 src/scripts/make_snapshots.py --check）
-#
-# 用法：
-#   bash src/scripts/verify.sh              # 全量
-#   bash src/scripts/verify.sh --fast       # 跳过 go test
-#   bash src/scripts/verify.sh --no-sandbox # 只跑宿主机能跑的那几段（Windows 口径的 go test 有一批环境性失败）
-#
-# 依赖：宿主机 Windows 侧有 go（GO_EXE / GOFMT_EXE，默认 /e/go/bin）；
-#       WSL 里有 go（走 _scratch/goenv.sh 的沙盒工具链；没有就 --no-sandbox）。
 set -u
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 FAST=0
@@ -33,8 +13,6 @@ done
 GO_EXE=${GO_EXE:-/e/go/bin/go.exe}
 GOFMT_EXE=${GOFMT_EXE:-/e/go/bin/gofmt.exe}
 WSL_DISTRO=${WSL_DISTRO:-Ubuntu-22.04}
-# WSL 里的沙盒副本（sync 由本脚本自己做，见下）。
-# 路径按 WSL 里的登录用户推 —— 不是 Windows 的 USERNAME，两者不同名。
 if [ -z "${SANDBOX_DIR:-}" ]; then
   wsl_user=$(wsl.exe -d "${WSL_DISTRO:-Ubuntu-22.04}" -e bash -lc 'printf %s "$USER"' 2>/dev/null | tr -d '\r\n')
   SANDBOX_DIR="/home/${wsl_user:-suifeng}/new_project/df-jiuwen"
@@ -86,7 +64,6 @@ else
 fi
 
 section "3. GOOS=windows go build ./..."
-# -p=2：Windows 交叉编整树时默认并发会吃满内存（本机 32 GB 也实测 OOM），串行一点更稳。
 build_out=$(cd "$REPO/src" && GOOS=windows GOFLAGS=-p=2 "$GO_EXE" build ./... 2>&1 | head -20)
 if [ -n "$build_out" ]; then
   printf '%s\n' "$build_out"

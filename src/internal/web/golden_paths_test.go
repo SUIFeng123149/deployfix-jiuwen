@@ -1,10 +1,5 @@
 package web_test
 
-// Golden path masking for Windows. DeepSeek and DeployFix execute on the
-// native Windows build, but webapi/ask fixtures are recorded from pathlib
-// on POSIX. Masking only JSON string leaves preserves the exact response key
-// order while allowing Windows' equivalent lexical spelling.
-
 import (
 	"fmt"
 	"os"

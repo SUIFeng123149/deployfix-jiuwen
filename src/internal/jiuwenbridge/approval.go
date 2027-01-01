@@ -18,10 +18,6 @@ import (
 
 const maxApprovalBody = 32 * 1024
 
-// sessionAuthorizer exposes exactly one managed callback over a loopback-only
-// HTTP endpoint. The bearer key is random per run and never added to events.
-// It is not a general command API: only requests already analyzed as T2/T3 by
-// deployfix-mcp reach the callback.
 type sessionAuthorizer struct {
 	server *http.Server
 	token  string

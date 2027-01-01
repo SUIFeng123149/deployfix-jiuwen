@@ -7,16 +7,6 @@ import (
 	"deployfix/src/internal/toolchain"
 )
 
-// ── `tools install` / `tools remove`（`cli/main.py` 1470–1521）─────────────────
-//
-// 两条命令体的分支**顺序**是契约：
-//
-//	install  ① 未知 key → 红字 + 1；② 多版本工具且没给 `--version` → 两行"怎么选版本"；
-//	         ③ 给了不支持的版本 → 红字 + 1；④ 把 `--offline-dir` / `--version` 写进配置的
-//	         `[toolchain]` 段（**参考实现就是就地改内存里的 config**）；
-//	         ⑤ 安装失败（`RuntimeError`）→ 红字 + 1；⑥ 成功两行。
-//	remove   一行：删掉了打 `✓ 已删除`，没有可删的打 `没有可删除的安装`（**不带 key**，
-//	         参考实现的原话就是这样）。
 func commandToolsInstall(deps Deps, values map[string][]string) int {
 	key := firstValue(values, "key")
 	version := firstValue(values, "version")
@@ -47,8 +37,6 @@ func commandToolsInstall(deps Deps, values map[string][]string) int {
 	if config == nil {
 		config = map[string]any{}
 	}
-	// 参考实现：`app_cfg.setdefault("toolchain", {})["offline_dir"] = offline_dir`
-	// —— `java_version` 那条同理（让 `toolchain_env()` 之后按这个版本选 JAVA_HOME）。
 	section, _ := config["toolchain"].(map[string]any)
 	if section == nil {
 		section = map[string]any{}
@@ -98,12 +86,6 @@ func commandToolsRemove(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// unknownToolchainText 拼「未知工具链」那句话（v0.56.171，CURRENT.md 下一轮候选 ②b）。
-//
-// 参考实现把可用清单硬编码成 `maven / gradle / java`（`python-reference/src/deployfix/cli/main.py:1486`）。
-// 表里长到 9 条以后那句话就开始撒谎：用户照着表敲 `tools install python`，被回「未知工具链」。
-// 现在清单由 `ToolKeys` 现取（与 `tools list` 同一份进程级缓存），不在这里手写第二份。
-// 键读不出来时只说「未知工具链: <key>」—— 不在错误信息里编一份清单（宁缺勿编）。
 func unknownToolchainText(deps Deps, key string) string {
 	text := "未知工具链: " + key
 	if keys := deps.ToolKeys(); len(keys) > 0 {
@@ -112,11 +94,6 @@ func unknownToolchainText(deps Deps, key string) string {
 	return text + "\n"
 }
 
-// systemTools 装配 `tools install|remove` 的四条钩子（判据层 `internal/toolchain` 的安装面）。
-//
-// 三处**刻意分家**（与参考实现同一形状）：`ToolSpec` 走**进程级那一份** specs 缓存
-// （`SystemSpecsState()`，`tools list` 读的也是它）；`ToolInstall` 只接 `GateEnv` + `Progress`
-// （下载器 / 解压器 / 超时都留 `internal/toolchain` 的缺省 —— 它们的闸门也在那一层）。
 func systemTools(deps *Deps, ctx systemFacts) {
 	toolDeps := toolchain.System(toolchain.SystemOptions{Specs: nil, GateEnv: ctx.Environ})
 

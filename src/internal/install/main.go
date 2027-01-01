@@ -10,24 +10,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 这一份是 `installer.main` / `client_installer.main` 的**包内命令体**（P4 第十一块）。
-//
-// # 为什么是"包内可调用入口"而不是直接注册 cobra 命令
-//
-// CLI 命令树（`internal/cli`）与 `ui.console_safe.harden_streams` / `safe_print` 住在别的层；
-// 本层把命令体落成 `RunEngineMain` / `RunClientMain`（参数解析 + 业务调用 + **逐字文案** +
-// 退出码），接线点表见 `_scratch/round_batch11/E/docs_section.md`。
-//
-// # 与参考实现逐条对齐的地方（照抄，别"顺手优化"）
-//
-//	· 子命令与旗标名：`install --bundle/--root/--runtime/--from-uv/--force/--dry-run/--no-verify`、
-//	  `status --root [--json]`（client 有 `--json`、engine 的 status **恒** JSON）、
-//	  `verify --root`、`uninstall --root [--purge] [--force]`（client 没有 `--force`）；
-//	· **退出码**：engine 的 install/verify 失败 → 1；client 的 `status` 未安装 → 1、
-//	  `uninstall` 没删掉也没给理由 → 1；参数错 → 2（argparse 也是 2）；
-//	· **`--from-uv` 响亮回未迁移**（见 `notmigrated.go`），这里只把它透传下去。
-
-// RunEngineMain 复刻 `installer.main(argv)`（引擎分发包：install / verify / status / uninstall）。
 func RunEngineMain(deps Deps, args []string, out io.Writer) int {
 	if len(args) == 0 {
 		return engineUsageError(out, "installer", "需要子命令：install / verify / status / uninstall")
@@ -117,7 +99,6 @@ func runEngineStatus(deps Deps, args []string, out io.Writer) int {
 		fmt.Fprintln(out, "✗ "+encodeErr.Error())
 		return 1
 	}
-	// 参考实现这里**恒**打 JSON（engine 的 status 没有 `--json` 开关）。
 	enginePrint(out, text)
 	return 0
 }
@@ -141,8 +122,6 @@ func runEngineUninstall(deps Deps, args []string, out io.Writer) int {
 
 // ── client_installer.main 的命令体 ──────────────────────────────────────────
 
-// RunClientMain 复刻 `client_installer.main(argv)`
-// （install / status / verify / uninstall 四个子命令）。
 func RunClientMain(deps Deps, args []string, out io.Writer) int {
 	if len(args) == 0 {
 		return engineUsageError(out, "client_installer",
@@ -354,17 +333,12 @@ func engineUsageError(out io.Writer, command string, message string) int {
 	return 2
 }
 
-// enginePrint 往流出写一行（`safe_print` 在这一层的对位）。
-//
-// **一处如实登记的缺口**：符号降级与 `harden_streams()` 住在 `internal/cli`，
-// 接线时那两件事必须在 CLI 层做（见 `notmigrated.go`）。
 func enginePrint(out io.Writer, text string) { fmt.Fprintln(out, text) }
 
 func formatInstallMB1(sizeBytes int64) string {
 	return strconv.FormatFloat(float64(sizeBytes)/1048576.0, 'f', 1, 64)
 }
 
-// installArrOf 取一个数组字段（缺失 → 空；`--dry-run` 的 steps 与 status 的 changed 用它）。
 func installArrOf(value any) []any {
 	if items, ok := value.([]any); ok {
 		return items
@@ -372,18 +346,6 @@ func installArrOf(value any) []any {
 	return nil
 }
 
-// installPyInt 复刻 `payload["file_count"]` 这类取整数（缺失 → 0）。
-//
-// 为什么不复用 `pyjson` 那边的取法：这一层拿到的载荷有的是 `json.Number`、
-// 有的是 `int64`（`ClientStatus` 自己组的那几个键）—— 两档都要认。
-//
-// **`json.Number` 那一档漏过一段时间**（v0.56.94 真机抓到）：`status` 走的是
-// `ClientReadManifest` → `pyjson.DecodeObject`，而它开了 `UseNumber()`
-// ⇒ 从**盘上**读回来的 `file_count` / `size_bytes` 是 `json.Number`，
-// 只认 `int64` / `int` / `float64` / `string` 的话会**静默退回 0**
-// ⇒ 用户看到 `版本 0.56.93｜平台 linux-x86_64｜0 个文件｜0.0 MB`，
-// 而同一份载荷的 `--json` 输出里 `file_count` 明明是 5。
-// 与 `win` 包那份 `pyInt`（`win/pyhelp.go`）是同一个形状 —— 那边一直有两档。
 func installPyInt(obj *pyjson.Object, key string) int64 {
 	value := mustGet(obj, key)
 	switch typed := value.(type) {
@@ -412,7 +374,6 @@ func installPyInt(obj *pyjson.Object, key string) int64 {
 	return 0
 }
 
-// installPyTruthy 复刻 Python 的 `if payload["installed"]:`（只认"真"的那几档）。
 func installPyTruthy(value any) bool {
 	switch typed := value.(type) {
 	case bool:
@@ -435,7 +396,6 @@ func installPyTruthy(value any) bool {
 	return true
 }
 
-// installPyText 复刻 `str(value)` 的展示形态（`--dry-run` 的计划步骤与 `changed` 列表）。
 func installPyText(value any) string {
 	switch typed := value.(type) {
 	case string:

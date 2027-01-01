@@ -7,12 +7,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// ⑬「只能 GET」审计缺口（P1-⑦，tool-design-audit.md §3 硬缺口 2）：
-// `HTTPRequest` 里原本**没有 Method 字段**，`gatedHTTP` 写死 `http.MethodGet`，
-// 于是"需要登录/提交才能验证的接口"只剩 `curl`（T2 审批）一条路，审批一拒模型就只能猜。
-//
-// 判据：① 默认仍是 GET（老调用点零改动）；② method/headers/body 真传到了 HTTP 原语；
-// ③ 非法 method、GET/HEAD 带 body 都在**出网之前**被拒（不是发出了再报错）。
 func TestHTTPProbeSendsMethodHeadersAndBody(t *testing.T) {
 	var seen HTTPRequest
 	deps := Deps{HTTP: func(req HTTPRequest) (*HTTPResponse, error) {
@@ -21,7 +15,6 @@ func TestHTTPProbeSendsMethodHeadersAndBody(t *testing.T) {
 			Body: []byte(`{"code":200}`)}, nil
 	}}
 
-	// ① 默认：GET + 零 body（与改前逐字节一致）
 	got := HTTPProbe(deps, pyjson.NewObjectFrom(pyjson.F("url", "http://127.0.0.1:8085/x")), &ToolContext{})
 	if !got.OK {
 		t.Fatalf("默认 GET 探测应通过：%q", got.Output)
@@ -36,7 +29,6 @@ func TestHTTPProbeSendsMethodHeadersAndBody(t *testing.T) {
 		t.Fatalf("GET 的首行不该写方法（金标形状）：%q", got.Output)
 	}
 
-	// ② POST + 自定义头 + 请求体：三样都要原样到原语
 	args := pyjson.NewObjectFrom(
 		pyjson.F("url", "http://127.0.0.1:8085/login"),
 		pyjson.F("method", "post"),
@@ -67,7 +59,6 @@ func TestHTTPProbeSendsMethodHeadersAndBody(t *testing.T) {
 			t.Fatalf("第 %d 个头不对：want %v got %v", i, want[i], seen.Headers[i])
 		}
 	}
-	// 首行要写方法 —— "探的是哪个动词"必须留在证据里
 	if !strings.Contains(got.Output, "HTTP POST 200") {
 		t.Fatalf("非 GET 首行应写方法：%q", got.Output)
 	}
@@ -78,7 +69,6 @@ func TestHTTPProbeSendsMethodHeadersAndBody(t *testing.T) {
 		t.Fatalf("非 GET 的 Data 要带 method：%v", method)
 	}
 
-	// ③ headers 用"对象字符串"形式传（模型爱这么写）也认
 	seen = HTTPRequest{}
 	args = pyjson.NewObjectFrom(
 		pyjson.F("url", "http://127.0.0.1:8085/x"),
@@ -102,7 +92,6 @@ func TestHTTPProbeSendsMethodHeadersAndBody(t *testing.T) {
 	}
 }
 
-// 出网**之前**就要拒掉的情形 —— 别让模型以为"发过了但失败"。
 func TestHTTPProbeRejectsBadMethodBeforeSending(t *testing.T) {
 	calls := 0
 	deps := Deps{HTTP: func(HTTPRequest) (*HTTPResponse, error) {

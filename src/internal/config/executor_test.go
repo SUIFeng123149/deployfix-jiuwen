@@ -7,14 +7,6 @@ import (
 	"deployfix/src/internal/config"
 )
 
-// M6 · N5（docs/dev/deploy-coverage-plan.md §4.7）：`[deploy].executor` 的解析判据。
-//
-// 四条（每条都必须能反证）：
-//
-//	① 缺键 ⇒ **agent**（默认路径逐字节不变：默认模板里根本没有这个键，见 executor.go 的说明）；
-//	② 显式 agent / direct 各归各位；
-//	③ `DEPLOYFIX_EXECUTOR` **压过**配置（"临时覆盖"的唯一含义）；
-//	④ 认不出的值 **响亮报错**（静默回落 agent = 用户以为自己没花 token）。
 func TestDeployExecutorDefaultsToAgent(t *testing.T) {
 	value, source, err := config.DeployExecutor(map[string]any{
 		"deploy": map[string]any{"mode": "auto"},
@@ -77,7 +69,6 @@ func TestDeployExecutorEnvWinsOverConfig(t *testing.T) {
 		t.Fatalf("来源该点名环境变量，实际 %q", source)
 	}
 
-	// 环境变量为空串 = "没设"（不是"显式要给空值"）⇒ 回到配置。
 	value, _, err = config.DeployExecutor(configTable, func(string) string { return "" })
 	if err != nil || value != config.ExecutorAgent {
 		t.Fatalf("空环境变量该回到配置（err=%v, value=%q）", err, value)

@@ -8,8 +8,6 @@ import (
 	"deployfix/src/internal/remote"
 )
 
-// compareJSON 用**两侧共用的规范化文本**比对（键序无关、数字保字面量）：
-// 与其它契约域的守卫同一口径 —— 不一致时打印第一处差异，别让人手工 diff。
 func compareJSON(t *testing.T, label string, got any, want any) {
 	t.Helper()
 	gotText := pyjson.CanonicalString(got)
@@ -21,7 +19,6 @@ func compareJSON(t *testing.T, label string, got any, want any) {
 		label, wantText, gotText, firstDiff(gotText, wantText))
 }
 
-// firstDiff 指出第一个不同的位置（含前后各 40 个字符的上下文）。
 func firstDiff(got, want string) string {
 	limit := len(got)
 	if len(want) < limit {
@@ -48,8 +45,6 @@ func firstDiff(got, want string) string {
 	return "参考「" + clip(want) + "」/ Go「" + clip(got) + "」"
 }
 
-// TestParseTargetFillsDataclassDefaults 金标之外的一条：
-// **默认值不是 Go 零值**（§10.4 的"Go 零值 ≠ Python 默认值"）—— 构造一律走 `ParseTarget`。
 func TestParseTargetFillsDataclassDefaults(t *testing.T) {
 	target, err := remote.ParseTarget("root@example.com")
 	if err != nil {
@@ -63,9 +58,6 @@ func TestParseTargetFillsDataclassDefaults(t *testing.T) {
 	}
 }
 
-// TestParseTargetRejectsOptionInjection （D1，v0.56.177）：以 `-` 开头的 host 会被 ssh 当成**选项**，
-// 于是 `remote add -- '-oProxyCommand=calc.exe'` 变成「在本机执行一条命令」的原语。
-// 这一层必须斩断它（目标来自 CLI / Web API 的用户输入）。
 func TestParseTargetRejectsOptionInjection(t *testing.T) {
 	for _, spec := range []string{
 		"-oProxyCommand=calc.exe",
@@ -86,8 +78,6 @@ func TestParseTargetRejectsOptionInjection(t *testing.T) {
 	}
 }
 
-// TestParseTargetIPv6AndPortRange （D11，v0.56.177）：`[v6]:port` 要能解析，且 Dest() 把方括号加回来；
-// 端口越界**不许**静默降级成 22（那会连到错误端口还看不出原因）。
 func TestParseTargetIPv6AndPortRange(t *testing.T) {
 	loopback, err := remote.ParseTarget("[::1]:22")
 	if err != nil {
@@ -117,14 +107,11 @@ func TestParseTargetIPv6AndPortRange(t *testing.T) {
 	} else if !strings.Contains(err.Error(), "端口超出范围") {
 		t.Fatalf("错误文案不对：%v", err)
 	}
-	// 0 仍按「没给端口」处理（金标 port_zero_text 的口径）。
 	if zero, err := remote.ParseTarget("example.com:0"); err != nil || zero.Port != 0 {
 		t.Fatalf("`:0` 仍应当是「没给端口」：%v %d", err, zero.Port)
 	}
 }
 
-// TestExplainSSHFailureHostKeyChanged （D5，v0.56.177）：主机密钥变更以前落进兜底，
-// 用户看到的是 **Python 列表 repr**（`['@@@@@@@@…']`）—— 既不可读也不告诉人下一步。
 func TestExplainSSHFailureHostKeyChanged(t *testing.T) {
 	target, err := remote.ParseTarget("root@example.com")
 	if err != nil {
@@ -142,7 +129,6 @@ func TestExplainSSHFailureHostKeyChanged(t *testing.T) {
 	}
 }
 
-// TestSSHArgvKeepsPasswordOutOfArgv 密码**永远不进 argv**（这一层的核心契约之一）。
 func TestSSHArgvKeepsPasswordOutOfArgv(t *testing.T) {
 	target, err := remote.ParseTarget("root@example.com")
 	if err != nil {
@@ -161,7 +147,6 @@ func TestSSHArgvKeepsPasswordOutOfArgv(t *testing.T) {
 	}
 }
 
-// TestSSHEnvNilMeansInherit 没有助手时返回 nil（= 继承当前环境），**不是空表**。
 func TestSSHEnvNilMeansInherit(t *testing.T) {
 	target, err := remote.ParseTarget("example.com")
 	if err != nil {
@@ -177,7 +162,6 @@ func TestSSHEnvNilMeansInherit(t *testing.T) {
 	}
 }
 
-// TestAskpassScopeExplicitEnvWins 显式给的 `askpass_env` 优先于秘密（与参考实现的判断顺序一致）。
 func TestAskpassScopeExplicitEnvWins(t *testing.T) {
 	target, err := remote.ParseTarget("example.com")
 	if err != nil {
@@ -203,8 +187,6 @@ func TestAskpassScopeExplicitEnvWins(t *testing.T) {
 	}
 }
 
-// TestBundleVersionNonStringIsEmpty 登记过的边界：`version` 不是字符串/数字时返回空串
-// （参考实现会走 `str(...)` 的 repr 形态，真分发包里 version 永远是字符串 → §11.8 有记录）。
 func TestBundleVersionNonStringIsEmpty(t *testing.T) {
 	dir := t.TempDir()
 	writeText(t, dir+"/bundle.json", `{"version": {"nested": 1}}`)

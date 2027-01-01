@@ -7,9 +7,6 @@ import (
 	"deployfix/src/internal/shellenv"
 )
 
-// 不变量（金标之外的那一半）：金标钉的是"和参考实现一样"，这里钉"这一层自己的纪律"——
-// 尤其是最危险的那条：**跑不了就如实说**（绝不能返回空 argv 却不给原因）。
-
 func TestPowershellArgvCarriesExitTailAndUtf8(t *testing.T) {
 	which := func(name string) string {
 		if name == "pwsh" {
@@ -46,7 +43,6 @@ func TestWindowsSplitKeepsBackslashes(t *testing.T) {
 	}
 }
 
-// `cmd /c <整串>` 里的绝对路径 exe 要去掉多余包装；操作符要**拒绝并给替代方案**（不静默执行）。
 func TestPlanCommandDropsWrapperAndRejectsOperators(t *testing.T) {
 	exists := func(path string) bool { return path == `C:\tools\run.exe` }
 	plan, err := shellenv.PlanCommand([]string{"cmd", "/c", `C:\tools\run.exe --fast`}, "win32", exists)
@@ -107,7 +103,6 @@ func TestPlanCommandKeepsExplicitGitBinSh(t *testing.T) {
 	}
 }
 
-// 纪律：跑不了 → 必须给 reason；能跑 → 必须有 tool 与 argv。
 func TestScriptPlanNeverFailsSilently(t *testing.T) {
 	noTools := func(string) string { return "" }
 	posix := func(name string) string {
@@ -151,7 +146,6 @@ func TestScriptPlanNeverFailsSilently(t *testing.T) {
 	}
 }
 
-// interop 露出来的 Windows 工具不能被当成 POSIX 工具（netstat/v0.28.0 那一类错误）。
 func TestInteropBinariesAreNotPosixTools(t *testing.T) {
 	interop := func(name string) string {
 		switch name {
@@ -190,7 +184,6 @@ func TestDefaultScriptNamesPreferOwnPlatform(t *testing.T) {
 	}
 }
 
-// 8.3 短路径被转义吃掉后的畸形 token 必须被认出来（真机实录，且曾被后台执行）。
 func TestFirstMangledPathCatchesRealRecord(t *testing.T) {
 	mangled := shellenv.FirstMangledPath([]string{"cmd", "/c", "C:PROGRA~1Javajdk-21binjava.exe", "-version"})
 	if mangled != "C:PROGRA~1Javajdk-21binjava.exe" {

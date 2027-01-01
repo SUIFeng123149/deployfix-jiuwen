@@ -53,7 +53,6 @@ func (f *fakeAgentChannel) Call(method string, params *pyjson.Object) (map[strin
 	return asMap(golden.Obj(golden.Value(objOf(entry), "result"))), nil
 }
 
-// objOf 把 `map[string]any` 折成保序对象（金标读取用）。
 func objOf(frame map[string]any) *pyjson.Object {
 	keys := make([]string, 0, len(frame))
 	for key := range frame {
@@ -94,7 +93,6 @@ func attemptsOf(c *pyjson.Object, fallback int) int {
 	return int(golden.Int(c, "attempts"))
 }
 
-// backoffOf 读 `backoff`（浮点；金标装载给的是 `json.Number`）。
 func backoffOf(c *pyjson.Object, fallback float64) float64 {
 	value, ok := c.Get("backoff")
 	if !ok {
@@ -121,7 +119,6 @@ func backoffOf(c *pyjson.Object, fallback float64) float64 {
 	return fallback
 }
 
-// remoteNames 读 `remote_names`（缺省 → nil = 不过滤）。
 func remoteNames(c *pyjson.Object) []string {
 	if !golden.Has(c, "remote_names") {
 		return nil
@@ -129,7 +126,6 @@ func remoteNames(c *pyjson.Object) []string {
 	return golden.StrList(c, "remote_names")
 }
 
-// fmtSscan 把字符串转成浮点（`backoff` 在金标里可能是 JSON 数字或字符串）。
 func fmtSscan(text string, out *float64) (int, error) {
 	trimmed := strings.TrimSpace(text)
 	value := 0.0

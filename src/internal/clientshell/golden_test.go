@@ -15,32 +15,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// `clientshell` 金标重放（P4 第四块）——**一个文件里重放两个模块**：
-// `client.py`（`internal/clientshell`）与 `client_packaging.py`（`internal/packaging`
-// 的客户端产物面）。它们共用**同一份假件**，所以合在一个域里。
-//
-// 冻的是（判据 → 冻住的到底是什么）：
-//
-//  1. **降级链三档**（`cl_open_ui_*` / `cl_run_*`）：原生窗 → 系统浏览器 → **只打印 URL**；
-//     每一档的判据（`backend` / `session.window`）与给用户看的那几句 `say` 文案。
-//  2. **引擎 URL 发现**（`cl_ui_url` / `cl_engine_health_ok_*` / `cl_run_windowed_ok` 的
-//     `win_load_url` / `cl_open_ui_real`）：token 查询参数、health 探活（200 + JSON）、
-//     **切进界面时用的那个 URL**。
-//  3. **启动器流程**（`cl_run_windowed_*` / `cl_open_window_direct_*` / `cl_force_foreground_*`）：
-//     窗口优先流程的四条出口、splash 轮询与 `min_show_s`、前台化的调用次序（含 Windows 那一段）。
-//  4. **客户端产物**（`cp_*`）：`client.spec` 全文、`client-bundle.json` 的字节、
-//     资产遍历口径、PyInstaller argv、冒烟两条命令与 env、zip 落点。
-//  5. **产物命名矩阵**（`cp_artifact_matrix`）：`deployfix-client-<平台>-<架构>-<版本>.zip` 一族、
-//     `dist/artifacts/` vs `dist/build/`、**老键别名读取侧仍认**。
-//
-// **注入面与 regen.py 一一对应**（字段名与顺序以 regen 侧为准；Go 侧多记一个字段 = 每条用例都红）：
-// 假 `webbrowser` / **同步**假 `threading` / 假 `winhost` / 假 `os` / 假 `config.load_config` /
-// 假 `urllib`（`urlopen`）/ 假 `webview`（不真建窗）/ 假时钟（`sleep` 进 calls、`monotonic` 不进）/
-// 假 `ctypes`（Windows 前台化）/ 假 `Path`（读写两面）/ 假 `shutil.which` / 假 `subprocess.run` /
-// 假 `sys` / 固定 `__file__` 与 `__version__` / 假 `artifacts._platform` / 假 `packaging.zip_bundle`。
-//
-// **`GateEnv` 一律"全开"**：金标重放走的是**注入的假件**，生产闸门由 `assembly_test.go`
-// 的哨兵单测单独钉（别在金标里验闸门）。
 func TestGoldenClientshell(t *testing.T) {
 	// 与 cases.json 对账：改完 cases.json 记得同步改这里（少一条就是"用例被静默丢掉"）。
 	const wantCases = 79
@@ -93,13 +67,6 @@ func shortenClientshell(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧两步（**照抄这个次序**）：
-//
-//	① `live_expand(case, home)` —— `<LIVE_HOME>` / `<REAL_HOME>` 都展开成固定的
-//	   `/home/tester`（后者在参考侧展开成"跑 regen 那台机器"的真 home，掩码之后同样是 `<HOME>`）；
-//	② `_mask_obj(结果, home)` —— 把展开后的真值掩码回 `<HOME>`。
 func expandClientshellCase(cases *pyjson.Object) *pyjson.Object {
 	return mapClientshellText(cases, func(text string) string {
 		return strings.NewReplacer("<LIVE_HOME>", clientshellGoldenHome,
@@ -214,7 +181,7 @@ func (f *fake) fileText(path string) (string, bool) {
 
 func (f *fake) threadStarter(name string, arg string, run func()) clientshell.ThreadHandle {
 	f.rec("thread", name, arg)
-	run() // **同步跑**：真线程的交错顺序不可复现（见 regen.py 文件头口径 ②）
+	run()
 	return fakeThread{f: f, name: name}
 }
 
@@ -268,7 +235,7 @@ func (f *fake) AcquireDLL(name string)       { f.rec("windll", name) }
 func (f *fake) ShowWindow(hwnd int, cmd int) { f.rec("user32_show_window", hwnd, cmd) }
 func (f *fake) SetForegroundWindow(hwnd int) { f.rec("user32_set_foreground", hwnd) }
 
-func (f *fake) Monotonic() float64 { return f.now } // **取值原语：不进 calls**
+func (f *fake) Monotonic() float64 { return f.now }
 
 func (f *fake) Sleep(seconds float64) {
 	f.rec("sleep", seconds)
@@ -350,7 +317,6 @@ func (f *fake) loadConfig() (map[string]any, error) {
 	return f.config, nil
 }
 
-// deps 组装这一域的 `clientshell.Deps`（GateEnv **全开**）。
 func (f *fake) deps() clientshell.Deps {
 	return clientshell.Deps{
 		Threads:      f.threadStarter,
@@ -500,7 +466,6 @@ func (f *fake) clientDeps() packaging.ClientDeps {
 	}
 }
 
-// resolveFakePath 复刻假 `Path.resolve()` 的词法那一半（消 `.` / `..`；相对路径接到 cwd）。
 func resolveFakePath(path string, cwd string) string {
 	if path == "" {
 		return "."
@@ -530,15 +495,11 @@ func resolveFakePath(path string, cwd string) string {
 	return "/" + strings.Join(stack, "/")
 }
 
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
-
 func runClientshellCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
 	f := newFake(c)
 	result, err := dispatchClientshell(t, f, c)
 	if err != nil {
-		// 异常分支**只冻类名**（掩码成 `<EXC>`），但 `calls` 照样要交出来 ——
-		// 它才是"这条路上到底碰了机器哪几下"的证据。
 		result = pyjson.NewObjectFrom(pyjson.F("error", "<EXC>"))
 	}
 	calls := make([]any, 0, len(f.calls))
@@ -643,7 +604,6 @@ func dispatchClientshell(t *testing.T, f *fake, c *pyjson.Object) (any, error) {
 	case "cp_find_pyinstaller":
 		found, ok := f.clientDeps().FindPyInstaller(golden.Str(c, "python_exe"))
 		if !ok {
-			// **装箱坑**：`[]string(nil)` 装进 `any` 之后序列化成 `[]`，不是参考实现的 `None`。
 			return any(nil), nil
 		}
 		return found, nil
@@ -720,7 +680,6 @@ func dispatchClientshell(t *testing.T, f *fake, c *pyjson.Object) (any, error) {
 	return nil, nil
 }
 
-// artifactMatrix 是**产物命名矩阵**那一组：命名 / 落点 / 老键别名读取侧仍认。
 func artifactMatrix(t *testing.T, f *fake, c *pyjson.Object) (any, error) {
 	t.Helper()
 	version := strOr(golden.Str(c, "version"), "0.56.55")
@@ -755,8 +714,6 @@ func artifactMatrix(t *testing.T, f *fake, c *pyjson.Object) (any, error) {
 	), nil
 }
 
-// constantsClientshell 走**生产的那两份**常量表（测试不许自己造一张表 ——
-// 那样测的是"测试自己的表"，生产改错了也照样绿）。
 func constantsClientshell() *pyjson.Object {
 	kinds := make([]any, 0, len(artifacts.Kinds))
 	for _, item := range artifacts.Kinds {
@@ -813,8 +770,6 @@ func (f *fake) shell(c *pyjson.Object, realOpener bool) *clientshell.Shell {
 	if !realOpener {
 		opts.WindowOpener = f.windowOpener(c)
 	}
-	// `Run` 的窗口优先那条分支只在"没有自定义 opener"时走 —— 与参考实现的
-	// `self._window_opener is None` 是同一个判据（`WindowOpener == nil`）。
 	return clientshell.NewShell(f.deps(), opts)
 }
 
@@ -912,8 +867,6 @@ func asString(value any) string {
 	return ""
 }
 
-// objToMap 把保序对象换成 `map[string]any`（值原样保留：字符串 / `json.Number` /
-// 嵌套 `*pyjson.Object` 都行 —— `pyValue` 三种形状都认）。
 func objToMap(obj *pyjson.Object) map[string]any {
 	out := map[string]any{}
 	if obj == nil {
@@ -925,8 +878,6 @@ func objToMap(obj *pyjson.Object) map[string]any {
 	return out
 }
 
-// addDirChain 复刻假件口径：声明一个目录 = 连它的父链一起当成"存在"
-// （`Path.mkdir(parents=True)` 就是这个语义）。
 func addDirChain(dirs map[string]bool, path string) {
 	current := path
 	for {

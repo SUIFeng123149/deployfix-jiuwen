@@ -10,7 +10,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// compareJSON 用**两侧共用的规范化文本**比对（键序无关、数字保字面量）。
 func compareJSON(t *testing.T, label string, got any, want any) {
 	t.Helper()
 	gotText := pyjson.CanonicalString(got)
@@ -21,7 +20,6 @@ func compareJSON(t *testing.T, label string, got any, want any) {
 	t.Errorf("%s 与参考实现不一致\n  参考: %s\n  Go  : %s", label, wantText, gotText)
 }
 
-// maskConn 与 regen 的 `mask()` 同一套：临时根 → `<TMP>`、真实 home → `<HOME>`。
 func maskConn(value any, root string) any {
 	switch x := value.(type) {
 	case string:
@@ -52,7 +50,6 @@ func maskConn(value any, root string) any {
 	return value
 }
 
-// objOf 把 `map[string]any` 折成保序对象（金标读取用）。
 func objOf(table map[string]any) *pyjson.Object {
 	keys := make([]string, 0, len(table))
 	for key := range table {

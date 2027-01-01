@@ -14,21 +14,6 @@ import (
 	"deployfix/src/internal/models"
 )
 
-// 本文件是 M6 · N5「无 LLM 的确定性部署档」的 **hermetic 判据**（假 runner，一次子进程都不起、
-// 一次网络都不出）。卡上点名的四条判据逐条钉在这里：
-//
-//	① compose 正向：命令真的来自 `compose.Invocation`（与验证层同一份 argv）；
-//	② local 正向：装依赖 →（有 build 才构建）→ 起服务，顺序即契约；
-//	③ 失败即停：第 N 步非 0 ⇒ 后面一步都不跑，且**只报事实**（退出码 + 输出尾部 + 指 diagnose）；
-//	④ 默认走原路：`[deploy].executor` 缺键 / = agent ⇒ `UseDirect` 为假（默认路径逐字节不变）。
-//
-// 另加两条守卫（卡上「防分叉」那条）：
-//
-//	⑤ `directexec` 源码里不许出现命令字面量（出现即「第二份拼装」，停手信号）；
-//	⑥ `FormOf` 与 `web.registeredForm` 同一份映射（登记形态不许两套口径）。
-
-// ── 假件 ────────────────────────────────────────────────────────────────────
-
 // recordedCall 是一次执行原语的入参快照（判据读的就是它）。
 type recordedCall struct {
 	argv    []string
@@ -66,7 +51,6 @@ func (f *fakeBackground) start(argv []string, cwd string, env map[string]string)
 	return f.err
 }
 
-// harness 是四条判据共用的执行面（**零机器接触**）。
 type harness struct {
 	run         *fakeRun
 	background  *fakeBackground
@@ -121,10 +105,7 @@ func intakeDeps() intake.Deps {
 
 func reported(h *harness) string { return strings.Join(h.reports, "\n") }
 
-// ── ④ 默认走原路（最先测：它就是「默认逐字节不变」那一句）──────────────────────
-
 func TestDefaultExecutorIsAgent(t *testing.T) {
-	// 缺键 ⇒ agent。`[deploy].mode` 旁边**没有** executor 键时一个字都不该变。
 	useDirect, source, err := directexec.UseDirect(map[string]any{
 		"deploy": map[string]any{"mode": "auto"},
 	}, nil)
@@ -173,7 +154,6 @@ func TestEnvOverridesConfigAndBadValueIsLoud(t *testing.T) {
 		t.Fatalf("来源该点名环境变量，实际 %q", source)
 	}
 
-	// 认不出的值 ⇒ **响亮报错 + 不 direct**（绝不静默进另一条执行路径）。
 	useDirect, _, err = directexec.UseDirect(map[string]any{
 		"deploy": map[string]any{"executor": "direkt"},
 	}, nil)
@@ -187,8 +167,6 @@ func TestEnvOverridesConfigAndBadValueIsLoud(t *testing.T) {
 		t.Fatalf("报错该带原值，实际 %q", err.Error())
 	}
 }
-
-// ── ① compose 正向：命令来自 compose.Invocation ─────────────────────────────
 
 func TestComposePlanUsesInvocationArgv(t *testing.T) {
 	root := t.TempDir()
@@ -229,11 +207,8 @@ func TestComposePlanRejectsMissingComposeFile(t *testing.T) {
 	}
 }
 
-// ── ② local 正向：顺序即契约 ─────────────────────────────────────────────────
-
 func TestLocalPlanOrdersInstallBuildThenServe(t *testing.T) {
 	root := t.TempDir()
-	// package.json 同时声明 build 与 dev ⇒ 三步：装依赖 → 构建 → 起服务（常驻）。
 	pkg := "{\"scripts\": {\"build\": \"vite build\", \"dev\": \"vite\"}}"
 	if err := os.WriteFile(filepath.Join(root, "package.json"), []byte(pkg), 0o644); err != nil {
 		t.Fatal(err)
@@ -299,8 +274,6 @@ func TestUnsupportedFormIsLoud(t *testing.T) {
 	}
 }
 
-// ── ③ 失败即停 + 只报事实 ────────────────────────────────────────────────────
-
 func TestRunStopsAtFirstFailureAndReportsOnlyFacts(t *testing.T) {
 	h := newHarness()
 	h.run.code = 1
@@ -337,7 +310,6 @@ func TestRunStopsAtFirstFailureAndReportsOnlyFacts(t *testing.T) {
 			t.Fatalf("报告里缺事实 %q：\n%s", want, text)
 		}
 	}
-	// **只报事实**：不许出现排障措辞（本档边界）。
 	for _, forbidden := range []string{"可能是", "建议修改", "我帮你", "让我"} {
 		if strings.Contains(text, forbidden) {
 			t.Fatalf("确定性档不许排障，报告里出现了 %q：\n%s", forbidden, text)
@@ -368,8 +340,6 @@ func TestRunStopsWhenApprovalIsRefused(t *testing.T) {
 		t.Fatalf("报告该说清是「没批准」：\n%s", reported(h))
 	}
 }
-
-// ── 收尾：验证 + 登记（与 Agent 路径同一套）──────────────────────────────────
 
 func TestSuccessfulRunVerifiesThenRegisters(t *testing.T) {
 	h := newHarness()
@@ -404,13 +374,6 @@ func TestVerifyFailureBlocksRegistration(t *testing.T) {
 	}
 }
 
-// ── ⑤ 防分叉守卫：本包源码里不许出现「第二份拼装」 ─────────────────────────
-
-// commandAssemblyFindings 扫描一段 Go 源码，返回"自己拼命令"的痕迹（空 = 干净）。
-//
-// 判据是**结构**而不是关键词：卡上的停手条件是"directexec 里出现自己拼的 docker compose /
-// 启动命令"，而"拼命令"在 Go 里必然落成 **argv 字符串字面量切片**（`[]string{"docker", ...}`）。
-// 只查关键词会误伤形态名（`case "compose":` 是 deploy_method 的取值，不是命令）。
 func commandAssemblyFindings(source string) []string {
 	findings := []string{}
 	for index, line := range strings.Split(source, "\n") {
@@ -418,11 +381,9 @@ func commandAssemblyFindings(source string) []string {
 		if strings.HasPrefix(trimmed, "//") {
 			continue // 注释里写反例（比如包注释里那句"不许出现 append(…, \"up\", \"-d\")"）不算
 		}
-		// ① argv 字符串字面量切片 = 在代码里写死命令。
 		if strings.Contains(line, "[]string{\"") {
 			findings = append(findings, "第 "+strconv.Itoa(index+1)+" 行写死了 argv 字面量："+trimmed)
 		}
-		// ② 直接把命令追加进切片（`append(argv, "up", "-d")` 那种拼装）。
 		if strings.Contains(line, "append(") && strings.Count(line, "\"") >= 4 {
 			findings = append(findings, "第 "+strconv.Itoa(index+1)+" 行在 append 里拼命令："+trimmed)
 		}
@@ -431,26 +392,22 @@ func commandAssemblyFindings(source string) []string {
 }
 
 func TestDirectExecPackageAssemblesNoCommands(t *testing.T) {
-	// ① **正控**：守卫本身必须能抓到反例（否则"全绿"只说明它什么都没查）。
 	bad := "plan := &ExecutionPlan{Steps: []intake.ExecStep{{Argv: []string{\"docker\", \"compose\", \"up\", \"-d\"}}}}"
 	if len(commandAssemblyFindings(bad)) == 0 {
 		t.Fatal("守卫抓不到「写死 argv」这个反例 —— 这条判据是假的（挖空不会红）")
 	}
 
-	// ② 真源码：一个痕迹都不许有（所有 argv 都来自 intake.DeriveExecSteps）。
 	source := readPackageSource(t)
 	if findings := commandAssemblyFindings(source); len(findings) > 0 {
 		t.Fatalf("directexec 里出现了自己拼的命令（卡上点名的停手信号）：\n  %s\n"+
 			"改法：去 intake / compose 里加函数，别在这里拼", strings.Join(findings, "\n  "))
 	}
 
-	// ③ 正向接线：计划里的步骤**必须**来自 intake 那唯一一份推导（不是本包攒的）。
 	if !strings.Contains(source, "DeriveExecSteps(") {
 		t.Fatal("directexec 没有调用 intake.DeriveExecSteps —— 那 argv 是哪来的？")
 	}
 }
 
-// readPackageSource 读本包全部**生产** .go 文件（测试文件除外）。
 func readPackageSource(t *testing.T) string {
 	t.Helper()
 	entries, err := os.ReadDir(".")
@@ -478,11 +435,7 @@ func readPackageSource(t *testing.T) string {
 	return builder.String()
 }
 
-// ── ⑥ 登记形态：与 web 的 registeredForm 同一份映射 ─────────────────────────
-
 func TestFormOfMatchesWebRegisteredForm(t *testing.T) {
-	// 两处各写一份映射（web 是包内的 registeredForm，本档不 import web），
-	// 所以用一张**显式表**钉住它们必须一致：改一处不改另一处，这里当场红。
 	cases := map[string]string{
 		"compose": "compose", "dockerfile": "dockerfile", "helm": "helm",
 		"k8s": "k8s", "systemd": "systemd", "local": "local",

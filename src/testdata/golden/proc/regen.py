@@ -1,9 +1,3 @@
-"""子进程层金标的**参考侧生成器**：跑真实 `src/deployfix/proc.py`，产出 expected.json。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/proc/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/proc
-  python3 testdata/golden/proc/regen.py --check --out-dir <同上>
-"""
 from __future__ import annotations
 
 import argparse
@@ -16,7 +10,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -25,11 +19,6 @@ from deployfix import proc as P  # noqa: E402
 
 
 def raw_bytes(case: dict) -> bytes:
-    """派生字节样本：hex 优先，其次 parts（多段拼接），最后 text+encoding。
-
-    派生结果会记进 expected.json（`hex` 字段）—— Go 侧只认那里的 hex，
-    所以"两边各写一套派生逻辑"这种漂移不会发生。
-    """
     if "hex" in case:
         return bytes.fromhex(case["hex"])
     if "parts" in case:

@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# memory-offline.sh —— 判据 N4-b：断网 / 服务不可达时**自动降级 SQLite 且不报错**。
-#
-# 判据不是「它能连上」，而是「连不上的时候会话照样跑完」。
 set -uo pipefail
 cd "$(dirname "$0")/../python" || exit 1
 PY=${PYTHON:-python}

@@ -1,15 +1,3 @@
-// Package mcp 是**只读工具面**的 MCP Server 骨架（JSON-RPC over stdio）。
-//
-// # 为什么这一层是新增的，而不是改 internal/httpapi
-//
-// 妙手自己的 HTTP 面有 59 条路由、每条都钉在文档守卫上（`docs/dev/web-api.md` 与
-// `internal/httpapi/docs_routes_test.go` 双向对账）。把 MCP 塞进去会让那条守卫每天红一次，
-// 而 MCP 的消费者是 openJiuwen 侧的 Agent，不是界面。所以它是**独立二进制 + 独立 mux**。
-//
-// # 单行不变量（与引擎协议同口径）
-//
-// 一帧一行、\n 结尾、UTF-8、不转义非 ASCII；帧内不许出现裸 \n / \r / U+2028 / U+2029 / NUL
-// —— 违者**报错而不是写半帧**（截断片段可能仍是合法 JSON，会被对端当成完整请求）。
 package mcp
 
 import (
@@ -39,7 +27,6 @@ func ReadFrame(r io.Reader) ([]byte, error) {
 				if len(bytes.TrimSpace(line)) == 0 {
 					return nil, io.EOF
 				}
-				// 有内容但没有换行 —— 半帧。静默接受会把「对端写一半就断」当成完整请求。
 				return nil, ErrHalfFrame
 			}
 			return nil, err
@@ -55,10 +42,6 @@ func ReadFrame(r io.Reader) ([]byte, error) {
 	}
 }
 
-// WriteFrame 写一帧：紧凑 JSON + 单个 \n。
-//
-// payload 直接由调用方给出已经序列化好的字节（本包**不做**序列化决策 ——
-// 键序是契约，序列化必须走 `pyjson`，那是仓库既有的唯一实现）。
 func WriteFrame(w io.Writer, payload []byte) error {
 	if err := CheckSingleLine(payload); err != nil {
 		return err

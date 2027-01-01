@@ -9,13 +9,6 @@ import (
 	"deployfix/src/internal/containercli"
 )
 
-// 后端 → 期望 argv 的**表驱动**判据（卡里点名的两条就长在这张表里）：
-//
-//	backend=podman  ⇒ podman build … / podman inspect … / podman pull … …
-//	backend=nerdctl ⇒ compose ps **降级**成 nerdctl ps -a + 一句说明
-//	backend=docker  ⇒ 与改造前写死的 docker … 字面量**逐字节相同**
-//
-// docker 那一列同时是**反证**：把任一构造器改成永远返回 docker 字面量，podman 列当场红。
 func TestBuildArgvPerBackend(t *testing.T) {
 	cases := []struct {
 		what string
@@ -101,11 +94,6 @@ func TestBuildArgvPerBackend(t *testing.T) {
 	}
 }
 
-// **逐字节**判据：docker 后端（含零值 / 未知后端名）造出来的 argv 必须与改造前 verify 里
-// 写死的字面量一个字都不差 —— 金标 compose / dockerfile 域的 calls 就是这条的落地。
-//
-// 反证：任何一个构造器被改成「永远返回 docker 字面量」，上面那张表的 podman 列立刻红；
-// 反过来，若把 docker 那一档写错（多一个 flag / 少一个空格），这一条红。
 func TestDockerBackendIsByteIdenticalToLegacyLiterals(t *testing.T) {
 	backends := []struct {
 		name    string
@@ -179,10 +167,6 @@ func TestDockerBackendIsByteIdenticalToLegacyLiterals(t *testing.T) {
 	}
 }
 
-// ── nerdctl 的 compose ps 降级（卡里点名的那条坑）───────────────────────────
-
-// 判据：nerdctl ⇒ 降级 argv + **如实说明**（含后端名与「降级」语义）；docker/podman ⇒
-// 原样模板查询、**不许**出现降级说明。
 func TestComposePsFormatDegradesOnNerdctl(t *testing.T) {
 	nerdctl := containercli.Backend{Name: containercli.Nerdctl}
 	ps := nerdctl.ComposePsFormat([]string{"nerdctl", "compose"})
@@ -217,8 +201,6 @@ func TestComposePsFormatDegradesOnNerdctl(t *testing.T) {
 	}
 }
 
-// 自定义模板（deployed 那一档用 {{.Service}} {{.State}}）也要能被 nerdctl 降级拦下 ——
-// 这正是卡里点名的「--format {{.State}} 字段 nerdctl 不支持」。
 func TestComposePsFormatOfDegradesForStateTemplate(t *testing.T) {
 	nerdctl := containercli.Backend{Name: containercli.Nerdctl}
 	ps := nerdctl.ComposePsFormatOf([]string{"nerdctl", "compose"}, "{{.Service}} {{.State}}")
@@ -277,7 +259,6 @@ func TestResolveFollowsComposeProbe(t *testing.T) {
 	compose.InvalidateCache()
 }
 
-// 探测全落空 ⇒ 回落 docker（= 今天的行为），不是空后端。
 func TestResolveFallsBackToDockerWhenNothingDetected(t *testing.T) {
 	compose.InvalidateCache()
 	defer compose.InvalidateCache()
@@ -290,7 +271,6 @@ func TestResolveFallsBackToDockerWhenNothingDetected(t *testing.T) {
 	}
 }
 
-// FromComposeCmd 是纯函数：未知 CLI / 空 argv ⇒ Default（不猜）。
 func TestFromComposeCmdNeverGuesses(t *testing.T) {
 	for _, cmd := range [][]string{nil, {}, {"crictl", "compose"}} {
 		backend := containercli.FromComposeCmd(cmd)
@@ -317,7 +297,6 @@ func TestFromComposeCmdCopiesArgv(t *testing.T) {
 	}
 }
 
-// BackendFromName 是「只知道后端名」那一档的纯函数：名字 → 完整结论。
 func TestBackendFromName(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -326,7 +305,6 @@ func TestBackendFromName(t *testing.T) {
 	}{
 		{containercli.Docker, "docker", "docker compose ps --format {{.Service}} {{.Status}}"},
 		{containercli.Podman, "podman", "podman compose ps --format {{.Service}} {{.Status}}"},
-		// nerdctl 的 compose ps 一律降级 —— 名字一进来就要带上这条坑。
 		{containercli.Nerdctl, "nerdctl", "nerdctl ps -a"},
 		{"crictl", "docker", "docker compose ps --format {{.Service}} {{.Status}}"},
 		{"", "docker", "docker compose ps --format {{.Service}} {{.Status}}"},

@@ -11,25 +11,6 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// ── `remote deploy` 多目标并行（v0.56.154 · CURRENT.md 下一轮候选 ②）──────────────
-//
-// 现状是「一次一台」：`remote deploy {name} {location}` 只认一个连接名。这里让 `name`
-// 支持逗号分隔（`prod-a,prod-b`），多于一个就**并行**跑，单名那条路一个字节都不动 ——
-// 根命令树被守卫冻着（`internal/cli/testdata/command_tree.json` 逐字段比对），所以
-// 不新增子命令、也不新增 flag：只把同一个位置参数当列表用。
-//
-// 三条纪律：
-//  ① **输出不串行**：每个目标一个带前缀的写者（`[name] `），整行原子写，
-//     否则并发事件会糊成一行；
-//  ② **审批必须排队**：远端审批要读 stdin（`SetupPrompt`），两个 goroutine 同时读会把
-//     一次输入喂给错的目标 —— 所以 Decide 整段加锁，一个目标问完再轮到下一个；
-//  ③ **判据不放松**：全部成功才 `ExitOK`；任何一个失败就是 `ExitBusiness`，
-//     并把失败原因原样列在汇总里（不吞、不折算成"部分成功"）。
-
-// remoteDeployNames 把 `remote deploy` 的 name 拆成目标列表。
-//
-// 逗号是唯一分隔符；空白去掉、空项丢掉、重复只留第一次出现（同名跑两遍没有意义，
-// 而且会并发抢同一份远端目录）。
 func remoteDeployNames(raw string) []string {
 	parts := strings.Split(raw, ",")
 	out := make([]string, 0, len(parts))
@@ -52,8 +33,6 @@ type remoteDeployOutcome struct {
 	Elapsed time.Duration
 }
 
-// prefixedWriter 把整行写原子化并加目标前缀。**按整次 Write 加锁**：writeConsole 每次
-// 调用就是一行，所以并发目标的行不会互相插进对方的行中间。
 type prefixedWriter struct {
 	mu     *sync.Mutex
 	inner  io.Writer
@@ -84,9 +63,6 @@ func runRemoteDeployFanout(
 		wg.Add(1)
 		go func(index int, entry connections.Entry) {
 			defer wg.Done()
-			// 一个目标炸了不该连累另外几个：`RemoteDeploy` 里跑的是真 ssh / 真容器，
-			// 任何一处 panic 都会让 `wg.Wait` 永远等不到 —— 另外几条已经部署到一半的目标
-			// 连结果都拿不回来。兜住之后把它记成这个目标自己的失败。
 			started := time.Now()
 			defer func() {
 				if recovered := recover(); recovered != nil {
@@ -102,13 +78,6 @@ func runRemoteDeployFanout(
 			out[index] = remoteDeployOutcome{Name: entry.Name, Result: result, Elapsed: time.Since(started)}
 		}(index, entry)
 	}
-	// D15（v0.56.181）：`wg.Wait()` **没有上界** —— 只要有一台卡住（ssh 连上了不说话、
-	// 或者远端 agent 不吐事件），整条命令就永远不返回，另外几台的结果也拿不回来。
-	// 现在最多等 `remoteDeployFanoutBudget`；到点就把还没回来的目标记成"超时未回"并返回。
-	//
-	// 为什么是"记一笔再返回"而不是杀掉它们：这些 goroutine 里是真 ssh / 真容器，
-	// 从外面硬杀会把半成品留在目标机上（比"慢"更糟）。用户拿到汇总后可以单独
-	// `remote probe <名字>` 看那台现在什么状态 —— 这比"什么都没有"有用。
 	done := make(chan struct{})
 	go func() { wg.Wait(); close(done) }()
 	select {
@@ -127,13 +96,6 @@ func runRemoteDeployFanout(
 	return out
 }
 
-// remoteDeployFanoutBudget 多目标并行时的**整条命令**上限。
-//
-// 为什么是 2 小时：单台一次真实部署（拉镜像 + 起容器 + 验收）实测在几十分钟量级，
-// 这里给足余量，只为兜住"永远不返回"那一档 —— 它是**兜底**，不是"催你快一点"。
-// 要更严的时限请用单台的 `--idle-timeout`（那是"多久没事件算卡住"，语义不同）。
-// 是 var 而不是 const：测试要把这个兜底调到毫秒级才能验"到点会返回"（否则一条单测要跑两小时 ——
-// 实测踩到过：`go test ./internal/cli` 被这条挂到 600s 超时）。生产不改它。
 var remoteDeployFanoutBudget = 2 * time.Hour
 
 // remoteDeploySummaryLines 渲染多目标汇总（一个目标一行 + 一行总账）。
@@ -166,16 +128,11 @@ func remoteDeploySummaryLines(outcomes []remoteDeployOutcome) []string {
 	return lines
 }
 
-// remoteDeployElapsed 把耗时写成 `12.3s`（与单目标那行的时间口径一致）。
 func remoteDeployElapsed(elapsed time.Duration) string {
 	seconds := elapsed.Seconds()
 	return pyStr(int64(seconds*10)/10) + "s"
 }
 
-// commandRemoteDeployMany 是多目标那条路：并行跑、按名字前缀直播、最后一张汇总表。
-//
-// 失败要**先解析再开跑**：一个名字打错就别把另外几台也点着了（远端部署要动别人的机器，
-// 半途而废比根本没开始更糟）。
 func commandRemoteDeployMany(deps Deps, values map[string][]string, names []string) int {
 	location := firstValue(values, "location")
 	mission := stringValue(values, "mission", "bringup")
@@ -223,7 +180,6 @@ func commandRemoteDeployMany(deps Deps, values map[string][]string, names []stri
 	if flagValue(values, "as_json") {
 		rows := make([]any, 0, len(outcomes))
 		for _, outcome := range outcomes {
-			// 每个目标一条，键序照 `ToDict()` 的老口径，`name` 补在最后（多目标得知道这是谁）。
 			rows = append(rows, outcome.Result.ToDict().Set("name", outcome.Name))
 		}
 		writeJSON(deps, rows)

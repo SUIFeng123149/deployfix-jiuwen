@@ -10,7 +10,6 @@ import (
 	"deployfix/src/internal/install/win"
 )
 
-// openWinDeps 是"闸门全开"的装配（写盘 / 子进程都放行）—— 与 `acceptance/45` 的 ③ 段同形。
 func openWinDeps() win.Deps {
 	return win.System(win.SystemOptions{GateEnv: func(string) string { return "1" }})
 }
@@ -20,14 +19,6 @@ func closedWinDeps() win.Deps {
 	return win.System(win.SystemOptions{GateEnv: func(string) string { return "" }})
 }
 
-// TestNotMigratedForMatchesBareNames 登记表里的 `Function` 是**给人看的**（名字后面挂着
-// `（…）` 说明），而调用点写的是**裸函数名** ⇒ 查找必须按裸名匹配。
-//
-// 这条判据是**实测抓出来的**：2026-10-11 之前是 `==` 逐字比，于是
-// `NotMigratedFor("docker_setup.relaunch_as_admin")`（`docker.go` 的提权出口）与
-// `NotMigratedFor("win_installer.build_setup")`（本包 `build` 子命令的出口）
-// **一条都匹配不上**，用户看到的是「这个函数没有进 NotMigratedModules —— 先登记再回错」
-// —— 一条**假的欠账**，正好把登记表的意义抹掉。
 func TestNotMigratedForMatchesBareNames(t *testing.T) {
 	for _, name := range []string{
 		"docker_setup.relaunch_as_admin",
@@ -42,14 +33,12 @@ func TestNotMigratedForMatchesBareNames(t *testing.T) {
 			t.Errorf("%s 取回来的登记名对不上：%q", name, got.Function)
 		}
 	}
-	// 真没登记的仍要回兜底（别把兜底也修掉了）。
 	fallback := win.NotMigratedFor("这个函数不存在")
 	if fallback.Depends != "（未登记）" {
 		t.Errorf("没登记的必须回兜底，实际 %q", fallback.Depends)
 	}
 }
 
-// TestRunMainUsageIsLoud 空参数 / 未知子命令都回 **2** 且说了要什么（argparse 也是 2）。
 func TestRunMainUsageIsLoud(t *testing.T) {
 	for _, args := range [][]string{{}, {"frobnicate"}} {
 		var buffer bytes.Buffer
@@ -63,8 +52,6 @@ func TestRunMainUsageIsLoud(t *testing.T) {
 	}
 }
 
-// TestRunMainBuildStaysLoudAndDistinguishesUsage `build` 那条路**响亮回未迁移**，
-// 而"参数敲错"仍回 2 —— 两个码不许混（自动化要分得出"我敲错了"和"这版还没做"）。
 func TestRunMainBuildStaysLoudAndDistinguishesUsage(t *testing.T) {
 	var usage bytes.Buffer
 	if code := win.RunMain(openWinDeps(), []string{"build"}, &usage); code != 2 {
@@ -105,7 +92,6 @@ func TestRunMainManifestRequiresVersionAndURL(t *testing.T) {
 	}
 }
 
-// TestRunMainManifestIsGateHonest 闸门关着时**三份 YAML 一份都不落**，且回 1 + 说了为什么。
 func TestRunMainManifestIsGateHonest(t *testing.T) {
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "deployfix-setup-windows-x86_64-1.2.3.exe")
@@ -128,8 +114,6 @@ func TestRunMainManifestIsGateHonest(t *testing.T) {
 	}
 }
 
-// TestRunMainManifestPrintsThreeKindsInOrder 三件套**逐条两空格缩进**、顺序 version→installer→locale
-// （参考实现的 `for kind, path in files.items(): safe_print(f"  {kind}: {path}")`）。
 func TestRunMainManifestPrintsThreeKindsInOrder(t *testing.T) {
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "deployfix-setup-windows-x86_64-1.2.3.exe")
@@ -162,9 +146,6 @@ func TestRunMainManifestPrintsThreeKindsInOrder(t *testing.T) {
 	}
 }
 
-// TestRunMainManifestSilentSwitchIsInnoAware（v0.56.185）：正式交付的 Windows 安装器是
-// **Inno Setup 的向导壳**，它只认 `/VERYSILENT`（不认内层自研 exe 的 `/S`）。
-// 渠道脚本因此必须能把这个开关传下来 —— 不给时生成出来的清单必须**逐字节仍是 `/S`**。
 func TestRunMainManifestSilentSwitchIsInnoAware(t *testing.T) {
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "deployfix-setup-windows-x86_64-1.2.3.exe")
@@ -186,14 +167,10 @@ func TestRunMainManifestSilentSwitchIsInnoAware(t *testing.T) {
 		}
 		return string(raw)
 	}
-	// 五处 = 顶层 Silent / SilentWithProgress / Upgrade 三行 + `Installers[]` 里的两行
-	// （与 `packaging.go` 那两段拼装逐处对应）。
-	// ① 缺省：五处仍是 `/S`（内层自研 exe 那条路的行为一个字节没变）。
 	byDefault := read()
 	if strings.Count(byDefault, ": /S") != 5 || strings.Contains(byDefault, "/VERYSILENT") {
 		t.Errorf("缺省应当是五处 `/S`、不许出现 VERYSILENT：\n%s", byDefault)
 	}
-	// ② 显式给 Inno 的开关：五处都换成它（winget 的 `--silent` 才真的静默）。
 	inno := read("--silent-switch", "/VERYSILENT")
 	if strings.Count(inno, ": /VERYSILENT") != 5 {
 		t.Errorf("`--silent-switch /VERYSILENT` 应当落在五处（三行顶层 + 两行 Installers）：\n%s", inno)
@@ -203,8 +180,6 @@ func TestRunMainManifestSilentSwitchIsInnoAware(t *testing.T) {
 	}
 }
 
-// TestRunMainManifestValidateStaysHonest `--validate` 在没有 winget 的机器上
-// **回 1 且说清"没法校验"**（如实记录，不假装验过）。
 func TestRunMainManifestValidateStaysHonest(t *testing.T) {
 	deps := openWinDeps()
 	if deps.Which("winget") != "" {

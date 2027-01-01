@@ -2,7 +2,6 @@ package gateenv
 
 import "testing"
 
-// TestOnAcceptsTheWholeFamily 钉住「哪些写法算开」—— 全树只有这一个口径。
 func TestOnAcceptsTheWholeFamily(t *testing.T) {
 	open := []string{"1", "true", "TRUE", "True", "yes", "YES", "on", "ON", " on ", "\ttrue\n"}
 	for _, raw := range open {
@@ -20,17 +19,12 @@ func TestOnAcceptsTheWholeFamily(t *testing.T) {
 	}
 }
 
-// TestOnWithNilGetenvIsClosed 钉住 nil 的语义：**读不到就当关着**，绝不 panic。
-//
-// 收敛前这一档有 4 种行为（false / os.Getenv / defaultGetenv / panic），
-// 其中 6 份会 panic —— 那是「靠装配纪律活着」。
 func TestOnWithNilGetenvIsClosed(t *testing.T) {
 	if On(nil, "DEPLOYFIX_ANY_ALLOW_ANY") {
 		t.Fatal("getenv == nil 时必须当关着")
 	}
 }
 
-// TestResolveFallsBackToOSGetenv 钉住构造函数那一层：nil → os.Getenv（而不是 nil）。
 func TestResolveFallsBackToOSGetenv(t *testing.T) {
 	t.Setenv("DEPLOYFIX_GATEENV_PROBE", "on")
 	if !On(Resolve(nil), "DEPLOYFIX_GATEENV_PROBE") {

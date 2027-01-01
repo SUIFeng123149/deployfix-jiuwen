@@ -2,12 +2,6 @@ package pyjson
 
 import "testing"
 
-// TestAsListAcceptsTheRealDecoderShapes 钉住 `AsList` 认得的几种形状。
-//
-// 为什么单开一条（第十九条轨道，真机验收抓到的）：真 `config.toml` 的
-// `[[llm.providers]]` 由 BurntSushi/toml 解出来是 **`[]map[string]any`**，而金标/单测喂的是
-// 手写 `[]any`。只认 `[]any` 的读者在真机上看到空表 —— 用户存了 api_key 界面照样说
-// 「没有可用的 LLM provider」（`docs/dev/go-lessons.md` 第 158⑤/169 条那一族）。
 func TestAsListAcceptsTheRealDecoderShapes(t *testing.T) {
 	rows := []map[string]any{{"name": "api", "api_key": "k"}, {"name": "ollama"}}
 	cases := []struct {
@@ -35,7 +29,6 @@ func TestAsListAcceptsTheRealDecoderShapes(t *testing.T) {
 			t.Errorf("%s：条数 %d（want %d）", item.name, len(got), item.want)
 		}
 	}
-	// 数组表那一条要连**内容**一起对（别只对长度）。
 	got := AsList(rows)
 	if table, ok := got[0].(map[string]any); !ok || table["api_key"] != "k" {
 		t.Errorf("数组表被折坏了：%#v", got[0])

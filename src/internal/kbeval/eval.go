@@ -15,10 +15,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// Query 是一条带明确判定标签的检索评测记录。
-//
-// 空 RelevantCaseIDs 不是"暂未标注"，而是 NoAnswer=true 的**真无答案**查询。
-// 这个区别必须显式写进 JSONL，否则"漏标"会伪装成"应该弃答"。
 type Query struct {
 	ID              string
 	Query           string
@@ -162,10 +158,6 @@ func objectStrings(object *pyjson.Object, key string) ([]string, error) {
 	return out, nil
 }
 
-// CaseIDFromDocID 只接受本仓库写入的案例分块 ID：`self:<case-id>:<chunk-index>`。
-//
-// README / GitHub issue 等其它语料照旧参与检索，但它们不是人工标注的"修复案例"，
-// 不能用来虚增案例级 Recall 或 MRR。
 func CaseIDFromDocID(docID string) (string, bool) {
 	if !strings.HasPrefix(docID, kb.IndexDocIDPrefix) {
 		return "", false
@@ -181,11 +173,6 @@ func CaseIDFromDocID(docID string) (string, bool) {
 	return parts[1], true
 }
 
-// HitKey 是一条命中在评测里的稳定身份：
-//   - `self:<case-id>:<chunk>` → `case:<case-id>`
-//   - GitHub Issue / README 等文档 → `doc:<canonical-url>`
-//
-// 文档分块共用同一个 URL，因此同一文档的多个分块也只占一个排名位置。
 func HitKey(hit *pyjson.Object) (string, bool) {
 	if hit == nil {
 		return "", false
@@ -219,7 +206,6 @@ func CollapseHits(hits []*pyjson.Object) []string {
 	return out
 }
 
-// LabelKey 把人工标签折成与 HitKey 相同的口径。
 func LabelKey(label string) (string, bool) {
 	label = strings.TrimSpace(label)
 	if label == "" {
@@ -484,7 +470,6 @@ func Aggregate(scores []QueryScore) Metrics {
 	return out
 }
 
-// percentile 使用 nearest-rank；样本量小时不会因为插值制造出比实测更乐观的数。
 func percentile(values []float64, ratio float64) float64 {
 	if len(values) == 0 {
 		return 0
@@ -501,7 +486,6 @@ func percentile(values []float64, ratio float64) float64 {
 	return ordered[index]
 }
 
-// DurationMilliseconds 保留三位小数，便于报告稳定复现且不夸大精度。
 func DurationMilliseconds(start time.Time, end time.Time) float64 {
 	return float64(end.Sub(start).Microseconds()) / 1000
 }

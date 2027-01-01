@@ -1,14 +1,5 @@
 package tools_test
 
-// 第 2 条（前后端分离两仓）：会话**根集合**的判据 —— `exec_command` 的 cwd 白名单。
-//
-// 这一组同时钉死两件事：
-//  1. **单根 = 老行为**：只有一个根时，`ToolContext.ContainsRoot` 与加这一层之前那句
-//     `hostpath.IsRelativeTo(cwd, hostpath.Resolve(Project.Root))` 逐条同结论
-//     （既有单仓项目的判据一个字节都不许变 —— 它被金标域 `tools` 冻着）；
-//  2. **多根只放宽"有哪些根"，不放宽"怎么判"**：cwd 落在任意一个根里才放行，
-//     落在集合外（含"另一个根的兄弟目录"这种前缀陷阱）**照样拒绝**。
-
 import (
 	"os"
 	"strings"
@@ -55,7 +46,6 @@ func TestRootSetSingleRootMatchesTheLegacyLexicalRule(t *testing.T) {
 
 func TestRootSetSecondRootWidensTheWhitelistOnlyInsideIt(t *testing.T) {
 	ctx := newRootTestContext("/proj/app")
-	// 反证的**前提**：还没接入组件时，第二个仓库的目录必须是被拒的。
 	if ctx.ContainsRoot("/proj/front/src") {
 		t.Fatal("还没接入组件，`/proj/front/src` 就被放行了 —— 白名单没在起作用")
 	}
@@ -65,7 +55,6 @@ func TestRootSetSecondRootWidensTheWhitelistOnlyInsideIt(t *testing.T) {
 	if !ctx.ContainsRoot("/proj/front/src") {
 		t.Error("接入组件之后，它的子目录仍被拒 —— 多根白名单没接上 exec 判据")
 	}
-	// **主根不许丢**（attach 只加不改）。
 	if !ctx.ContainsRoot("/proj/app/backend") {
 		t.Error("接入第二个根之后，主项目自己被锁在外面了")
 	}
@@ -99,13 +88,6 @@ func TestRootSetAddIsIdempotentAndNormalizes(t *testing.T) {
 	}
 }
 
-// TestToolContextWithoutRootSetFallsBackToTheProjectRoot 钉住"老装配路径"（字面量造的
-// `ToolContext` / 金标 / CLI）—— `RootSet` 为 nil 时必须退回单根，而不是"什么都不能写"。
-//
-// v0.56.93：以前这里还有一段"`AddRoot` 在 nil 时**就地建集合**"，那条路径随
-// `ToolContext.AddRoot` 一起删了（它是死代码：生产上加根走 `LiveSession.AddComponent` /
-// `SetProjectRoot` 里的 `rootSet.Add`）。**"nil 退回单根"本身必须继续钉住** —— 它是老金标
-// 形状不退化的依据，与"要不要能加根"无关。
 func TestToolContextWithoutRootSetFallsBackToTheProjectRoot(t *testing.T) {
 	ctx := &tools.ToolContext{Project: models.ProjectProfile{Root: "/proj/app"}}
 	if !ctx.ContainsRoot("/proj/app/backend") {
@@ -119,8 +101,6 @@ func TestToolContextWithoutRootSetFallsBackToTheProjectRoot(t *testing.T) {
 	}
 }
 
-// TestExecUsesTheRootSetForCwdAndAnalysis 是**接线守卫**：判据写好了，还得真的接在
-// `exec_command` 上 —— 源码里少一句 `ctx.Roots()`，多根白名单就只是个摆设。
 func TestExecUsesTheRootSetForCwdAndAnalysis(t *testing.T) {
 	raw, err := os.ReadFile("exec.go")
 	if err != nil {

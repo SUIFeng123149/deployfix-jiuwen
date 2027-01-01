@@ -1,11 +1,3 @@
-"""钉住 `agents-tokens.py --since`：跨轮转文件按时间戳统计。
-
-2026-11-30 实测踩到两件事，都会让两档 token 对照失真：
-
-1. `llm.log` 跑到一半被 openjiuwen 轮转成 `llm.log.1`，先前记下的字节偏移直接失效
-   （偏移 16.9 MB，轮转后只剩 3.8 MB ⇒ 统计出 0）；
-2. 只读当次那份会漏掉前半批，平均 token 偏低，结论跟着错。
-"""
 from __future__ import annotations
 
 import importlib.util
@@ -43,14 +35,12 @@ def test_since_spans_rotated_files(tmp_path, capsys):
                         "--since", "2026-11-30 20:45:00"])
     out = capsys.readouterr().out
     assert code == 0
-    # 100+200 / 10+20；那条 999 必须被排除，否则就是「把历史批次算进来了」
     assert "prompt=300" in out, out
     assert "completion=30" in out, out
     assert "calls=2" in out, out
 
 
 def test_since_writes_nothing_outside_the_window(tmp_path, capsys):
-    """窗口之后没有任何调用 ⇒ 老老实实数 0，不拿别的批次凑数。"""
     module = _load()
     (tmp_path / "llm.log").write_text(
         _line("2026-11-30 19:00:00", 500, 50) + "\n", encoding="utf-8")

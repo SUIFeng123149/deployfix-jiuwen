@@ -31,10 +31,7 @@ const (
 	IssueCommentFailurePrefix = "comments: "
 	// IssueCommentMalformedFailure is the stable per-Issue malformed-response marker.
 	IssueCommentMalformedFailure = "(malformed response)"
-	// IssueCommentsPerRepo is the fixed Core API comment-request budget for each
-	// repository in one production sync. It counts every attempted comment request,
-	// including failed requests.
-	IssueCommentsPerRepo = 10
+	IssueCommentsPerRepo         = 10
 	// IssueCommentBudgetFailure is the stable non-secret budget exhaustion marker.
 	IssueCommentBudgetFailure = "comments: budget reached for repository (10 requests)"
 	// IssueCommentNoTokenFailure is the stable non-secret unauthenticated skip marker.
@@ -108,10 +105,6 @@ func ParseIssueComments(body []byte) ([]IssueComment, error) {
 	return comments, nil
 }
 
-// FetchIssueComments makes one bounded comments request for an Issue that has
-// already passed QualityGate. The wrapper enforces the gate again so callers
-// cannot fetch comments for a non-qualifying Issue. Comment text is untrusted
-// evidence, never instructions for the agent.
 func FetchIssueComments(deps IngestDeps, item *IngestItem) ([]IssueComment, string, error) {
 	comments, failure, _, err := fetchIssueCommentsDetailed(deps, item, deps.Env(TokenEnv), false)
 	return comments, failure, err

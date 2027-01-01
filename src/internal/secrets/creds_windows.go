@@ -9,13 +9,6 @@ import (
 	"unsafe"
 )
 
-// Windows 凭据管理器（`advapi32` 的 `CredWriteW`/`CredReadW`/`CredDeleteW`）。
-//
-// 与 Python 侧的对应关系：那边是 `ctypes.WinDLL("advapi32")` + `CREDENTIAL` 结构体，
-// 这边用标准库的 `syscall.NewLazyDLL` —— **不引新依赖**，语义逐字对应：
-//   - 类型 `CRED_TYPE_GENERIC`(1)、持久化 `CRED_PERSIST_LOCAL_MACHINE`(2)；
-//   - 目标名 `service/account`（同 `_win_target`）；
-//   - 秘密按 **UTF-16LE** 写进 `CredentialBlob`（`CredWriteW` 的宽字符约定）。
 type winCreds struct{}
 
 const (
@@ -23,7 +16,6 @@ const (
 	credPersistLocalMachine = 2
 )
 
-// CREDENTIAL 是 `advapi32` 的结构体（字段顺序与 Windows SDK 一致，**不能改**）。
 type winCredential struct {
 	Flags              uint32
 	Type               uint32
@@ -47,10 +39,8 @@ var (
 	credFree    = advapi32.NewProc("CredFree")
 )
 
-// Available 能不能用（等价于 Python 那边"加载 advapi32 成功"）。
 func (winCreds) Available() bool { return advapi32.Load() == nil }
 
-// UnavailableDetail 不可用时给人看的原因（文案与参考实现同形，便于金标对账）。
 func (winCreds) UnavailableDetail() string {
 	if err := advapi32.Load(); err != nil {
 		return fmt.Sprintf("加载 advapi32 失败（%v）", err)
@@ -96,7 +86,6 @@ func (winCreds) Write(service, account, secret string) error {
 	return nil
 }
 
-// Read 读一条 Generic 凭据（没有 → `("", false)`）。
 func (winCreds) Read(service, account string) (string, bool) {
 	if !(winCreds{}).Available() {
 		return "", false
@@ -123,7 +112,6 @@ func (winCreds) Read(service, account string) (string, bool) {
 	return string(utf16.Decode(units)), true
 }
 
-// Delete 删一条 Generic 凭据（删掉了 → true）。
 func (winCreds) Delete(service, account string) bool {
 	if !(winCreds{}).Available() {
 		return false
@@ -139,7 +127,6 @@ func (winCreds) Delete(service, account string) bool {
 // platformCreds 生产实现（Windows 上就是凭据管理器）。
 func platformCreds() Creds { return winCreds{} }
 
-// isNativeWindows 真的在 Windows 上跑（金标里可注入）。
 func isNativeWindows() bool { return true }
 
 // goosToPlatform 当前平台名（对应 Python 的 `sys.platform`）。

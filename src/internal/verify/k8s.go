@@ -10,8 +10,6 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// 云原生验证面（V2.1）：k8s / helm + 事件语义化 + 两个轮询等待。
-
 // PodState 是一个 Pod 的状态摘要（`_parse_pod_states` 的产物）。
 type PodState struct {
 	Pod           string
@@ -23,7 +21,6 @@ type PodState struct {
 	Phase         string
 }
 
-// ToDict 折成保序对象（键序 = 参考实现 dict 的插入序）。
 func (p PodState) ToDict() *pyjson.Object {
 	labels := pyjson.NewObjectFrom()
 	for _, key := range p.LabelOrder {
@@ -39,8 +36,6 @@ func (p PodState) ToDict() *pyjson.Object {
 	)
 }
 
-// ParsePodStates 复刻 `_parse_pod_states`：`kubectl get pods -o json` →
-// `[{pod, ready, restarts, waiting_reason, phase}]`（解析失败 → 空集）。
 func ParsePodStates(text string) []PodState {
 	var data map[string]any
 	if err := json.Unmarshal([]byte(text), &data); err != nil {
@@ -92,10 +87,6 @@ func ParsePodStates(text string) []PodState {
 	return out
 }
 
-// MatchPods 复刻 `_match_pods`：工作负载归属匹配
-// （列表按 Pod 名精确/前缀、标签 `app` / `app.kubernetes.io/name`）。
-//
-// kube-prometheus 等使用 `app.kubernetes.io/name` 而非 `app` → 兼容两种标签规范。
 func MatchPods(pods []PodState, app string) []PodState {
 	out := []PodState{}
 	for _, pod := range pods {
@@ -109,11 +100,6 @@ func MatchPods(pods []PodState, app string) []PodState {
 	return out
 }
 
-// VerifyK8s 复刻 `verify_k8s`：按工作负载查 Pod 状态（`kubectl get pods -o json`，
-// 按标签/名前缀过滤）。
-//
-// 无 kubectl / 集群不可达 → 降级为提示（环境限制不算部署失败）；
-// 集群可达但 Pod 未就绪（CrashLoopBackOff/ImagePullBackOff/Pending…）→ 判失败。
 func VerifyK8s(deps Deps, targets []models.HealthTarget) (bool, []string, error) {
 	lines := []string{"k8s 部署：工作负载 Pod 状态（kubectl get pods）"}
 	if deps.Which("kubectl") == "" {
@@ -178,8 +164,6 @@ func VerifyK8s(deps Deps, targets []models.HealthTarget) (bool, []string, error)
 				allReady = false
 			}
 		}
-		// 深检（P1）：Pod 全就绪也未必打得开 —— Service 端点 / Ingress 后端 / TLS 证书。
-		// 只在生产装配（`Deps.DeepCluster`）跑；金标假件不设它 ⇒ 调用序列不变。
 		if allReady && deps.DeepCluster {
 			deepOK, deepLines := deepExposure(deps, app, namespace)
 			lines = append(lines, deepLines...)
@@ -201,12 +185,6 @@ func podReason(pod PodState) string {
 	return "未就绪"
 }
 
-// EventsSemantic 复刻 `events_semantic`：`kubectl get events` 文本 → 归类行
-// （事件原因 + 可行动建议），最多 30 条。
-//
-// 输入示例行：
-//
-//	`0s    Warning   FailedScheduling  pod/web-1  0/1 nodes are available: 1 Insufficient cpu.`
 func EventsSemantic(text string) []string {
 	actions := map[string]string{}
 	for _, row := range EventActions {
@@ -240,8 +218,6 @@ func EventsSemantic(text string) []string {
 	return out
 }
 
-// K8sEvents 复刻 `k8s_events`：查询命名空间事件并做语义化
-// （只读；kubectl 缺失/集群不可达降级）。
 func K8sEvents(deps Deps, namespace string) (bool, []string, error) {
 	lines := []string{"k8s 事件语义化（" + namespace + "）"}
 	if deps.Which("kubectl") == "" {
@@ -275,10 +251,6 @@ func K8sEvents(deps Deps, namespace string) (bool, []string, error) {
 	return true, lines, nil
 }
 
-// WaitK8sPods 复刻 `wait_k8s_pods`：等待工作负载全部 Pod Ready
-// （轮询 `kubectl get pods`，超时给状态摘要）。
-//
-// 大项目部署专用：把 Agent 的逐轮轮询压成一次调用（`wait_service_ready` 工具）。
 func WaitK8sPods(deps Deps, app string, namespace *string, timeoutS float64,
 	pollS float64) (bool, []string, error) {
 	namespaceValue := "default"
@@ -334,8 +306,6 @@ func WaitK8sPods(deps Deps, app string, namespace *string, timeoutS float64,
 	}
 }
 
-// WaitPortReady 复刻 `wait_port_ready`：等待端口可连接
-// （服务型部署的通用就绪等待；`wait_service_ready` 原语用）。
 func WaitPortReady(deps Deps, port int, host string, timeoutS float64,
 	pollS float64) (bool, []string, error) {
 	lines := []string{"等待端口 " + host + ":" + strconv.Itoa(port) + " 可连接（timeout " +
@@ -356,7 +326,6 @@ func WaitPortReady(deps Deps, port int, host string, timeoutS float64,
 	return false, lines, nil
 }
 
-// VerifyHelm 复刻 `verify_helm`：已安装 release 状态（`helm list -A --output json`）。
 func VerifyHelm(deps Deps, targets []models.HealthTarget) (bool, []string, error) {
 	_ = targets
 	lines := []string{"helm 部署：release 状态（helm list -A）"}
@@ -404,9 +373,6 @@ func VerifyHelm(deps Deps, targets []models.HealthTarget) (bool, []string, error
 			orEmpty(pyStrOr(release["namespace"], ""), "default")+"): "+status+" "+mark)
 		ok = ok && healthy
 	}
-	// 深度验证（v0.8.9）：release=deployed 只说明 chart 装上，不代表应用健康 ——
-	// 各 release 命名空间内去查 Pod 就绪度（CrashLoopBackOff 等照样会 "deployed"）。
-	// 集群不可达 → 降级提示（环境限制不算部署失败）；无 Pod 工作负载（纯资源 chart）→ 维持 release 判定。
 	if ok && deps.Which("kubectl") != "" {
 		for _, release := range releases {
 			namespace := orEmpty(pyStrOr(release["namespace"], ""), "default")

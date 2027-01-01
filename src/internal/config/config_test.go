@@ -9,7 +9,6 @@ import (
 	"deployfix/src/internal/config"
 )
 
-// 文件级语义（金标只覆盖文本级操作）：幂等、备份只留最早一份、缺文件自动生成、深合并。
 func TestEnsureUserConfigIsIdempotent(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
@@ -25,7 +24,6 @@ func TestEnsureUserConfigIsIdempotent(t *testing.T) {
 		t.Fatal("首次生成的内容不是默认模板")
 	}
 
-	// 用户改了它 → 再 ensure 必须**一字不动**
 	edited := strings.Replace(string(first), "timeout_s = 240", "timeout_s = 999", 1)
 	if err := os.WriteFile(path, []byte(edited), 0o644); err != nil {
 		t.Fatal(err)
@@ -160,7 +158,6 @@ func TestSetConfigValueCreatesMissingFileAndBacksUpOnce(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
 
-	// 文件不存在 → 先按默认模板生成，再改（v0.56.16 的行为）
 	ok, err := config.SetConfigValue("llm", "timeout_s", 300, path)
 	if err != nil || !ok {
 		t.Fatalf("改配置失败：ok=%v err=%v", ok, err)
@@ -175,7 +172,6 @@ func TestSetConfigValueCreatesMissingFileAndBacksUpOnce(t *testing.T) {
 		t.Fatal("应当生成 .bak")
 	}
 
-	// 第二次改：.bak 必须还是**第一版**（只留最早那份）
 	if _, err := config.SetConfigValue("llm", "timeout_s", 400, path); err != nil {
 		t.Fatal(err)
 	}

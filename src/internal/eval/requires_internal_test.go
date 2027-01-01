@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// 这几条钉的是「缺前置 ⇒ 没跑」这条口径本身：判据不在这里，在 requires.go 的文档里。
-
 func TestScenarioRequirementsReadsTheDeclaration(t *testing.T) {
 	if got, err := scenarioRequirements(map[string]any{}); err != nil || got != nil {
 		t.Fatalf("没声明 requires 应当什么也不说，实际 %v / %v", got, err)
@@ -16,12 +14,10 @@ func TestScenarioRequirementsReadsTheDeclaration(t *testing.T) {
 	if got, err := scenarioRequirements(map[string]any{"requires": []any{"kubectl"}}); err != nil || len(got) != 1 || got[0] != "kubectl" {
 		t.Fatalf("应当读出一条 kubectl，实际 %v / %v", got, err)
 	}
-	// 空白项丢掉，前后空格去掉：写 YAML 的人不该被空格坑。
 	got, err := scenarioRequirements(map[string]any{"requires": []any{" k8s-cluster ", "", "helm"}})
 	if err != nil || len(got) != 2 || got[0] != "k8s-cluster" || got[1] != "helm" {
 		t.Fatalf("应当只留两条非空前置，实际 %v / %v", got, err)
 	}
-	// meta 不是映射 ⇒ 退化成「没声明」，不报错（与 occupy_ports 的响亮报错刻意不同）。
 	if got, err := scenarioRequirements([]any{"x"}); err != nil || got != nil {
 		t.Fatalf("meta 不是映射时不该报错，实际 %v / %v", got, err)
 	}

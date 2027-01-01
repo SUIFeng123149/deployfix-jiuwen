@@ -7,26 +7,14 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// Runner 是参考实现里那个 `runner(argv) -> (code, out)` 接缝
-// （`apply_plan` / `status` 的关键字参数；`nil` → 走 `_default_run`）。
 type Runner func(argv []string) (int, string)
 
-// WriteFileFunc 是参考实现里那个 `write_file(path, content)` 接缝
-// （`apply_plan` 的关键字参数；`nil` → 走 `_write_file`）。
 type WriteFileFunc func(path string, content string) error
 
-// defaultRunner 复刻 `_default_run(argv, timeout=120)`：
-// 薄转发 `internal/proc.RunText`（子进程只有那一个入口）。
-//
-// 超时 120 是参考实现的默认值，**进金标**（假 `proc.run_text` 逐字记 `(argv, timeout)`）。
 func defaultRunner(deps Deps) Runner {
 	return func(argv []string) (int, string) { return deps.Run(argv, 120) }
 }
 
-// defaultWriteFile 复刻 `_write_file(path, content)`：
-// 先 `mkdir(parents=True, exist_ok=True)` 再 `write_text(newline="\n")`。
-//
-// **两步都要走 `Deps.FS`**（不是 Go 的 `os` 直写）：写面原语是挂闸门的地方。
 func defaultWriteFile(deps Deps) WriteFileFunc {
 	return func(path string, content string) error {
 		if err := deps.FS.MkdirAll(parentOf(path)); err != nil {
@@ -36,15 +24,6 @@ func defaultWriteFile(deps Deps) WriteFileFunc {
 	}
 }
 
-// ApplyPlan 复刻 `apply_plan(plan, *, runner, write_file, dry_run, elevated)`：
-// 执行计划 —— **只跑不需要提权的步骤**；要提权的**列出来交给用户**（永不代跑，D4）。
-//
-// `dryRun=true`：什么都不做，只把"会跑什么"报告出来（要提权的步骤无论 `dryRun`
-// 与否都不会被执行）。
-//
-// **D4 的结构性事实就在这里**：`plan.ElevatedSteps` 在整棵源码树里**只有一处被引用**
-// —— 下面那一条 `append(result.Blocked, plan.ElevatedSteps...)`。它**从不**被交给
-// `runner` / `writeFile`。守卫 `guard_test.go` 用 `go/parser` 钉住这条。
 func ApplyPlan(deps Deps, plan ServicePlan, runner Runner, writeFile WriteFileFunc,
 	dryRun bool) ServiceResult {
 	result := ServiceResult{Name: plan.Name, Mechanism: plan.Mechanism, DryRun: dryRun}
@@ -113,11 +92,6 @@ func ApplyPlan(deps Deps, plan ServicePlan, runner Runner, writeFile WriteFileFu
 	return result
 }
 
-// Status 复刻 `status(name, *, platform_name, runner)`：服务/自启项的**现状**（**只读**）。
-//
-// Windows：启动文件夹（`is_file`）/ 计划任务（`schtasks /query` 的退出码）/ SCM 服务
-// （`winhost.service_state`）。POSIX：XDG autostart（`is_file`）+ 用户 systemd
-// （`systemctl --user is-active` 的退出码 + 单元文件在不在）。
 func Status(deps Deps, name string, platformName string, runner Runner) *pyjson.Object {
 	clean := strings.TrimSpace(name)
 	run := runner
@@ -164,11 +138,6 @@ func Status(deps Deps, name string, platformName string, runner Runner) *pyjson.
 	return info
 }
 
-// Describe 复刻 `describe(*, which, platform_name)`：能力自述（给 doctor/诊断包用）——
-// 本机能不能装服务、装成什么形态。
-//
-// `elevated` 在 JSON 里是**三态**：`true` / `false` / `null`（拿不到 token 或非 Windows
-// → `null` —— **如实说不知道**，不冒充未提权）。
 func Describe(deps Deps, platformName string) *pyjson.Object {
 	windows := IsWindows(deps, platformName)
 	var elevatedPtr *bool

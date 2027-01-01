@@ -1,23 +1,3 @@
-"""代理自动探测与克隆回落（`netproxy.py`）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/netproxy/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/netproxy
-
-**范围**：`_looks_network_error` / `system_proxy` / `env_proxies` / `host_candidates` /
-`candidate_proxies` / `_git_argv` / `clone` / `git_available`。
-**机器读全部注入**：环境变量、平台（win/linux）、注册表（假的 `winreg` 模块）、TCP 探测、
-`/etc/resolv.conf`、`shutil.which`、`subprocess.run`。**没有真网络、没有真注册表、没有真 git**。
-
-两条**记录在案的有意差异**（Go 侧不照抄，原因写在 docs §10.4）：
-  - 畸形 `/etc/resolv.conf`（`nameserver` 后面没有 IP）参考实现会 `IndexError` **崩掉**
-    （只 catch 了 `OSError`）—— Go 侧保守跳过该行；
-  - 参考实现的 `is_windows()` 依赖 `os.name`，本生成器把 `netproxy.os` 整个换成替身
-    （只给 `name`/`environ`），**绝不去 patch 真的 `os` 模块**（§10.4 第 46 条的老坑）。
-
-注入点（`finally` 逐项还原 —— §11.1 的规矩）：`netproxy.os` / `netproxy.sys` /
-`netproxy.shutil` / `netproxy.probe_tcp` / `netproxy.Path` / `netproxy.is_windows` /
-`netproxy.is_linux` / `sys.modules["winreg"]`。
-"""
 from __future__ import annotations
 
 import argparse
@@ -32,7 +12,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -40,7 +20,6 @@ ensure_on_path()
 from deployfix import netproxy as N  # noqa: E402
 
 TMP_TOKEN = "<TMP>"
-# 异常类名不进契约（§10.2）：`PermissionError: …` → `<ERR>: …`（与本目录其它域同一条规则）
 EXC_PREFIX_RE = re.compile(r"(^|[：:])[A-Za-z_*][A-Za-z0-9_.*]*: ")
 
 
@@ -105,7 +84,6 @@ class FakeWinreg(types.ModuleType):
 
 @contextlib.contextmanager
 def patched(case: dict):
-    """把"读这台机器"的那些输入全换成 case 给的（**全部还原**）。"""
     case = case or {}
     real = {
         "os": N.os, "sys": N.sys, "shutil": N.shutil, "path": N.Path,
@@ -157,23 +135,16 @@ def patched(case: dict):
             sys.modules["winreg"] = real["winreg"]
 
 
-# ── 注入还原自检（**唯一警报**）───────────────────────────────────────────────
-#
-# `patched()` 的还原写在 `finally` 里 —— 但"写得对不对"以前**没人验**：少还原一个属性时
-# 后面的用例会拿着被污染的模块跑，而 `regen --check` 只看 expected.json 与参考实现是否一致
-# （§10.4 第 47 / 151 条那一族：漏还原 + 关自检器 ⇒ `--check` 照样报"一致"）。
 _ORIGINALS = {"os": N.os, "sys": N.sys, "shutil": N.shutil, "Path": N.Path,
               "probe_tcp": N.probe_tcp, "is_windows": N.is_windows, "is_linux": N.is_linux}
 _ORIGINAL_WINREG = sys.modules.get("winreg")
 
 
 def _snapshot() -> dict:
-    """把注入过的那几个名字**抓一份现值**（与 `_ORIGINALS` 比对用）。"""
     return {name: getattr(N, name) for name in _ORIGINALS}
 
 
 def _assert_restored(case_id: str) -> None:
-    """每个用例跑完都必须**逐项还原**（漏一个就当场抛，不许悄悄继续）。"""
     current = _snapshot()
     leaked = sorted(name for name, want in _ORIGINALS.items() if current[name] is not want)
     if leaked:
@@ -183,7 +154,6 @@ def _assert_restored(case_id: str) -> None:
 
 
 def fake_runner(replies: list, log: list):
-    """按顺序消费罐头回复的 `subprocess.run` 替身（**argv 与 env 都记下来**）。"""
     queue = list(replies)
 
     def run(argv, **kwargs):
@@ -275,8 +245,6 @@ def render(expected: dict) -> str:
 def artifacts(cases: dict, *, out_dir: pathlib.Path | None = None) -> dict:
     target = pathlib.Path(out_dir) if out_dir else HERE
     text = render(build(cases))
-    # **掩码自检**：`<TMP>` 一次都没出现 ⇒ 掩码器根本没被真值喂过（这条判据是在自检
-    # "掩码这条路到底有没有被执行"，不是"输出好不好看"）。
     if TMP_TOKEN not in text:
         raise AssertionError(f"掩码自检失败：输出里一次都没有 {TMP_TOKEN}（掩码器没被真值喂过）")
     return {target / "expected.json": text}

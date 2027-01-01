@@ -1,21 +1,3 @@
-// Package shellenv 是**Shell 语义分流**（行为等价迁移自 src/deployfix/shellenv.py）：
-// "同一件事在 POSIX 与 Windows 上分别怎么执行"。
-//
-// 为什么单独一层：P3 的目标是"没有 WSL 的 Windows 上也能部署"，而"跑一条命令 / 一个脚本"
-// 在两个平台上**根本不是同一件事**（shell 串、脚本扩展名、退出码透传、环境变量、串联符全不同）。
-//
-// 三条真机教训直接写进实现（对应 Python 侧文件的注释）：
-//
-//  1. **PowerShell 的 `-Command` 默认不透传退出码** → 一律在尾巴上补 `PS_EXIT_TAIL`
-//     （否则"脚本失败但 CI/agent 以为成功"= 最危险的假绿）；
-//  2. **不能拿 WSL interop 的 `sh` 当 Windows 的 `sh`**（`shutil.which("cmd")` 在 WSL 里会命中
-//     `/mnt/c/Windows/system32/cmd.exe`）→ `isWindowsBinary` 把 interop 露出来的 Windows 工具
-//     挡在"本平台可用工具"之外；
-//  3. **`.ps1` 用 `-File` 会把"最后一条原生命令失败"报成成功** → 一律用
-//     `-Command "& '<脚本>'" + PS_EXIT_TAIL` 包装（真机实测对比见 Python 侧文档表）。
-//
-// 两个平台的差异都靠注入的 `Which`（默认 `exec.LookPath`）做**可测**判定 —— 金标用假 which 表
-// 造出"Linux 上装了 pwsh"、"Windows 上只有 cmd"这类确定性场景。
 package shellenv
 
 import (
@@ -42,13 +24,7 @@ func LookPath(name string) string {
 	return found
 }
 
-// SysExecutable 对应 Python 的 `sys.executable`。
-//
-// **有意差异**（docs/dev/go-architecture.md §10.4）：Python 用它跑 `.py` 脚本（= 引擎自己的解释器），
-// Go 二进制没有"自己的解释器"，所以先看这个注入值，为空则按 `python3`/`python` 从 PATH 找。
 var SysExecutable = ""
-
-// ── 常量（这些字符串会被写进要执行的命令里，所以是**契约**）────────────────────
 
 // PosixScriptSuffixes / WindowsScriptSuffixes：POSIX 侧脚本扩展名（含"无扩展名 + shebang"的情形）。
 var (
@@ -68,17 +44,8 @@ const PSExitTail = "; if ($LASTEXITCODE -ne $null) { exit $LASTEXITCODE } " +
 // PSUtf8Prefix：让子进程的输出固定成 UTF-8（中文 Windows 上 PS 默认按 OEM 代码页写 stdout）。
 const PSUtf8Prefix = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
 
-// psErrorPatterns 是 PowerShell 的"错误字样"（识别"退出码 0 但其实是失败"的假绿）。
-//
-// 与 Python `re` 的差别必须显式补上（否则"假绿检测器"会在中文旁边漏报/误报）：
-//   - Python 3 的 `\b` 是 **Unicode** 边界（`\w` = `[\p{L}\p{N}_]`），Go 的 `\b` 只有 ASCII
-//     → 带 `\b` 的模式改写成"吃掉一个非词字符或行首/行尾"（RE2 没有 lookaround，
-//     但这里只问"存不存在匹配"，所以消费边界字符是等价的）；
-//   - `\s` 在 Python 的 str 模式里等于 `str.isspace()` 的集合（含 U+00A0 等），Go 的 `\s`
-//     只有 `[\t\n\f\r ]` → 显式写出 Python 的那个字符类（`pySpaceClass`）。
 var pySpaceClass = `[\t\n\v\f\r \x{001c}-\x{001f}\x{0085}\x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}]`
 
-// pyWordBoundary 把一个"字面量词"包成 Python `\b词\b` 的等价物。
 func pyWordBoundary(literal string) string {
 	const notWord = `[^\p{L}\p{N}_]`
 	return `(?:^|` + notWord + `)` + literal + `(?:` + notWord + `|$)`
@@ -95,10 +62,6 @@ var psErrorPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?m)^` + pySpaceClass + `*\+ `),
 }
 
-// PSErrorPatternSources 是上面这些正则的源码（诊断/单测用）。
-//
-// **不进口径**：它是 Go 方言的写法（Unicode 边界被展开成字符类），与 Python 的正则源码
-// 逐字不同 —— 契约是"哪些输出算 PowerShell 报错"（行为），不是正则文本。
 func PSErrorPatternSources() []string {
 	out := make([]string, 0, len(psErrorPatterns))
 	for _, pattern := range psErrorPatterns {
@@ -109,12 +72,6 @@ func PSErrorPatternSources() []string {
 
 // ── 找出"像 PowerShell 报错"的输出 ────────────────────────────────────────────
 
-// LooksLikePSError 判断输出"看起来像 PowerShell 报错"吗（用于识别假绿）。
-//
-// **背景（真机实测）**：PowerShell 的**非终止错误**不会让退出码非 0 —— 脚本里一句
-// `Get-Item C:\不存在` 失败后进程照样 `exit 0`，所以"退出码 0"不能单独当成功证据。
-//
-// 注意 `text[:20000]` 是**按字符**截断（docs/dev/go-architecture.md §10.4 第 7 条），不是按字节。
 func LooksLikePSError(text string) bool {
 	sample := pytext.TruncateRunes(text, 20000)
 	for _, pattern := range psErrorPatterns {
@@ -130,9 +87,6 @@ func hostPlatform() string { return runtime.GOOS }
 
 // ── 平台判定与"找工具" ────────────────────────────────────────────────────────
 
-// IsWindows 复刻 `_is_windows`：`platform_name or sys.platform` 的 startswith("win") 或 == "nt"。
-//
-// platformName 为空 = 用当前宿主平台（Go 的 `runtime.GOOS`，对应 Python 的 `sys.platform`）。
 func IsWindows(platformName string) bool {
 	system := strings.ToLower(platformName)
 	if system == "" {
@@ -141,11 +95,6 @@ func IsWindows(platformName string) bool {
 	return strings.HasPrefix(system, "win") || system == "nt"
 }
 
-// IsWindowsBinary 判断"找到的东西"其实是 **Windows 的**可执行文件（`.exe`/`.cmd`/`.bat`）吗。
-//
-// 为什么要这一步（v0.28.0 实测）：WSL 里 `shutil.which("cmd")` 会命中
-// `/mnt/c/Windows/system32/cmd.exe`，于是"在 Linux 上跑 .cmd"被判成可行 —— 然后拿着 Linux 路径
-// 喂给 cmd.exe，报"系统找不到指定的路径"。
 func IsWindowsBinary(path string) bool {
 	if path == "" {
 		return false
@@ -159,7 +108,6 @@ func IsWindowsBinary(path string) bool {
 	return strings.HasPrefix(low, "\\mnt\\c\\")
 }
 
-// posixExe 在 POSIX 侧找一个工具（**排除 interop 露出来的 Windows 二进制**）。
 func posixExe(name string, which Which) string {
 	find := whichOr(which)
 	found := find(name)
@@ -169,10 +117,6 @@ func posixExe(name string, which Which) string {
 	return found
 }
 
-// windowsExe 在 Windows 侧找一个工具。
-//
-// **宿主不是 Windows 时只认 Windows 形态的路径**（v0.28.0 实测）：在 Linux 上按
-// `platform_name="win32"` 模拟时 `shutil.which("sh")` 会返回 `/usr/bin/sh` —— 那是 Linux 的 sh。
 func windowsExe(name string, which Which) string {
 	find := whichOr(which)
 	found := find(name)
@@ -209,9 +153,6 @@ func ShellKind(platformName string, which Which) string {
 	return "posix"
 }
 
-// PowershellExe 返回 PowerShell 可执行文件（优先 `pwsh` = PowerShell 7，其次 Windows PowerShell）。
-//
-// POSIX 上只认 `pwsh`（PowerShell Core 真是跨平台的），**不认** interop 露出来的 `powershell.exe`。
 func PowershellExe(which Which, platformName string) string {
 	find := whichOr(which)
 	candidates := []string{find("pwsh")}
@@ -230,7 +171,6 @@ func PowershellExe(which Which, platformName string) string {
 	return ""
 }
 
-// psMarkers 是"这条命令串更像 PowerShell"的标记（**收紧了**：`%` 太泛，`printf '%s'` 也会命中）。
 var psMarkers = []string{"$env:", "Get-", "Set-", "New-", "Remove-", "Test-Path", "Write-Host",
 	"Select-Object", "ForEach-Object", "ConvertTo-", "-ErrorAction",
 	"Invoke-", "$PSVersionTable", "Test-NetConnection"}
@@ -247,12 +187,6 @@ var cmdMarkerPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)\bexit\s+/b\b`),
 }
 
-// PickShell **按命令内容**挑 shell（Windows 上 PowerShell 与 cmd 的语法不通用）。
-//
-//   - POSIX → `posix`；
-//   - Windows + 含 cmd 专有标记 → `cmd`（PowerShell 5.1 **不支持 `&&`**）；
-//   - Windows + 含 PowerShell 标记 → `powershell`；
-//   - Windows + 看不出来 → 本机默认 shell（`powershell`，能力更强且退出码尾巴是 PS 的）。
 func PickShell(command string, platformName string, which Which) string {
 	if !IsWindows(platformName) {
 		return "posix"
@@ -282,10 +216,6 @@ func PickShell(command string, platformName string, which Which) string {
 	return ShellKind(platformName, which)
 }
 
-// ShellArgv 把一条**命令串**变成可执行的 argv（平台分流 + 退出码透传）。
-//
-// shell 为空 = 自动挑（见 PickShell）；显式给 `posix`/`powershell`/`cmd` 可覆盖。
-// Windows 上找不到所需 shell → 返回空切片（调用方据此明说做不到，**不要**去用 WSL 的）。
 func ShellArgv(command string, platformName string, shell string, which Which) []string {
 	windows := IsWindows(platformName)
 	kind := shell
@@ -327,8 +257,6 @@ func ShellArgv(command string, platformName string, shell string, which Which) [
 	return []string{}
 }
 
-// ── 脚本 → argv ───────────────────────────────────────────────────────────────
-
 // ScriptPlan 是一个脚本"该怎么跑"的结论（跑不了时 Reason 是给人看的下一步）。
 type ScriptPlan struct {
 	Path   string
@@ -338,10 +266,8 @@ type ScriptPlan struct {
 	Reason string
 }
 
-// OK 等价 Python 的 `ScriptPlan.ok`（有 argv 才算能跑）。
 func (p ScriptPlan) OK() bool { return len(p.Argv) > 0 }
 
-// ToDict 等价 Python 的 `to_dict()`（键序一致：path/argv/kind/tool/ok/reason）。
 func (p ScriptPlan) ToDict() map[string]any {
 	argv := make([]any, len(p.Argv))
 	for i, item := range p.Argv {
@@ -371,20 +297,11 @@ func psQuote(path string) string {
 	return "'" + strings.ReplaceAll(path, "'", "''") + "'"
 }
 
-// powershellRunScript 用 `-Command "& '<脚本>'" + 退出码尾巴` 跑 `.ps1`（**不是** `-File`）。
-//
-// 真机实测对比（Windows PowerShell 5.1）：`-File` 下"脚本里最后一条原生命令失败"会被报成
-// 成功（`cmd /c exit 5` → 0），而 `-File` 只对显式 `exit N` 正确。这正是部署脚本最常见的
-// 失败形态（`mvn package` 失败但脚本没写 `exit`）→ 所以用包装形式。
 func powershellRunScript(exe string, path string) []string {
 	return []string{exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
 		"-Command", PSUtf8Prefix + "& " + psQuote(path) + PSExitTail}
 }
 
-// ScriptEncodingHint `.ps1` 的编码提示（**只提示、不改用户文件**）。
-//
-// 真机实测：Windows PowerShell **5.1** 把没有 BOM 的 `.ps1` 按 ANSI(GBK) 读 —— UTF-8 无 BOM
-// 且含中文的脚本会输出乱码（实测 `中文` → `涓?枃`）。PowerShell 7（`pwsh`）默认按 UTF-8 读。
 func ScriptEncodingHint(path string, plan ScriptPlan) string {
 	if strings.ToLower(pySuffix(path)) != ".ps1" ||
 		strings.Contains(strings.ToLower(lastPathComponent(plan.Tool)), "pwsh") {
@@ -411,15 +328,6 @@ func ScriptEncodingHint(path string, plan ScriptPlan) string {
 		"→ 中文会变乱码（存成 UTF-8 with BOM，或改用 PowerShell 7 的 pwsh）"
 }
 
-// pySuffix 复刻 Python `pathlib.PurePath.suffix`（**别用 filepath.Ext**：两者对点开头的文件不同）。
-//
-// 3.10 的实现是：
-//
-//	name = self.name; i = name.rfind('.')
-//	return name[i:] if 0 < i < len(name) - 1 else ''
-//
-// 于是 `.bashrc` → ""（点在开头）、`a.` → ""（点在末尾）、`a.b.c` → ".c"。
-// `name` 只按 `/` 切（POSIX 语义），所以 `C:\x\deploy.ps1` 会整串当名字、suffix = ".ps1"。
 func pySuffix(path string) string {
 	name := lastPathComponent(path)
 	index := strings.LastIndex(name, ".")
@@ -429,17 +337,12 @@ func pySuffix(path string) string {
 	return name[index:]
 }
 
-// shebangKind 无扩展名脚本：看 shebang 里的**解释器名**（`#!/usr/bin/env python3` → `python3`）。
-//
-// 返回**真实名字**而不是"家族名"（v0.28.0 实测）：第一版把 `python3` 归一成 `python`，于是
-// `find("python")` 找不到（本机只有 `python3`）→ 明明能跑的脚本被判成"本机没有"。
 func shebangKind(path string) string {
 	fh, err := os.Open(path)
 	if err != nil {
 		return ""
 	}
 	defer fh.Close()
-	// Python 是 `fh.readline(200)`：**最多 200 字节或到换行**，然后按 UTF-8 容错解码 + strip
 	buf := make([]byte, 200)
 	n, _ := fh.Read(buf)
 	first := strings.TrimSpace(string(buf[:n]))
@@ -466,7 +369,6 @@ func shebangKind(path string) string {
 	return strings.ToLower(lastPathComponent(name))
 }
 
-// lastPathComponent 复刻 Python 的 `p.rsplit("/", 1)[-1]`（只按 `/` 切）。
 func lastPathComponent(path string) string {
 	if index := strings.LastIndex(path, "/"); index >= 0 {
 		return path[index+1:]
@@ -496,7 +398,6 @@ func interpreterCandidates(name string) []string {
 	return out
 }
 
-// ScriptArgv 项目自带脚本 → 可执行 argv（**按平台选解释器，跑不了就如实说**）。
 func ScriptArgv(path string, platformName string, which Which) ScriptPlan {
 	plan := ScriptPlan{Path: path, Argv: []string{}}
 	suffix := strings.ToLower(pySuffix(path))
@@ -545,7 +446,6 @@ func ScriptArgv(path string, platformName string, which Which) ScriptPlan {
 			plan.Kind, plan.Tool = "posix", sh
 			return plan
 		}
-		// Windows 上跑 .sh：需要 Git Bash / WSL —— **明确找**，绝不拿 WSL interop 的 sh 冒充
 		if windows {
 			bash := windowsExe("bash", which)
 			if bash != "" && !strings.Contains(strings.ToLower(bash), "system32") {
@@ -623,10 +523,6 @@ func pythonExe(which Which) string {
 	return ""
 }
 
-// DefaultScriptNames 按平台排好序的"项目自带脚本"候选名（**平台自己的排在前面**）。
-//
-// 为什么需要：项目里同时有 `deploy.sh` 与 `deploy.ps1` 时，Windows 上该跑 `.ps1`、
-// POSIX 上该跑 `.sh` —— 挨个试会先撞到"跑不了的那个"，然后报一个看不懂的错。
 func DefaultScriptNames(platformName string) []string {
 	posix := []string{"install.sh", "deploy.sh", "start.sh", "run.sh", "bootstrap.sh", "setup.sh",
 		"entrypoint.sh", "run-server.sh", "start-server.sh", "install", "deploy"}
@@ -638,9 +534,6 @@ func DefaultScriptNames(platformName string) []string {
 	return append(append([]string{}, posix...), windows...)
 }
 
-// Describe 能力自述（给 doctor/诊断包用）：**本机**能跑命令串的是什么、有没有。
-//
-// 只报**真正属于本平台**的工具：Linux 上不会把 interop 露出来的 `cmd.exe` 报成"可用"。
 func Describe(which Which, platformName string) map[string]any {
 	find := whichOr(which)
 	windows := IsWindows(platformName)

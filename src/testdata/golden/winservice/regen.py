@@ -1,68 +1,3 @@
-r"""`winservice/*` 金标的参考侧生成器（P4 第六块）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    # 一致性检查（内循环最常用 —— 走 inner.sh；别手敲 uv run：那会去校验/同步依赖）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen winservice
-
-    # 重新生成（改完 cases.json 或参考实现之后）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen winservice \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/winservice
-
-Go 侧对位的包是 `internal/winservice`：守卫在 `assembly_test.go` / `guard_test.go`，
-重放在 `golden_test.go`。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| 机制选择（含 `prefer` 六档与"不认识的机制"） | `choose_mechanism` | Windows 已提权 → SCM / 未提权 → **启动文件夹**（不是任务计划：真机实测 `onlogon` 要管理员）；POSIX → XDG autostart；**理由文本逐字** |
-| 计划全貌（`to_dict` + `display` + `ok` + `requires_elevation`） | `plan_install` / `plan_uninstall` | 六种机制的 `steps` / `elevated_steps` / `files` / `removals` / `manual` 的**形状与文案**；启动文件夹的落点与 `.cmd` 正文；`sc` 的 `选项= 值` 两 token；`nssm` 的 argv 展开 |
-| **D4：提权步骤永不代跑** | `apply_plan` | `elevated_steps` 只出现在 `blocked` 里（**一次都没进 `ran`**），且 `manual` 是**可复制的一行**；`--dry-run` 连免提权步骤也不跑 |
-| 执行面（写盘两步 / removals / 步骤失败即停 / 提示语） | `apply_plan` | `_write_file` = `mkdir(parents=True, exist_ok=True)` + `write_text(newline="\n")`；`removals` 先 `is_file()` 再 `unlink()`；失败**立即返回**（后面的步骤不跑） |
-| 现状查询（只读三/两格） | `status` | Windows 三格（启动文件夹 `is_file` / 计划任务退出码 / SCM `exists+state+raw_state`）；POSIX 两格（autostart `is_file` + systemd `is-active` 退出码 + 单元文件） |
-| 能力自述（三态 `elevated`） | `describe` + `is_elevated` | `elevated` 是 `true`/`false`/`null` 三态；`tools` 四个查找的**次序**；`user_scope_dir` 是启动项文件的父目录 |
-| 路径与文本代数 | `task_name` / `unit_name` / 三个目录 / 三个正文 | Windows 启动文件夹一档不差、POSIX 三档落点、`.cmd` 的 CRLF、`.desktop` / unit 的 LF 与逐行正文 |
-| 常量表 | 模块级常量 | 9 项会被用户/系统读到的口径 |
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `winservice.Path` | 假 `Path`（读**写**两面：`home` / `is_file` / `mkdir` / `write_text` / `unlink`） |
-| `winservice.os` | 假 `os`（`environ` + `getcwd`；**不记**：取值原语是输入） |
-| `winservice.sys` | 假 `sys`（只 `platform` —— **Windows 语义在 Linux 上冻出来**） |
-| `winservice.shutil` | 假 `shutil.which` | `which(name)` |
-| `sys.modules["deployfix.proc"]` | 假 `proc.run_text`（`_default_run` 唯一的下游） | `run_text(argv, 120)` |
-| `sys.modules["deployfix.winhost"]` | 假 `service_state` | `service_state(name)` |
-| `sys.modules["ctypes"]` + `["ctypes.wintypes"]` | 假 `ctypes`（`WinDLL` / `byref` / `sizeof` / `HANDLE` / `DWORD`） | **不记**（见下面的登记） |
-| （`apply_plan` 的 `runner` 形参） | 假 runner | `run(argv)` |
-| （`apply_plan` 的 `write_file` 形参） | 假 writer | `write_file(path, content)` |
-
-**两条记账口径**（写在这里，Go 侧照抄）：
-
-1. **取值原语不进 `calls`**：`os.environ` / `Path.home()` / `os.getcwd()` 是**输入**
-   （契约由结果证明）—— 这与 `wininstall` 域的口径一致。
-2. **`write_text` 记 `newline`**：`_write_file` 恒传 `newline="\n"`（= 不做平台换行翻译），
-   少了它就等于在 Windows 上把 `.cmd` 的 CRLF 再翻一遍 —— 那是**用户可见字节**，必须进契约。
-
-**`is_elevated` 的 token 检查**：假 `ctypes` **不记 `calls`**（Python 走 `ctypes`、
-Go 走 `syscall`/`x/sys` —— 两侧的**系统调用序列**不可能逐字相同，硬冻就是 fake 对 fake）。
-本域冻的是**它的三态语义**（`true`/`false`/`null`）以及三态怎么流进
-`choose_mechanism` / `plan_install` / `describe` 的输出；原语本身由
-`acceptance/46` 在 **Windows 真机**上按三档钉（提权 / 未提权 / 拿不到）。
-
-**一次真子进程、一次真连接、一次真写盘、一次真改注册表、一次真装服务都没有。**
-生产闸门（默认关着的那两道）**不进本域契约**：重放走的永远是**注入的假件**；
-"闸门关着时一次都不碰机器 + 措辞是'未执行'而不是'试过了但失败'"
-由 `internal/winservice` 的哨兵单测（`assembly_test.go`）与真机验收 `acceptance/46` 单独钉。
-
-**异常分支只冻类名**（掩码成 `<EXC>`，不带正文）：Go 的 `error` 文本本来就不该逐字对齐
-Python 的异常形状；金标冻的是"这一条会**响亮报错**，而不是静默返回一个成功值"。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查（掩码必须被真值喂过，
-否则"掩码坏了"与"没有敏感值"长得一模一样）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -73,19 +8,16 @@ import sys
 import types
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# ── 参考实现（**逐文件 import**，不许 `import deployfix`）──────────────────────
 from deployfix import winservice as M  # noqa: E402
 
 REAL_SYS = sys
 
-# ── 资源表 ───────────────────────────────────────────────────────────────────
-# 本域不拷任何资源文件（口径常量在 Go 侧 `constants.go`，由 `constants` 那条用例对账）。
 RESOURCES: tuple = ()
 
 # ── 记账（`calls`）────────────────────────────────────────────────────────────
@@ -111,11 +43,6 @@ PYHOME = str(pathlib.Path.home())
 
 
 def rec(op: str, *payload) -> None:
-    """`calls` 记账宏：一条调用 = `{op: 参数}`（一个参数）或 `{op: [参数, …]}`（多个）。
-
-    **注入面里不许直接 `CALLS.append`**：手写容易漏字段，而"哪一条没记账"是看不出来的洞。
-    `calls` 是契约的一半 —— 参考实现"读机器"的**顺序与实参**逐字冻在这里。
-    """
     if len(payload) == 0:
         CALLS.append({op: True})
     elif len(payload) == 1:
@@ -124,7 +51,6 @@ def rec(op: str, *payload) -> None:
         CALLS.append({op: [jsonable(item) for item in payload]})
 
 
-# ── 通用小工具（照抄已有域，别改口径）────────────────────────────────────────
 def jsonable(value):
     if isinstance(value, FakePath):
         return str(value)
@@ -182,12 +108,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, home: str):
-    """把用例里的两个占位符换成真值。
-
-    - `<LIVE_HOME>` → 固定的 `home`（默认 `/home/tester`，与其余域口径一致，金标与机器无关）；
-    - `<REAL_HOME>` → **跑 regen 这台机器**的真 home（掩码必须被真值喂过：
-      掩码坏了 → `expected.json` 里出现真 home → `build()` 的敏感值自查当场抛）。
-    """
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", PYHOME)
     if isinstance(value, dict):
@@ -215,7 +135,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -223,12 +142,6 @@ def _put(table: dict, key: str, value) -> None:
 
 # ── 假文件系统 ───────────────────────────────────────────────────────────────
 class FakePath:
-    """假 `pathlib.Path`（**读写两面**）。
-
-    只实现参考实现在本模块真的用到的那些：`home()` / `__truediv__` / `name` / `parent` /
-    `is_file` / `mkdir` / `write_text` / `unlink`。`WriteText` 的 `newline` **进 `calls`**
-    （口径 2：它是用户可见字节的一部分）。
-    """
 
     def __init__(self, value):
         self._value = str(value)
@@ -294,7 +207,6 @@ class FakePath:
 
 # ── 其它假件 ─────────────────────────────────────────────────────────────────
 class _FakeOS:
-    """假 `os`：只 `environ` + `getcwd`（**都不记** —— 取值原语是输入）。"""
 
     def __init__(self, environ, cwd):
         self.environ = dict(environ)
@@ -305,7 +217,6 @@ class _FakeOS:
 
 
 class _FakeSys:
-    """假 `sys`：只 `platform` —— **Windows 语义要能在 Linux 上冻出来**。"""
 
     def __init__(self, platform):
         self.platform = platform
@@ -328,10 +239,6 @@ class _FakeCompletedProcess:
 
 
 def _fake_run_text(argv, timeout=None, **kwargs):
-    """假 `deployfix.proc.run_text`：`_default_run` 唯一的下游。
-
-    **记 `(argv, timeout)`** —— `timeout` 就是 `_default_run` 的 `timeout=120`。
-    """
     argv = [str(item) for item in argv]
     rec("run_text", argv, timeout)
     key = " ".join(argv)
@@ -342,7 +249,6 @@ def _fake_run_text(argv, timeout=None, **kwargs):
 
 
 def fake_runner(argv, timeout=120):
-    """假 `runner`（`apply_plan` / `status` 的形参）：**记 `argv`**（没有 timeout）。"""
     argv = [str(item) for item in argv]
     rec("run", argv)
     key = " ".join(argv)
@@ -353,7 +259,6 @@ def fake_runner(argv, timeout=120):
 
 
 def fake_write_file(path, content):
-    """假 `write_file` 形参：**记 `(path, content)`**（不落盘）。"""
     text = str(path)
     rec("write_file", text, str(content))
     if text in WRITE_RAISE:
@@ -361,12 +266,10 @@ def fake_write_file(path, content):
 
 
 def fake_service_state(name):
-    """假 `winhost.service_state(name)`（回一个 dict，与参考实现同形）。"""
     rec("service_state", str(name))
     return dict(SERVICE_STATE.get(str(name)) or {})
 
 
-# ── 假平台原语：`ctypes`（**不记 calls**，只决定 `is_elevated` 的三态）──────────
 class _FakeRef:
     def __init__(self, obj):
         self.obj = obj
@@ -426,14 +329,6 @@ _FAKE_WINHOST.service_state = fake_service_state
 # ── 注入 / 还原 ──────────────────────────────────────────────────────────────
 _MODULE_NAMES = ("ctypes", "ctypes.wintypes", "deployfix.proc", "deployfix.winhost")
 
-# `winservice.status()` 里写的是 `from deployfix import winhost`（**不是**模块顶层的名字）。
-# 只顶 `sys.modules["deployfix.winhost"]` **不够**：`from <包> import <子模块>` 走的是
-# **包对象上的属性**（属性命中就**不查** `sys.modules`）—— 只要这一趟里**别的域**先
-# `import` 过真的 `deployfix.winhost`，`deployfix` 包上就留了那个属性 ⇒ `status()` 打的是
-# **真** winhost（Linux 上回 `NOT_INSTALLED`）⇒ 本域金标红。
-# 这正是"全量 pytest 才红、单域跑是绿的"那种顺序依赖（第七批合并轮把本域注册进 `DOMAINS`
-# 之后第一次实测到；`docs/go-lessons.md` 第 47 / 151 / 163 条同族，本条进**第 216 条**）。
-# ⇒ 包属性与 `sys.modules` 两项**都要顶、都要还原**（照抄 `clientshell` 域的同一条处置）。
 _ABSENT = object()
 
 
@@ -445,12 +340,6 @@ def _restore_module(name, value) -> None:
 
 
 def _snapshot() -> dict:
-    """开跑前把**这一域要顶掉的每一个模块级名字**存下来（身份比对用）。
-
-    10 项：`M` 上的 4 个模块级名字 + `sys.modules` 里的 4 个（`ctypes` 两项）
-    + `deployfix` **包上**的 `winhost` 属性（`from deployfix import winhost` 走的是它）。
-    少一个，泄漏就没人看得见。
-    """
     saved: dict = {}
     _put(saved, "Path", M.Path)
     _put(saved, "os", M.os)
@@ -466,7 +355,6 @@ def _snapshot() -> dict:
 
 
 def _restore_pkg_winhost(value) -> None:
-    """还 `deployfix.winhost` **包属性**：原来没有这个属性就删掉（不是塞一个 `None`）。"""
     if value is _ABSENT:
         with contextlib.suppress(AttributeError):
             delattr(REAL_SYS.modules["deployfix"], "winhost")
@@ -538,14 +426,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**，同域全局也必须清空。
-
-    `sys` / `os` / `shutil` / `ctypes` 这类模块级名字**pytest 自己也会用**，所以这一条是
-    **同一次运行里唯一**能把矛头指向泄漏者的警报 —— **不许省，也不许为了让它变绿而放宽**。
-
-    键集必须一致（字典静默压缩会让自检器失明）：`_snapshot()` 少登记一项，
-    这里就少看见一项。
-    """
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -569,7 +449,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例（`fn` 分派：cases.json 的 `fn` 与下面 _register 的名字**一一对应**）──
 DISPATCH: dict = {}
 
 
@@ -581,12 +460,10 @@ def _register(name):
 
 
 def _platform(case):
-    """`platform_name` 形参：缺 → `None`（走假 `sys.platform`）。"""
     return case.get("platform")
 
 
 def _elevated(case):
-    """`elevated` 形参：`true` / `false` / 缺 → `None`。"""
     return case.get("elevated")
 
 
@@ -607,7 +484,6 @@ def _plan_from_case(case):
 
 @_register("constants")
 def _c_constants(case):
-    """常量表：把这一层所有会被用户看见的口径常量逐个列出来（缺一个就是一个漂移入口）。"""
     return {
         "TASK_PREFIX": M.TASK_PREFIX,
         "MECHANISM_STARTUP": M.MECHANISM_STARTUP,
@@ -629,10 +505,6 @@ def _c_is_windows(case):
 
 @_register("is_elevated")
 def _c_is_elevated(case):
-    """token 检查的**三态**：`true` / `false` / `null`（拿不到 = 如实说不知道）。
-
-    非 Windows 上参考实现**根本不 import ctypes**（假 ctypes 装了也没被碰到）。
-    """
     return {"result": M.is_elevated()}
 
 
@@ -689,7 +561,6 @@ def _c_nssm_available(case):
 
 @_register("choose_mechanism")
 def _c_choose_mechanism(case):
-    """机制选择 → `(mechanism, 理由)`：六档 `prefer` + 一格"不认识的机制"。"""
     mechanism, reason = M.choose_mechanism(platform_name=_platform(case),
                                            elevated=_elevated(case),
                                            prefer=case.get("prefer", ""))
@@ -729,7 +600,6 @@ def _c_plan_uninstall(case):
 
 @_register("apply_plan")
 def _c_apply_plan(case):
-    """`apply_plan`：**提权步骤永不代跑**（只进 `blocked`）+ 写盘两步 + removals + 失败即停。"""
     plan = _plan_from_case(case)
     runner = fake_runner if case.get("runner", "fake") == "fake" else None
     write_file = fake_write_file if case.get("write_file", "default") == "fake" else None
@@ -762,7 +632,7 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])
     CALLS.clear()
@@ -799,7 +669,6 @@ def render(expected: dict) -> str:
 
 
 def copy_resources(res_dir: pathlib.Path) -> None:
-    """把真实资源文件拷到 Go 侧的包目录（`--res-dir` 的**推算默认值**就是包目录）。"""
     if not RESOURCES:
         return
     res_dir.mkdir(parents=True, exist_ok=True)
@@ -814,10 +683,6 @@ def artifacts(cases: dict, *, out_dir: pathlib.Path | None = None) -> dict:
 
 
 def _require_reference() -> None:
-    """**默认红的闸门**：参考实现还没 import 就退出。
-
-    防止"填了一半就去生成金标"——那样会得到一个看起来正常的空/错金标。
-    """
     if M is None:
         raise SystemExit("【必须填】参考实现尚未 import：见 regen.py 文件头与 import 段")
 

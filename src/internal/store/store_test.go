@@ -11,8 +11,6 @@ import (
 	"deployfix/src/internal/store"
 )
 
-// 金标覆盖"参考实现观测到的行为"；这里补**边界与不变量**。
-
 func TestOpenIsIdempotentAndCreatesDirs(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "nested", "dir", "sessions.db")
 	st, err := store.Open(dbPath)
@@ -85,7 +83,6 @@ INSERT INTO sessions (id, state, project_root, deploy_method, created_at, update
 	if err != nil || rec == nil {
 		t.Fatalf("迁移后老会话读不到：%v %v", rec, err)
 	}
-	// tokens 由迁移补上 → NULL（Python 侧同样是 None）
 	if value, _ := rec.Get("tokens"); value != nil {
 		t.Errorf("迁移来的 tokens 应是 NULL，拿到 %v", value)
 	}
@@ -120,7 +117,6 @@ func TestSetSummaryTruncatesByRunes(t *testing.T) {
 	if err := st.Create("s1", "/tmp/p", "local", pyjson.NewObject()); err != nil {
 		t.Fatal(err)
 	}
-	// 2500 个中文字 = 7500 字节；Python 的 summary[:2000] 按**字符**截断 → 2000 字
 	if err := st.SetSummary("s1", strings.Repeat("中", 2500)); err != nil {
 		t.Fatal(err)
 	}
@@ -329,8 +325,6 @@ func TestSetProjectFactsDropsEmptyAndKeepsZero(t *testing.T) {
 	if _, ok := got.Get("nil"); ok {
 		t.Error("null 事实应当被丢掉")
 	}
-	// 0 / false 是**有值**（Python 的 `v not in (None, "")` 对 0 为真）。
-	// 注意：读回来的是 `json.Number`（保精度），所以按**规范化文本**比较而不是 Go 具体类型。
 	if zero, ok := got.Get("zero"); !ok || pyjson.CanonicalString(zero) != "0" {
 		t.Errorf("0 应当保留，拿到 %v（存在=%v）", zero, ok)
 	}

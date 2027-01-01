@@ -16,21 +16,8 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// errOversize 是"读满单帧上限仍未遇到 `\n`"（= 超长帧）。
-//
-// 与"读到一半就断了"合流：两种情况下 `readFrame` 都交给 `oversizeMessage` 报同一句话
-// ——参考实现的 `_oversize_message` 注释里写明这两件事**不能分开静默处理**：
-// 截断后的片段可能仍是合法 JSON，会被当成一帧完整请求（静默丢数据）。
 var errOversize = errors.New("帧超长")
 
-// ioReadError 是**底层读通道坏了**（不是帧的问题）。
-//
-// 为什么要单独一个类型：`readFrame` 的交回值有三类，Run 对它们的行为**完全不同**
-// （§10.4 第 72 条：闸门关着 / 未实现 / 试过了但失败必须挑一个能表达它的形状）：
-//
-//	io.EOF        → 正常收尾（退出码 0）
-//	ioReadError   → 读通道坏了 → 记一条 stderr 后收尾（参考实现捕非 ValueError 后 break）
-//	其余（含 protocolError）→ 这一帧无法解析 → 回 `-32700` + `kind=protocol` 并**继续服务**
 type ioReadError struct{ err error }
 
 func (e ioReadError) Error() string { return e.err.Error() }
@@ -41,11 +28,6 @@ type protocolError struct{ Message string }
 
 func (e protocolError) Error() string { return e.Message }
 
-// oversizeMessage 复刻参考实现的 `_oversize_message`（**逐字节**）。
-//
-// 文案的常量部分取 `protocol.ErrOversize` 与 `protocol.MaxLineBytes`（协议包是这两件事的
-// 单一事实来源），格式串在本包 —— 由 `TestOversizeTextAgreesWithProtocolReadMessage`
-// 拿真 `protocol.ReadMessage` 的超长报错逐字节对账（少一个空格就红）。
 func oversizeMessage(size int) string {
 	return fmt.Sprintf("%s（读到 %d 字节，上限 %d）：NDJSON 要求每帧单行且以 \\n 结束，已拒绝",
 		protocol.ErrOversize.Error(), size, protocol.MaxLineBytes)
@@ -53,10 +35,6 @@ func oversizeMessage(size int) string {
 
 // ── agent ───────────────────────────────────────────────────────────────────
 
-// Agent 是 stdio 协议处理器：`Handle` 纯函数式（不碰真实 IO，只写队列/表），`Run` 跑主循环。
-//
-// 会话/事件/审批三张表**保序**（参考实现是 Python dict，插入序是契约的一部分：
-// `_prune_sessions` 的"保留最近 N 个"与 `_shutdown_relays` 的取消顺序都按插入序走）。
 type Agent struct {
 	deps   Deps
 	reader *bufio.Reader
@@ -71,7 +49,6 @@ type Agent struct {
 	closed  atomic.Bool
 }
 
-// New 建一个 agent；**缺注入点当场 panic 点名**（`Deps.Require`）。
 func New(deps Deps) *Agent {
 	deps = deps.Require()
 	return &Agent{
@@ -162,8 +139,6 @@ func (t *relayTable) values() []*relayHandle {
 	return out
 }
 
-// replayBuffer 是 `collections.deque(maxlen=_REPLAY_BUFFER)` 的等价物：
-// 超出上限时**丢头部**（只保留尾部 N 条）。
 type replayBuffer struct{ items []*pyjson.Object }
 
 func (b *replayBuffer) append(item *pyjson.Object) {
@@ -174,7 +149,6 @@ func (b *replayBuffer) append(item *pyjson.Object) {
 	b.items = append(b.items, item)
 }
 
-// relayHandle 是事件泵的句柄（参考实现里那个 `threading.Thread`）。
 type relayHandle struct {
 	worker Worker
 	done   chan struct{}
@@ -192,7 +166,6 @@ func (h *relayHandle) wait(timeout time.Duration) {
 
 // ── 主循环 ──────────────────────────────────────────────────────────────────
 
-// Run 跑主循环：读一帧 → 处理 → 写响应；EOF 收尾返回 0（**永不因异常退出非 0**）。
 func (a *Agent) Run() int {
 	a.reader = bufio.NewReaderSize(a.deps.Stdin, readChunk)
 	for {
@@ -218,12 +191,6 @@ func (a *Agent) Run() int {
 	return 0
 }
 
-// readFrame 读一帧：跳过空行（含纯空白行），EOF → io.EOF，非法/超长 → error。
-//
-// **为什么不用 `protocol.ReadMessage`**（见包 docstring）：参考实现把"没有 `\n` 结尾"
-// 判成 `ValueError`（→ 回一帧 `-32700` 并继续服务），而协议包把同一输入折成 `io.EOF`
-// （→ 静默少回一帧然后退出）。这里按参考实现的口径自己读行，超长/半帧的文案仍与协议包
-// **逐字节一致**（`TestOversizeTextAgreesWithProtocolReadMessage` 钉住）。
 func (a *Agent) readFrame() (*pyjson.Object, error) {
 	for {
 		chunk, err := readLine(a.reader, protocol.MaxLineBytes+1)
@@ -244,7 +211,7 @@ func (a *Agent) readFrame() (*pyjson.Object, error) {
 		}
 		text := strings.TrimSpace(string(chunk))
 		if text == "" {
-			continue // 空行（含纯空白行）是合法填充 → 继续读下一行
+			continue
 		}
 		decoded, loadErr := protocol.Loads([]byte(text))
 		if loadErr != nil {
@@ -254,19 +221,9 @@ func (a *Agent) readFrame() (*pyjson.Object, error) {
 	}
 }
 
-// readLine 读一行（含 `\n`）；读过 `limit` 字节仍未遇 `\n` → `(buf, errOversize)`。
-//
-// 实现要点：用 `Peek` + `Discard` 而不是 `ReadSlice` 累积 —— 这样可以**精确**把一次读
-// 限制在 `limit - len(buf)` 字节内，于是"超长帧报出来的字节数"与参考实现的
-// `readline(limit)` **完全一致**（`ReadSlice` 会按 bufio 的缓冲区粒度多读，报出来的数字
-// 对不上；金标里那一条 8 MiB 超长帧用例就是冲着它来的）。
 func readLine(r *bufio.Reader, limit int) ([]byte, error) {
 	buf := make([]byte, 0, 256)
 	for {
-		// 关键：只在缓冲区**空**的时候阻塞等一个字节；只要里面已经有东西，就按已有的量去
-		// 找换行。`Peek(n)` 的语义是「凑够 n 个字节才返回」，而 stdio 通道是长连接 ——
-		// 对端发完一帧就等回帧，不会再送第二批字节，于是两边各等各的，永远等不到
-		// （v0.56.150 用真 sshd 走 `remote deploy` 抓到的：hello 发出去石沉大海）。
 		if r.Buffered() == 0 {
 			if _, err := r.Peek(1); err != nil {
 				if len(buf) > 0 {
@@ -300,7 +257,6 @@ func readLine(r *bufio.Reader, limit int) ([]byte, error) {
 	}
 }
 
-// handleSafely 兜底：异常绝不冒到进程外（参考实现 `run()` 里那个 `except Exception`）。
 func (a *Agent) handleSafely(message *pyjson.Object) (reply *protocol.Frame) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -315,8 +271,6 @@ func (a *Agent) handleSafely(message *pyjson.Object) (reply *protocol.Frame) {
 
 // ── 消息分发（纯函数式：不读 IO，只写队列/表）────────────────────────────────
 
-// Handle 处理一帧：请求 → 响应帧，通知（无 `id`）→ nil；**绝不抛异常给调用方**
-// （`Run` 还会再兜一层 recover）。
 func (a *Agent) Handle(message *pyjson.Object) *protocol.Frame {
 	if message == nil {
 		return protocol.Fail(nil, protocol.CodeInvalidRequest, "帧必须是 JSON 对象")
@@ -376,8 +330,6 @@ func (a *Agent) Handle(message *pyjson.Object) *protocol.Frame {
 			reply = built
 		}
 	}
-	// 通知（无 id）：副作用照做，但**一帧都不回**（JSON-RPC 2.0 语义）—— 否则
-	// `id:null` 的错误帧会被客户端误认成"自己某个请求的响应"。
 	if msgID == nil {
 		return nil
 	}
@@ -393,12 +345,6 @@ func (a *Agent) failureFrame(msgID any, method string, err error) *protocol.Fram
 	}
 	var unsupported *protocol.UnsupportedProtocol
 	if errors.As(err, &unsupported) {
-		// message **在这里重建**而不是直接用 `unsupported.Error()`：协议包那个方法的文本是
-		// Go 惯例（`%v`），而帧里的这句话是**客户端可见的契约** —— 参考实现用 `{required!r}`
-		// （Python repr），于是 `protocol=true` / `"1"` / `null` 三种入径的文本必须是
-		// `True` / `'1'` / `None`，否则客户端把人话展示出来时前后端不一致。
-		// 整数与浮点两种入径上两者**逐字节相同**，由
-		// `TestUnsupportedProtocolMessageMatchesProtocolError` 钉住（防格式漂移）。
 		message := fmt.Sprintf("协议版本不兼容：对端 protocol=%s，本机支持 %d（请升级或降级到 protocol %d）",
 			pyRepr(unsupported.Required), unsupported.Supported, unsupported.Supported)
 		return protocol.Fail(msgID, unsupported.Code, message,
@@ -412,18 +358,12 @@ func (a *Agent) failureFrame(msgID any, method string, err error) *protocol.Fram
 
 // ── 方法实现 ────────────────────────────────────────────────────────────────
 
-// methodHello 握手：校验版本 → 返回 `{protocol, agent, capabilities}`。
-//
-// `capabilities` 用 `env_report` 的 result 形状。客户端 id 只记进能力表的 `client` 字段
-// （便于排查），**不参与判定** —— 服务端不因客户端自称什么而改变行为。
 func (a *Agent) methodHello(params *pyjson.Object) (*pyjson.Object, error) {
 	if value, supplied := params.Get("protocol"); supplied {
 		if err := protocol.CheckProtocol(value); err != nil {
 			return nil, err
 		}
 	}
-	// 不带 protocol = "只问能力"（等价 capabilities），但 result 里**必须**回 protocol，
-	// 客户端才能自行比对 —— `env_report` 已经保证了这一点。
 	capabilities := a.capabilities()
 	if value, found := params.Get("client"); found {
 		if client, ok := value.(string); ok && strings.TrimSpace(client) != "" {
@@ -448,10 +388,6 @@ func (a *Agent) methodPing(*pyjson.Object) (*pyjson.Object, error) {
 	), nil
 }
 
-// methodSessionStart 开一个会话：由 `WorkerFactory` 造执行器，随后由事件泵推 `event` 通知。
-//
-// `template` / `params` 属于 scaffold 语义，**本层不实现**（越界写工程属 Web/CLI 入口职责）——
-// 显式返回参数错误提醒调用方走 `/api/ask`，而不是静默吞掉。
 func (a *Agent) methodSessionStart(params *pyjson.Object) (*pyjson.Object, error) {
 	_, hasTemplate := params.Get("template")
 	_, hasParams := params.Get("params")
@@ -599,7 +535,6 @@ func (a *Agent) methodSessionList(params *pyjson.Object) (*pyjson.Object, error)
 	keys := []string{"id", "state", "created_at", "summary", "project_root"}
 	sessions := make([]any, 0, len(rows))
 	for _, row := range rows {
-		// `{k: row.get(k) for k in keys}` —— 五个键**恒在**（缺的给 None，不是"键消失"）。
 		item := pyjson.NewObject()
 		for _, key := range keys {
 			var value any
@@ -619,11 +554,6 @@ func (a *Agent) methodSessionList(params *pyjson.Object) (*pyjson.Object, error)
 	), nil
 }
 
-// methodSessionReplay 补发已发出的事件（断线重连用）：按会话内 `seq > since_seq` 过滤。
-//
-// 缓冲只存在于**本进程内存**（agent 重启即空）：那时返回空列表 + `note`
-// （不报错 —— 客户端拿到 note 就知道该退回 HTTP 侧 transcript 回放，而不是把"没有补发"
-// 误判成"会话没跑过"）。
 func (a *Agent) methodSessionReplay(params *pyjson.Object) (*pyjson.Object, error) {
 	sessionID, err := requireStr(params, "session_id")
 	if err != nil {
@@ -660,14 +590,6 @@ func (a *Agent) methodSessionReplay(params *pyjson.Object) (*pyjson.Object, erro
 	), nil
 }
 
-// methodApprovalResolve 审批回传（与 Web 的 `resolve_approval` 同一套语义）。
-//
-// 未知 `request_id` → `{"resolved": false}`（**不报错**）：审批有超时/取消两条竞态路径，
-// "请求已过期"是正常结果，客户端据此丢弃弹窗即可。
-//
-// **审批不在通道里自动应答**（v0.20.0 的真实 bug，D10）：本层只把客户端的应答**原样转给**
-// worker，从不替客户端点头；审批请求本身是一条无 `id` 的 `approval.request` 通知
-// （请求/响应语义），由客户端决定何时回 `approval.resolve`。
 func (a *Agent) methodApprovalResolve(params *pyjson.Object) (*pyjson.Object, error) {
 	sessionID, err := requireStr(params, "session_id")
 	if err != nil {
@@ -732,7 +654,6 @@ func (a *Agent) capabilities() *pyjson.Object {
 	return a.minimalCapabilities("能力表不是对象；本进程按最小能力表运行")
 }
 
-// callCapabilities 调一次 provider，把 panic 折成一句 note（对应参考实现的 `except Exception`）。
 func (a *Agent) callCapabilities() (data any, failure string) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -752,10 +673,6 @@ func (a *Agent) agentInfo() *pyjson.Object {
 	)
 }
 
-// minimalCapabilities 是能力表兜底（provider 缺失/抛错/返回非对象时用）。
-//
-// 对齐 v1 契约形状：**字段一个不少**，只是值取"能力未知/不可用"。客户端拿到的永远是完整
-// 骨架 —— 否则 UI 到处 KeyError，比"少一项能力"难查得多。
 func (a *Agent) minimalCapabilities(note string) *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("protocol", protocol.ProtocolVersion),
@@ -800,10 +717,6 @@ func (a *Agent) minimalCapabilities(note string) *pyjson.Object {
 
 // ── 会话表 / 回放缓冲 ───────────────────────────────────────────────────────
 
-// pruneSessions 回收**已结束**会话的内存占用（worker 队列 + 事件缓冲），保留最近若干。
-//
-// 未结束的会话一律不动（还在跑，客户端随时可能 `session.replay` 补齐）；已结束的按启动
-// 顺序保留最后 `KeepFinished` 个，其余连同缓冲一起释放。
 func (a *Agent) pruneSessions() {
 	a.stateMu.Lock()
 	defer a.stateMu.Unlock()
@@ -829,8 +742,6 @@ func (a *Agent) sessionValues() []Worker {
 	return a.sessions.values()
 }
 
-// replayItems 取一份**浅拷贝**的缓冲（参考实现是 `[dict(item) for item in buffer]`：
-// 调用方拿到的不是内部那一份，否则后面的 append 会把已发出的补发内容改掉）。
 func (a *Agent) replayItems(sessionID string) ([]*pyjson.Object, bool) {
 	a.stateMu.Lock()
 	defer a.stateMu.Unlock()
@@ -847,7 +758,6 @@ func (a *Agent) replayItems(sessionID string) ([]*pyjson.Object, bool) {
 
 // ── 事件泵 ──────────────────────────────────────────────────────────────────
 
-// startRelay 起事件泵：把 worker 队列里的事件逐条转成 `event` / `approval.request` 通知。
 func (a *Agent) startRelay(worker Worker) {
 	sessionID := worker.SessionID()
 	handle := &relayHandle{worker: worker, done: make(chan struct{})}
@@ -860,20 +770,9 @@ func (a *Agent) startRelay(worker Worker) {
 	})
 }
 
-// relay 是事件泵本体：按 worker 自己的 `seq` 顺序推帧。
-//
-// 实现要点（与参考实现逐条对位）：
-//   - **不重排、不丢事件**：只按 `queue` 里的 `seq` 顺序消费，已发过的 seq 续接；
-//   - **审批单独成帧**：`type == "approval_request"` 转 `approval.request` 通知
-//     （stdio 用请求/响应语义），其余转 `event` 通知；
-//   - **不能挂死**：队列只在事件到来时被唤醒，故这里用短 `Sleep` 轮询（0.05s）而不是
-//     条件变量等待 —— 后者在 worker 线程异常退出时会永久挂住；
-//   - **写失败即停**：stdout 断了（父进程死了）就没必要继续泵，线程自行退出。
 func (a *Agent) relay(worker Worker) {
 	sessionID := worker.SessionID()
 	lastSeq := 0
-	// 先注册 → 后执行（LIFO）：对应参考实现里 `except` 先发 internal_error、
-	// `finally` 再摘掉 relay 的次序。
 	defer a.removeRelay(sessionID)
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -906,7 +805,6 @@ func (a *Agent) relay(worker Worker) {
 	}
 }
 
-// emit 一条内部事件 → 一帧通知：入补发缓冲 + 写出（同一把锁，顺序一致）。
 func (a *Agent) emit(sessionID string, item *pyjson.Object) bool {
 	seq := itemSeq(item)
 	eventType := "event"
@@ -917,8 +815,6 @@ func (a *Agent) emit(sessionID string, item *pyjson.Object) bool {
 
 	var frame *protocol.Frame
 	if eventType == "approval_request" {
-		// 审批请求是**无 id 的通知**（请求/响应语义：客户端自己决定何时回
-		// `approval.resolve`）。本层绝不替客户端应答（D10 / v0.20.0 的真实 bug）。
 		frame = protocol.ApprovalRequest(sessionID,
 			pyOr(payloadGet(payload, "request_id"), payloadGet(payload, "req_id")),
 			pyjson.F("tier", payloadGet(payload, "tier")),
@@ -990,18 +886,12 @@ func (a *Agent) isKilled(sessionID string) bool {
 
 // ── IO ──────────────────────────────────────────────────────────────────────
 
-// writeFrame 线程安全写帧：整帧在同一把锁内写出（**一行一帧不变量**：多线程交错会撕帧）。
 func (a *Agent) writeFrame(frame *protocol.Frame) error {
 	a.writeMu.Lock()
 	defer a.writeMu.Unlock()
 	return protocol.WriteMessage(a.deps.Stdout, frame)
 }
 
-// writeOrLog 写一帧，失败只记一条 stderr。
-//
-// 有意差异（登记在 §13.9 ④）：参考实现的 `run()` 里 `self._write(reply)` **没有**兜底，
-// 序列化失败（比如回复里出现裸 U+2028）会抛到进程外；Go 侧只把"这一帧没写出去"记下来
-// 并收尾退出—— 一个已经破坏单行不变量的服务端继续说话只会把流搅得更乱。
 func (a *Agent) writeOrLog(frame *protocol.Frame) {
 	if frame == nil {
 		return
@@ -1021,13 +911,11 @@ func (a *Agent) log(text string) {
 
 // ── 小工具 ──────────────────────────────────────────────────────────────────
 
-// payloadOf 取 `item["payload"]`（缺失 → nil；由 `objectAt` 折成空对象）。
 func payloadOf(item *pyjson.Object) any {
 	value, _ := item.Get("payload")
 	return value
 }
 
-// payloadGet 在保序对象里取一个键（缺失 → nil）。
 func payloadGet(payload *pyjson.Object, key string) any {
 	if payload == nil {
 		return nil
@@ -1036,7 +924,6 @@ func payloadGet(payload *pyjson.Object, key string) any {
 	return value
 }
 
-// pyStr 复刻 Python `str()` 的标量子集（事件类型/会话 id 这类标量走它）。
 func pyStr(value any) string {
 	switch typed := value.(type) {
 	case nil:
@@ -1060,7 +947,6 @@ func pyStr(value any) string {
 	return pyjson.CanonicalString(value)
 }
 
-// firstRunes 复刻 Python 的 `text[:n]`（按**字符**切，不是按字节）。
 func firstRunes(text string, count int) string {
 	runes := []rune(text)
 	if len(runes) <= count {

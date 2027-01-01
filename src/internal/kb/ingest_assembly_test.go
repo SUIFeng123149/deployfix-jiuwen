@@ -12,17 +12,6 @@ import (
 	"deployfix/src/internal/kb"
 )
 
-// 摄取面（G2）的装配守卫与两道闸门（P2 第二十五块）。
-//
-// 与 `assembly_test.go` 同形（那是检索面 7 项 / 落案例 10 项）：
-// **逐项非 nil + 与 `InjectionPointCount()` 对账 + 逐项 drop 点名 panic**；
-// 值类型装箱进 `any` 之后不等于 nil，所以必须直接置 nil 再判（docs §10.4 第 69 条）。
-//
-// 单独一个文件（而不是扩 `assembly_test.go`）是为了让"这一轮新增的那张表"
-// 与既有的两张表在文件层面分开 —— 谁动了哪一张，`git diff --stat` 上一眼看得见。
-
-// TestIngestSystemHasEveryInjectionPoint 摄取面生产装配 10 项逐项非 nil
-// （检索面 7 + 摄取面 3）。
 func TestIngestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := kb.IngestSystem(kb.SystemOptions{GateEnv: closeAllGates})
 	checks := []struct {
@@ -43,7 +32,6 @@ func TestIngestSystemHasEveryInjectionPoint(t *testing.T) {
 			t.Errorf("摄取面生产装配漏了注入点：%s", check.name)
 		}
 	}
-	// 另外两张**已经冻住**的表一个点都不能动（真机验收逐项对账的是它们）。
 	if kb.InjectionPointCount() != 7 {
 		t.Errorf("检索面注入点个数不该动（acceptance/p224 ①.1 按 7 项对账）：%d", kb.InjectionPointCount())
 	}
@@ -52,7 +40,6 @@ func TestIngestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestIngestRequireNamesEveryMissingPoint 摄取面逐项 drop → 必须 panic 且**点名那一个**。
 func TestIngestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := kb.IngestSystem(kb.SystemOptions{GateEnv: closeAllGates})
 	drops := []struct {
@@ -86,7 +73,6 @@ func TestIngestRequireNamesEveryMissingPoint(t *testing.T) {
 			broken.Require()
 		}()
 	}
-	// 检索面那 7 项由**嵌入的那一份** `Deps.Require()` 点名。
 	broken := base
 	broken.GateEnv = nil
 	func() {
@@ -104,20 +90,11 @@ func TestIngestRequireNamesEveryMissingPoint(t *testing.T) {
 	}()
 }
 
-// TestIngestGatesCloseLoudly 两道闸门关着时的**形状**：
-// 出网闸门 → 一次请求都不发、回"这一步没做"；写闸门 → 一个目录都不建、一个文件都不开。
-//
-// 判别性（三档都在这里）：
-//   - 出网闸门关 + **没注入 fetch** ⇒ 响亮回 `ErrNetworkGateClosed`，**连状态库都不建**；
-//   - 出网闸门关 + **注入了 fetch** ⇒ 照常工作（参考实现的可注入 fetcher 就是给离线测试用的，
-//     那一路本来就不出网 ⇒ 不该被闸门拦住）；
-//   - 写闸门关 + 注入 fetch ⇒ `ErrWriteGateClosed`、哨兵 0、目录不存在。
 func TestIngestGatesCloseLoudly(t *testing.T) {
 	rawDir := t.TempDir()
 	statePath := filepath.Join(t.TempDir(), "nested", "fetch_state.db")
 	whitelist := []string{"owner/repo"}
 
-	// ① 出网闸门关 + 没注入 fetch。
 	kb.ResetSentinels()
 	closed := kb.IngestSystem(kb.SystemOptions{GateEnv: closeAllGates})
 	if items, failed, err := kb.GithubFetchSync(closed, whitelist, "", 30, kb.IngestDelaySeconds); !errors.Is(err, kb.ErrNetworkGateClosed) {
@@ -143,7 +120,6 @@ func TestIngestGatesCloseLoudly(t *testing.T) {
 		t.Errorf("出网闸门的文案没有点名环境变量：%q", kb.ErrNetworkGateClosed.Error())
 	}
 
-	// ② 出网闸门关但注入了 fetch：离线路径不该被拦。
 	offline := kb.IngestSystem(kb.SystemOptions{GateEnv: func(name string) string {
 		if name == kb.EnvAllowWrite {
 			return "1"
@@ -163,7 +139,6 @@ func TestIngestGatesCloseLoudly(t *testing.T) {
 		t.Fatal("离线路径没有产出任何文档块")
 	}
 
-	// ③ 写闸门关 + 注入 fetch：回 ErrWriteGateClosed、零落痕、目录不存在。
 	kb.ResetSentinels()
 	writeClosed := kb.IngestSystem(kb.SystemOptions{GateEnv: func(name string) string {
 		if name == kb.EnvAllowNetwork {
@@ -253,12 +228,6 @@ func seenURLCount(t *testing.T, deps kb.IngestDeps, statePath string) int {
 	return len(rows)
 }
 
-// TestFetchSleepsOncePerQuery 限流 sleep 是**逐条子句一次**（含失败那一档），
-// 一次不漏、一次不多。
-//
-// 判据：2 个仓库 × 2 条子句 = **4 次** sleep，每次都是 `delay_s`；成功那一档与
-// 非 200 那一档**都要等**（参考实现把 `time.sleep` 放在 try/except 之外）。
-// 把 sleep 挪进 try、或只在成功时等 ⇒ 这条当场红（那正是"限流被吃掉"的形状）。
 func TestFetchSleepsOncePerQuery(t *testing.T) {
 	sleeps := []float64{}
 	requestURLs := []string{}
@@ -266,7 +235,7 @@ func TestFetchSleepsOncePerQuery(t *testing.T) {
 	deps.HTTP = func(req kb.HTTPGet) ([]byte, error) {
 		requestURLs = append(requestURLs, req.URL)
 		if len(requestURLs) == 2 {
-			return nil, &kb.PyHTTPError{Status: 403} // 第二条子句被限流
+			return nil, &kb.PyHTTPError{Status: 403}
 		}
 		return []byte(`{"items":[]}`), nil
 	}

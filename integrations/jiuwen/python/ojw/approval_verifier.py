@@ -1,4 +1,3 @@
-"""Receive the launcher's public, independently checked deployment evidence."""
 from __future__ import annotations
 
 import hashlib
@@ -82,11 +81,6 @@ def _load_launcher() -> object:
 def verify_deployment_launch(command: list[str], child_env: Mapping[str, str],
                              source_env: Mapping[str, str],
                              runtime_argv: list[str], project: pathlib.Path) -> bool:
-    """Verify the complete one-use capability after temp evidence is removed.
-
-    `source_env` is the process environment rather than `child_env` for all key
-    material: the child must never receive either key or proof paths.
-    """
     launcher = _load_launcher()
     raw_launcher = source_env.get(launcher.LAUNCHER_RECEIPT_ENV, "").strip()
     raw_deploy = source_env.get(launcher.DEPLOY_RECEIPT_ENV, "").strip()

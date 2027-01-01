@@ -38,7 +38,6 @@ func TestWithCredentialEnvKeepsTheTokenInOneField(t *testing.T) {
 	if got := decodeBasic(out["GIT_CONFIG_VALUE_0"]); got != DefaultGitUsername+":ghp_secret" {
 		t.Fatalf("解出来的凭据 = %q", got)
 	}
-	// 老 env 一个字节都不许被改：注入是**另一份** map。
 	if _, exists := env["GIT_CONFIG_COUNT"]; exists {
 		t.Error("不该改调用方传进来的 env")
 	}
@@ -86,7 +85,6 @@ func TestWithCredentialEnvIgnoresEmptyToken(t *testing.T) {
 	}
 }
 
-// TestCloneSendsTheCredentialThroughTheChildEnvOnly 令牌**不进 argv**（`ps` 一眼看见的地方）。
 func TestCloneSendsTheCredentialThroughTheChildEnvOnly(t *testing.T) {
 	var argv []string
 	var env map[string]string

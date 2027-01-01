@@ -1,20 +1,10 @@
 package stackid
 
-// v0.56.70（用户第 2 条）：编排声明层（L2）的判据。
-//
-// 这一层是**纯函数**（输入就是"编排声明里读到的镜像"），所以判据分两半：
-//   - 映射表本身（镜像 → 展示名）：既有 8 类**栈名** vs **镜像族名**，认不出 → 只留镜像；
-//   - 证据包（保序去重 / 来源标签 / 空形状）。
-//
-// ⚠ 反证在别处：`internal/web` 的 `TestStackEvidenceReadsComposeImages` 走**真文件**
-// （真 compose + 真 YAML 解析），证明"接线"没断。
-
 import (
 	"testing"
 )
 
 func TestFamilyMapsToExistingStackNames(t *testing.T) {
-	// 8 类技术栈的官方镜像 → **既有栈名**（`models.StackPriority` 那一份；不许新增）
 	cases := map[string]string{
 		"node:20-alpine":                "node",
 		"python:3.12-slim":              "python",
@@ -38,8 +28,6 @@ func TestFamilyMapsToExistingStackNames(t *testing.T) {
 }
 
 func TestFamilyReportsImageFamilyForPureComposeStacks(t *testing.T) {
-	// §5 Q12：纯 compose 工程（内置模板生成的那些）至少要看得见"是什么" —— 这些**不是**技术栈
-	// （`models` 域不许新增栈名），只作为镜像族名。
 	cases := map[string]string{
 		"redis:7-alpine":                      "redis",
 		"mysql:8.0":                           "mysql",
@@ -66,7 +54,6 @@ func TestFamilyReportsImageFamilyForPureComposeStacks(t *testing.T) {
 }
 
 func TestFamilyRefusesToGuess(t *testing.T) {
-	// 认不出就**什么都不说**（只留镜像那一行）—— 绝不硬猜。
 	for _, image := range []string{
 		"", "   ", "my-company-internal-app:1.2", "busybox:1.36", "alpine:3.19",
 		"ghcr.io/someone/whatever:latest",
@@ -83,7 +70,7 @@ func TestEvidenceAddKeepsOrderDedupesAndTracksSources(t *testing.T) {
 		t.Fatal("空证据的 IsEmpty 应当为 true")
 	}
 	e.Add("compose:/p/docker-compose.yml", []string{"redis:7-alpine", "", " redis:7-alpine ", "minio/minio:x"})
-	e.Add("compose:/p/docker-compose.yml", []string{"redis:7-alpine"}) // 同一来源重复 → 来源只记一次
+	e.Add("compose:/p/docker-compose.yml", []string{"redis:7-alpine"})
 	e.Add("dockerfile:/p/Dockerfile", []string{"node:20-alpine"})
 	if !contains(e.Images, "redis:7-alpine") || len(e.Images) != 3 {
 		t.Errorf("镜像应当保序去重共 3 条，实际 %#v", e.Images)

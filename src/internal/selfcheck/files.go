@@ -8,21 +8,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// CheckFiles 复刻 `_check_files(project_root, auto_fix)`：项目内 `.sh` 的换行卫生。
-//
-// 逐条照抄：
-//
-//   - `root` 为空 → 不产生任何结论（`[]`）；
-//   - 遍历 `sorted(Path(root).rglob("*.sh"))[:50]` —— **排序是契约、上限 50 是契约**
-//     （第 51 个之后的问题这一轮根本看不到）。排序**在这一层**做（`FS.GlobSH` 只保证
-//     "枚举到哪些文件"，枚举顺序不是契约 —— §10.4 第 53 条）；
-//   - 读不了的**跳过**（`except OSError: continue`）；
-//   - 只有含 `\r\n` 的才算"脏"；`auto_fix` 时替换成 `\n` 并记进"已修复"，
-//     写失败（或 `auto_fix=False`）记进"脏"；
-//   - 有修好的 → OK + `fixed=True`；只有脏的 → WARN + 手动命令；都没有 → OK。
-//
-// `f"已自动修复 CRLF → LF：{', '.join(fixed)}"` 用的是**基名**（`path.name`），
-// `f"...：{dirty}"` 用的是 **Python 的 list repr**（`['a.sh', 'b.sh']`）—— 两者都照抄。
 func CheckFiles(d Deps, projectRoot string, autoFix bool) []Check {
 	if projectRoot == "" {
 		return []Check{}

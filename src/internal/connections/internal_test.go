@@ -9,14 +9,6 @@ import (
 	"deployfix/src/internal/secrets"
 )
 
-// 金标之外的那几条：**装配**（§10.4 第 33 条：金标冻不住"生产装配点忘了接原语"）与
-// Python 假值语义的边界（金标用例有限，这里把规则本身钉死）。
-
-// TestSystemWithLocalCapabilitiesWiresLocalColumn 本机那一列必须真的接上。
-//
-// `LocalCapabilities == nil` 时 `LocalCapabilitiesOf` 回 nil → 能力矩阵里**没有 local 这一列**，
-// 而端点照样 200（"看似成功"）。这里用一个假 builder 把"接上了"钉死，并顺带确认
-// `CollectCapabilities` 真的会把它放进 `by_remote` / `dimensions`。
 func TestSystemWithLocalCapabilitiesWiresLocalColumn(t *testing.T) {
 	home := t.TempDir()
 	called := 0
@@ -47,7 +39,6 @@ func TestSystemWithLocalCapabilitiesWiresLocalColumn(t *testing.T) {
 	if cell := merged.Dimensions[LocalName]["container"]; cell != "yes" {
 		t.Fatalf("本机那一列的 container 维度应当是 yes，实际 %q", cell)
 	}
-	// 没接的形态：LocalCapabilities == nil → 没有 local 列（这正是上面那条守卫要防的"静默空表"）。
 	bare := System()
 	bare.AppDir = func() string { return home }
 	silent, err := bare.CollectCapabilities(
@@ -61,8 +52,6 @@ func TestSystemWithLocalCapabilitiesWiresLocalColumn(t *testing.T) {
 	}
 }
 
-// TestSystemWiringIsComplete 每个生产装配点都必须非 nil —— 零值 `Deps{}` 会让整层静默降级
-// （v0.56.54 的教训：`deployed.System()` 少写一行 `ProcDeps`，所有进程都被判成"已退出"）。
 func TestSystemWiringIsComplete(t *testing.T) {
 	deps := System()
 	if deps.AppDir == nil {
@@ -75,7 +64,6 @@ func TestSystemWiringIsComplete(t *testing.T) {
 		t.Fatal("System() 没接 Now")
 	}
 	if deps.EnsurePrivateKey == nil {
-		// 真机验收抓到的装配缺口：这一条漏了就是"看起来成功、其实什么都没做"（私钥一直松着）
 		t.Fatal("System() 没接 EnsurePrivateKey（私钥权限收紧会静默失效）")
 	}
 	if deps.keychain() == nil {
@@ -87,7 +75,6 @@ func TestSystemWiringIsComplete(t *testing.T) {
 	}
 }
 
-// TestRegistryPathPrecedence 数据目录的优先级：`config.home` → `DEPLOYFIX_HOME` → `APP_DIR`。
 func TestRegistryPathPrecedence(t *testing.T) {
 	deps := System()
 	deps.AppDir = func() string { return "/app" }
@@ -102,7 +89,6 @@ func TestRegistryPathPrecedence(t *testing.T) {
 	}
 }
 
-// TestRegistryRoundTripKeepsBytes 写出来的注册表能被自己读回，且**权限是 0600**。
 func TestRegistryRoundTripKeepsBytes(t *testing.T) {
 	home := t.TempDir()
 	deps := System()
@@ -138,8 +124,6 @@ func TestRegistryRoundTripKeepsBytes(t *testing.T) {
 	}
 }
 
-// TestLoadRegistryEmptyFileIsEmpty 空文件 / 坏 JSON 的处理口径不同：
-// Python 的 `json.loads("")` 抛错 → 这里如实报"注册表读取失败"，**不静默丢用户配置**。
 func TestLoadRegistryBrokenFileIsError(t *testing.T) {
 	home := t.TempDir()
 	path := filepath.Join(home, RegistryName)
@@ -216,20 +200,6 @@ func TestKeychainDefaultsAreReal(t *testing.T) {
 	var _ remote.Target = NewEntry().Target(false, nil)
 }
 
-// TestCapabilityDimensionsReadsProductionShape 能力矩阵的 systemd / k8s 两格必须读**生产能力表**
-// 里的真值，而不是历史遗留形状（P1b，审查 §7.1 连带项）。
-//
-// 现场：`capabilities.Host()` 只发 os / distro / arch / is_wsl / kernel / shell / python /
-// elevation —— **没有 systemd、也没有 kubectl**。服务管理器在顶层 `services.systemd` /
-// `services.windows_scm`，kubectl 在 `forms.k8s`。旧实现读 `host["systemd"]` /
-// `host["kubectl"]` ⇒ 两格**永远取不到**，于是 Windows 那台明明有 SCM 报 no，
-// 「装了 helm 就算能 k8s」把 k8s 维度的语义整个搞错。
-//
-// 判据（表驱动，都是生产能力表的真实形状）：
-//
-//	· 有 windows_scm、没有 systemd ⇒ systemd=yes（Windows 目标也算"有服务管理器"）
-//	· forms.k8s=false 而 forms.helm=true ⇒ k8s=no（装了 helm ≠ 能 k8s）
-//	· 老形状（host.systemd / host.kubectl）仍然生效（冻结金标与旧快照不许变）
 func TestCapabilityDimensionsReadsProductionShape(t *testing.T) {
 	cases := []struct {
 		name string

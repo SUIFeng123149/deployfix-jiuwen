@@ -8,20 +8,11 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// P2-⑦（v0.56.103）判据①：**形态读一次不复核**。
-//
-// 真机事故（会话 `s9a53d4386f`，2026-10-16）：接入时项目目录还是空的 ⇒ `deploy_method=unknown`；
-// agent 随后自己写了 `docker-compose.yml` 并起了容器，可 `verify_probe` **仍然**按 `unknown`
-// 走 `verify_script` ⇒ "无端口观测目标" ⇒ 恒失败；同时它的收工说明写着"已成功部署并运行"。
-// 形态在会话里变了，工具面却一直读接入那一刻的快照 —— 这条判据钉住"现读一次并告警"。
-
-// shapeFakeEngine 只记"调了哪条策略"，用来证明**分派真的换了**。
 type shapeFakeEngine struct {
 	called   string
 	scriptOK bool
-	// waitOK 是 `wait_service_ready` 那条路的返回（与 scriptOK 分开：判据③ 要能单独摆布"等到了"）。
-	waitOK bool
-	lines  []string
+	waitOK   bool
+	lines    []string
 }
 
 func (e *shapeFakeEngine) hit(name string) (bool, []string, error) {
@@ -75,11 +66,8 @@ func (e *shapeFakeEngine) K8sEvents(string) (bool, []string, error) {
 	return e.hit("k8s_events")
 }
 
-// PortOpen 是 env_info(refresh) / env_plan 即时预检用的（v0.56.108，P1-⑪）。
-// 默认回 false：这套测试只关心"调了哪条策略"，不关心端口现场。
 func (e *shapeFakeEngine) PortOpen(int) (bool, error) { return false, nil }
 
-// shapeWarner 是 `tools.StateWarner` 的假件（**只记不推**）。
 type shapeWarner struct{ warnings []string }
 
 func (w *shapeWarner) EmitLogLine(string) {}
@@ -101,8 +89,6 @@ func shapeCtx(method string, warn *shapeWarner, recheck func(string) string) *To
 	return base
 }
 
-// TestVerifyProbeRechecksTheShapeAndWarns 判据①的正面：接入 `unknown`、盘上已是 `compose`
-// ⇒ 按 compose 验证，并推一条 `state_warning`（含"接入时是…现在盘上是…"）。
 func TestVerifyProbeRechecksTheShapeAndWarns(t *testing.T) {
 	warn := &shapeWarner{}
 	engine := &shapeFakeEngine{scriptOK: true}
@@ -128,8 +114,6 @@ func TestVerifyProbeRechecksTheShapeAndWarns(t *testing.T) {
 			t.Fatalf("告警没说清「接入时是 X、现在盘上是 Y」：%q（缺 %q）", message, want)
 		}
 	}
-	// 采纳后写回 ctx：同一轮里后续工具（wait_service_ready / service_events）跟着一致，
-	// 且**不会**每条工具调用都再告警一次。
 	if ctx.Project.DeployMethod != "compose" {
 		t.Fatalf("采纳后必须写回 ctx.Project.DeployMethod：%q", ctx.Project.DeployMethod)
 	}
@@ -170,9 +154,6 @@ func TestVerifyProbeAlignsDockerfileIntakeToRecordedScript(t *testing.T) {
 	}
 }
 
-// TestVerifyProbeKeepsTheOldShapeWhenNothingChanged 判据①的反证：nil / 同值 / `""` / `unknown`
-// 四种形状都必须**逐字节保持老行为**（不换策略、不告警）——
-// 这是"宁缺勿滥"：现读没探到（`unknown`/`""`）不是"形态变了"的证据。
 func TestVerifyProbeKeepsTheOldShapeWhenNothingChanged(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -227,11 +208,6 @@ func TestEnvPlanReadsTheAlignedDeployMethod(t *testing.T) {
 	}
 }
 
-// TestVerifyProbeGivesANextStepWhenThereIsNothingToProbe 判据②：
-// `unknown` + 空 `health_targets` 时不能只回"false" —— 必须说清下一步怎么做。
-//
-// 真机事故同一条：模型**正是因为无路可走**才去造了一个 nginx compose 壳（那比"承认查不了"
-// 更像"修好了"）。"无路可走"会把模型推向造假。
 func TestVerifyProbeGivesANextStepWhenThereIsNothingToProbe(t *testing.T) {
 	engine := &shapeFakeEngine{scriptOK: false,
 		lines: []string{"script 部署方式：无 compose 服务模型；M4 提供端口/进程探测",
@@ -248,15 +224,12 @@ func TestVerifyProbeGivesANextStepWhenThereIsNothingToProbe(t *testing.T) {
 			t.Fatalf("「无路可走」必须给出路（缺 %q）：%q", want, got.Output)
 		}
 	}
-	// 原两行**逐字保留**（verify 域金标冻着它们，工具面只负责往后追加）。
 	if !strings.HasPrefix(got.Output, "script 部署方式：无 compose 服务模型；M4 提供端口/进程探测\n"+
 		"⚠ 无端口观测目标：") {
 		t.Fatalf("verify 侧的两行必须逐字在前（金标口径）：%q", got.Output)
 	}
 }
 
-// TestVerifyProbeDoesNotNagWhenThereWereTargets 判据②的反证：有健康目标就别贴这段
-// —— 那时真正的失败行会被「下一步」淹掉，模型会去建目标而不是修失败。
 func TestVerifyProbeDoesNotNagWhenThereWereTargets(t *testing.T) {
 	engine := &shapeFakeEngine{scriptOK: false, lines: []string{"端口 8080: CLOSED"}}
 	ctx := shapeCtx("script", &shapeWarner{}, nil)
@@ -272,7 +245,6 @@ func TestVerifyProbeDoesNotNagWhenThereWereTargets(t *testing.T) {
 	}
 }
 
-// TestVerifyProbeDoesNotNagWhenItPassed 判据②的第二条反证：**通过**了就没什么"下一步"可说。
 func TestVerifyProbeDoesNotNagWhenItPassed(t *testing.T) {
 	engine := &shapeFakeEngine{scriptOK: true, lines: []string{"验证通过（假件）"}}
 	ctx := shapeCtx("unknown", &shapeWarner{}, nil)
@@ -282,16 +254,6 @@ func TestVerifyProbeDoesNotNagWhenItPassed(t *testing.T) {
 	}
 }
 
-// 判据③（v0.56.106）：**`wait_service_ready` 探通的端口要变成可观测目标**。
-//
-// 真机事故（会话 `s492ac7e53a`，2026-10-18，`D:\LabSystem` ← RuoYi-Vue3）：`verify_probe` 回
-// 「⚠ 无端口观测目标」并给出三条出路，模型老老实实照第 ① 条做了**两次**
-// （`wait_service_ready(port=80)` 两次都 OPEN ✓），可下一次 `verify_probe` 的输出**一字不差**
-// 还是那句「⚠ 无端口观测目标」—— 因为 `WaitServiceReady` 只调 `WaitPortReady`，**一个字节都
-// 不写回** `ctx.Project.HealthTargets`。工具让模型走的那条路是**死路**，模型只能空转或编。
-//
-// 所以这里钉的是**状态真的变了**：等通之后 `HealthTargets` 里多一条该端口的目标，且随后
-// `verify_probe` 不再贴「下一步怎么建目标」（那时它已经有目标可探了）。
 func TestWaitServiceReadyRegistersTheProbedPort(t *testing.T) {
 	engine := &shapeFakeEngine{waitOK: true, lines: []string{"端口 127.0.0.1:80 OPEN ✓"}}
 	ctx := shapeCtx("unknown", &shapeWarner{}, nil)
@@ -300,7 +262,6 @@ func TestWaitServiceReadyRegistersTheProbedPort(t *testing.T) {
 	if !got.OK {
 		t.Fatalf("假件说等了、就应该回 ok：%q", got.Output)
 	}
-	// 输出必须**逐字**保持"verify 侧怎么说就怎么说"（工具面只加状态，不改证据）。
 	if got.Output != "端口 127.0.0.1:80 OPEN ✓" {
 		t.Fatalf("等到的证据必须原样透传：%q", got.Output)
 	}
@@ -317,21 +278,17 @@ func TestWaitServiceReadyRegistersTheProbedPort(t *testing.T) {
 		t.Fatalf("Origin 必须是 ports（compose 只探这个值）：%q", target.Origin)
 	}
 
-	// 同一端口再等一次：**幂等**（真机会话里会反复 wait），不许堆重复目标。
 	WaitServiceReady(Deps{Verify: engine}, pyjson.NewObjectFrom(pyjson.F("port", 80)), ctx)
 	if len(ctx.Project.HealthTargets) != 1 {
 		t.Fatalf("同一端口重复登记了：%+v", ctx.Project.HealthTargets)
 	}
 
-	// 有了目标之后，`verify_probe` 不该再贴「下一步怎么建目标」—— 那条路的入口已经走通了。
 	probe := VerifyProbe(Deps{Verify: engine}, pyjson.NewObjectFrom(), ctx)
 	if strings.Contains(probe.Output, "下一步") {
 		t.Fatalf("已经有观测目标了，不许再贴「下一步怎么建目标」：%q", probe.Output)
 	}
 }
 
-// 判据③的反证：**没等到**就不许登记 —— 没通就不是"可观测目标"。把它登记成"这条端口应该活着"
-// 会让随后每一轮 `verify_probe` 都带一条固定的 CLOSED 噪音，反而更难查。
 func TestWaitServiceReadyDoesNotRegisterWhenItTimedOut(t *testing.T) {
 	engine := &shapeFakeEngine{waitOK: false, lines: []string{"端口 127.0.0.1:8080 超时未监听"}}
 	ctx := shapeCtx("unknown", &shapeWarner{}, nil)
@@ -345,7 +302,6 @@ func TestWaitServiceReadyDoesNotRegisterWhenItTimedOut(t *testing.T) {
 	}
 }
 
-// 判据③的第二条反证：**k8s 分支**不碰 `HealthTargets`（它等的是 Pod，不是宿主端口）。
 func TestWaitServiceReadyK8sDoesNotRegisterAHostPort(t *testing.T) {
 	engine := &shapeFakeEngine{waitOK: true, lines: []string{"pod/a ready"}}
 	ctx := shapeCtx("k8s", &shapeWarner{}, nil)

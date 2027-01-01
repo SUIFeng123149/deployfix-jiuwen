@@ -10,21 +10,6 @@ import (
 	"deployfix/src/internal/cli"
 )
 
-// 装配守卫（每条注入点两遍：全接上 + 少一个必须点名 panic）。
-//
-// 一个注入点没接上就是**假判据**（缺一个原语 = 那一步悄悄不做，而调用方以为做了），
-// 所以这里既钉"全接上"，也钉"少一个必须点名 panic"。
-//
-// ⚠ **值类型装箱进 `any` 之后不等于 nil** —— 判空走的是清单里每一格的 `Missing`
-// （在 `Deps` 的**具体函数字段**上直接判 `== nil`），不许走 `any` 中转（转过的 nil
-// 判不出来，守卫会退化成永远绿的摆设；docs §10.4 第 69 条，能力表那批踩过）。
-//
-// ⚠ 这里**不再自己列清单**：逐项条目来自 `cli.InjectionPoints()`（包里的唯一一份，
-// 真机验收 `acceptance/32` ① 消费同一份）。原来单测两张表 + 验收两张表 + `Require()`
-// 一共三份 ⇒ 其中验收那两份停在 9 项而包已 15 项，红了很久没人看见（验收不在
-// `verify_remote.sh` 里）。清单"自己的锚"是 `TestInjectionPointTableCoversEveryFuncField`
-// （按 `Deps` 的函数字段现算）。
-
 func systemForTest(t *testing.T) cli.Deps {
 	t.Helper()
 	home := t.TempDir()
@@ -39,10 +24,6 @@ func systemForTest(t *testing.T) cli.Deps {
 	})
 }
 
-// TestSystemHasEveryInjectionPoint 生产装配逐项非 nil，且清单与包自报的个数一致。
-//
-// 逐项清单**不再由本测试自己列** —— 它消费 `cli.InjectionPoints()`（包里的**唯一一份**
-// 清单；真机验收 `acceptance/32` ① 消费同一份）。这样"又造出第三份清单"这件事不可能发生。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := systemForTest(t)
 	points := cli.InjectionPoints()
@@ -56,13 +37,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestInjectionPointTableCoversEveryFuncField 是**清单自己的锚**（`reflect` 按结构现算）。
-//
-// 为什么需要它：清单改成"一份来源"之后，单测与真机验收都从 `InjectionPoints()` 拿条目，
-// 于是"谁把某个钩子从清单里删掉"就没人看得见了（`len(清单) == 自报数` 两边一起改就一起绿）。
-// 所以这里**不看清单**，而是数 `Deps` 的**函数字段**（`Deps` 就是注入面的规格），三条对齐：
-// 函数字段数 == 清单条数 == `InjectionPointCount()`；且清单里的名字必须**逐字**等于字段名
-// （`Require()` 的 panic 文案、验收报表、真机日志都靠这个字）。
 func TestInjectionPointTableCoversEveryFuncField(t *testing.T) {
 	typ := reflect.TypeOf(cli.Deps{})
 	funcFields := []string{}
@@ -98,7 +72,6 @@ func TestInjectionPointTableCoversEveryFuncField(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**（走唯一清单的 Drop）。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := systemForTest(t)
 	points := cli.InjectionPoints()
@@ -131,8 +104,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestSystemPanicsOnMissingMachineFacts 机器事实（版本 / prog 名 / 数据目录 / 环境 / 输出流）
-// 缺一个都必须**当场 panic** —— 不许静默兜底成"某个默认值"。
 func TestSystemPanicsOnMissingMachineFacts(t *testing.T) {
 	base := cli.SystemOptions{
 		Version: "9.9.9-test", ProgName: "cli_test", Home: "/tmp/x",
@@ -165,14 +136,6 @@ func TestSystemPanicsOnMissingMachineFacts(t *testing.T) {
 	}
 }
 
-// TestLayerOwnsNoPrimitive 是**源码守卫**：这一层一个机器原语都不许持有。
-//
-// 判据来自本轮的"闸门挂在生产原语上"纪律的反面 —— 这一层**没有原语**，所以也
-// **不新增闸门**：所有"读机器 / 写机器 / 起子进程 / 出网"都经 `Deps` 的钩子进来，
-// 生产装配（`system.go`）只调用已经迁完、闸门已经在原语上的包。
-//
-// 一旦有人在 `internal/cli` 里直接 `os/exec` / `net` / `syscall`（或直接写盘），
-// 这条守卫当场变红 —— 那时要么走注入点，要么**明确**在 docs 里登记新闸门。
 func TestLayerOwnsNoPrimitive(t *testing.T) {
 	forbidden := []string{
 		`"os/exec"`, `"net"`, `"net/http"`, `"syscall"`, `"os"`,

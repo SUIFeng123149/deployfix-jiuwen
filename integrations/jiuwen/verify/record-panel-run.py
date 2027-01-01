@@ -1,10 +1,3 @@
-"""Run the concrete orchestrator against MCP and record its actual Steps.
-
-This is a provenance producer, not a fixture: every event comes from
-orchestrator.Step.started_ms and a real tools/call return value. It uses no LLM
-and makes no claim about model quality; the multi-Agent eval remains the source
-for success rate and token comparison.
-"""
 from __future__ import annotations
 
 import argparse

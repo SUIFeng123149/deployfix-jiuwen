@@ -1,12 +1,5 @@
 package web_test
 
-// 远端会话桥的单测（P3 第十五块）：桥表的三件"重复调用才会暴露"的事 ——
-// **目标不在注册表**（→ 404 路由错误）、**桥 id 不认识**（→ 三条路各自回错）、
-// **回收**（TTL 过期 / 数量兜底只回收**已完成**的）。
-//
-// 全链（起桥 → SSE → 审批回传 → 收尾帧）由真机验收 `acceptance/51` 用**协议级假通道**跑；
-// 这里只钉那些不需要真跑的判据 —— 一条真会话、一次真 ssh 都不会发生。
-
 import (
 	"errors"
 	"fmt"
@@ -21,17 +14,7 @@ import (
 	"deployfix/src/internal/web"
 )
 
-// fakeClock 是**并发安全**的假时钟。
-//
-// ⚠ 为什么不能用裸的 `current := 1000.0` 再 `current += 1`（本文件第一版就是这么写的，
-// 全量 `go test -race ./...` 实测抓到一处 `WARNING: DATA RACE`）：
-// `table.Now` 会被**桥自己的 goroutine** 读（`remotebridge.go::now()` ← 编排线的落痕 /
-// 心跳），而测试**主 goroutine** 在推进假时间 —— 一个写、一个读，同一个变量没有同步。
-// 判据本身没问题（"prune 不杀还在跑的桥"照样钉得住），有问题的是**假件**：
-// 假件也必须守真件那条并发纪律（`DECISIONS` D30 那一族：假绿/假红都来自假件比真件弱）。
 type fakeClock struct {
-	// bits 存 `math.Float64bits(秒)`：写一次、读一次都是**原子**的
-	// （唯一会"读-改-写"的 `advance` 只有测试主 goroutine 调，没有第二个写者）。
 	bits atomic.Uint64
 }
 
@@ -41,7 +24,6 @@ func newFakeClock(start float64) *fakeClock {
 	return clock
 }
 
-// now 读当前假时刻（桥的 goroutine 会调它 —— 必须是原子读）。
 func (c *fakeClock) now() float64 { return math.Float64frombits(c.bits.Load()) }
 
 // advance 把假时间往前推 delta 秒（只有测试主 goroutine 调）。
@@ -49,12 +31,6 @@ func (c *fakeClock) advance(delta float64) {
 	c.bits.Store(math.Float64bits(c.now() + delta))
 }
 
-// newBridgeTable 造一张桥表：注册表是假件，编排线也是假件（**不跑任何东西**）。
-//
-// `NewID` 给**逐个不同**的 id（计数器）—— `id` 是 `items` 的键，全给同一个值会让"后一条桥
-// 覆盖前一条"，于是一堆判据**看着绿、其实在量空气**（本文件第一版就是这么写的，实测抓到）。
-// 生产侧是 `r` + 10 位十六进制随机（与参考实现的 `r{uuid4().hex[:10]}` 同形），
-// 冲突概率与参考实现同级 —— 这里**不额外加**冲突处置（那会改契约）。
 func newBridgeTable(t *testing.T, now func() float64) *web.RemoteBridges {
 	t.Helper()
 	table := web.NewRemoteBridges()
@@ -75,7 +51,6 @@ func newBridgeTable(t *testing.T, now func() float64) *web.RemoteBridges {
 	}
 	table.Deploy = func(entry connections.Entry, options connections.DeployOptions,
 		wiring connections.DeployWiring) connections.RemoteDeployResult {
-		// 假编排线：**什么都不做**，立刻给一个"跑完了"的结果。
 		return connections.RemoteDeployResult{Name: entry.Name, SessionID: "s1",
 			State: "DONE", EndReason: "channel_eof", Replayable: true}
 	}
@@ -111,7 +86,6 @@ func TestRemoteBridgeUnknownIDReturnsNotFound(t *testing.T) {
 }
 
 func TestRemoteBridgeStartShapeAndPrune(t *testing.T) {
-	// 假时钟：`advance` 可以让 TTL 判据确定性地跨过去（**并发安全**，见 `fakeClock`）。
 	clock := newFakeClock(1000)
 	table := newBridgeTable(t, clock.now)
 	payload, err := table.Start("box", "/srv/app", pyjson.NewObjectFrom(
@@ -143,13 +117,10 @@ func TestRemoteBridgeStartShapeAndPrune(t *testing.T) {
 	if _, ok := table.Events(bridgeID); !ok {
 		t.Error("刚起的桥必须有事件流（三条写路由的存在性判据就是它）")
 	}
-	// ⚠ **必须先等它收尾再动时钟**：`Start` 只负责起 goroutine、`done` 是异步落的
-	// （本文件第一版就是漏了这一步 ⇒ 判据变成"看调度快慢"的，实测在沙箱里红过一次）。
 	if !waitBridgeFinished(t, table, bridgeID) {
 		t.Fatal("第一条桥没有在 5 秒内收尾（假编排线是立刻返回的）")
 	}
 
-	// TTL **没到**：不能回收（桥还是可查的）。
 	clock.advance(web.RemoteBridgeTTL - 1)
 	if _, err := table.Start("box", "/srv/app2", pyjson.NewObject()); err != nil {
 		t.Fatalf("起第二条桥失败：%v", err)
@@ -196,14 +167,8 @@ func TestRemoteBridgeNormalizesRedeployMission(t *testing.T) {
 }
 
 func TestRemoteBridgePruneKeepsRunningBridges(t *testing.T) {
-	// 数量兜底（> 20）：**只回收已完成的** —— 还在跑的桥不许被回收。
-	//
-	// ⚠ 假时钟必须**并发安全**：这一条测试里那条"永远在跑"的桥（`<-release`）的 goroutine
-	// 随时可能读 `Now`，而主 goroutine 在推时间 —— 裸变量就是一处 `DATA RACE`
-	// （全量 `go test -race ./...` 实测抓到）。判据一个字没动，只是把假件修成守纪律的。
 	clock := newFakeClock(5000)
 	table := newBridgeTable(t, clock.now)
-	// 让编排线**挂住**：起一条"永远在跑"的桥。
 	release := make(chan struct{})
 	table.Deploy = func(entry connections.Entry, options connections.DeployOptions,
 		wiring connections.DeployWiring) connections.RemoteDeployResult {
@@ -220,7 +185,6 @@ func TestRemoteBridgePruneKeepsRunningBridges(t *testing.T) {
 	}
 	defer close(release)
 
-	// 再起 25 条**立刻结束**的桥（`Deploy` 换成"立刻回结果"），逐条触发回收。
 	table.Deploy = func(entry connections.Entry, options connections.DeployOptions,
 		wiring connections.DeployWiring) connections.RemoteDeployResult {
 		return connections.RemoteDeployResult{Name: entry.Name, State: "DONE", EndReason: "channel_eof"}

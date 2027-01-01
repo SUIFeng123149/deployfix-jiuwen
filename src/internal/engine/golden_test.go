@@ -12,29 +12,7 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// `engine` 金标重放（P3 第三块）。
-//
-// 冻的是**引擎生命周期的四条语义**（`prompt.md` §3.4）：
-//
-//   - **文件布局**：`$DEPLOYFIX_HOME/engine/{engine.json, token, engine.pid, engine.log}`；
-//   - **`engine.json` 的字节形状**：键序（host/port/pid/started_at/version/home）、`indent=2`、
-//     末尾换行、**原子写**（`.tmp` → `replace`）、**token 不在里面**；
-//   - **幂等 start**（已就绪 → 复用，不换 token 不重启）+ **端口顺延**（8988..8998，
-//     每换一个端口都记一行 WARNING 说清为什么）；
-//   - **stop** 的次序（SIGTERM → 等待 → SIGKILL）+ 清 `engine.json`/`pid` 而**保留** token/log。
-//
-// **注入面与 regen.py 一一对应**：假文件系统（读写两面 + `mkdir`/`replace`/`unlink`）、
-// 假 `os`（`open`/`write`/`close`/`chmod`，`O_*` 记**符号名**）、假子进程
-// （argv + 完整 env + `start_new_session` + `close_fds` + stdout/stderr 目标 + `poll`/
-// `terminate`/`kill`/`wait`）、假端口探测、假 HTTP（URL + timeout + trust_env + 请求头）、
-// 假 `_pid_alive`/`_cmdline`/`_signal_pid`、假时钟（`monotonic` + `sleep` + `now`）、
-// 假 environ、假 `sys`、假 `APP_DIR`、假 `_CHILDREN`、假 logger（**渲染后的整句**）。
-//
-// `GateEnv` 一律"全空"（闸门全关）—— 金标重放走的是**注入的假件**，生产闸门由
-// `assembly_test.go` 的哨兵单测单独钉（别在金标里验闸门）。
 func TestGoldenEngine(t *testing.T) {
-	// 与 cases.json 对账 —— 改完 cases.json 记得同步改这里；
-	// 遍历到多少就该是多少，少一条就是"用例被静默丢掉"。
 	const wantCases = 79
 
 	cases, expected, err := golden.Load("engine")
@@ -42,7 +20,6 @@ func TestGoldenEngine(t *testing.T) {
 		t.Fatalf("装载金标失败：%v", err)
 	}
 	cases = replaceEngineHome(cases)
-	// 允许差异清单必须**逐条写理由**（能改 Go 就别登记差异）。
 	if allowed, err := golden.LoadAllowed("engine"); err != nil {
 		t.Fatalf("装载允许差异清单失败：%v", err)
 	} else if len(allowed) != 0 {
@@ -81,12 +58,6 @@ func shortenEngine(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧：`<LIVE_HOME>` → 固定 home、`<REAL_HOME>` → **跑 regen 那台机器**的真 home，
-// 掩码之后两者都变成 `<HOME>`；cases.json 里直接写成字面量的 `/home/tester/...` 同样是那个
-// 固定 home。Go 侧把**三者**都换成 `<HOME>`（**键与值都要换** —— 假文件系统的键就是路径本身），
-// 于是两侧比的是**掩码之后**的文本（与 `internal/cli/golden_test.go` 的 `maskGolden` 同思路）。
 func replaceEngineHome(cases *pyjson.Object) *pyjson.Object {
 	return replaceEngineObject(cases, 0)
 }
@@ -131,19 +102,8 @@ func replaceEngineAny(value any, depth int) any {
 	return value
 }
 
-// ── 假件 ────────────────────────────────────────────────────────────────────
-//
-// 字段名与顺序以 regen.py 为准；**Go 侧多记一个字段 = 每条用例都红**。
-
-// goldenVersion 是**参考实现的 `__version__`**（写进 `engine.json` 的 `version`）。
-//
-// 与 `internal/cli/golden_test.go` 同款：Go 侧没有 `deployfix.__version__` 这个模块级事实源，
-// 只能由调用处给。**bump 版本后要重跑 regen 并同步这里**（`start_*` 用例的 `version` 字段
-// 就是它）—— 不跑 regen 的话这条会红，正是"金标是版本相关的"这件事的报警。
 const goldenVersion = "0.56.55"
 
-// secretToken 是重放侧 token 的值：参考侧是**真生成的随机值**（掩码成 `<SECRET>`），
-// Go 侧直接就用 `<SECRET>`（比的是掩码之后的文本 —— **token 绝不进金标**）。
 const secretToken = "<SECRET>"
 
 type engineFake struct {
@@ -221,7 +181,6 @@ func (f *engineFake) WriteText(path string, text string) error {
 }
 
 func (f *engineFake) WriteFileMode(path string, text string, mode uint32) error {
-	// 参考实现是 `os.open(...)` + `os.write(...)` + `os.close(...)` 三连 —— 假件照着记三条。
 	f.rec("open", path, "O_WRONLY|O_CREAT|O_TRUNC", int(mode))
 	f.rec("write", path, text)
 	f.rec("close", path)
@@ -409,14 +368,12 @@ func envPairs(env map[string]string) []any {
 	return out
 }
 
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
 func runEngineCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
 	fake, deps := newEngineFake(t, c)
 	config := caseConfig(c)
 	switch fn := golden.Str(c, "fn"); fn {
 	case "constants":
-		// 常量表不碰机器 → `calls` 必须为空表（与 regen 侧 `_c_constants` 对齐）。
 		return engineRow(fake, constantsEngine())
 
 	case "paths":
@@ -560,11 +517,8 @@ func engineErrRow(fake *engineFake) *pyjson.Object {
 	return engineRow(fake, pyjson.NewObjectFrom(pyjson.F("error", "<EXC>")))
 }
 
-// constantsEngine 走**生产的那一份**常量表（测试不许自己造一张表 ——
-// 那样测的是"测试自己的表"，生产改错了也照样绿）。
 func constantsEngine() *pyjson.Object { return engine.Constants() }
 
-// ── 用例 → 假件 ─────────────────────────────────────────────────────────────
 func newEngineFake(t *testing.T, c *pyjson.Object) (*engineFake, engine.Deps) {
 	t.Helper()
 	fake := &engineFake{
@@ -709,9 +663,7 @@ func newEngineFake(t *testing.T, c *pyjson.Object) (*engineFake, engine.Deps) {
 			return nil
 		},
 		Children: fake.children,
-		// **闸门全开**：金标重放走的是**注入的假件**（`GateEnv` 是生产装配的一部分，
-		// 它的判据由 `assembly_test.go` 的哨兵单测单独钉 —— 别在金标里验闸门）。
-		GateEnv: func(string) string { return "1" },
+		GateEnv:  func(string) string { return "1" },
 	}
 	return fake, deps
 }
@@ -748,7 +700,6 @@ func optionalInfo(c *pyjson.Object) *engine.Info {
 	return engineInfoFrom(c)
 }
 
-// engineInfoFrom 按 regen.py 的 `info_from()` 逐字段还原（默认值**逐字对齐**）。
 func engineInfoFrom(c *pyjson.Object) *engine.Info {
 	spec := golden.Obj(golden.Value(c, "info"))
 	info := &engine.Info{

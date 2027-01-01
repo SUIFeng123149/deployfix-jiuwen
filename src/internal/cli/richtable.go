@@ -5,24 +5,16 @@ import (
 	"strings"
 )
 
-// ── Table（rich.table.Table 的数据表形状）────────────────────────────────────
-//
-// 实现的是**数据表**那一支：`padding=(1,1)`、`pad_edge=true`、`expand=false`、
-// `show_header=true`、`box=HEAVY_HEAD`（或空 = grid）、`overflow="fold"|"ellipsis"`。
-// `expand=true` + `ratio` 的弹性列**不在这里**（`help.go` 自己排那种面板）——
-// 传进来就 panic，绝不静默给一个"看起来对"的结果。
-
 // RichColumn 一列。
 type RichColumn struct {
 	Header   string
 	NoWrap   bool
-	Width    int    // 固定内容宽度（0 = 按内容量）
-	Ratio    int    // **未实现**（弹性列走 help.go）
+	Width    int // 固定内容宽度（0 = 按内容量）
+	Ratio    int
 	Overflow string // "" = rich 默认（ellipsis）| "fold" | "crop" | "ignore"
 	Justify  string // "" = left | "center" | "right"
 }
 
-// RichTable 一张表。`Padding` 是 `(left, right)`；单元格是**纯文本**（可含 `\n`）。
 type RichTable struct {
 	Columns    []RichColumn
 	Rows       [][]string
@@ -60,14 +52,6 @@ func RenderTable(table RichTable, maxWidth int) []string {
 	showHeader := table.ShowHeader
 	out := []string{}
 	if table.Title != "" {
-		// 标题按**表格宽度**居中（`alignLine` 会先按 rich 的 `fold` 口径硬裁）——
-		// 这一处是**照 rich 源码定的**，不是猜的：`rich/table.py::Table.__rich_console__`
-		// 里 `render_options = options.update(width=table_width, …)`，
-		// 标题（与 caption）都走这条**已经收窄到 table_width** 的通道。
-		//
-		// ⚠ 第十一批 H 轨实测记一笔：本轨一度把它改成"按控制台宽度居中"（看着更像 rich
-		// 的 annotation），`TestGoldenCli` 的 `config_list` 当场从 2 行不一致变成 6 行 ⇒
-		// **金标把这次"改进"判成退化**，遂改回。窄表的标题被硬裁是**参考实现的形状**。
 		out = append(out, alignLine(StripMarkup(table.Title), tableWidth, "center"))
 	}
 	if table.Box != "" {
@@ -119,8 +103,6 @@ func sumInts(values []int) int {
 	return total
 }
 
-// columnPadding 复刻 `Table.get_padding`（collapse_padding=false）：
-// 每列左右各 1；`pad_edge=false` 时**首列没有左 padding、末列没有右 padding**。
 func columnPadding(table RichTable, index int) (int, int) {
 	left, right := table.Padding[0], table.Padding[1]
 	if !table.PadEdge {
@@ -138,7 +120,6 @@ type measurement struct {
 	min, max int
 }
 
-// measureColumn 复刻 `Table._measure_column`（返回**含 padding** 的 min/max）。
 func measureColumn(table RichTable, index, maxWidth int) measurement {
 	if maxWidth < 1 {
 		return measurement{0, 0}
@@ -209,7 +190,6 @@ func columnCells(table RichTable, index int) []string {
 	return out
 }
 
-// calculateColumnWidths 复刻 `Table._calculate_column_widths` 的**非弹性**分支。
 func calculateColumnWidths(table RichTable, maxWidth int) []int {
 	count := len(table.Columns)
 	ranges := make([]measurement, count)
@@ -238,7 +218,6 @@ func calculateColumnWidths(table RichTable, maxWidth int) []int {
 			}
 			widths = ratioReduce(excess, ones, widths, widths)
 		}
-		// rich 在这里**按收缩后的宽度重新量一次**，且空列取 0（`or 0`）。
 		for index := 0; index < count; index++ {
 			ranges[index] = measureColumn(table, index, widths[index])
 			widths[index] = ranges[index].max
@@ -247,7 +226,6 @@ func calculateColumnWidths(table RichTable, maxWidth int) []int {
 	return widths
 }
 
-// collapseWidths 复刻 `Table._collapse_widths`。
 func collapseWidths(widths []int, wrapable []bool, maxWidth int) []int {
 	out := append([]int(nil), widths...)
 	total := sumInts(out)
@@ -298,7 +276,6 @@ func collapseWidths(widths []int, wrapable []bool, maxWidth int) []int {
 	return out
 }
 
-// ratioReduce 复刻 `rich._ratio.ratio_reduce`（注意 Python 的 `round` 是**四舍六入五成双**）。
 func ratioReduce(total int, ratios, maximums, values []int) []int {
 	effective := make([]int, len(ratios))
 	totalRatio := 0
@@ -329,7 +306,6 @@ func ratioReduce(total int, ratios, maximums, values []int) []int {
 	return out
 }
 
-// pyRound 复刻 Python 的 `round()`（半值向偶数舍入）。
 func pyRound(value float64) float64 {
 	floor := math.Floor(value)
 	diff := value - floor
@@ -345,10 +321,6 @@ func pyRound(value float64) float64 {
 	return floor + 1
 }
 
-// tableRow 渲染一行（按需要多行高度；**顶对齐**）。
-//
-// `header` 为真时竖直框线用 HEAVY_HEAD 的 `┃`（rich 的 `head_left` / `head_vertical`），
-// 数据行用 `│`。
 func tableRow(table RichTable, widths []int, cells []string, header bool) []string {
 	count := len(table.Columns)
 	rendered := make([][]string, count)
@@ -409,10 +381,6 @@ func tableRow(table RichTable, widths []int, cells []string, header bool) []stri
 	return out
 }
 
-// boxLine 一行边框（`┏━┳━┓` / `┡━╇━┩` / `└─┴─┘`）。
-//
-// `widths[index]` **已含 padding**（`_measure_column` 量的就是 Padding 渲染件），
-// 所以每段就是 `widths[index]` 个横线。
 func boxLine(left, mid, right, horizontal string, table RichTable, widths []int) string {
 	segments := make([]string, 0, len(widths))
 	for _, width := range widths {
@@ -443,22 +411,8 @@ func alignLine(text string, width int, justify string) string {
 	return text + strings.Repeat(" ", space)
 }
 
-// writeConsole 复刻 `rich Console.print(str)`：**按终端宽度折行**。
-//
-// 这一条是实测抓到的：`config set` 的第二行
-//
-//	配置：<home>/config.toml｜备份：<home>/config.toml.bak
-//
-// 在未掩码时是 **82 格**，rich 在 80 格处折行（长"词"没有空格 → `fold` 按格切开），
-// 金标 `config_set_ok` 里那一行真的断在 `config.toml.b` / `ak`。
-// 短行不受影响（`DivideLines` 原样返回）。
-//
-// ⚠ 与 `print_json(data=…)` **不同**：那条走 `soft_wrap=True`（**不折行**），
-// 所以四处 JSON 输出仍然用 `writeText`（见 `run.go` 的四个 `writeText(deps.Stdout, text+"\n")`）。
 func writeConsole(deps Deps, text string) {
 	for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
-		// rich 的 `Console.print(str)` 链路：`Text.wrap(overflow=fold)` =
-		// `divide_line(fold=True)` → `rstrip_end(width)` → justify → truncate(fold = 硬裁)。
 		for _, divided := range divideLogical(line, deps.width(), true) {
 			writeText(deps.Stdout, TruncateCells(rstripEnd(divided, deps.width()), deps.width(), "fold")+"\n")
 		}

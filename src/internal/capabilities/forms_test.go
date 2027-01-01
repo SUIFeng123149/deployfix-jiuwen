@@ -7,12 +7,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 形态探测面的单测（`_forms`）：键序 + 三条最容易写错的判据。
-//
-// 金标已经把 18 条用例冻住了（`testdata/golden/capabilities/` 的 `forms_cases`），这里补的是
-// 金标**看不见**的两件事：字段顺序（`CanonicalString` 会排序，§10.4 第 49 条）与
-// "工具链行不是 dict" 那条登记在案的有意差异。
-
 func stubFormsDeps() capabilities.HostDeps {
 	return capabilities.HostDeps{
 		Which: func(name string) string { return "" },
@@ -29,8 +23,6 @@ func stubFormsDeps() capabilities.HostDeps {
 	}
 }
 
-// 键序 = 参考实现 dict 字面量的顺序（= 常量 `FORM_KEYS`）：compose / dockerfile / local /
-// script / systemd / helm / k8s —— 它原样进 `/api/v1/capabilities` 的 `forms` 字段。
 func TestFormsKeepsKeyOrder(t *testing.T) {
 	forms := capabilities.Forms(stubFormsDeps(), map[string]any{}, "linux", false,
 		map[string]any{"daemon": true}, true, map[string]any{}, map[string]any{})
@@ -38,8 +30,6 @@ func TestFormsKeepsKeyOrder(t *testing.T) {
 		[]string{"compose", "dockerfile", "local", "script", "systemd", "helm", "k8s"})
 }
 
-// "工具链可用不可用"的判据是 `kind != "none"`：**缺 kind 字段**（`None != "none"`）与
-// `null` 都算可用（金标 `forms_toolchain_kind_null_counts_usable` 钉住 `null` 这一条）。
 func TestFormsToolchainKindRule(t *testing.T) {
 	deps := stubFormsDeps()
 	localOf := func(toolchains any) bool {
@@ -62,8 +52,6 @@ func TestFormsToolchainKindRule(t *testing.T) {
 	}
 }
 
-// **登记在案的有意差异**：参考实现遍历 `toolchains.values()` 时对非 dict 行直接抛
-// AttributeError；Go 侧跳过该行（真装配下 `ToolchainRows` 交出来的每一行都是保序对象）。
 func TestFormsSkipsNonTableToolchainRows(t *testing.T) {
 	deps := stubFormsDeps()
 	forms := capabilities.Forms(deps, map[string]any{}, "linux", false,
@@ -75,7 +63,6 @@ func TestFormsSkipsNonTableToolchainRows(t *testing.T) {
 	}
 }
 
-// 形态的其余判据（金标已覆盖，这里留一条"全就绪"的冒烟断言，便于读代码时确认语义）。
 func TestFormsAllReady(t *testing.T) {
 	forms := capabilities.Forms(stubFormsDeps(), map[string]any{}, "linux", false,
 		map[string]any{"daemon": true}, true, map[string]any{"systemd": true},
@@ -88,12 +75,6 @@ func TestFormsAllReady(t *testing.T) {
 	}
 }
 
-// TestFormsWindowsNativeIsPlatformLocal 原生 Windows 也算 platformLocal（P1，审查 §7.1）。
-//
-// 判据两半（缺一不可）：
-//
-//	· 原生 Windows（is_wsl=false）且工具链可用 ⇒ local 真、script 真；
-//	· 同样的 Windows 但 is_wsl=true ⇒ 仍按 WSL 口径（本来就是真，不能因为这次改动变出第二套）。
 func TestFormsWindowsNativeIsPlatformLocal(t *testing.T) {
 	deps := stubFormsDeps()
 	toolchains := map[string]any{"maven": map[string]any{"kind": "host"}}

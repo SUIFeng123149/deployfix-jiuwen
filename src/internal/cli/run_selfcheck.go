@@ -11,17 +11,6 @@ import (
 	"deployfix/src/internal/selfcheck"
 )
 
-// ── `selfcheck`（`cli/main.py::selfcheck`，357–409）────────────────────────────
-//
-// 判据层整份在 `internal/selfcheck`（`run_selfcheck` 的九段 + 四个闸门），本层做三件事：
-//
-//	① 有 `location` 时先 `prepare_project` + `collect_env` → 打一张**项目画像**表；
-//	② 把 `meta.json` / `compose_facts` 的事实折成 `Options`；
-//	③ `_print_selfcheck`：表格 + 汇总 + 已自动修复 + **需要你手动完成**（逐条带修复建议）。
-//
-// 一处**如实差异（登记在 docs_section）**：参考实现在 `_selfcheck_table` 里给单元格套 rich 标记
-// （`[green]✔ 标题[/green]` 之类），本层打的是**去掉标记的纯文本**（与 `internal/setupwizard` /
-// `internal/checker` 的命令体同一口径：颜色不进契约）。阻断项仍然回退出码 1。
 func commandSelfcheck(deps Deps, values map[string][]string) int {
 	appConfig, err := deps.LoadConfig()
 	if err != nil {
@@ -32,7 +21,6 @@ func commandSelfcheck(deps Deps, values map[string][]string) int {
 	location := firstValue(values, "location")
 	options := selfcheck.DefaultOptions()
 	options.Config = appConfig
-	// `fix: bool = typer.Option(True, "--fix/--no-fix")` ⇒ **不给就是 True**（默认开自愈）。
 	options.AutoFix = flagValueDefault(values, "fix", true)
 
 	var environment *envfingerprint.Fingerprint
@@ -74,7 +62,6 @@ func commandSelfcheck(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// profileTable 复刻 `cli/main.py::_profile_table`（98–114）。
 func profileTable(profile *models.ProjectProfile, environment *envfingerprint.Fingerprint) RichTable {
 	table := RichTable{
 		Title: "项目画像 — " + profile.Root,
@@ -111,7 +98,6 @@ func profileTable(profile *models.ProjectProfile, environment *envfingerprint.Fi
 	return table
 }
 
-// healthTargetsText 复刻 `", ".join(f"{h.compose_service or '?'}:{h.port or '?'}" …) or "—"`。
 func healthTargetsText(profile *models.ProjectProfile) string {
 	parts := make([]string, 0, len(profile.HealthTargets))
 	for _, target := range profile.HealthTargets {
@@ -131,7 +117,6 @@ func healthTargetsText(profile *models.ProjectProfile) string {
 	return strings.Join(parts, ", ")
 }
 
-// versionOrMissing 复刻 `env.docker_version or "未安装"`（参考实现给的是红字，颜色不进契约）。
 func versionOrMissing(value *string) string {
 	if value == nil || *value == "" {
 		return "未安装"
@@ -139,7 +124,6 @@ func versionOrMissing(value *string) string {
 	return *value
 }
 
-// printSelfcheck 复刻 `cli/main.py::_print_selfcheck`（258–269）+ `_selfcheck_table`（241–255）。
 func printSelfcheck(deps Deps, report *selfcheck.Report) {
 	writeLines(deps.Stdout, RenderTable(selfcheckTable(report), deps.width()))
 	writeConsole(deps, report.Summary()+"\n")
@@ -164,8 +148,6 @@ func printSelfcheck(deps Deps, report *selfcheck.Report) {
 	}
 }
 
-// selfcheckTable 复刻 `_selfcheck_table`：四列（项 / 结论 / 说明 / 修复建议），结论列按
-// `fixed` / `manual` / 状态三档取词。
 func selfcheckTable(report *selfcheck.Report) RichTable {
 	table := RichTable{
 		Title:      "部署前环境自检",
@@ -197,7 +179,6 @@ func selfcheckTable(report *selfcheck.Report) RichTable {
 	return table
 }
 
-// selfcheckIcon 复刻 `_SELFCHECK_ICON`（取不到 → `?`）。
 func selfcheckIcon(status string) string {
 	switch status {
 	case selfcheck.OK:
@@ -210,7 +191,6 @@ func selfcheckIcon(status string) string {
 	return "?"
 }
 
-// selfcheckStatusLabel 复刻 `_SELFCHECK_LABEL.get(status, status)`（取不到 → 原样）。
 func selfcheckStatusLabel(status string) string {
 	switch status {
 	case selfcheck.OK:
@@ -237,7 +217,6 @@ func envFactsOf(environment *envfingerprint.Fingerprint) selfcheck.EnvFacts {
 	}
 }
 
-// mirrorRegistries 复刻 `tuple((app_cfg.get("mirror") or {}).get("container_registries") or ())`。
 func mirrorRegistries(config map[string]any) []string {
 	section, _ := config["mirror"].(map[string]any)
 	if section == nil {
@@ -250,7 +229,6 @@ func mirrorRegistries(config map[string]any) []string {
 	return out
 }
 
-// metaPorts / metaStrings / metaInt / metaFloat 复刻 `meta.get(k) or fallback` 那四行。
 func metaPorts(meta any, key string, fallback []int) []int {
 	value := rowGet(meta, key)
 	if !truthy(value) {
@@ -291,11 +269,6 @@ func metaFloat(meta any, key string) float64 {
 	return floatOf(value)
 }
 
-// systemSelfcheck 装配 `selfcheck` 的五条钩子（判据层 `internal/selfcheck` + 三份复用）。
-//
-// 三处复用与 `internal/selfcheck` / `internal/checker` 的装配**同源**：
-// `PrepareProject` 走 `internal/intake`、环境指纹走 `internal/envfingerprint`、
-// `compose_facts` 走 `internal/selfcheck` 自己（它内部用同一份 `Deps`）。
 func systemSelfcheck(deps *Deps, ctx systemFacts) {
 	selfcheckDeps := selfcheck.System(selfcheck.SystemOptions{GateEnv: ctx.Environ})
 	envDeps := envfingerprint.System(envfingerprint.SystemOptions{GateEnv: ctx.Environ})
@@ -304,9 +277,6 @@ func systemSelfcheck(deps *Deps, ctx systemFacts) {
 	deps.PrepareProject = func(location string, destDir *string) (*models.ProjectProfile, error) {
 		return intakeDeps.PrepareProject(location, destDir)
 	}
-	// `up demo` 的样例落地（v0.56.156）。数据目录走 `ctx.Home`（`DEPLOYFIX_HOME` >
-	// `~/.deployfix/home.txt` > `~/.deployfix`），**不用** `os.UserHomeDir` —— 否则
-	// 临时 home 的取证会写进用户真数据目录（D52 同款纪律）。
 	demoDeps := demo.System()
 	demoDeps.Home = func() (string, error) { return ctx.Home, nil }
 	deps.DemoProject = func(location string) (string, error) {

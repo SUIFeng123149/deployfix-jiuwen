@@ -12,20 +12,6 @@ import (
 	"deployfix/src/internal/toolchain"
 )
 
-// 工具链模块的金标（P2 第十二块）。
-//
-// 与 `testdata/golden/toolchain/regen.py` **同形**：每条用例的期望是
-// `{"result": …, "calls": […]}` —— 结果与"读了哪些机器"一起比对。
-//
-// 这一层的"读机器"面比能力表那批窄，但每一条都短路过：
-//   - `Which`（`shutil.which`）：宿主 exe、运行时、docker 各查几次都是契约；
-//   - `Runner`（子进程探版本）：**argv（含被 exe 覆盖的 argv[0]）与 timeout 逐字进契约**，
-//     而且"不该起子进程时一次都没起"也看得见（`calls` 里没有 argv 条目）；
-//   - `FS`（`is_file` / `exists`）：wrapper 判定、用户级安装目录的判据；
-//   - `ExpandUser`：HOME 属于跑测试那台机器（金标里冻的是 `/home/tester`）；
-//   - `Platform`：`system()` 只在没给平台名时读，`machine()` **每次都读**；
-//   - `Specs`（模块级 `_SPECS` 缓存）：`load_specs` **真读**仓库里那份表（单一事实来源），
-//     `specs` / `get_spec` 那组把"读了几次"当契约。
 func TestGoldenToolchain(t *testing.T) {
 	cases, expected, err := golden.Load("toolchain")
 	if err != nil {
@@ -178,10 +164,6 @@ func loadSpecsCase(t *testing.T, _ *pyjson.Object) *pyjson.Object {
 	), nil)
 }
 
-// specsCase 跑一组"缓存"用例：`repeat` 次调用，`reads` 取当次快照、`reads_total` 是总数。
-//
-// 空 `calls`（参考实现那条路不碰 which / 子进程 / 文件系统）—— 但**读了几次表**是契约，
-// 所以它单独出现在结果里。
 func specsCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
 	reads := 0
@@ -338,7 +320,6 @@ func projectCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 				host[key] = hostProbeOf(item)
 			}
 		}
-		// 非 dict（例如列表）→ 参考实现当"没给"（host 保持空表）
 	}
 	plans, err := toolchain.ResolveForProject(deps, rootOf(c), configOf(c),
 		golden.Str(c, "local_hint"), resolveOptions(t, c), host)
@@ -356,17 +337,11 @@ func projectCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 
 const testHomeDir = "/home/tester"
 
-// depsFor 按用例造一套注入件：which / 文件系统（读**写**两面）/ expanduser / platform /
-// runner / specs / 下载器 / 解包器 / 侧车 / host_os / CRLF / environ / pathsep，
-// **每次"读/写机器"都记进 calls**（于是短路与否也是契约）。
-//
-// 具体实现在 `golden_install_test.go`（那一份与本文件共用同一套假件定义）。
 func depsFor(t *testing.T, c *pyjson.Object, calls *[]any) toolchain.Deps {
 	t.Helper()
 	return depsForBase(t, c, calls, newFakeTree(c, calls))
 }
 
-// depsForBase 是上面那条的实现：把一棵**共用的**假树接进全部 19 个注入点。
 func depsForBase(t *testing.T, c *pyjson.Object, calls *[]any, tree *fakeTree) toolchain.Deps {
 	t.Helper()
 	whichTable := map[string]string{}
@@ -423,8 +398,6 @@ func depsForBase(t *testing.T, c *pyjson.Object, calls *[]any, tree *fakeTree) t
 			record(calls, pyjson.NewObjectFrom(pyjson.F("download", []any{url, dest, timeout})))
 			return errors.New("测试里的 deps.Downloader 不该被直接调用")
 		},
-		// `_fetch_text` 在参考实现里是**模块级**的（`urllib.request.urlopen`），
-		// 不是 `install` 的入参 → 这里按用例造（同 `runnerFor` 的做法）。
 		FetchText: fetchTextFor(c, calls),
 		Extractor: fakeExtractor{c: c, tree: tree, calls: calls},
 		ExpandUser: func(path string) string {
@@ -465,7 +438,6 @@ func depsForBase(t *testing.T, c *pyjson.Object, calls *[]any, tree *fakeTree) t
 	}
 }
 
-// runnerFor 复刻 regen 的假 `subprocess.run`：按 argv 命中罐头输出并记录 argv + timeout。
 func runnerFor(t *testing.T, c *pyjson.Object, calls *[]any) toolchain.Runner {
 	t.Helper()
 	probes := map[string]*pyjson.Object{}
@@ -494,8 +466,6 @@ func runnerFor(t *testing.T, c *pyjson.Object, calls *[]any) toolchain.Runner {
 	}
 }
 
-// blobOf 取罐头输出：`stdout`（文本，按 utf-8 编码）或 `stdout_b`（**字节**列表：
-// 用来冻 `bytes.decode("utf-8", "replace")` 的粒度）。
 func blobOf(item *pyjson.Object, textKey string, bytesKey string) []byte {
 	if golden.Has(item, bytesKey) {
 		items, _ := golden.Value(item, bytesKey).([]any)
@@ -516,10 +486,6 @@ func blobOf(item *pyjson.Object, textKey string, bytesKey string) []byte {
 	return nil
 }
 
-// fakeFS 已经并进 `fakeTree`（`golden_install_test.go`）：安装面既要**读**又要**写**，
-// 一棵树同时实现 `toolchain.FS` 与 `toolchain.WriteFS`，读写的记录口径各自独立。
-
-// seedSpecsFor 复刻 regen 的 `seed_specs`：`spec`（单条合成 spec）或 `seed`（整张表）。
 func seedSpecsFor(t *testing.T, c *pyjson.Object) *toolchain.Specs {
 	t.Helper()
 	if overrides := golden.Obj(golden.Value(c, "spec")); overrides != nil {
@@ -547,7 +513,6 @@ func seedSpecsFor(t *testing.T, c *pyjson.Object) *toolchain.Specs {
 	return nil
 }
 
-// specFor 复刻 regen 的 `spec_for`：有 `spec` 覆盖就合成，否则用真表里的那条。
 func specFor(t *testing.T, c *pyjson.Object) *toolchain.Spec {
 	t.Helper()
 	key := golden.Str(c, "spec_key")
@@ -581,8 +546,6 @@ func baseSpec(t *testing.T, key string) *toolchain.Spec {
 	return spec
 }
 
-// mergeSpec 把用例里的覆盖字段贴到 base 上（字段名与 TOML 一致；不认的字段当场报错 ——
-// 免得"写错了字段名"被静默忽略）。
 func mergeSpec(t *testing.T, base *toolchain.Spec, overrides *pyjson.Object) *toolchain.Spec {
 	t.Helper()
 	copied := *base
@@ -683,8 +646,6 @@ func rootOf(c *pyjson.Object) *string {
 	return &text
 }
 
-// configOf 把用例里的配置折成"顶层 map + 嵌套原样"——**与 `capabilities.mapOf` 同一条口径**：
-// 嵌套段留着 `*pyjson.Object`，正好把"两种容器都要认"这条纪律也一起测了（§10.4 第 76 条）。
 func configOf(c *pyjson.Object) map[string]any {
 	value := golden.Value(c, "config")
 	if value == nil {
@@ -701,7 +662,6 @@ func configOf(c *pyjson.Object) map[string]any {
 	return out
 }
 
-// deepValue 把保序对象折成 `map[string]any`（递归）—— 参考实现吃的是纯 dict。
 func deepValue(value any) any {
 	switch item := value.(type) {
 	case *pyjson.Object:
@@ -748,8 +708,6 @@ func compareJSON(t *testing.T, label string, got any, want any) {
 	t.Errorf("%s 与参考实现不一致\n  参考: %s\n  Go  : %s", label, wantText, gotText)
 }
 
-// raiseFrom 复刻 regen 的 `_raise_from`：只留下"异常消息"（类型名不进文案）；
-// `KeyError` 多一层 —— Python 的 `str(KeyError(x))` 是 `repr(x)`。
 func raiseFrom(text string) error {
 	name, message, found := strings.Cut(text, ": ")
 	if !found {
@@ -761,8 +719,6 @@ func raiseFrom(text string) error {
 	return errors.New(message)
 }
 
-// pyTextValue 复刻"参考实现那边把 JSON 值当 Python 值用"的情形：
-// 字符串原样、数字给字面量、null 给 nil（`str(x)` 的标量子集）。
 func pyTextValue(value any) *string {
 	switch item := value.(type) {
 	case nil:

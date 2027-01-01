@@ -1,32 +1,5 @@
 package web_test
 
-// v0.56.98：`deployed.Env.CommandsFn` 的**生产接线**判据（真装配 + 真 HTTP 动作面）。
-//
-// # 缺口形状（本轮修的就是它）
-//
-// `deployed.SystemEnv`（`internal/deployed/actions.go:110-118`）**不设** `CommandsFn`，
-// 而 `internal/web` 此前也没接 ⇒ 生产上它恒为 nil ⇒ `deployed.SessionOpenCommands`
-// 进门第一句 `if sid == "" || env.CommandsFn == nil { return [][]string{} }`
-// （`internal/deployed/lifecycle.go:823-830`）⇒ 参考实现 v0.56.46 的
-// **「老登记自愈」**与 v0.56.97 的**「按 cwd 只收自己那一行」**在生产里一次都没跑过。
-//
-// # 为什么 `internal/deployed` 域的判据抓不到
-//
-// 那一域（含 v0.56.97 新增的九条）**自己注入** `env.CommandsFn` 假件 ⇒ 它们证明的是
-// "这一层算得对"，证明不了"生产把它接上了"——`go-lessons` 第 218 条那个形状
-// （判据在、分支没被走到）。只有**真 `web.Build` + 真 `sessions.db` +
-// 真 `transcript.jsonl` + 真 `POST /api/v1/deployed/{id}/start`** 这条链才现形。
-//
-// # 判据形状（刻意避开"真起进程"）
-//
-// 两行的 `root` **刻意都不存在**：`localStart` 的次序是"先 `RefreshStartCommands` 写盘、
-// 再 `registry.StartCommands`、再 `!isDir(cwd)` 当场返回「工程目录不在了」"
-// （`internal/deployed/lifecycle.go:242-267`）⇒ 写盘照做、**一条命令都不 spawn**。
-// 我们核的就是**写盘结果**：登记表里 `start_cmds` 到底吸收了哪几条。
-//
-// 判别式（这是"接没接上"唯一能分辨的地方）：会话里有**属于自己这一行、但登记里没有**的
-// 命令 ⇒ 接上了才写盘；没接上时 `sessionCmds` 是空表 ⇒ `merged == cmds` ⇒ **不写盘**。
-
 import (
 	"encoding/json"
 	"fmt"
@@ -50,7 +23,6 @@ func wiringTranscriptLine(argv []string, cwd string) string {
 		strings.Join(tokens, ","), cwd)
 }
 
-// wiringSaveRows 用**生产写面**把两行写进登记表（不手写 JSON）。
 func wiringSaveRows(t *testing.T, home string, rows []*registry.Item) {
 	t.Helper()
 	if err := registry.Deployed.Save(home, rows, "2026-01-01T00:00:00Z"); err != nil {
@@ -58,7 +30,6 @@ func wiringSaveRows(t *testing.T, home string, rows []*registry.Item) {
 	}
 }
 
-// wiringCommands 读回某一行的 `start_cmds`（折成 `"a b c"` 形状，便于逐条比）。
 func wiringCommands(t *testing.T, home string, id string) []string {
 	t.Helper()
 	rows, err := registry.Deployed.Load(home)
@@ -79,26 +50,12 @@ func wiringCommands(t *testing.T, home string, id string) []string {
 	return nil
 }
 
-// TestDeployedStartAbsorbsOnlyItsOwnSessionCommands：**核心判据**。
-//
-// 现场：一个会话两行登记（主项目 + 接入的组件），共享同一个 `session_id`。
-// 会话里有四条还开着的命令，按**真跑过的 cwd** 分属两行：
-//
-//		java -jar main.jar   → <home>/main          （主项目自己的）
-//	  python -m http.server → <home>/main/tools    （也归主项目；登记里没有 ⇒ 自愈要补上）
-//	  npm run dev          → <home>/main/front     （组件的）
-//	  pnpm build           → <home>/main/front/sub （也归组件；登记里没有 ⇒ 自愈要补上）
-//
-// 于是两条断言的**交叉**才说明问题：
-//   - 各自吸收**属于自己**的那条新命令（= 接线真的生效了、v0.56.46 的自愈活了）；
-//   - 各自**不吸收**对方的（= v0.56.97 的 cwd 过滤在生产里也生效了）。
 func TestDeployedStartAbsorbsOnlyItsOwnSessionCommands(t *testing.T) {
 	home := t.TempDir()
 	mainRoot := filepath.Join(home, "main")
 	compRoot := filepath.Join(mainRoot, "front")
 	const sid = "swire00001"
 
-	// ① 两行登记：主项目只有 java，组件只有 npm（两边都"缺一条" ⇒ 自愈有东西可补）。
 	mainRow := registry.NewItem(registry.Deployed)
 	mainRow.Set("id", "dwire000001")
 	mainRow.Set("name", "wire-main")
@@ -118,8 +75,6 @@ func TestDeployedStartAbsorbsOnlyItsOwnSessionCommands(t *testing.T) {
 	compRow.Set("start_cmds", []any{[]any{"npm", "run", "dev"}})
 	wiringSaveRows(t, home, []*registry.Item{mainRow, compRow})
 
-	// ② 会话记录：**每条命令真跑过的 cwd**（v0.56.83 的事实来源，也是本轮归属判据的唯一输入）。
-	//    注意两个 root 目录**都不建**（见文件头"判据形状"）。
 	dir := filepath.Join(home, "sessions", sid)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("造会话目录失败：%v", err)
@@ -135,11 +90,8 @@ func TestDeployedStartAbsorbsOnlyItsOwnSessionCommands(t *testing.T) {
 		t.Fatalf("写会话记录失败：%v", err)
 	}
 
-	// ③ 真装配（`web.Build`，`Sessions` 由夹具真开一份）。接线就在 `Build` 里。
 	system := buildTestSystemAt(t, home, nil)
 
-	// ④ 真会话库：四条命令都**没有退出码** = "会话结束时还开着"（`SessionOpenCommands` 只收这些）。
-	//    用 `System` 自己那个句柄写 —— 与 `sessionCommandsReader` 读的是**同一个连接**。
 	for _, argv := range [][]string{
 		{"java", "-jar", "main.jar"},
 		{"npm", "run", "dev"},
@@ -155,7 +107,6 @@ func TestDeployedStartAbsorbsOnlyItsOwnSessionCommands(t *testing.T) {
 		}
 	}
 
-	// ⑤ 点「启动」——这就是生产上唯一会走到 `RefreshStartCommands` 的那条路。
 	handler := system.Handler()
 	start := func(id string) string {
 		request := httptest.NewRequest("POST", "/api/v1/deployed/"+id+"/start", nil)
@@ -172,7 +123,6 @@ func TestDeployedStartAbsorbsOnlyItsOwnSessionCommands(t *testing.T) {
 		}
 		return fmt.Sprintf("%v", payload["message"])
 	}
-	// 判据顺带钉住"没真的起进程"：root 不在 ⇒ 写盘之后当场返回这一句。
 	if message := start("dwire000001"); !strings.Contains(message, "工程目录不在了") {
 		t.Fatalf("root 不在时 `localStart` 应当如实说「工程目录不在了」，实际：%s", message)
 	}

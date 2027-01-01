@@ -1,12 +1,5 @@
 package clientshell_test
 
-// 第 ⓪ 档（内嵌 WebView2 原生窗口）的**降级链判据**。
-//
-// 为什么这些判据能在 **Linux CI** 上跑：这一档的注入面是 `ShellOptions.NativeWindow`
-// （`func(request) (nativewindow.Window, error)`），单测给假件就行 —— 于是
-// "试原生档失败 ⇒ 落回 Edge 档" 与 "没装这一档 ⇒ 一个调用都不多做" 两条都能判
-// （`DECISIONS` D45 约束 4：GUI 若只能人眼看 = 没有判据）。
-
 import (
 	"errors"
 	"strings"
@@ -24,7 +17,6 @@ type fakeNativeWindow struct {
 	waited    int
 	hwnd      uintptr
 	backend   string
-	// v0.56.64（用户第 4 条）：换内容 / 关窗钩子各记一份。
 	html      []string
 	closeHook func() bool
 }
@@ -36,8 +28,6 @@ func (w *fakeNativeWindow) Wait()                 { w.waited++ }
 func (w *fakeNativeWindow) HWND() uintptr         { return w.hwnd }
 func (w *fakeNativeWindow) Backend() string       { return w.backend }
 
-// v0.56.64（用户第 4 条）给这一档加的三格：这一域的判据只关心"开窗那一段"，
-// 所以这一份假件把它们做成**诚实的**最小实现（换内容/装钩子都成功、显隐都成功）。
 func (w *fakeNativeWindow) SetHTML(html string) bool {
 	w.html = append(w.html, html)
 	return true
@@ -49,10 +39,6 @@ func (w *fakeNativeWindow) OnClose(fn func() bool) bool {
 func (w *fakeNativeWindow) Hide() bool { return true }
 func (w *fakeNativeWindow) Show() bool { return true }
 
-// TestShellPrefersTheNativeWindowTier ①：装了第 ⓪ 档 ⇒ **先试它**，成功就不再落到 Edge 档。
-//
-// 判据三条：窗口被 Navigate 到**加载页地址**（不是界面地址）、会话词表回 `pywebview`
-// （参考实现那三个词，不进真实后端名）、Edge 档**一次都没被调用**。
 func TestShellPrefersTheNativeWindowTier(t *testing.T) {
 	const wantTitle = "妙手 · DeployFix 部署 Agent"
 	f := &fake{osname: "nt", home: clientshellGoldenHome, config: map[string]any{},
@@ -72,7 +58,7 @@ func TestShellPrefersTheNativeWindowTier(t *testing.T) {
 			return native, nil
 		},
 		WindowOpener: func(clientshell.WindowOpenRequest) (string, error) {
-			edgeCalls++ // 走到这里就是判据失败：第 ⓪ 档成功时不该再问 Edge
+			edgeCalls++
 			return clientshell.WindowNative, nil
 		},
 		Say: func(message string) { said = append(said, message) },
@@ -104,8 +90,6 @@ func TestShellPrefersTheNativeWindowTier(t *testing.T) {
 	}
 }
 
-// TestShellFallsBackWhenTheNativeTierFails ②：第 ⓪ 档失败（缺运行时 / 平台没有）⇒
-// **如实记一行**并落到 Edge 档 —— 绝不因为换壳把界面开不出来。
 func TestShellFallsBackWhenTheNativeTierFails(t *testing.T) {
 	for _, failure := range []error{nativewindow.ErrRuntimeMissing, nativewindow.ErrUnsupported,
 		errors.New("建窗失败")} {
@@ -148,8 +132,6 @@ func TestShellFallsBackWhenTheNativeTierFails(t *testing.T) {
 	}
 }
 
-// TestShellWithoutNativeTierDoesNothingExtra ③：**没装这一档 ⇒ 一次都不调用**
-// （老形状/金标与单测的调用序列必须一字不差 —— 这是"空缝"纪律）。
 func TestShellWithoutNativeTierDoesNothingExtra(t *testing.T) {
 	f := &fake{osname: "nt", home: clientshellGoldenHome, config: map[string]any{},
 		engineBase: "http://127.0.0.1:8988", engineToken: "deadbeef"}

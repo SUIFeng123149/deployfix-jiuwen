@@ -1,10 +1,5 @@
 package web
 
-// 本地会话装配的**白盒**判据（第十二批 · T 轨）：
-// "审批 / 预算到底走哪条路"这件事在 `runSessionInner` 里只有一行（三个 handler），
-// 而它是**安全面**的落点（D10：审批永不静默放行；装了本地策略就不该再等前端）。
-// 黑盒测不到"Web 审批桥一次都没被调用"，所以这几条放在包内。
-
 import (
 	"os"
 	"slices"
@@ -17,25 +12,18 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// fastTimeoutConfig 让 Web 审批桥在一次调用里**必定超时**（默认 300s 的单测跑不动）。
 func fastTimeoutConfig() map[string]any {
 	return map[string]any{"approval": map[string]any{
 		"timeout_s": 0.3, "heartbeat_s": 0.1,
 	}}
 }
 
-// collectKinds 把会话**事件队列**里的事件类型按顺序收下来。
-//
-// ⚠ 读的是 `Queue()` 而**不是** `Bus`：审批桥与预算桥的事件是 `_push` 直推队列的
-// （`live.go::Push`），总线只承载 Agent / 工具那一路（`SubscribeBus` 把它们转进队列）。
-// 两条路都要看，所以这个助手故意取"最终那条队列"——它就是 SSE / 前端看到的那一份。
 func collectKinds(session *LiveSession) *[]string {
 	kinds := &[]string{}
 	session.Bus.Subscribe(func(event events.Event) { *kinds = append(*kinds, event.Type) })
 	return kinds
 }
 
-// queueKinds 取事件队列快照里的类型序列（SSE 那一份的口径）。
 func queueKinds(session *LiveSession) []string {
 	out := []string{}
 	for _, item := range session.Queue().Snapshot() {
@@ -48,8 +36,6 @@ func queueKinds(session *LiveSession) []string {
 	return out
 }
 
-// TestApprovalHandlerPrefersLocalPolicy：装了本地策略之后，
-// **审批只走本地策略** —— Web 审批桥那张卡片一次都不推、未决清单恒空（不等前端）。
 func TestApprovalHandlerPrefersLocalPolicy(t *testing.T) {
 	calls := 0
 	seen := tools.ApprovalRequest{}
@@ -85,8 +71,6 @@ func TestApprovalHandlerPrefersLocalPolicy(t *testing.T) {
 	}
 }
 
-// TestApprovalHandlerFallsBackToWebBridge：**没装**本地策略 = Web 形态，
-// 行为一个字不变（推卡片 → 超时 → 按拒绝）。
 func TestApprovalHandlerFallsBackToWebBridge(t *testing.T) {
 	session := NewLiveSession("s1", "/proj", "", pyjson.NewObject(), nil, fastTimeoutConfig())
 	busKinds := collectKinds(session)
@@ -108,8 +92,6 @@ func TestApprovalHandlerFallsBackToWebBridge(t *testing.T) {
 	}
 }
 
-// TestBudgetHandlersFollowTheSameSwitch：预算那一半与审批同一条开关；
-// 本地形态**没有**"迟到选择"（参考实现里 CLI 的 ToolContext 就没有 take_budget_choice）。
 func TestBudgetHandlersFollowTheSameSwitch(t *testing.T) {
 	session := NewLiveSession("s1", "/proj", "", pyjson.NewObject(), nil, fastTimeoutConfig())
 	if session.lateBudgetHandler() == nil {
@@ -139,16 +121,7 @@ func TestBudgetHandlersFollowTheSameSwitch(t *testing.T) {
 	}
 }
 
-// TestRunSessionHandsThePolicyToTheAgent：**Runner 那一层**真的把那三个 handler 交给了
-// 工具上下文与 Agent 上下文（这是"命令审批走本地策略"能成立的最后一环）。
-//
-// ⚠ **判据强度上限（如实登记，与 `backfill_wiring_test.go` 同一条口径）**：这是**字符串**
-// 判据 —— 把赋值写成死代码时照样绿。它拦的是"谁把这三行接线删了/漏了一处"；
-// "本地策略真的被调用到了"由上面三条运行时判据（`approvalHandler` / `budgetHandler`）
-// 与真机验收 `acceptance/62` ②.2 的**真跑一次会话**判红。
 func TestRunSessionHandsThePolicyToTheAgent(t *testing.T) {
-	// 这一条是**结构性**的：`run.go` 里 `approval` / `budget` / `lateBudget` 三个局部变量
-	// 必须同时喂给 `tools.ToolContext` 与 `agent.Context`（漏一处 = 那一半悄悄回默认值）。
 	source, err := os.ReadFile("run.go")
 	if err != nil {
 		t.Fatalf("读 run.go 失败：%v", err)

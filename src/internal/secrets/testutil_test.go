@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// 金标测试用到的文件操作（薄封装，便于在用例里断言"真权限"）。
-
 func mkdir(path string) error { return os.MkdirAll(path, 0o777) }
 
 func writeText(t *testing.T, path, body string) {

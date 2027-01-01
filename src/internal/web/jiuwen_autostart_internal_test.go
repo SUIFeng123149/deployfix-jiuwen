@@ -7,10 +7,6 @@ import (
 	"testing"
 )
 
-// TestRunSessionStartsJiuwenAfterProjectReady pins the product behavior: once a
-// project is actually admitted, the four-agent workflow is started by the
-// session runner. Browser lifecycle and event replay must not be part of that
-// decision.
 func TestRunSessionStartsJiuwenAfterProjectReady(t *testing.T) {
 	source, err := os.ReadFile(filepath.Join(".", "run.go"))
 	if err != nil {

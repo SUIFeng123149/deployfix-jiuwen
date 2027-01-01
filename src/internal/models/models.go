@@ -1,15 +1,3 @@
-// Package models 是核心数据模型（行为等价迁移自 src/deployfix/models.py，pydantic v2）。
-//
-// **字段名就是合同**：`ProjectProfile`/`HealthTarget`/`EnvFingerprint` 会被写进
-// `sessions.payload`（SQLite）与界面卡片，键名一改，老会话与前端读到的就是空值。
-// 所以本包按"字段名 + 默认值 + JSON 往返"三条与 Python 逐条对账（见 golden_test.go）。
-//
-// 与 Python 的两处**有意差异**：
-//
-//  1. 校验强度：pydantic 要求 `root` **这个键存在**（键在但值空串也合法）；Go 的 `Validate()`
-//     要求 `root` **非空**。对"缺 root"这个可观测结果两者一致（都报错），空串是极边缘情形；
-//  2. 报错文案：pydantic 的 `int_parsing`/`list_type` 这类**错误码**不进契约（Go 返回自己的
-//     JSON 解析错误），只保证"该报错时报错"。
 package models
 
 import (
@@ -18,12 +6,10 @@ import (
 	"fmt"
 )
 
-// 枚举常量（M1 用 str 常量，避免枚举带来的序列化摩擦）——顺序也是契约（`StackPriority` 决定主栈）。
 var (
 	// DeployMethods 是全部部署方式。
 	DeployMethods = []string{"compose", "dockerfile", "script", "local", "systemd",
 		"helm", "k8s", "unknown"}
-	// StackPriority 是栈优先级（主栈取第一个命中的）。
 	StackPriority = []string{"node", "python", "go", "java", "rust", "dotnet", "ruby", "php"}
 	// LocalKinds 是 local 模式（"构建并启动"型部署）的子类。
 	LocalKinds = []string{"maven", "gradle", "node", "python", "go", "rust", "dotnet", "php",
@@ -125,7 +111,6 @@ func (h HealthTarget) Validate() error { return nil }
 // Validate 校验必填项（EnvFingerprint 目前没有必填字段）。
 func (e EnvFingerprint) Validate() error { return nil }
 
-// ParseHealthTarget 解析 JSON（等价 pydantic `model_validate`，未知键忽略）。
 func ParseHealthTarget(data []byte) (HealthTarget, error) {
 	target := NewHealthTarget()
 	if len(data) > 0 {

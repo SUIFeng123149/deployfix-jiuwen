@@ -1,15 +1,5 @@
 package secrets_test
 
-// ensure_unknown_test.go —— D4（v0.56.177）：**没有证据就不许说成功**。
-//
-// 现场：icacls 不可用（或拿不到输出）时 PrivateKeyIsLoose 回 known=false，
-// 而 EnsurePrivateKey 收紧后复查时把 known 丢掉了 —— 报 ok:true / changed:true，
-// 等于把「没查」报成「通过」（项目铁律明令禁止的那一档）。
-//
-// 造法：文件真实存在（否则会走「文件不存在」那一档），但 whoami / icacls 全部**起不来**
-// （Env.Run 返回 error）⇒ PrivateKeyIsLoose 拿不到任何证据 ⇒ known=false。
-// 整条路径都在 Windows 分支上跑，Linux 上同样可复现（不需要真 icacls）。
-
 import (
 	"errors"
 	"os"
@@ -39,7 +29,6 @@ func TestEnsurePrivateKeyWithoutEvidenceIsNotSuccess(t *testing.T) {
 		}
 		return ""
 	}
-	// 每条命令都「起不来」：whoami 拿不到主体、icacls 拿不到输出 ⇒ known=false。
 	env.Run = func(argv []string, timeout time.Duration) (int, string, error) {
 		return -1, "", errors.New("工具不可用")
 	}

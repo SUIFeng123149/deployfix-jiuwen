@@ -1,4 +1,3 @@
-"""编排流程判据（N1-b 的事件序列部分）。"""
 from __future__ import annotations
 
 from ojw.agents import orchestrator

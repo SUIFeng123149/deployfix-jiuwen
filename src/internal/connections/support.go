@@ -16,9 +16,7 @@ import (
 
 // Keychain 是这一层用到的凭据库操作（生产 = `internal/secrets` 的 keychain 半边）。
 type Keychain interface {
-	// Backend 当前机器的凭据后端（**不抛异常**，取不到就如实说不可用）。
 	Backend() secrets.Backend
-	// GetRef 按引用取真值（没有 → `("", false)`）。
 	GetRef(ref string) (string, bool)
 	// SetSecret 把秘密写进 OS 凭据库。
 	SetSecret(account, secret, service string) error
@@ -26,11 +24,6 @@ type Keychain interface {
 	PurgeRef(ref string) bool
 }
 
-// systemKeychain 生产实现（`secrets.RuntimeKeychain()` + `secrets.CurrentPlatform()`）。
-//
-// v0.56.177：从 `SystemKeychain()` 换成 `RuntimeKeychain()` —— 后者带回 `Which`（+Windows 的
-// `Frozen`/`Program`）。老的那一份 `Which` 是 nil ⇒ Linux 上 `Backend()` 一律误报
-// 「libsecret 不可用」，用户明明装了 `secret-tool` 也用不了密码目标（`docs` 里登记过的缺口）。
 type systemKeychain struct{}
 
 func (systemKeychain) Backend() secrets.Backend {
@@ -53,7 +46,6 @@ func (systemKeychain) PurgeRef(ref string) bool {
 // SystemKeychain 生产用凭据库。
 func SystemKeychain() Keychain { return systemKeychain{} }
 
-// defaultAppDir `$DEPLOYFIX_HOME` 或 `~/.deployfix`（与 Python 的 `config.APP_DIR` 同口径）。
 func defaultAppDir() string {
 	if override := os.Getenv("DEPLOYFIX_HOME"); override != "" {
 		return expandUser(override)
@@ -76,7 +68,6 @@ func environMap() map[string]string {
 	return out
 }
 
-// expandUser 等价 `pathlib.Path(...).expanduser()` 的 `~` 形态（`~user` 不支持，同 `internal/remote`）。
 func expandUser(path string) string {
 	if path == "~" || strings.HasPrefix(path, "~/") {
 		home, err := os.UserHomeDir()
@@ -87,7 +78,6 @@ func expandUser(path string) string {
 	return path
 }
 
-// decodeObject 读一个 JSON 对象（保序；不是对象 → 报错）。
 func decodeObject(raw []byte) (map[string]any, error) {
 	if len(raw) == 0 {
 		return nil, fmt.Errorf("Expecting value: line 1 column 1 (char 0)")
@@ -103,7 +93,6 @@ func decodeObject(raw []byte) (map[string]any, error) {
 	return objectToMap(object), nil
 }
 
-// objectToMap 保序对象 → 普通 map（注册表是"字段表"，键序不影响语义）。
 func objectToMap(object *pyjson.Object) map[string]any {
 	out := map[string]any{}
 	for _, field := range object.Fields() {
@@ -114,7 +103,6 @@ func objectToMap(object *pyjson.Object) map[string]any {
 
 // ── Python 语义的小工具 ──────────────────────────────────────────────────────
 
-// truthy 等价 Python 的 `bool(x)`（空串/0/空容器/None 都是假值）。
 func truthy(value any) bool {
 	switch item := value.(type) {
 	case nil:
@@ -141,7 +129,6 @@ func truthy(value any) bool {
 	}
 }
 
-// asString 等价 `str(x or "")`（None/假值 → 空串；数字按 Python 的 `str()`）。
 func asString(value any) string {
 	if !truthy(value) {
 		return ""
@@ -164,7 +151,6 @@ func asString(value any) string {
 	}
 }
 
-// asInt 等价 `int(x or 0)`：字符串按十进制解析（解析不了 → 报错，与参考实现一致）。
 func asInt(value any) (int, error) {
 	if !truthy(value) {
 		return 0, nil
@@ -198,7 +184,6 @@ func asInt(value any) (int, error) {
 	}
 }
 
-// asMap 等价 `dict(x or {})`（不是映射 → 空表）。
 func asMap(value any) map[string]any {
 	switch item := value.(type) {
 	case map[string]any:
@@ -209,7 +194,6 @@ func asMap(value any) map[string]any {
 	return map[string]any{}
 }
 
-// asMapList 等价 `x or []` 里的"映射列表"（非映射行丢掉，与参考实现一致）。
 func asMapList(value any) []map[string]any {
 	items, ok := value.([]any)
 	if !ok {
@@ -228,7 +212,6 @@ func asMapList(value any) []map[string]any {
 	return out
 }
 
-// asStringList 等价 `[str(t) for t in (x or [])]`。
 func asStringList(value any) []string {
 	items, ok := value.([]any)
 	if !ok {
@@ -241,12 +224,10 @@ func asStringList(value any) []string {
 	return out
 }
 
-// isAlnum 等价 Python 的 `str.isalnum()`（**Unicode** 语义：中文算字母数字）。
 func isAlnum(char rune) bool {
 	return unicode.IsLetter(char) || unicode.IsDigit(char) || unicode.IsNumber(char)
 }
 
-// copyMap 复制一层映射（对应 `dict(x)`；nil → 空表）。
 func copyMap(source map[string]any) map[string]any {
 	out := map[string]any{}
 	for key, value := range source {
@@ -257,7 +238,6 @@ func copyMap(source map[string]any) map[string]any {
 
 func itoa(value int) string { return strconv.Itoa(value) }
 
-// asObject 把 JSON 对象原样留住（**保序** —— `last_probe` 的键序是写盘字节契约的一部分）。
 func asObject(value any) *pyjson.Object {
 	switch item := value.(type) {
 	case *pyjson.Object:

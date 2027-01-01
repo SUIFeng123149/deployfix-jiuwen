@@ -12,20 +12,9 @@ import (
 	"deployfix/src/internal/secrets"
 )
 
-// ── E1 私有镜像仓库凭据：判据 ─────────────────────────────────────────────
-//
-// 这几条纪律各有一条判据，且**都能被"挖空修复"反证**：
-//
-//	0700 临时目录   ← PrepareDockerConfig 不 chmod / MkdirTemp 换成 MkdirAll(0777) 就红
-//	调用后删除      ← 去掉 defer cleanup() 就红
-//	argv 不含令牌   ← 把令牌塞进 argv（比如 docker login -p）就红
-//	日志脱敏        ← 去掉 maskPullOutput 就红
-//	未配置走老路    ← 把 nil 缝当"也要建临时目录"就红
-
 // testCredentialToken 是一个"长得像真令牌"的串（够长，MaskText 会打码成点号 + 后 4 位）。
 const testCredentialToken = "s3cr3t-registry-token-abcdef"
 
-// credentialPullDeps 装配 PullImage 用到的原语，并**记录每次调用的 argv 与 env**。
 func credentialPullDeps(t *testing.T, script map[string]*ProcResult,
 	calls *[]string, envs *[]map[string]string) Deps {
 	t.Helper()
@@ -33,8 +22,6 @@ func credentialPullDeps(t *testing.T, script map[string]*ProcResult,
 		Proc: func(argv []string, timeoutSeconds int, env map[string]string, stream bool) (*ProcResult, error) {
 			key := strings.Join(argv, " ")
 			*calls = append(*calls, key)
-			// **nil 与空 map 要分开记**：老路径的子进程 env 是 nil（金标 calls 里就是 {"env":null}），
-			// 记成 map{} 就把"多传了一个空环境"这个差异藏起来了。
 			if env == nil {
 				*envs = append(*envs, nil)
 			} else {
@@ -107,7 +94,6 @@ func TestPrepareDockerConfigIsPrivateAndSelfCleaning(t *testing.T) {
 	if string(decoded) != "ci:"+testCredentialToken {
 		t.Errorf("auth 解出来是 %q（期望 用户名:令牌）", string(decoded))
 	}
-	// 环境变量的值里**没有**令牌：DOCKER_CONFIG 只给目录路径。
 	for name, value := range env {
 		if strings.Contains(value, testCredentialToken) {
 			t.Fatalf("环境变量 %s 的值里出现了令牌（应当只有目录路径）", name)
@@ -121,10 +107,6 @@ func TestPrepareDockerConfigIsPrivateAndSelfCleaning(t *testing.T) {
 	}
 }
 
-// TestPullImageKeepsTheTokenOutOfArgvAndLogs 钉 argv 不含令牌 + 日志脱敏。
-//
-// 手法：让假 docker 把**令牌原样回显**到 stderr（真 docker 在 401 里会带回显），
-// 再看 PullImage 返回的原因有没有把它漏出去 —— 漏了就说明出口没脱敏。
 func TestPullImageKeepsTheTokenOutOfArgvAndLogs(t *testing.T) {
 	calls := []string{}
 	envs := []map[string]string{}
@@ -153,7 +135,6 @@ func TestPullImageKeepsTheTokenOutOfArgvAndLogs(t *testing.T) {
 			t.Fatalf("argv 里出现了令牌（会进 ps / 进程表 history）：%s", call)
 		}
 	}
-	// 但**应该**有 DOCKER_CONFIG 环境（否则凭据根本没交给 docker）。
 	foundDockerConfig := false
 	for _, env := range envs {
 		if directory := env["DOCKER_CONFIG"]; directory != "" {
@@ -189,17 +170,12 @@ func TestPullImageKeepsTheTokenOutOfArgvAndLogs(t *testing.T) {
 	}
 }
 
-// TestPullImageWithNoCredentialConfigIsByteIdenticalToOldPath 钉"未配置 ⇒ 老路逐字节不变"。
-//
-// 判据下在**可观察面**上：既没有 DOCKER_CONFIG 注入（env 仍为 nil，与老代码一致），
-// 也没有多出任何一次子进程（不多问一次凭据、不多建一个目录、不多起一条 docker load）。
 func TestPullImageWithNoCredentialConfigIsByteIdenticalToOldPath(t *testing.T) {
 	calls := []string{}
 	envs := []map[string]string{}
 	deps := credentialPullDeps(t, map[string]*ProcResult{
 		"docker pull nginx:1.25": {Code: 0, Stdout: []byte("done")},
 	}, &calls, &envs)
-	// **不设** RegistryCreds / OfflineImageDir（= 默认配置那一档）。
 	if deps.RegistryCreds != nil || deps.OfflineImageDir != "" {
 		t.Fatal("这个用例的前提是两条缝都空着")
 	}
@@ -246,7 +222,6 @@ func TestRegistryCredsResolveReadsRefsAndNeverEchoesTheValue(t *testing.T) {
 				"username": "ci", "token_ref": "keychain:deployfix/registry/keychain.corp.example"},
 			"empty.corp.example": map[string]any{
 				"username": "ci", "token_ref": "env:EMPTY_TOKEN"},
-			// 用户把令牌明文误填进 token_ref 的档：**不许回显**（否则日志里就是明文令牌）。
 			"mistake.corp.example": map[string]any{
 				"username": "ci", "token_ref": testCredentialToken},
 		}},
@@ -290,7 +265,6 @@ func TestRegistryCredsResolveReadsRefsAndNeverEchoesTheValue(t *testing.T) {
 	}
 }
 
-// TestPullImageReportsUnusableCredentialInsteadOfPretending 钉"配了但取不到 ⇒ 明说"。
 func TestPullImageReportsUnusableCredentialInsteadOfPretending(t *testing.T) {
 	calls := []string{}
 	envs := []map[string]string{}
@@ -312,7 +286,6 @@ func TestPullImageReportsUnusableCredentialInsteadOfPretending(t *testing.T) {
 			t.Errorf("失败话术缺 %q：%s", needle, why)
 		}
 	}
-	// 没解析出令牌 ⇒ 绝不建临时 config.json（不该写一个空 auths 骗 docker）。
 	for _, env := range envs {
 		if env["DOCKER_CONFIG"] != "" {
 			t.Errorf("凭据没解析出来却注入了 DOCKER_CONFIG：%v", env)
@@ -320,10 +293,6 @@ func TestPullImageReportsUnusableCredentialInsteadOfPretending(t *testing.T) {
 	}
 }
 
-// TestPullCredentialsConfiguredDrivesTheFailureWording 钉「配了凭据 ⇒ 失败话术点明」这条组装。
-//
-// runselfcheck.go 的两处 AuthHint 分支用这个组合决定话术：配置里有没有这个 host
-// （pullCredentialsConfigured）→ 有就换成带"已用配置里的凭据试过"的那一版。
 func TestPullCredentialsConfiguredDrivesTheFailureWording(t *testing.T) {
 	creds := registryCredsFrom(map[string]any{
 		"registry": map[string]any{"credentials": map[string]any{
@@ -363,7 +332,6 @@ func TestAuthNextStepsForSaysCredentialWasTried(t *testing.T) {
 	if !strings.Contains(tried, "已用 config.toml 里 [registry.credentials] 配置的凭据试过") {
 		t.Errorf("没点明「已经试过配置里的凭据」：%s", tried)
 	}
-	// 手动兜底 docker login 仍在（它是用户第二条路，不是被删掉的旧路）。
 	if !strings.Contains(tried, "docker login registry.corp.example") {
 		t.Errorf("手动兜底 docker login 丢了：%s", tried)
 	}

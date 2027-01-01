@@ -1,4 +1,3 @@
-"""Route MCP gated action requests to the host's browser approval bridge."""
 from __future__ import annotations
 
 import json
@@ -14,11 +13,6 @@ def run(
     argv: list[str],
     getenv: Callable[[str], str | None] = os.getenv,
 ) -> int:
-    """Forward one analyzed T2/T3 action to the owning Web session.
-
-    deployfix-mcp invokes this child synchronously for a single action. Any
-    transport or protocol failure returns non-zero and is therefore denied.
-    """
     if len(argv) != 2 or argv[0] != "--request" or not argv[1]:
         return 2
     url = (getenv("DEPLOYFIX_JIUWEN_APPROVAL_URL") or "").strip()

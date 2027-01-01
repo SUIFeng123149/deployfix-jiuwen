@@ -21,16 +21,8 @@ func (r PortRange) String() string {
 	return strconv.Itoa(r.Start) + "-" + strconv.Itoa(r.End)
 }
 
-// rangeLine 认 `netsh interface ipv4 show excludedportrange protocol=tcp` 的数据行。
-//
-// 只认「一行里恰好两个整数」，不认表头、不认语言：那命令的输出随系统语言变（中文是
-// 「已启动端口排除范围」，英文是 "Protocol tcp Port Exclusion Ranges"），照标题匹配等于
-// 把可用性绑在系统语言上。数据行在两种语言里都是两个右对齐整数。
 var rangeLine = regexp.MustCompile(`^\s*(\d{1,5})\s+(\d{1,5})\s*$`)
 
-// ParseExcludedRanges 把 netsh 的输出解析成区间表（导出是为了能单测 —— 真实输出随系统语言/版本变）。
-//
-// 解析不出任何一行 ⇒ 空表。调用方据此退回上一版措辞，别拿空表说「没有被保留的段」。
 func ParseExcludedRanges(out string) []PortRange {
 	ranges := []PortRange{}
 	for _, line := range strings.Split(out, "\n") {
@@ -49,10 +41,6 @@ func ParseExcludedRanges(out string) []PortRange {
 	return ranges
 }
 
-// SuggestPortOutside 在区间表之外挑一个候选端口：从 19188 起往上找，跳过任何被保留的段。
-//
-// 为什么是这个起点：它明显在默认段（8988-8998）之外，也和本机常见的排除段（8939-9780）
-// 之外，而且历史上 UI/文档已经让用户用过 `--port 19188`，不是新编的数字。
 func SuggestPortOutside(ranges []PortRange, tries int) (int, bool) {
 	const first = 19188
 	if tries <= 0 {

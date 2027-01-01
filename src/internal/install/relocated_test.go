@@ -8,22 +8,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 用户**把桌面那条入口挪进子目录**之后，产品还认不认得出它（在册候选 ⑦）。
-//
-// 用户 2026-10-15 亲手报的现象（`handoff/CURRENT.md` 候选 ⑦ 原文）：「把快捷方式挪进
-// 子目录后产品再也刷不到它」—— 实测那条 lnk 停在 `D:\DeployFix\…` 的残留旧装 v0.56.85，
-// 而产品每次更新只往**桌面根**新建一条，于是桌面上同时存在"跟随版本的那条（根）"
-// 与"用户自己整理过的那条（子目录，永远旧）"。
-//
-// 这一组用例钉的是修法（`ClientShortcutOptions.RefreshRelocated`）的**三条判据**，
-// 全都走注入的假件（金标那套 `insFake`）：**一次真子进程都不起**（`ShortcutWrite` 是假件，
-// 本机事故原型见 §10.4 第 55 条）：
-//
-//  1. 置真时：先扫桌面**整棵树** → 找到就**就地**改指（写的还是**原来那个路径**），
-//     并且**不再**往桌面根新建第二条（否则每次更新都往用户桌面再堆一个图标）。
-//  2. 零值时：参考实现那份行为**逐字不变** —— 只写桌面根 + 开始菜单两条、
-//     **一次 rglob 都不做**（金标重放与 `acceptance/43`/`66` 走的正是零值）。
-//  3. 桌面上**别人的** `.lnk` 一个都不碰：只认产品自己写死的那个名字。
 func TestClientShortcutRefreshesRelocatedEntry(t *testing.T) {
 	const (
 		target = "/home/tester/inst"
@@ -37,8 +21,6 @@ func TestClientShortcutRefreshesRelocatedEntry(t *testing.T) {
 			shortcutLinkNameForTest
 	)
 
-	// ── 判据 1：置真 ⇒ 就地刷新 + 不再往桌面根新建 ────────────────────────────
-	// 现场就是**用户报的那个**：桌面根那条不在，它被挪进了 `工具\`。
 	fake := newInsFake(relocatedShortcutCase([]string{relocated, foreign}))
 	said := []string{}
 	made, err := install.ClientMakeShortcut(depsThatCreateLinks(fake), target, exe,
@@ -64,7 +46,6 @@ func TestClientShortcutRefreshesRelocatedEntry(t *testing.T) {
 			t.Errorf("置真时碰了别人的快捷方式：%s", path)
 		}
 	}
-	// 探测走的是**已有那条缝**（`Rglob`），且扫的是桌面**整棵树**、只扫一次。
 	if got := rglobRoots(fake); len(got) != 1 || got[0] != desktop {
 		t.Errorf("置真时该恰好扫一次桌面整棵树，实际：%v", got)
 	}
@@ -76,8 +57,6 @@ func TestClientShortcutRefreshesRelocatedEntry(t *testing.T) {
 		t.Errorf("那句话该点名**哪一条**（用户才知道说的是他的哪份整理）：\n%s", joined)
 	}
 
-	// ── 判据 1b：桌面根那条**也在**时（本机现状：两条并存）⇒ 两条都就地刷新 ────
-	// 谁都不是"新建"：两条都早就在那儿，只是都还指着旧版本。
 	fakeBoth := newInsFake(relocatedShortcutCase([]string{desktopRoot, relocated, foreign}))
 	madeBoth, err := install.ClientMakeShortcut(depsThatCreateLinks(fakeBoth), target, exe,
 		install.ClientShortcutOptions{Desktop: true, StartMenu: true, RefreshRelocated: true})
@@ -93,7 +72,6 @@ func TestClientShortcutRefreshesRelocatedEntry(t *testing.T) {
 		}
 	}
 
-	// ── 判据 2：零值 ⇒ 参考实现那份行为逐字不变（金标重放走的就是这条）────────
 	fakeRef := newInsFake(relocatedShortcutCase([]string{relocated, foreign}))
 	madeRef, err := install.ClientMakeShortcut(depsThatCreateLinks(fakeRef), target, exe,
 		install.ClientShortcutOptions{Desktop: true, StartMenu: true})
@@ -125,14 +103,8 @@ func TestClientShortcutRefreshesRelocatedEntry(t *testing.T) {
 // desktopDirForTest 是假件里那台"机器"的桌面目录（用例自己给的，不是从机器上问的）。
 const desktopDirForTest = "C:/Users/tester/Desktop"
 
-// shortcutLinkNameForTest 是产品写死的那个名字（含中文全角括号）。
-//
-// 这里**抄一份字面量**而不是导出产品常量：它就是参考实现里那个字符串，
-// 抄错一个字符这条用例就该红（导出常量反而会让"名字被改"这件事悄悄通过）。
 const shortcutLinkNameForTest = "妙手（DeployFix）.lnk"
 
-// relocatedShortcutCase 造一份"Windows + 装了 PowerShell + 桌面上就那几条 lnk"的假件现场。
-// `desktopEntries` 是桌面**整棵树**的候选（顺序照 `Rglob` 的约定给，业务层会自己排）。
 func relocatedShortcutCase(desktopEntries []string) *pyjson.Object {
 	files := pyjson.NewObjectFrom(pyjson.F(desktopDirForTest+"/工具", ""))
 	entries := []any{}
@@ -162,9 +134,6 @@ func relocatedShortcutCase(desktopEntries []string) *pyjson.Object {
 // foreignShortcutNameForTest 是"桌面上别人的快捷方式"（产品一个都不许碰）。
 const foreignShortcutNameForTest = desktopDirForTest + "/别人的快捷方式.lnk"
 
-// depsThatCreateLinks 包一层 `ShortcutWrite`：**假件不落盘**（金标那份假件复刻的是参考实现
-// 的形状，只在 `calls` 里记账），而产品建完条要 `Exists` 回读校验 —— 这里把
-// "写下去"这一步补齐（**只补假件的落盘，不碰任何判据**）。
 func depsThatCreateLinks(fake *insFake) install.Deps {
 	deps := fake.deps()
 	original := deps.ShortcutWrite
@@ -179,10 +148,6 @@ func depsThatCreateLinks(fake *insFake) install.Deps {
 	return deps
 }
 
-// shortcutWrites 取"假件里真被碰过的捷径路径"（顺序即调用次序）。
-//
-// 判据是**碰过哪些路径**，不是"碰了几次"：`acceptance/43` 那条只数个数
-// （"应碰 2 次捷径原语"），数个数看不出"碰错了一条"。
 func shortcutWrites(f *insFake) []string {
 	out := []string{}
 	for _, call := range f.calls {
@@ -199,7 +164,6 @@ func shortcutWrites(f *insFake) []string {
 	return out
 }
 
-// rglobRoots 取"假件里被 rglob 过的根"（探测面的**逐条**对账）。
 func rglobRoots(f *insFake) []string {
 	out := []string{}
 	for _, call := range f.calls {

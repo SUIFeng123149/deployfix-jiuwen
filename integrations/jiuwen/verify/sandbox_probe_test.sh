@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Smoke-test the probe wrapper's PASS, FAIL, unavailable, and skipped-probe
-# branches. The fake interpreter proves the wrapper reached its probe
-# subprocess and did not run the command on the host.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd) || exit 1
 SCRIPT="$ROOT/integrations/jiuwen/verify/sandbox-probe.sh"

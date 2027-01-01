@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Verify that the T3 audit cannot accept substring counters or a missing test.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd) || exit 1
 AUDIT="$ROOT/integrations/jiuwen/verify/t3-audit.sh"

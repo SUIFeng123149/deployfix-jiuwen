@@ -14,12 +14,6 @@ import (
 	"deployfix/src/internal/verify"
 )
 
-// 装配守卫（每个新包两条，逐项点名）——
-// 一个注入点没接上就是**假判据**（缺 FS 的写面 = 自动修复静默失效、缺 ProbeContainers
-// 会把容器结论判成"本机什么都没有"），所以这里既钉"全接上"，也钉"少一个必须点名 panic"
-// （§10.4 第 69 条）。
-
-// TestSystemHasEveryInjectionPoint 生产装配 22 项逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	deps := selfcheck.System(selfcheck.SystemOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -48,10 +42,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
-//
-// **值类型装箱进 `any` 之后不等于 nil**（§10.4 第 69 条）—— 所以这里必须在
-// `Deps` 上直接置 nil 再判，不能走 `any` 中转。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := selfcheck.System(selfcheck.SystemOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -110,8 +100,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestGateConstantsAreByteIdentical 闸门常量**逐字节相同**（子进程那道现在挂十处：
-// intake / compose / reuse / envfingerprint / sandbox / tools×3 / verify / k8senv / selfcheck）。
 func TestGateConstantsAreByteIdentical(t *testing.T) {
 	if selfcheck.EnvAllowSubprocess != verify.EnvAllowSubprocess {
 		t.Errorf("子进程闸门名不一致：selfcheck=%q verify=%q",
@@ -130,17 +118,10 @@ func TestGateConstantsAreByteIdentical(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverTouchesPrimitives 闸门关着时**一个进程都不起、一次连接都不发、
-// 一个字节都不写盘**，而且措辞是"这一步没做"（点名环境变量）——
-// **不是**参考实现里"试过了但修复失败"那个形状（§10.4 第 55 / 72 条）。
-//
-// **判据是落痕哨兵**：把闸门判定从生产原语上摘掉，这条立刻红；而它红的时候
-// **不会真的碰到机器**（哨兵在真起进程 / 真出网 / 真写盘之前就 +1）。
 func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	selfcheck.ResetSentinels()
 	deps := selfcheck.System(selfcheck.SystemOptions{GateEnv: func(string) string { return "" }})
 
-	// ① 子进程原语：如实回非零码 + 点名环境变量（`Run` 把原语错误折成 `(1, str(exc))`）。
 	code, out := selfcheck.Run(deps, []string{"docker", "info"}, 20, nil, false)
 	if code == 0 {
 		t.Error("闸门关着时 Run 没有如实回非零码")
@@ -148,11 +129,9 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	if !strings.Contains(out, selfcheck.EnvAllowSubprocess) {
 		t.Errorf("闸门关着时的输出没有点名环境变量：%q", out)
 	}
-	// ② 出网原语：不发起请求。
 	if status, body := selfcheck.ProbeOllama(deps, "http://127.0.0.1:11434", 2.0); status != 0 || body != "" {
 		t.Errorf("闸门关着时 ProbeOllama 竟然返回了 (%d, %q)", status, body)
 	}
-	// ③ 写盘原语：一个字节都不写。
 	path := t.TempDir() + "/x.sh"
 	if err := deps.FS.WriteText(path, "hi"); err == nil {
 		t.Error("闸门关着时 FS.WriteText 没有如实回错")
@@ -160,7 +139,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 		t.Errorf("写闸门关着的错误没有点名环境变量：%v", err)
 	}
 
-	// ④ 整条自检：闸门关着时**零外部调用**，且措辞是"未执行"而不是"修复失败"。
 	report := selfcheck.RunSelfCheck(deps, func() selfcheck.Options {
 		opts := selfcheck.DefaultOptions()
 		opts.ProjectRoot = t.TempDir()
@@ -190,11 +168,8 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestGateClosedWordingNamesEveryGate 闸门关着时**每一处**都要点名自己那道闸门。
 func TestGateClosedWordingNamesEveryGate(t *testing.T) {
 	deps := selfcheck.System(selfcheck.SystemOptions{GateEnv: func(string) string { return "" }})
-	// `Which` 换成常量：这台机器上有没有 docker **不该**决定这条判据跑不跑得到
-	// （跑不到就变成"看起来全绿"的假绿）。
 	deps.Which = func(string) string { return "/usr/bin/docker" }
 	root := t.TempDir()
 	composePath := root + "/docker-compose.yml"
@@ -226,10 +201,6 @@ func TestGateClosedWordingNamesEveryGate(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesPrimitives 闸门**开着**时走的是注入的真原语（证明闸门不是写死的）。
-//
-// 这里注入**自己的假原语**（真起进程 / 真探端口 / 真写盘会碰机器，验收纪律见 §10.4 第 55 条），
-// 断言"原语被调到了" —— 与 `internal/verify` 的同名单测同一手法。
 func TestGateOpenUsesPrimitives(t *testing.T) {
 	openEnv := func(string) string { return "1" }
 	if selfcheck.GateClosedSubprocess(openEnv) || selfcheck.GateClosedNetwork(openEnv) ||
@@ -267,7 +238,6 @@ func TestGateOpenUsesPrimitives(t *testing.T) {
 	opts.DeployMode = "container"
 	opts.DeployMethod = "compose"
 	opts.ComposePath = opts.ProjectRoot + "/docker-compose.yml"
-	// 有镜像才会走到"逐个 `docker image inspect`"那条路（也就是 `Run` → `Proc`）。
 	opts.Images = []string{"a:1"}
 	selfcheck.RunSelfCheck(deps, opts)
 	want := map[string]bool{"proc": false, "which": false}

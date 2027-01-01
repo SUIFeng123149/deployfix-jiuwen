@@ -8,15 +8,12 @@ import (
 	"deployfix/src/internal/registry"
 )
 
-// 不变量（金标之外那一半）：这里钉**安全边界** —— 这一层最危险的错误是"杀错进程"。
-
 func TestVerdictNeverSaysOursForReusedPID(t *testing.T) {
 	row := registry.NewItem(registry.Procs)
 	row.Set("pid", 4321)
 	row.Set("cmdline", "java -jar app.jar")
 	row.Set("created", 1758180000.0)
 	row.Set("registered", 1758180010.0)
-	// 创建时间远晚于登记时刻 → 一定是被回收后重用的 pid
 	deps := procs.Deps{
 		Alive:   func(int) bool { return true },
 		Command: func(int) string { return "java -jar app.jar" },
@@ -26,7 +23,6 @@ func TestVerdictNeverSaysOursForReusedPID(t *testing.T) {
 	if verdict != "reused" {
 		t.Fatalf("创建时间晚 290s 应判 reused，得到 %s（%s）", verdict, why)
 	}
-	// 命令行读不到 → 保守跳过（也是 reused，绝不杀）
 	deps.Command = func(int) string { return "" }
 	verdict, _ = procs.Verdict(row, deps)
 	if verdict != "reused" {

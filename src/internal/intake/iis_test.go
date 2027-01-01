@@ -70,8 +70,6 @@ func TestParseIISConfigSaysUnknownWhenModelIsNotWritten(t *testing.T) {
 	}
 }
 
-// 截断/损坏的 web.config 在真机上很常见（保存到一半、被编辑器加了 BOM 截断）。
-// 这里只要求：不 panic、不编造，仍能靠子串认出是 Core 还是 Framework。
 func TestParseIISConfigSurvivesBrokenXML(t *testing.T) {
 	p := parseIISConfig("/app/web.config", `<configuration><system.webServer><aspNetCore processPath=".\A.exe"`)
 	if p.Hosting != IISHostingAspNetCore {
@@ -104,14 +102,12 @@ func TestIISNotesNameTheCoreTraps(t *testing.T) {
 	}
 }
 
-// 生产装配必须把开关打开：金标假件不设它，这条链在金标里走不到，没守卫就等于"代码写了、没人走"。
 func TestProductionTurnsIISNotesOn(t *testing.T) {
 	if !System(SystemOptions{GateEnv: func(string) string { return "" }}).IISNotes {
 		t.Fatal("intake.System() 必须置 IISNotes=true")
 	}
 }
 
-// 开关关着时 discover 必须仍然只说老那一句（金标 detect 域冻着它）。
 func TestDiscoverKeepsTheOldSentenceWhenIISNotesIsOff(t *testing.T) {
 	source, err := os.ReadFile("discover.go")
 	if err != nil {

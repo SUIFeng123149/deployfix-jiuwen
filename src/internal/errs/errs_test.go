@@ -7,14 +7,10 @@ import (
 	"deployfix/src/internal/errs"
 )
 
-// 金标覆盖"参考实现观测到的行为"；这里把两条**Python 语义**单独钉住（最容易在 Go 里写错的地方）。
-
 func TestWordBoundaryIsUnicodeAware(t *testing.T) {
-	// Python 的 `\b` 认为中文也是词字符 → 中国字旁边的 hex **不是**词边界，不该被占位。
 	if got := errs.Normalize("错误abc12345678 结束"); got != "错误abc12345678 结束" {
 		t.Fatalf("中文相邻的 hex 被误吃掉了：%q", got)
 	}
-	// 而空格旁边是真词边界 → 该吃
 	if got := errs.Normalize("commit deadbeefcafe 结束"); got != "commit HEX 结束" {
 		t.Fatalf("空格相邻的 hex 应当被占位：%q", got)
 	}
@@ -73,7 +69,6 @@ func TestSignaturesAreStableAndHashedInTenHex(t *testing.T) {
 	if first.Kind != "structured" {
 		t.Fatalf("这条应当走结构化签名，拿到 %q", first.Kind)
 	}
-	// 结构化签名**五个键都要在**（Python 的 setdefault(None)）
 	for _, key := range []string{"module", "code", "exception", "msg_head", "exit_code"} {
 		if _, ok := first.Structured[key]; !ok {
 			t.Errorf("structured 少了键 %q：%v", key, first.Structured)
@@ -82,8 +77,6 @@ func TestSignaturesAreStableAndHashedInTenHex(t *testing.T) {
 }
 
 func TestSignatureExitZeroIsFalsy(t *testing.T) {
-	// Python 的 `if v` 把 exit_code=0 当假值 → 不进 sig_head；五个字段全 None/0 时
-	// sig_head 是空串，哈希等于 sha1("")[:10]。
 	sig := errs.ExtractSignature("build finished [exit=0]")
 	if sig.Kind != "structured" {
 		t.Fatalf("应当仍算结构化（EXIT_RE 命中了），拿到 %q", sig.Kind)

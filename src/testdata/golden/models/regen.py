@@ -1,9 +1,3 @@
-"""核心数据模型金标的参考侧生成器（python: src/deployfix/models.py）。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/models/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/models
-  python3 testdata/golden/models/regen.py --check --out-dir <同上>
-"""
 from __future__ import annotations
 
 import argparse
@@ -14,7 +8,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE.parent))             # golden 根（`_canon` 在那儿）
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -39,7 +33,6 @@ def field_list(model) -> list[dict]:
         if info.is_required():
             rendered = "<required>"
         elif getattr(info, "default_factory", None) is not None:
-            # 可变默认走工厂（空容器）→ 具体值由 validate 组的 dump 覆盖
             rendered = "<factory>"
         elif repr(info.default) == "PydanticUndefined":
             rendered = "<undefined>"

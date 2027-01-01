@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# 本仓库（N3 独立派生仓库）的内层 Setup 构建：与 _scratch/build_setup_release.sh 同步骤，
-# 但 REPO 指向本仓库（那份脚本写死了老仓库 /mnt/d/.new_project/deployfix，跑错树比编不出来更坏）。
 set -u
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 MODROOT=$REPO/src
@@ -35,9 +33,6 @@ PY=$(command -v python3 || command -v python)
 # glyphs portable in that environment.
 export PYTHONIOENCODING=utf-8
 
-# ── 载荷形态守卫（**装不出来的东西不许编进安装器**）──────────────────────────────
-# zip 里的条目必须恰好是 `DeployFix/DeployFix.exe`：更新器 `release.FindArtifactExe` 的兜底
-# `filepath.Glob("**/DeployFix.exe")` 在生产实现里只当一层用 ⇒ 两层布局在更新那条路上找不到 exe。
 "$PY" - "$CLIENT_SRC" <<'PY' || exit 1
 import sys, zipfile
 path = sys.argv[1]

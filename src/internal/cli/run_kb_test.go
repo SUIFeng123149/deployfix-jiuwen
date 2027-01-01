@@ -1,15 +1,5 @@
 package cli_test
 
-// 第十一批 · H 轨（G 轨交付 KB 写面之后）：`kb sync` / `kb drop` / `kb reindex` /
-// `kb review` / `kb vote` 五条**写面/出网面**命令体的判据。
-//
-// 这一组的核心是 G 轨 §⑤ 的两条硬要求（这里逐条钉住）：
-//
-//	① **写闸门关着 ⇒ 原样打印 `kb.ErrWriteGateClosed` 的文案 + 非 0 退出** ——
-//	   **绝不**折成"无匹配文档块／完成 0 条"那个"看起来做了"的形状；
-//	② **出网闸门关着 ⇒ `kb sync` 的第一步就停**（`kb.ErrNetworkGateClosed`），
-//	   不进白名单之后的任何一步。
-
 import (
 	"errors"
 	"os"
@@ -33,7 +23,6 @@ func kbWriteDeps(t *testing.T) cli.Deps {
 	return deps
 }
 
-// TestKBReviewStatusGateAndMissingCase ① `--status` 白名单；② 改成功；③ 案例不存在 → 1。
 func TestKBReviewStatusGateAndMissingCase(t *testing.T) {
 	deps := kbWriteDeps(t)
 	seen := []string{}
@@ -41,7 +30,6 @@ func TestKBReviewStatusGateAndMissingCase(t *testing.T) {
 		seen = append(seen, caseID+"/"+status)
 		return caseID != "missing", nil
 	}
-	// ① `--status` 只认 confirmed / rejected（参考实现那句红字 + 退出码 1）。
 	code, out, _ := runCommandForTest(t, deps, "kb", "review", "c1", "--status", "nope")
 	if code != cli.ExitBusiness || !strings.Contains(out, "status 只能是 confirmed / rejected") {
 		t.Fatalf("非法 status：code=%d out=%q", code, out)
@@ -49,12 +37,10 @@ func TestKBReviewStatusGateAndMissingCase(t *testing.T) {
 	if len(seen) != 0 {
 		t.Error("非法 status 不该走到写面")
 	}
-	// ② 默认 status=confirmed（参考实现的默认值）。
 	code, out, _ = runCommandForTest(t, deps, "kb", "review", "c1")
 	if code != cli.ExitOK || !strings.Contains(out, "✓ 案例 c1 → confirmed") {
 		t.Fatalf("改状态：code=%d out=%q", code, out)
 	}
-	// ③ 案例不存在 → 红字 + 退出码 1。
 	code, out, _ = runCommandForTest(t, deps, "kb", "review", "missing", "--status", "rejected")
 	if code != cli.ExitBusiness || !strings.Contains(out, "案例不存在: missing") {
 		t.Fatalf("案例不存在：code=%d out=%q", code, out)
@@ -64,7 +50,6 @@ func TestKBReviewStatusGateAndMissingCase(t *testing.T) {
 	}
 }
 
-// TestKBReviewWriteGateIsPrintedVerbatim 写闸门关着 → **原样**打印 + 非 0（不许折成"没匹配"）。
 func TestKBReviewWriteGateIsPrintedVerbatim(t *testing.T) {
 	deps := kbWriteDeps(t)
 	deps.KBSetCaseStatus = func(map[string]any, string, string) (bool, error) {
@@ -82,7 +67,6 @@ func TestKBReviewWriteGateIsPrintedVerbatim(t *testing.T) {
 	}
 }
 
-// TestKBVotePrintsVotesOrMissing ② 票数那一行；找不到案例 → 退出码 1。
 func TestKBVotePrintsVotesOrMissing(t *testing.T) {
 	deps := kbWriteDeps(t)
 	deps.KBAddVote = func(_ map[string]any, caseID string, delta int) (int, bool, error) {
@@ -104,7 +88,6 @@ func TestKBVotePrintsVotesOrMissing(t *testing.T) {
 	}
 }
 
-// TestKBDropAppendsPercentWildcard `"%"` 后缀是**命令体**的事（G 轨 §⑤ 专门点了这一处）。
 func TestKBDropAppendsPercentWildcard(t *testing.T) {
 	deps := kbWriteDeps(t)
 	pattern := ""
@@ -130,7 +113,6 @@ func TestKBDropAppendsPercentWildcard(t *testing.T) {
 
 func deleteMarker(flag *bool) { *flag = true }
 
-// TestKBReindexDegradedBranchIsNotFailure ③ 降级那一支（生产常态）：三行 + **退出码 0**。
 func TestKBReindexDegradedBranchIsNotFailure(t *testing.T) {
 	deps := kbWriteDeps(t)
 	reindexed := false
@@ -154,7 +136,6 @@ func TestKBReindexDegradedBranchIsNotFailure(t *testing.T) {
 	}
 }
 
-// TestKBReindexVectorBranchIsLoud 未知向量后端的重建错误**响亮** + 非 0。
 func TestKBReindexVectorBranchIsLoud(t *testing.T) {
 	deps := kbWriteDeps(t)
 	deps.KBReindexState = func(map[string]any) (bool, string, error) { return true, "", nil }
@@ -198,7 +179,6 @@ func TestKBReindexReportsAPIModel(t *testing.T) {
 	}
 }
 
-// TestKBSyncStopsAtNetworkGate ④ 出网闸门关着 → **第一步就停**（点名环境变量）+ 非 0。
 func TestKBSyncStopsAtNetworkGate(t *testing.T) {
 	deps := kbWriteDeps(t)
 	ingestCalled := false
@@ -221,7 +201,6 @@ func TestKBSyncStopsAtNetworkGate(t *testing.T) {
 	}
 }
 
-// TestKBSyncWhitelistTokenAndIndexing ⑤ 白名单（`--repos` 覆盖）/ token 两档 / 失败提示 / 建索引。
 func TestKBSyncWhitelistTokenAndIndexing(t *testing.T) {
 	deps := kbWriteDeps(t)
 	repos := []string{}
@@ -268,7 +247,6 @@ func TestKBSyncWhitelistTokenAndIndexing(t *testing.T) {
 		t.Errorf("layer summary missing or wrapped unexpectedly: %q", out)
 	}
 
-	// 白名单空（配置与 `--repos` 都没有）→ 黄字 + 退出码 1（**不进**摄取）。
 	deps.LoadConfig = func() (map[string]any, error) { return map[string]any{}, nil }
 	code, out, _ = runCommandForTest(t, deps, "kb", "sync")
 	if code != cli.ExitBusiness ||
@@ -276,7 +254,6 @@ func TestKBSyncWhitelistTokenAndIndexing(t *testing.T) {
 		t.Fatalf("空白名单：code=%d out=%q", code, out)
 	}
 
-	// token 非空 → 只确认已配置且隐藏值；没有新增文档 → 黄字 + 退出码 0。
 	deps.LoadConfig = func() (map[string]any, error) {
 		return map[string]any{"kb": map[string]any{
 			"github_repos": []any{"docker/compose"}, "github_token": "secret-token-sentinel"}}, nil
@@ -642,7 +619,6 @@ func TestKBSyncNoEnabledSourcesIsClearBusinessError(t *testing.T) {
 	}
 }
 
-// TestKBSyncWriteGateOnIndexing 建索引那一步的写闸门关着 → 响亮 + 非 0（不报"入库 0 条"）。
 func TestKBSyncWriteGateOnIndexing(t *testing.T) {
 	deps := kbWriteDeps(t)
 	deps.KBIngest = func(map[string]any, []string, string, int) ([]kb.KBDoc, []string, error) {

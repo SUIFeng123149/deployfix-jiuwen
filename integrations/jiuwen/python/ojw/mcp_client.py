@@ -1,11 +1,3 @@
-"""MCP 客户端：连回环的 deployfix-mcp（stdio）。
-
-## 为什么客户端这么薄
-
-工具面只有 14 个、传输只有 stdio、协议只有四帧（initialize / tools/list / tools/call / ping）——
-引第三方 SDK 反而要跟它自己的版本节奏走。这里只实现**用到的那几帧**，判据是
-「能被 openJiuwen 的 Agent 独立发现并调用」，不是「支持全部 MCP 特性」。
-"""
 from __future__ import annotations
 
 import json
@@ -47,20 +39,10 @@ class MCPClient:
     def open(self) -> "MCPClient":
         environment = self._env
         if environment is not None:
-            # openJiuwen's stdio transport may pass a sparse approved-key map
-            # rather than a complete process environment. The Windows loader
-            # and bundled Python need SystemRoot/PATH even when credentials and
-            # network remain parent-controlled.
             base = dict(os.environ)
             base.update(environment)
             base.pop("DEPLOYFIX_API_KEY", None)
             base.pop("DEPLOYFIX_JIUWEN_EMBED_API_KEY", None)
-            # PyWin32's .pth removes every path already in site.PREFIXES,
-            # including a runtime root that precedes site-packages. Without
-            # this ordering, MCP's Windows stdio backend cannot import
-            # pywintypes even though the bundled extension is present.
-            # Simulated and relocated prefixes need not exist on the host yet;
-            # all path comparisons below operate on absolute spellings.
             runtime_root = os.path.normpath(sys.prefix)
             package_root = os.path.join(runtime_root, "Lib", "site-packages")
             bundled = (
@@ -171,9 +153,6 @@ class MCPClient:
         if reader_done:
             if proc.stderr:
                 try:
-                    # The closing process cannot produce future diagnostics.
-                    # Never perform an unbounded second read after stderr was
-                    # drained asynchronously.
                     self._stderr = ""
                 except (OSError, ValueError, TypeError):
                     pass
@@ -242,9 +221,6 @@ class MCPClient:
         data = result.get("structuredContent")
         ok = not result.get("isError", False)
         legacy = None
-        # openJiuwen 0.1.21 forwards content[0].text but not the MCP standard
-        # structuredContent field. server.go emits the same result as a final
-        # text record for such clients; prefer the native field when present.
         for _ in range(4):
             try:
                 candidate = json.loads(text)

@@ -24,8 +24,6 @@ var (
 	procRegQueryValueExW = advapi32.NewProc("RegQueryValueExW")
 )
 
-// systemUninstallNames 读两个根的卸载注册表项，收集 `DisplayName`
-// （对应 Python 的 `_registry_uninstall_names`：**只读**，任何一步失败就跳过）。
 func systemUninstallNames() []string {
 	return UninstallNames(readUninstallRoot)
 }
@@ -63,7 +61,7 @@ func readUninstallRoot(root string) ([]string, error) {
 	for index := uint32(0); index < subkeys; index++ {
 		name, code := enumSubkey(handle, index)
 		if code != 0 {
-			continue // 某一项读不到就跳过（与参考实现一致）
+			continue
 		}
 		display, ok := displayName(handle, name)
 		if !ok {
@@ -74,7 +72,6 @@ func readUninstallRoot(root string) ([]string, error) {
 	return names, nil
 }
 
-// subkeyCount `RegQueryInfoKeyW` 的第一个输出参数（子键个数）。
 func subkeyCount(handle syscall.Handle) (uint32, uintptr) {
 	var count uint32
 	countPtr := unsafe.Pointer(&count)

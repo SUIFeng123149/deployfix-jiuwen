@@ -1,19 +1,3 @@
-"""凭据真值接线金标的参考侧生成器（python: src/deployfix/keychain.py）。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/keychain/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/keychain
-
-注入点（`finally` 逐项还原 —— §11.1 的规矩）：
-  - `_is_windows`（平台判定）、`shutil.which`（后端探测）；
-  - `sys.frozen` / `sys.executable`（"打包版产物自身当助手"那条路）；
-  - `os.environ["DISPLAY"]`（askpass 的 env 里会带上它）；
-  - 命令执行走**参数注入**的 runner（`set_secret(..., runner=)`），并**记录 argv 与 stdin**
-    —— "密码不进 argv、只进 stdin" 是这一层的核心契约。
-
-**Windows 凭据管理器（ctypes/advapi32）不注入**：金标跑在 Linux 上，那段只能由**真机验收**覆盖
-（与 Python 侧同源）；这里只钉 `backend()` 在"平台名说 win 但进程不在 Windows"与"真 Windows 上加载
-advapi32 失败"两种情况下**如实降级**的形状。
-"""
 from __future__ import annotations
 
 import argparse
@@ -27,7 +11,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -62,10 +46,6 @@ def mask(value, tmp: str):
     return value
 
 
-# 报错文案不进契约（§10.2）：ctypes 在 Linux 上加载 advapi32 的**错误细节**两侧必然不同
-# （Python 是 `AttributeError: module 'ctypes' has no attribute 'WinDLL'`，Go 侧根本没有 ctypes）
-# → 只钉"哪一步失败了"（加载 advapi32），细节（含它后面的 `：原因`）整段掩成 `<ERR>`。
-# 真 Windows 上这条分支根本不会走到（那边 available=true），所以不影响真机判据。
 ERR_RE = __import__("re").compile(r"(加载 advapi32 失败)（[^（）]*）(：.*)?")
 
 
@@ -198,8 +178,6 @@ def main_case(case: dict, tmp: str) -> dict:
 
 
 def case_root(tmp: str, case_id: str) -> str:
-    """**每条用例一个自己的子目录**：askpass 会真写文件/真删文件，共用目录会互相干扰
-    （第一版就踩了：上一条留下的 `askpass.sh` 被算进了下一条的 `files`）。"""
     path = os.path.join(tmp, case_id)
     os.makedirs(path, exist_ok=True)
     return path

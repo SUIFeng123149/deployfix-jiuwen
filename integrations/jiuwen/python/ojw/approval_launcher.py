@@ -1,10 +1,3 @@
-"""N5 test-only launcher for one exact, user-approved Compose deployment.
-
-The Skill can construct this process and its arguments, but cannot obtain a
-launcher capability that binds those exact arguments. This launcher verifies
-that capability, checks the independently signed deployment receipt and proof
-session, then replaces itself with the fixed deployfix-mcp command.
-"""
 from __future__ import annotations
 
 import hashlib

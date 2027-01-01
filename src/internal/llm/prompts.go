@@ -18,7 +18,6 @@ import (
 //go:embed prompts/system_v1.txt prompts/system_up.txt
 var promptFS embed.FS
 
-// promptFiles 是嵌入的提示词文件名（金标 `constants.resources_sha256` 按它逐个对账）。
 var promptFiles = []string{"system_v1.txt", "system_up.txt"}
 
 // SystemPromptV1 是排障模式的系统提示词（`SYSTEM_PROMPT_V1`）。
@@ -27,10 +26,8 @@ func SystemPromptV1() string { return readPrompt("system_v1.txt") }
 // SystemPromptUp 是部署托底（bring-up）模式的系统提示词（`SYSTEM_PROMPT_UP`）。
 func SystemPromptUp() string { return readPrompt("system_up.txt") }
 
-// PromptFiles 返回嵌入的提示词文件名（**顺序**就是 regen 侧的拷贝顺序）。
 func PromptFiles() []string { return append([]string(nil), promptFiles...) }
 
-// ReadPrompt 读一份嵌入提示词的原文（名字不带目录；不存在 → 空串）。
 func ReadPrompt(name string) string { return readPrompt(name) }
 
 func readPrompt(name string) string {
@@ -41,26 +38,8 @@ func readPrompt(name string) string {
 	return string(data)
 }
 
-// SiblingScopeMarker 是"计划首项 = 本次交付范围"的**固定前缀**（v0.56.76）。
-//
-// # 为什么是一个字面量常量、而不是两处各写一遍
-//
-// 它是一条**两侧同源**的契约：Go 侧把它写进提示词（要求模型 `submit_plan` 的**首项**以此开头），
-// 界面侧（`internal/webstatic/static/index.html`）用它把那一项渲染成高亮的范围框。
-// 两边各抄一遍就会漂 —— 守卫 `TestScopeMarkerIsTheSameOnBothSides`（`prompts_siblings_test.go`）
-// 读界面源把它钉成同一份口径，形状照 `TestComponentRolePairIsTheSingleTableBothSidesUse`。
-//
-// 为什么用中文全角括号：它在计划步骤里一眼可辨、且**不会**和 Markdown / 编号列表撞车。
 const SiblingScopeMarker = "【本次交付范围】"
 
-// BuildContextMessage 复刻 `build_context_message`：把项目画像 / 环境指纹 / 最新证据
-// 组装成首条用户消息（纯文本，稳定可测）。
-//
-// # 入参是保序对象（`*pyjson.Object`）
-//
-// 参考实现遍历的是**字典插入序**，而 `运行时:` / `占用端口:` 这些行是**用户可见的**
-// → 普通 map 退化成按键排序（`internal/capabilities` 那批踩过同一条，§10.4 第 49 条）。
-// 嵌套的 `env` / `runtimes` 也认 `*pyjson.Object`（`mapOf` 兜底给按键排序）。
 func BuildContextMessage(context any) (*pyjson.Object, error) {
 	has := func(key string) bool { _, ok := objectGet(context, key); return ok }
 	get := func(key string) any { value, _ := objectGet(context, key); return value }
@@ -88,20 +67,12 @@ func BuildContextMessage(context any) (*pyjson.Object, error) {
 	if truthy(get("health_targets")) {
 		lines = append(lines, "健康目标: "+pyReprValue(get("health_targets")))
 	}
-	// 用户确认的部署目录/端口（v0.41.0）：硬性要求，紧跟项目信息（先于环境指纹）。
 	if truthy(get("user_requirements")) {
 		lines = append(lines, "", pyStr(get("user_requirements")))
 	}
-	// 用户设置的部署方式偏好（v0.44.0）：容器 / 本地（auto 时为空，不干扰）。
 	if truthy(get("deploy_mode")) {
 		lines = append(lines, "", pyStr(get("deploy_mode")))
 	}
-	// 前后端分离（v0.56.60，用户第 2 条）：本会话**除主项目外**还接入了别的仓库。
-	//
-	// **只在真的接了组件时才出现**（老会话那一格是空数组 ⇒ 首条消息逐字节不变，`llm` 金标
-	// 的那些 `prompt` 用例一个都不动）。为什么要写成"装配要求"而不是只报个清单：
-	// 用户的原话是"启动的时候前后端一起启动，且前后端的端口能连通，也就是能正常运行起来"
-	// —— 光知道有两个仓库不够，得把"前端指向后端实际端口 + 两个端口都验证"讲死。
 	if truthy(get("components")) {
 		lines = append(lines, "", "# 前后端分离项目（本会话有多个仓库，都要跑起来）",
 			"除主项目外，用户在本会话又接入了下面的组件；它们**各自独立**，都要部署并启动：")
@@ -134,16 +105,6 @@ func BuildContextMessage(context any) (*pyjson.Object, error) {
 			"4. 终局回报里**按组件**列：角色 / 根目录 / 端口 / 访问地址 / 状态，并在总结里写明"+
 				"「前端 <地址> → 后端 <地址> 已连通」这一条到底验没验过。")
 	}
-	// 交付范围（v0.56.76）：探测到**仓库之外的交付单元**时才出现。
-	//
-	// 要解决的问题（用户原话）：「我给 deployfix 一个地址，其中包含前端和后端，但是是分离的
-	// 仓库，正常来讲应该询问用户需要部署哪些吧，而不是自己闷头干只弄出来一个后端，然后直接把
-	// 前端丢了」。真实事故里计划第 6 步写的是「前端管理后台（**按剩余时间决定**）……如构建受阻，
-	// 先保证后端 API 可用」—— 用户批准的是**一份范围未定**的计划，最后前端被静默丢掉。
-	//
-	// 所以这一段不是"再多报一条事实"，而是**三条硬纪律**：范围必须写进计划首项、必须由用户
-	// 拍板、不许交给剩余预算。**空数组 ⇒ 不出现**（老会话与金标逐字节不变，与上面 `components`
-	// 同一套口径）。
 	if truthy(get("sibling_repos")) {
 		lines = append(lines, "", "# 交付范围（这个项目还有**本仓库之外**的交付单元）",
 			"扫描到下面这些不在当前仓库里的交付单元（每条都带证据）。它们**各自独立**，"+
@@ -184,15 +145,6 @@ func BuildContextMessage(context any) (*pyjson.Object, error) {
 				"**不要**因为「构建上下文不存在」就当作该单元不存在；",
 			"5. 终局报告里必须**如实**列出未纳入的单元与原因。")
 	}
-	// 待交付的外部服务（v0.56.103，P0-①）：探测到项目**还要外部服务**时才出现。
-	//
-	// 要解决的问题（用户原话，「只给我配了前端、后端与数据库一个都没配」）：「我告诉它让他前后端
-	// 全都部署完成，结果 mysql 和 redis 都没给我配置」。真实事故里 agent 的 `mark_done` 总结
-	// **自己就写着**「另需 MySQL:3306 建 ry-vue 库导入 SQL + Redis 后方可用……我未擅自拉取」，
-	// 而系统提示里 `mysql` / `redis` / `数据库` / `中间件` 四个词**零命中** —— 没有任何一条纪律
-	// 要求它把这些当成交付项。于是「页面能打开」被当成了「部署完成」。
-	//
-	// **空数组 ⇒ 不出现**（与 `components` / `sibling_repos` 同一套口径：老会话与金标逐字节不变）。
 	if truthy(get("required_services")) {
 		lines = append(lines, "", "# 待交付的外部服务（它们**也是**本次交付的一部分）",
 			"下面这些不是「顺带」的东西 —— 项目跑起来**依赖**它们，每一条都带证据。"+
@@ -306,10 +258,6 @@ func BuildContextMessage(context any) (*pyjson.Object, error) {
 	), nil
 }
 
-// componentRolePair 把组件角色折成「中文标签 + 英文口径」（v0.56.60）。
-//
-// 三个分支，**不猜**：认得的角色给标准说法；空的给"组件 / component"；其余**原样回显**
-// （用户可能直接写"网关""管理后台"这类词，翻译它反而会改语义）。
 func componentRolePair(role string) (string, string) {
 	switch strings.ToLower(strings.TrimSpace(role)) {
 	case "backend", "back", "server", "api":
@@ -324,8 +272,6 @@ func componentRolePair(role string) (string, string) {
 	return text, text
 }
 
-// ComponentRolePair 是上面那条的导出入口（`internal/web` 拼"追加组件"那条用户消息时用
-// **同一张表** —— 两处各写一份迟早漂出"上下文里叫前端、消息里叫 web"这种不一致）。
 func ComponentRolePair(role string) (string, string) { return componentRolePair(role) }
 
 // ── 保序取值小工具（`*pyjson.Object` 给声明序；普通 map 退化成按键排序）────────────// objectKeys 取对象的键（保序对象给声明序，普通 map 给按键排序后的键）。
@@ -360,13 +306,11 @@ func objectGet(value any, key string) (any, bool) {
 	return nil, false
 }
 
-// objectValue 取一个键的值（缺失 → nil）。
 func objectValue(value any, key string) any {
 	field, _ := objectGet(value, key)
 	return field
 }
 
-// orEmpty 复刻 `x or ""`（**只对字符串给值**，其余走空串）。
 func orEmpty(value any) string {
 	if !truthy(value) {
 		return ""
@@ -374,7 +318,6 @@ func orEmpty(value any) string {
 	return pyStr(value)
 }
 
-// orDefault 复刻 `x or "未安装"`。
 func orDefault(value any, fallback string) string {
 	if !truthy(value) {
 		return fallback
@@ -382,7 +325,6 @@ func orDefault(value any, fallback string) string {
 	return pyStr(value)
 }
 
-// strList 复刻 `', '.join(map(str, items))`（元素逐个 `str()`）。
 func strList(value any) []string {
 	items, ok := listOf(value)
 	if !ok {
@@ -395,9 +337,6 @@ func strList(value any) []string {
 	return out
 }
 
-// pyReprValue 复刻 Python 的 `repr()`（`f"健康目标: {context['health_targets']}"` 用它）。
-//
-// 只有容器与标量两族；真配置里 `health_targets` 是字符串列表（真机上也会是）。
 func pyReprValue(value any) string {
 	switch item := value.(type) {
 	case nil:

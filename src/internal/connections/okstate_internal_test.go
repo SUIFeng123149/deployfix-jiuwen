@@ -2,9 +2,6 @@ package connections
 
 import "testing"
 
-// TestOkAcceptsTheEnginesOwnSuccessStates —— Go 引擎把「成功」写成 `HARVEST`
-// （`internal/agent/state.go` 的 `TERMINAL_STATES`，界面也按它判成功），
-// 只认参考实现的 `DONE` 会让一次真成功的远端部署以退出码 1 收场。
 func TestOkAcceptsTheEnginesOwnSuccessStates(t *testing.T) {
 	cases := []struct {
 		state string
@@ -27,8 +24,6 @@ func TestOkAcceptsTheEnginesOwnSuccessStates(t *testing.T) {
 	}
 }
 
-// TestHarvestIsATerminalState —— 终态集合里没有 HARVEST 时，`session.list` 那一行
-// 会被当成「还没结束」，收尾判定又退回靠事件 payload。
 func TestHarvestIsATerminalState(t *testing.T) {
 	if !TerminalStates["HARVEST"] {
 		t.Fatal("HARVEST 必须算终态（Go 引擎的成功终态）")

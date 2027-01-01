@@ -16,14 +16,6 @@ import (
 	"deployfix/src/internal/verify"
 )
 
-// 构建面的装配守卫（逐项点名）——
-// 一个注入点没接上就是**假判据**（缺 `Zip` 会产出一个空 zip、缺 `Clock` 会让清单时间恒为 0、
-// 缺 `Run` 会把"没自检"伪装成"自检通过"），所以这里既钉"全接上"，也钉"少一个必须点名 panic"。
-//
-// **与 `find_engine_bundle` 那张表分开**：查找面 6 个注入点、**只读、没有闸门**；
-// 构建面 9 个注入点、会写盘会起自检子进程、两道闸门。
-
-// TestSystemBuildHasEveryInjectionPoint 生产装配 9 项逐项非 nil。
 func TestSystemBuildHasEveryInjectionPoint(t *testing.T) {
 	system := packaging.SystemBuild(packaging.BuildOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -45,7 +37,6 @@ func TestSystemBuildHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestSystemBuildRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
 func TestSystemBuildRequireNamesEveryMissingPoint(t *testing.T) {
 	base := packaging.SystemBuild(packaging.BuildOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -91,8 +82,6 @@ func TestSystemBuildRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestBuildGateConstantsAreByteIdentical 子进程那道与全仓库**逐字节相同**；
-// 本层新增的写闸门与**既有的每一道都不同名**。
 func TestBuildGateConstantsAreByteIdentical(t *testing.T) {
 	pairs := []struct {
 		what string
@@ -124,8 +113,6 @@ func TestBuildGateConstantsAreByteIdentical(t *testing.T) {
 	}
 }
 
-// TestBuildGateClosedNeverTouchesPrimitives 闸门关着时**一个字节都不写盘、一个进程都不起**，
-// 而且措辞是"这一步没做"（点名环境变量）。
 func TestBuildGateClosedNeverTouchesPrimitives(t *testing.T) {
 	packaging.ResetSentinels()
 	system := packaging.SystemBuild(packaging.BuildOptions{GateEnv: func(string) string { return "" }})
@@ -167,13 +154,6 @@ func TestBuildGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestBuildBundleRealTempDir 闸门**开着**时在临时目录里**真跑一遍**：
-// 分发包目录 → 清单（键序 + 树哈希）→ zip（条目顺序 + 权限位）。
-//
-// 这是 `build_bundle` 整体编排的唯一真机证据（它的**分维**已经在
-// `testdata/golden/linux_package` 里冻住了：闭包 / 取文件 / 树哈希 / 清单键序 /
-// 干净环境自检 / zip 条目）。这里**不起子进程**（`Verify=false`）、**不出网**、
-// **只碰 `t.TempDir()`**（§10.4 第 55 条）。
 func TestBuildBundleRealTempDir(t *testing.T) {
 	packaging.ResetSentinels()
 	root := t.TempDir()
@@ -315,10 +295,6 @@ func writeFile(t *testing.T, target string, text string) {
 	}
 }
 
-// manifestKeys 从 `bundle.json` 的**原始文本**里按出现顺序抽出顶层键
-// （`encoding/json` 解到 map 会把键序抹掉 —— 而键序正是要冻的那一维）。
-//
-// 判据：深度 1 上的字符串，且它的**上一个有效字符**是 `{` 或 `,`（那就是键，不是值）。
 func manifestKeys(t *testing.T, text string) []string {
 	t.Helper()
 	keys := []string{}

@@ -1,40 +1,3 @@
-// Package reuse 是 `intake/reuse.py`（721 行，v0.56.49）的 Go 实现：
-// **跨会话复用 / 增量部署 + 环境经验沉淀**。
-//
-// 用户现场（v0.56.47 的会话分析）：同一个项目被重复部署 2~3 次，每次都把已经做过的事
-// 再做一遍 —— `git clone`（目录还在、git 还干净）、`mvn package`（`target/*.jar` 比源码新）、
-// `npm install`（`node_modules` 里 2320 个包）。结果是 40~50 条命令、7~11 次失败、
-// 78~87 轮迭代。另外每条会话都要**重新发现**同一批环境事实（JDK21 的 `JAVA_HOME`、
-// Node22 需要的 `NODE_OPTIONS=--openssl-legacy-provider`），又各花 5~10 轮。
-//
-// 本包只做两件事，**都不改任何东西**（纯探测 + 纯建议）：
-//
-//   - `Inspect(root, …)`：把"上次的成果还在不在"查清楚 —— git 状态、构建产物与源码的新旧、
-//     依赖目录是否已装、登记表里上次会话留下的启动命令/端口/**环境补丁**；
-//   - `Render(report)`：渲染成会话上下文块（由 `deploy_options.requirements_block()` 合并进
-//     首条消息），让 Agent **先看复用事实再动手**。
-//
-// 纪律（与工作区铁律一致）：探测一律**只读**，失败一律**降级为空** —— 探测不出事实时
-// 不许猜（宁可让 Agent 按老办法全量走一遍）。所以本包**没有**任何写盘/写登记表的路径。
-//
-// # 安全闸门（用户明令，违反 = 这一轮白干）
-//
-// 探测 git 事实要**真起子进程**（`git -C <root> rev-parse …`）。子进程这一档挂显式闸门、默认关着
-// （`DECISIONS` **D51**：2026-09-19 那次事故当时本机 WSL 是 mirrored 网络模式，2026-09-22 用户已切 NAT；
-// 闸门是**政策**，不随环境模式放开）：
-//
-//	DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS=1   真起 git 子进程
-//
-// 闸门挂在**生产原语**上（`System` 装配出来的 `Runner`），不是挂在业务分支上
-// （docs §10.4 第 108 条）。关着时 `Runner` 回 `ErrSubprocessGateClosed`，而调用方
-// （`runGit`）**照参考实现**把"命令起不来"折成 `(-1, "")` —— 与参考实现在"git 不可用"的
-// 机器上同结果（`problem = "不是 git 仓库（或 git 不可用）"`）；也就是说闸门关着时
-// **本机表现得像没装 git**（探测降级为空、复用结论为空），而不是给出"没有可复用的成果"之外的
-// 任何假结论。闸门状态另有 `GateClosedProbe()` 如实回答。
-//
-// **一处例外**（`internal/intake.PrepareProject` 的 `dest_dir` 分支）：那里"判定不了"
-// 会直接变成一个**用户看得见的拒绝**（"已存在且非空"）—— 所以那一处**进门第一步**就查闸门、
-// 回点名闸门的错误（`ErrReuseGateClosed`），不把"判定不了"伪装成"不是同一个仓库"。
 package reuse
 
 import (
@@ -71,11 +34,6 @@ const (
 	CommandCap = 400
 )
 
-// EnvAllowSubprocess 是**真起 git 子进程**的闸门。
-//
-// 与 `internal/intake` 的 `EnvAllowSubprocess` 是**同一个环境变量**（同一道闸门）；
-// 两处各自有一份常量是为了让"哪一层会起进程"在两侧都 grep 得到
-// （`internal/intake` 的装配守卫盯着这两个字符串不许漂）。
 const EnvAllowSubprocess = "DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS"
 
 // ErrSubprocessGateClosed 闸门关着时生产 `Runner` 交回的 error（见包注释）。
@@ -83,19 +41,10 @@ var ErrSubprocessGateClosed = errors.New(
 	"git 探测未进行（闸门未开：" + EnvAllowSubprocess + "=1 —— 真起子进程见 " +
 		"docs/dev/go-architecture.md §10.4 第 55 条）")
 
-// ErrReuseGateClosed 是"判定不了是不是同一个仓库"时的**响亮回答**（`PrepareProject` 用）。
-//
-// 为什么单独一条：参考实现在那里只有两个结局（同源 → 复用；否则 → `FileExistsError`）。
-// 闸门关着时我们**两样都不知道**，把"不知道"折成"不是同一个仓库"会直接骗用户
-// （他会看到"该目录已存在且非空"），所以这里点名闸门如实说"判定不了"
-// （docs §10.4 第 72/75 条）。
 var ErrReuseGateClosed = errors.New(
 	"无法判定该目录里的克隆是不是同一个仓库（闸门未开：" + EnvAllowSubprocess + "=1；" +
 		"关着时不猜 —— 猜错要么复用了别人的仓库、要么把同源克隆拦下来）")
 
-// ── 常量表（与参考实现逐字）──────────────────────────────────────────────────
-
-// PruneDirs 走查源码时**跳过**的目录（都是产物/依赖/缓存，进了就白花时间）。
 var PruneDirs = map[string]bool{
 	".git": true, "node_modules": true, ".venv": true, "venv": true, "__pycache__": true,
 	".gradle": true, ".mvn": true, ".idea": true, ".vscode": true, ".next": true, ".nuxt": true,
@@ -115,12 +64,6 @@ var SrcExt = map[string]bool{
 	".rb": true, ".sql": true, ".gradle": true, ".proto": true, ".tf": true,
 }
 
-// BuildFiles 算"构建清单"的文件名（**小写**比较）。
-//
-// **照抄一处参考实现的死条目**：`_BUILD_FILES` 里写的是 `"Cargo.toml"`（大写 C），
-// 而查表前 `name = entry.name.lower()` —— 于是这一条**永远不会命中**（Rust 项目的
-// `Cargo.toml` 不被当"构建清单"）。Go 侧逐字照抄这个常量（常量表是契约，见 §10.4 第 103 条），
-// 不"顺手修好"：修了会让 `_walk_newest_source` 的判据与参考实现分道扬镳。
 var BuildFiles = map[string]bool{
 	"pom.xml": true, "build.gradle": true, "build.gradle.kts": true, "settings.gradle": true,
 	"settings.gradle.kts": true, "package.json": true, "requirements.txt": true,
@@ -134,10 +77,6 @@ var (
 	jarSkipPrefix = []string{"original-"}
 )
 
-// EnvKeys 只认"工具链/运行时"这类**跨会话有效**的环境变量键。
-//
-// 不收代理（HTTP_PROXY 之类按网络环境变，妙手自己有代理通道）、不收业务密钥
-// （`secrets_store` 管，且铁律：密钥永不落盘到登记表）。
 var EnvKeys = map[string]bool{
 	"JAVA_HOME": true, "JDK_HOME": true, "JRE_HOME": true, "JAVA_TOOL_OPTIONS": true,
 	"_JAVA_OPTIONS": true, "MAVEN_HOME": true, "MAVEN_OPTS": true, "GRADLE_HOME": true,
@@ -167,17 +106,8 @@ var (
 		"ops", "dev", "backend", "server", "frontend", "web", "client", "app"}
 )
 
-// scriptSplit 复刻 `re.split(r"\s*(?:&&|\|\||;|\|)\s*", line)`。
 var scriptSplit = regexp.MustCompile(`\s*(?:&&|\|\||;|\|)\s*`)
 
-// envPatterns 环境变量赋值形态（**顺序即优先级**：第一个命中的模式赢）。
-//
-// 参考实现用的是 `search`（不是 `match`）：真实命令常常是
-// `cmd /c set JAVA_HOME=… && mvn package` 这样**前面还有解释器/参数**的一整串
-// —— v0.56.49 实测就踩了这个坑（一条都抽不到）。
-//
-// 第 3 条带 **lookbehind** `(?<![\w"\\])`，而 Go 的 RE2 不支持 lookbehind
-// → 那一档在 `extractEnv` 里手写（与 `internal/intake` 的手写 lookbehind 同一手法）。
 var envPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)set\s+"([A-Za-z_][A-Za-z0-9_]*)=([^"]*)"`),
 	regexp.MustCompile(`(?i)\bsetx\s+([A-Za-z_][A-Za-z0-9_]*)\s+"?([^"\s]+)"?`),
@@ -190,16 +120,14 @@ var envPatterns = []*regexp.Regexp{
 var (
 	bareSetAnchor = regexp.MustCompile(`(?i)^set\s+([A-Za-z_][A-Za-z0-9_]*)=(.*)$`)
 	bareSetWord   = regexp.MustCompile(`(?i)set`)
-	// export 那一条同族：`\bexport\s+KEY=VALUE`（**无 re.I**）+ 手写词边界。
-	exportAnchor = regexp.MustCompile(`^export\s+([A-Za-z_][A-Za-z0-9_]*)=(.*)$`)
-	exportWord   = regexp.MustCompile(`export`)
+	exportAnchor  = regexp.MustCompile(`^export\s+([A-Za-z_][A-Za-z0-9_]*)=(.*)$`)
+	exportWord    = regexp.MustCompile(`export`)
 )
 
 // ── 注入面 ──────────────────────────────────────────────────────────────────
 
 // Stat 是 `Path.stat()` 里本包用到的两个字段。
 type Stat struct {
-	// MTime `st_mtime`（秒；读不到 → 0.0）。
 	MTime float64
 	// Size `st_size`（字节）。
 	Size int64
@@ -209,7 +137,6 @@ type Stat struct {
 type DirEntry struct {
 	// Name 目录项名。
 	Name string
-	// Path 完整路径（参考实现用 `entry.path`）。
 	Path string
 	// IsDir 是不是目录（不跟随符号链接）。
 	IsDir bool
@@ -217,9 +144,7 @@ type DirEntry struct {
 	IsFile bool
 }
 
-// FS 是"读这台机器"的文件系统面（**只读**：本包没有任何写路径）。
 type FS interface {
-	// ExpandUser `Path(p).expanduser()`（`~` 属于跑测试/跑验收那台机器）。
 	ExpandUser(path string) string
 	// IsDir `Path(p).is_dir()`。
 	IsDir(path string) bool
@@ -227,23 +152,15 @@ type FS interface {
 	IsFile(path string) bool
 	// ListDir `Path(p).iterdir()`（返回完整路径；枚举顺序 = 文件系统顺序）。
 	ListDir(path string) ([]string, error)
-	// Glob `Path(p).glob(pattern)`（只一层；`*` **匹配隐藏文件** —— pathlib 语义）。
 	Glob(base string, pattern string) []string
-	// ScanDir `os.scandir(p)`（返回目录项；读不了 → error）。
 	ScanDir(path string) ([]DirEntry, error)
 	// ReadText `Path(p).read_text(encoding="utf-8", errors="replace")`。
 	ReadText(path string) (string, error)
-	// Stat `Path(p).stat()`（读不到 → error，调用方折成 0.0）。
 	Stat(path string) (Stat, error)
 }
 
-// RunFunc 是 `subprocess.run(argv, cwd=…, timeout=…)` 的注入点。
-//
-// 返回 `(rc, stdout.strip(), err)`：`err` 只表示"原语自己起不来"（OSError / 超时），
-// 调用方按参考实现折成 `(-1, "")`。
 type RunFunc func(argv []string, cwd string, timeout time.Duration) (int, string, error)
 
-// Row 是登记表（`deployed.Deployed`）里**本包用得到**的那些字段（老登记字段缺失也能读）。
 type Row struct {
 	Name       string
 	SessionID  string
@@ -257,14 +174,11 @@ type Row struct {
 // Deps 是这一层的注入面。
 type Deps struct {
 	// FS 只读文件系统面。
-	FS FS
-	// Runner git 子进程（**真起进程**；生产的这一份挂闸门）。
-	Runner RunFunc
-	// GateEnv 读闸门环境（生产 = `os.Getenv`；单测/验收传"全空"以只跑关着的那条路）。
+	FS      FS
+	Runner  RunFunc
 	GateEnv func(string) string
 }
 
-// Require 断言每一个注入点都接上了 —— 缺哪个就点哪个的名（docs §10.4 第 69/80 条）。
 func (d Deps) Require() Deps {
 	missing := []string{}
 	if d.FS == nil {
@@ -283,7 +197,6 @@ func (d Deps) Require() Deps {
 	return d
 }
 
-// GateClosedProbe 如实回答"git 探测闸门是不是关着"（验收/诊断说明结论来源用）。
 func GateClosedProbe(getenv func(string) string) bool {
 	return !gateenv.On(getenv, EnvAllowSubprocess)
 }
@@ -296,13 +209,10 @@ var externalCalls atomic.Int64
 // ExternalCalls 返回生产 git 原语起进程的累计次数（落痕哨兵）。
 func ExternalCalls() int64 { return externalCalls.Load() }
 
-// ResetExternalCalls 把落痕哨兵清零（单测/验收用；生产代码不调它）。
 func ResetExternalCalls() { externalCalls.Store(0) }
 
 // ── git 事实 ────────────────────────────────────────────────────────────────
 
-// runGit 复刻 `_run(argv, cwd=None, timeout=8.0)`：
-// 失败/超时 → `(-1, "")`，绝不抛。
 func (d Deps) runGit(argv []string, cwd string, timeout time.Duration) (int, string) {
 	code, stdout, err := d.Runner(argv, cwd, timeout)
 	if err != nil {
@@ -311,10 +221,8 @@ func (d Deps) runGit(argv []string, cwd string, timeout time.Duration) (int, str
 	return code, strings.TrimSpace(stdout)
 }
 
-// GitTimeout 是参考实现 `_run` 的默认超时（8 秒）。
 const GitTimeout = 8 * time.Second
 
-// NormalizeRepoURL 复刻 `normalize_repo_url`：去 `.git`/末尾斜杠、忽略大小写。
 func NormalizeRepoURL(url *string) string {
 	text := strings.ToLower(strings.TrimSpace(derefOr(url, "")))
 	if text == "" {
@@ -332,7 +240,6 @@ func NormalizeRepoURL(url *string) string {
 // RepoURLPrefixes 是"算仓库/网址"的前缀表（判"要不要比 origin"用）。
 var RepoURLPrefixes = []string{"http://", "https://", "git@", "ssh://", "git://", "file://"}
 
-// IsRepoURL 复刻 `is_repo_url`：这个来源是不是**仓库/网址**（而不是本机目录）。
 func IsRepoURL(text *string) bool {
 	lowered := strings.ToLower(strings.TrimLeft(derefOr(text, ""), " \t\n\r\v\f"))
 	for _, prefix := range RepoURLPrefixes {
@@ -343,12 +250,6 @@ func IsRepoURL(text *string) bool {
 	return false
 }
 
-// GitFacts 复刻 `git_facts(root)`：只读的 git 事实（不是仓库 → `present=False`，其余字段空）。
-//
-// **未跟踪文件不算"脏"**（v0.56.49 真机验收抓到）：`D:\test` 里有个 DeployFix 自己生成的
-// `.deploy/` 目录（还有日志、`target/`、`node_modules`）—— 全都被 `git status --porcelain`
-// 报成 `?? .deploy/`。如果把它当"用户改了代码"，每一次重复部署都会判定"工作区不干净"，
-// 于是**永远不肯跳过 `git clone`**（复用白做）。判据改成只看**已跟踪文件的改动**。
 func (d Deps) GitFacts(root string) *pyjson.Object {
 	base := d.FS.ExpandUser(root)
 	out := newFactsBuilder()
@@ -363,8 +264,6 @@ func (d Deps) GitFacts(root string) *pyjson.Object {
 	if !d.FS.IsDir(base) {
 		return out.replace("problem", "目录不存在").object()
 	}
-	// 判据用 `--is-inside-work-tree`（而不是 `rev-parse HEAD`）：**刚 init、还没提交**的仓库
-	// 也是仓库（`HEAD` 解析不出来）—— 否则同源克隆的复用判断会漏掉这种中间态。
 	code, inside := d.runGit([]string{"git", "-C", base, "rev-parse", "--is-inside-work-tree"}, "", GitTimeout)
 	if code != 0 || !strings.Contains(strings.ToLower(inside), "true") {
 		return out.replace("problem", "不是 git 仓库（或 git 不可用）").object()
@@ -416,7 +315,6 @@ func (d Deps) GitFacts(root string) *pyjson.Object {
 	return out.object()
 }
 
-// RemoteOf 复刻 `remote_of(root)`：目录里那个 git 仓库的 origin 地址（不是仓库 → ""）。
 func (d Deps) RemoteOf(root string) string {
 	facts := d.GitFacts(root)
 	if value, ok := facts.Get("remote"); ok {
@@ -427,7 +325,6 @@ func (d Deps) RemoteOf(root string) string {
 	return ""
 }
 
-// SameOrigin 复刻 `same_origin(root, url)`：`root` 里已有的克隆是不是**同一个仓库**。
 func (d Deps) SameOrigin(root string, url *string) bool {
 	have := NormalizeRepoURL(strPtr(d.RemoteOf(root)))
 	want := NormalizeRepoURL(url)
@@ -436,7 +333,6 @@ func (d Deps) SameOrigin(root string, url *string) bool {
 
 // ── 构建 / 依赖事实 ─────────────────────────────────────────────────────────
 
-// mtime 复刻 `_mtime(path)`：`float(path.stat().st_mtime)`，OSError → 0.0。
 func (d Deps) mtime(path string) float64 {
 	info, err := d.FS.Stat(path)
 	if err != nil {
@@ -445,10 +341,6 @@ func (d Deps) mtime(path string) float64 {
 	return info.MTime
 }
 
-// walkNewestSource 复刻 `_walk_newest_source(root)`：源码里**最新**的修改时间。
-//
-// 返回 (mtime, 文件数, 相对路径)。遍历是**显式栈的 DFS**（LIFO）——参考实现就是这么写的，
-// 而"哪个文件最新"在有并列时取决于遍历顺序，所以这里的顺序也是契约（金标按声明序喂目录项）。
 func (d Deps) walkNewestSource(root string) (float64, int, string) {
 	newest, count, newestPath := 0.0, 0, ""
 	stack := []string{root}
@@ -491,7 +383,6 @@ func (d Deps) walkNewestSource(root string) (float64, int, string) {
 	return newest, count, newestPath
 }
 
-// firstLevelBases 复刻 `_first_level_bases(root)`：根目录 + 一级子目录（**按名字排序**）。
 func (d Deps) firstLevelBases(root string) []string {
 	bases := []string{root}
 	entries, err := d.FS.ScanDir(root)
@@ -521,13 +412,9 @@ func (d Deps) firstLevelBases(root string) []string {
 type JarFact struct {
 	// MTime 产物修改时间（秒）。
 	MTime float64
-	// Path 相对 root 的路径（**分隔符已折成 `/`** —— 参考实现就是这么写的）。
-	Path string
+	Path  string
 }
 
-// jars 复刻 `_jars(root)`：常见位置的 jar 产物（排除 sources/javadoc/tests 包），按 mtime 降序。
-//
-// 排序是 Python 的 `list.sort(key=…, reverse=True)` —— **稳定排序**，所以并列时保持插入顺序。
 func (d Deps) jars(root string) []JarFact {
 	found := []JarFact{}
 	for _, base := range d.firstLevelBases(root) {
@@ -567,10 +454,6 @@ func (d Deps) jars(root string) []JarFact {
 	return found
 }
 
-// webDist 复刻 `_web_dist(root)`：前端**构建产物**（`dist/` 或 `build/` 里的入口文件）里最新的一处。
-//
-// 只认真正的产物目录：`public/index.html`、`static/index.html` 是**源码**（vue-cli/CRA
-// 的手写模板），v0.56.49 实测把它们当产物会让"前端已构建"变成假事实。
 func (d Deps) webDist(root string) (float64, string) {
 	newest, where := 0.0, ""
 	for _, base := range d.firstLevelBases(root) {
@@ -592,7 +475,6 @@ func (d Deps) webDist(root string) (float64, string) {
 	return newest, where
 }
 
-// BuildFacts 复刻 `build_facts(root)`：产物在哪、比源码新还是旧（`fresh=None` = 判不了，不猜）。
 func (d Deps) BuildFacts(root string) *pyjson.Object {
 	base := d.FS.ExpandUser(root)
 	srcMtime, _, srcPath := d.walkNewestSource(base)
@@ -639,7 +521,6 @@ func (d Deps) BuildFacts(root string) *pyjson.Object {
 	return out.object()
 }
 
-// DepFacts 复刻 `dep_facts(root)`：`node_modules` / `.venv` 在不在、锁文件是否比它新。
 func (d Deps) DepFacts(root string) *pyjson.Object {
 	base := d.FS.ExpandUser(root)
 	installed, where, kind, lock := false, "", "", ""
@@ -730,11 +611,6 @@ func IsEnvKey(key string) bool {
 	return false
 }
 
-// extractEnv 复刻 `_extract_env(text)`：从一段脚本/命令行里抽环境变量赋值（只认白名单键）。
-//
-// **短路顺序也是契约**：每个 chunk 只试到**第一个命中的模式**为止 —— 命中之后
-// 哪怕键不在白名单里也不会再试后面的模式（参考实现是 `break`），否则
-// `set HTTP_PROXY=…` 会被第 ⑥ 条模式再捞一遍。
 func extractEnv(text string) [][2]string {
 	pairs := [][2]string{}
 	for _, rawLine := range pytext.SplitLines(text) {
@@ -757,29 +633,19 @@ func extractEnv(text string) [][2]string {
 	return pairs
 }
 
-// matchEnvLine 按参考实现的**模式顺序**在 `line` 上做一次 `search`：第一个命中的赢。
-//
-// 六条模式的顺序（与 `_ENV_PATTERNS` 逐条对应）：
-// `set "K=V"` / `setx K V` / 裸 `set K=V` / `export K=V` / `$env:K = "V"` / `K=V cmd`。
 func matchEnvLine(line string) (string, string, bool) {
-	// ① `set "KEY=VALUE"`（cmd 的引号写法，re.I）
 	if match := envPatterns[0].FindStringSubmatch(line); match != nil {
 		return match[1], match[2], true
 	}
-	// ② `setx KEY VALUE`（re.I）
 	if match := envPatterns[1].FindStringSubmatch(line); match != nil {
 		return match[1], match[2], true
 	}
-	// ③ 裸 `set KEY=VALUE`：**手写 lookbehind**（RE2 没有 `(?<!…)`）——
-	//    在每一个 `set` 出现处检查前一个字符（`[\w"\\]` 之后不算）。
 	if key, value, ok := matchBareSet(line); ok {
 		return key, value, true
 	}
-	// ④ `export KEY=VALUE`（**没有 re.I**：参考实现就是区分大小写的）
 	if key, value, ok := matchExport(line); ok {
 		return key, value, true
 	}
-	// ⑤ `$env:KEY = "VALUE"`（re.I）
 	if match := envPatterns[2].FindStringSubmatch(line); match != nil {
 		return match[1], match[2], true
 	}
@@ -790,10 +656,6 @@ func matchEnvLine(line string) (string, string, bool) {
 	return "", "", false
 }
 
-// matchBareSet 复刻 `(?<![\w"\\])set\s+([A-Za-z_][A-Za-z0-9_]*)=(.*)$`（`re.I`）。
-//
-// 手写 lookbehind 的语义与 Python 的 `search` 一致：**最左的**那个位置先试，
-// 前一个字符落在 `[\w"\\]` 里就跳到下一个 `set`。
 func matchBareSet(line string) (string, string, bool) {
 	for _, loc := range bareSetWord.FindAllStringIndex(line, -1) {
 		if loc[0] > 0 {
@@ -809,10 +671,6 @@ func matchBareSet(line string) (string, string, bool) {
 	return "", "", false
 }
 
-// matchExport 复刻 `\bexport\s+([A-Za-z_][A-Za-z0-9_]*)=(.*)$`（**无 re.I**）。
-//
-// `\b` 同样是"Python 的 Unicode 词边界"，所以这里也手写（Go 的 `\b` 只认 ASCII，
-// 在 `中文export …` 这种行上会**多**匹配一次 —— 与参考实现不同）。
 func matchExport(line string) (string, string, bool) {
 	for _, loc := range exportWord.FindAllStringIndex(line, -1) {
 		if loc[0] > 0 {
@@ -828,11 +686,6 @@ func matchExport(line string) (string, string, bool) {
 	return "", "", false
 }
 
-// isPyWordRune 是 Python `\w` 的近似（ASCII 字母数字下划线 + 非 ASCII 字母数字）。
-//
-// **登记在案**：Python 的 `\w` 是 Unicode 语义，Go 的 `\w` 只认 ASCII —— 这里显式
-// 按 unicode 判定，比 `\w` 更贴参考实现；与 intake/toolchain 那两批"只认 ASCII"的差异
-// 方向相反，所以单独写清楚。
 func isPyWordRune(char rune) bool {
 	if char == '_' || (char >= '0' && char <= '9') || (char >= 'a' && char <= 'z') ||
 		(char >= 'A' && char <= 'Z') {
@@ -841,7 +694,6 @@ func isPyWordRune(char rune) bool {
 	return char > 127 && (isLetterOrDigit(char))
 }
 
-// isLetterOrDigit 判断非 ASCII 字符是不是字母/数字（Python `\w` 的 Unicode 口径）。
 func isLetterOrDigit(char rune) bool {
 	switch {
 	case char >= 0x00C0 && char <= 0x024F: // 拉丁扩展
@@ -860,7 +712,6 @@ func isLetterOrDigit(char rune) bool {
 	return false
 }
 
-// scriptFiles 复刻 `_script_files(root)`：要扫的脚本（根目录 + 常见子目录；有上限）。
 func (d Deps) scriptFiles(root string) []string {
 	out := []string{}
 	bases := []string{root}
@@ -891,8 +742,6 @@ func (d Deps) scriptFiles(root string) []string {
 	return unique
 }
 
-// EnvPatchesFromScripts 复刻 `env_patches_from_scripts(root)`：从项目自带的启动脚本里抽环境补丁
-// （同 key 先出现者优先）。
 func (d Deps) EnvPatchesFromScripts(root string) []*pyjson.Object {
 	base := d.FS.ExpandUser(root)
 	out := []*pyjson.Object{}
@@ -927,8 +776,6 @@ func (d Deps) EnvPatchesFromScripts(root string) []*pyjson.Object {
 	return out
 }
 
-// EnvPatchesFromCommands 复刻 `env_patches_from_commands(commands, label="会话命令")`：
-// 从**会话真的执行过的命令**里抽环境补丁（Agent 现场 `set JAVA_HOME=…` 也算数）。
 func EnvPatchesFromCommands(commands []any, label string) []*pyjson.Object {
 	if label == "" {
 		label = "会话命令"
@@ -942,7 +789,6 @@ func EnvPatchesFromCommands(commands []any, label string) []*pyjson.Object {
 	for index, item := range commands[:limit] {
 		var argv any = item
 		if object, ok := item.(*pyjson.Object); ok {
-			// `item.get("argv") if isinstance(item, dict) else item`：**键不存在就是 None**
 			argv = nil
 			if value, has := object.Get("argv"); has {
 				argv = value
@@ -991,7 +837,6 @@ func EnvPatchesFromCommands(commands []any, label string) []*pyjson.Object {
 	return out
 }
 
-// NormPatches 复刻 `_norm_patches(patches)`：登记表里的环境补丁 → 干净的三元组。
 func NormPatches(patches []any) []*pyjson.Object {
 	out := []*pyjson.Object{}
 	seen := map[string]bool{}
@@ -1013,7 +858,6 @@ func NormPatches(patches []any) []*pyjson.Object {
 	return out
 }
 
-// MergeEnvPatches 复刻 `merge_env_patches(*groups)`：合并多组环境补丁，**先出现者优先**。
 func MergeEnvPatches(groups ...[]any) []*pyjson.Object {
 	merged := []*pyjson.Object{}
 	seen := map[string]bool{}
@@ -1033,7 +877,6 @@ func MergeEnvPatches(groups ...[]any) []*pyjson.Object {
 
 // ── 汇总 ────────────────────────────────────────────────────────────────────
 
-// Iso 复刻 `_iso(stamp)`：`time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(stamp))`。
 func Iso(stamp float64) string {
 	if stamp == 0 {
 		return ""
@@ -1041,7 +884,6 @@ func Iso(stamp float64) string {
 	return time.Unix(int64(stamp), 0).UTC().Format("2006-01-02T15:04:05Z")
 }
 
-// RowFacts 复刻 `_row_facts(row)`：登记表那一行里"复用得到"的事实（老登记字段缺失也要能读）。
 func RowFacts(row *Row) *pyjson.Object {
 	if row == nil {
 		return pyjson.NewObjectFrom(
@@ -1074,9 +916,6 @@ func RowFacts(row *Row) *pyjson.Object {
 	}
 	patches := NormPatches(row.EnvPatches)
 	sessionID := row.SessionID
-	// 只有**真的留下了可复用的东西**才算"上次登记过"：会话号 / 启动命令 / 环境补丁。
-	// 反例（v0.56.49 真机踩到）：确认卡点过「开始部署」但会话没跑起来/没回填的行，
-	// 只有"端口 + 已确认部署" —— 拿它当"上次部署过"会给出"复用 0 条启动命令"这种废话。
 	nonEmpty := 0
 	for _, cmd := range cmds {
 		if len(cmd) > 0 {
@@ -1104,16 +943,12 @@ func RowFacts(row *Row) *pyjson.Object {
 
 // InspectOptions 是 `inspect` 的可选入参。
 type InspectOptions struct {
-	// Row `deployed.load()` 里那条登记（可选）。
 	Row *Row
 	// Source 本次来源（git URL 或本地路径）。
 	Source string
-	// Git 注入的 git 事实（测试/调用方预算内复用同一次查询）；nil → 自己探。
-	Git *pyjson.Object
+	Git    *pyjson.Object
 }
 
-// Inspect 复刻 `inspect(root, *, row=None, source="", git=None)`：
-// 把"上次的成果还在不在"查清楚（**只读**；目录不在 → `exists=False` 的骨架）。
 func (d Deps) Inspect(root *string, opts InspectOptions) *pyjson.Object {
 	report := newReportBuilder()
 	report.set("root", derefOr(root, ""))
@@ -1185,7 +1020,6 @@ func (d Deps) Inspect(root *string, opts InspectOptions) *pyjson.Object {
 	return report.object()
 }
 
-// advise 复刻 `_advise(report, source="")`：把事实翻译成"能省掉什么 + 要小心什么"。
 func (d Deps) advise(report *reportBuilder, source string) {
 	git, _ := report.get("git")
 	build, _ := report.get("build")
@@ -1206,10 +1040,6 @@ func (d Deps) advise(report *reportBuilder, source string) {
 	if present, _ := field(gitObject, "present"); present == true {
 		remote := stringField(gitObject, "remote")
 		head := stringField(gitObject, "head")
-		// **只有"本次来源本身是仓库地址"时才有"同源"这回事**（v0.56.50 真机验收抓到）：
-		// 用户直接部署一个**本机目录**（`location = D:\test`）时，那个目录**就是**项目，
-		// 根本不会发生 clone —— 拿它去跟 `origin` 比字符串必然不等，于是"不要再 clone"
-		// 这条永远进不了 skip（真机上表现为"界面说增量部署，却还是列不上 clone"）。
 		same := true
 		if IsRepoURL(strPtr(source)) {
 			same = remote == "" || d.SameOrigin(derefOr(report.string("root"), ""), strPtr(source))
@@ -1352,7 +1182,6 @@ func (d Deps) advise(report *reportBuilder, source string) {
 	}
 }
 
-// SummaryLine 复刻 `summary_line(report)`：一行摘要（CLI 打印 / 确认卡提示）。
 func SummaryLine(report *pyjson.Object) string {
 	if report == nil {
 		return ""
@@ -1360,10 +1189,6 @@ func SummaryLine(report *pyjson.Object) string {
 	return stringField(report, "summary")
 }
 
-// WorthReporting 复刻 `worth_reporting(report)`：这份报告**值不值得**注入会话/展示给用户。
-//
-// 判据：目录里有能省掉的步骤（`skip` 非空）、或记下了环境补丁、或登记表里有上次的
-// 启动方式 —— 三者都没有时（典型：第一次部署一个干净目录）就一个字都不说。
 func WorthReporting(report *pyjson.Object) bool {
 	if report == nil {
 		return false
@@ -1386,9 +1211,6 @@ func WorthReporting(report *pyjson.Object) bool {
 	return false
 }
 
-// Render 复刻 `render(report)`：渲染成会话上下文块（没什么可复用的事实 → ""）。
-//
-// 这是**用户可见文案**（会进首条消息），所以逐字照抄。
 func Render(report *pyjson.Object) string {
 	if !WorthReporting(report) {
 		return ""
@@ -1466,8 +1288,6 @@ func Render(report *pyjson.Object) string {
 	return strings.Join(lines, "\n")
 }
 
-// InspectForLocation 复刻 `inspect_for_location(location, *, deploy_dir=None, row=None)`：
-// 优先看**部署目录**（用户指定的落地位置），否则看项目目录。
 func (d Deps) InspectForLocation(location *string, deployDir *string, row *Row) *pyjson.Object {
 	for _, candidate := range []*string{deployDir, location} {
 		text := strings.TrimSpace(derefOr(candidate, ""))
@@ -1533,7 +1353,6 @@ func (b *reportBuilder) string(key string) *string {
 
 func (b *reportBuilder) object() *pyjson.Object { return b.values }
 
-// field 取保序对象的字段（缺对象/缺键 → nil, false）。
 func field(object *pyjson.Object, key string) (any, bool) {
 	if object == nil {
 		return nil, false
@@ -1541,7 +1360,6 @@ func field(object *pyjson.Object, key string) (any, bool) {
 	return object.Get(key)
 }
 
-// stringField 取字符串字段（缺失/不是字符串 → ""）。
 func stringField(object *pyjson.Object, key string) string {
 	value, ok := field(object, key)
 	if !ok {
@@ -1561,7 +1379,6 @@ func numberField(object *pyjson.Object, key string) (float64, bool) {
 	return number, ok
 }
 
-// numberFieldOr 取数字字段（缺失 → 0）。
 func numberFieldOr(object *pyjson.Object, key string) float64 {
 	value, _ := numberField(object, key)
 	return value
@@ -1586,7 +1403,6 @@ func intListField(object *pyjson.Object, key string) []int {
 	return out
 }
 
-// truthy 复刻 Python 的真值判定（只用到本包会遇到的几档）。
 func truthy(value any) bool {
 	switch item := value.(type) {
 	case nil:
@@ -1605,7 +1421,6 @@ func truthy(value any) bool {
 	return true
 }
 
-// pyIntOrNil 复刻 `int(value or 0)` 在"非法值 → TypeError/ValueError"那两档上的行为。
 func pyIntOrNil(value any) (int, bool) {
 	switch item := value.(type) {
 	case nil:
@@ -1656,7 +1471,6 @@ func pyFloatOrNil(value any) (float64, bool) {
 	return 0, false
 }
 
-// pyStr 复刻 Python 的 `str(value)`（只用到本包会遇到的几档；dict/list 走 repr 口径）。
 func pyStr(value any) string {
 	switch item := value.(type) {
 	case nil:
@@ -1712,7 +1526,6 @@ func pyStr(value any) string {
 	return fmt.Sprintf("%v", value)
 }
 
-// pyRepr 复刻 Python 的 `repr(value)`（只用到字符串与数字那两档）。
 func pyRepr(value any) string {
 	if text, ok := value.(string); ok {
 		return pytext.Repr(text)
@@ -1720,7 +1533,6 @@ func pyRepr(value any) string {
 	return pyStr(value)
 }
 
-// pyStrOrEmpty 复刻 `str(value or "")`（None/空串 → ""）。
 func pyStrOrEmpty(value any) string {
 	if !truthy(value) {
 		return ""
@@ -1746,7 +1558,6 @@ func asDict(value any) (map[string]any, bool) {
 	return nil, false
 }
 
-// decodeJSONLoose 复刻 `json.loads(argv)` 的失败被 `suppress(ValueError)` 吞掉那一半。
 func decodeJSONLoose(text string) any {
 	value, err := pyjson.Decode([]byte(text))
 	if err != nil {
@@ -1755,7 +1566,6 @@ func decodeJSONLoose(text string) any {
 	return value
 }
 
-// pySuffix 复刻 `Path(name).suffix`（CPython 的 `_suffix`）。
 func pySuffix(name string) string {
 	index := strings.LastIndex(name, ".")
 	if index > 0 && index < len(name)-1 {
@@ -1764,8 +1574,6 @@ func pySuffix(name string) string {
 	return ""
 }
 
-// relativeTo 复刻 `Path(path).relative_to(base)`（**词法**前缀判定；不成立 → ok=false，
-// 对应参考实现那个 `except ValueError`）。
 func relativeTo(target string, base string) (string, bool) {
 	rel, err := filepath.Rel(base, target)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
@@ -1785,7 +1593,6 @@ func relOr(target string, base string) string {
 // hostJoin 是宿主语义的路径拼接（`Path(base) / name`）。
 func hostJoin(base string, name string) string { return filepath.Join(base, name) }
 
-// firstLine 复刻 `text.splitlines()[0].strip()`。
 func firstLine(text string) string {
 	lines := pytext.SplitLines(text)
 	if len(lines) == 0 {
@@ -1794,7 +1601,6 @@ func firstLine(text string) string {
 	return strings.TrimSpace(lines[0])
 }
 
-// hasAnyPrefix 复刻 `line.startswith(("#", "::", "rem ", "REM "))`。
 func hasAnyPrefix(line string, prefixes ...string) bool {
 	for _, prefix := range prefixes {
 		if strings.HasPrefix(line, prefix) {
@@ -1816,7 +1622,6 @@ func containsString(items []any, want string) bool {
 	return false
 }
 
-// derefOr 解引用字符串指针（nil/空 → fallback）。
 func derefOr(value *string, fallback string) string {
 	if value == nil {
 		return fallback

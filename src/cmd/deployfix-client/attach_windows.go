@@ -25,9 +25,6 @@ func executableArg(osArgs []string) string {
 	return os.Args[0]
 }
 
-// Relaunch the current executable (not args[0], which is normally the command
-// word such as "version"). An already console-attached invocation must run
-// in-process; creating another child without a console would lose its output.
 func consoleCommandArgs(osArgs []string) []string {
 	if len(osArgs) < 2 {
 		return nil

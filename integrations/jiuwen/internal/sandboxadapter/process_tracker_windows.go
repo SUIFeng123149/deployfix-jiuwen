@@ -486,7 +486,6 @@ func terminateWindowsIdentityWithin(identity windowsProcessIdentity, waitMillis 
 	case 0, windowsAbandoned:
 		return nil
 	case 258:
-		// WAIT_TIMEOUT means the process remains active and must be terminated.
 	case windowsStillActive:
 	default:
 		return errors.New("unexpected Windows process wait status")
@@ -755,7 +754,6 @@ func terminateProcessForTest(pid uint32, expectedCreationTime uint64) error {
 		return nil
 	}
 	if status == 258 {
-		// WAIT_TIMEOUT is the normal indication that termination is still needed.
 	} else if status != windowsStillActive {
 		return errors.New("unexpected Windows process wait status")
 	}

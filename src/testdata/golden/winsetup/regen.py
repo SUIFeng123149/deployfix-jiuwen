@@ -1,90 +1,3 @@
-r"""`winsetup/*` 金标的参考侧生成器（P4 第七块）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    # 一致性检查（内循环最常用 —— 走 inner.sh；别手敲 uv run：那会去校验/同步依赖）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen winsetup
-
-    # 重新生成（改完 cases.json 或参考实现之后）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen winsetup \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/winsetup
-
-Go 侧对位的包是 `internal/install/win`：守卫在 `assembly_test.go`，重放在
-`setup_golden_test.go`（`winFake` 复用 `golden_test.go` 里那一份）。
-
-**为什么单开一个域（不并进 `wininstall`）**：拆域判据是**假件面**（§10.4）。
-`wininstall`（P4 第五块，91 例）的假件面是"安装器本体"——文件系统 / zip / 注册表 /
-子进程 / `client_installer` / `docker_setup`；本域（P4 第七块）冻的是**入口编排**，
-它多出四样 `wininstall` 根本没有的东西：**标准输入（`sys.stdin.isatty`）/ 标准输出
-（`sys.stdout`）/ 父控制台原语（`ctypes` 的 `AttachConsole`）/ 图形界面模块
-（`win_setup_gui`）**。并进去会让那 91 例都背上"stdin 该不该是终端"这种与它们无关的输入。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| 父控制台 | `win_setup.attach_parent_console` | 两条短路的**次序**（非 Windows → 已经有输出通道就别动它）+ 平台原语那一次调用 |
-| 入口编排 | `win_setup.main` | **五个分支的次序与条件**：向导（`not silent and not uninstall and stdin.isatty()`）→ 预演（`dry_run and not uninstall and not gui`）→ 卸载 → 内嵌产物（缺 ⇒ **退出码 2**）→ GUI（`not silent and not console`）→ 控制台安装 |
-| 退出码 | 同上 | `0` 成功/取消、`1` 失败、`2` 产物缺失 —— winget 与脚本按它判成败 |
-| 结果 JSON | `main` 里五次 `_write_result` | 每一档写的是**哪一份** payload（`cancelled` / `dry-run` / `uninstall + result` / `payload missing` / 界面那份）、以及 `--json` 覆盖环境变量 |
-| 向导的**调用** | `interactive_wizard(args, say=…)` | 走的是**真实现**（`wininstall` 域已逐字冻过它）；本域冻的是"main 什么时候调它、拿回来的三个键怎么并回 args" |
-| 界面的**决定** | `win_setup_gui.gui_available` / `run_gui` | `--gui` ⇒ **跳过可用性检查**；不可用 ⇒ 退回控制台；`--gui` 起不来 ⇒ **响亮**（不静默退到控制台）；`docker_plan` 是**实参求值**、在起界面之前 |
-| 安装编排的**调用** | `main` 里那一句 `perform_install(...)` | 形参（`root` / `shortcut` / `docker` / `dry_run`）与**次序**（在"安装包：… MB"那一行之后） |
-
-**注入面**（每一条都是"读机器 / 走界面 / 调下层"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `win_setup.Path` | 假 `Path`（`name` / `stat` / `is_file` / `glob` / `write_text` / `mkdir` / `parent`） |
-| `win_setup.os` | 假 `os`（`name` + `environ`；其余属性转发真 `os`） |
-| `win_setup.sys` | 假 `sys`（`_MEIPASS` / `stdin.isatty()` / `stdout`；其余转发真 `sys`） |
-| `sys.modules["ctypes"]` | 假 `ctypes`（只一个 `windll.kernel32.AttachConsole`，**记一次调用**） |
-| `builtins.open` | 只在 `CONOUT$` 上折成假句柄 —— 参考实现接回控制台那一句要它（**不记账**） |
-| `builtins.input` | 假 `input`（记 `ask` + 按用例给答案；答案用完抛 `EOFError`） |
-| `sys.modules["winreg"]` | 假 winreg（`OpenKey` / `DeleteKeyEx` 只记账）—— 卸载时那句 `unregister_arp()` 要它 |
-| `sys.modules["zipfile"]` | 假 `ZipFile`（**只记条目名**，判"里面有没有 `DeployFix.exe`"） |
-| `sys.modules["deployfix.client_installer"]` | 假模块（`default_root` / `uninstall` 只记账）—— **不碰真安装器** |
-| `sys.modules["deployfix.docker_setup"]` | 假模块（`plan_docker`）—— **绝不真去装 Docker**（D4） |
-| `sys.modules["deployfix.win_setup_gui"]` | 假模块（`gui_available` / `run_gui`）—— **绝不开窗口** |
-| `sys.modules["deployfix.ui.console_safe"]` | 假模块（`safe_print` 记账 / `harden_streams` 空操作） |
-| `win_setup.perform_install` | **记录形参的假件**（返回用例声明的 dict）—— 判据只有一份（`wininstall` 域 91 例） |
-
-**一次真子进程、一次真连接、一次真写盘、一次真改注册表、一次真开窗口都没有。**
-生产闸门（写盘 / 注册表 / 子进程三道，默认关着）**不进本域契约**：重放走的永远是注入的假件；
-"闸门关着时一次都不碰机器"由 `internal/install/win` 的守卫单测（`assembly_test.go`）与
-真机验收 `acceptance/49` 单独钉。
-
-**五条记账口径（写在这里，Go 侧假件逐条对齐）**：
-
-1. **取值原语不进 `calls`**：`Environ` / `OSName` / `HomeDir` / `EmbeddedBase` /
-   `StdinIsTTY` / `StdoutPresent` 是**输入**（由 `cases.json` 的 `env` / `machine` 喂），
-   契约由**结果**证明。
-2. **平台原语内部的动作不进 `calls`**：`AttachConsole` 那一次**调用**进 calls（`attach_console`），
-   但"重开 `CONOUT$`"是它内部的事（与 `wininstall` 域把 `winreg.KEY_WRITE` 之类的访问级别
-   排除在契约外同一条口径）。
-3. **`harden_streams` 不记**：它在 Go 版**不存在**（登记在 `NotNeededModules`）——
-   两侧都不记，`calls` 才逐条对得上（见下面"有意差异"第一条）。
-4. **`say` 一条一行**：两侧的 `safe_print` / `say` 都是"一次调用 = 一条 `{"say": <文本>}`"。
-5. **`run_gui` 的 `installer=` 只记 `"<callable>"`**：那是一个**函数对象**（`perform_install`
-   本身），不是数据；"它到底是不是同一份实现"由 Go 侧 `assembly_test.go` 的结构断言与
-   真机 `acceptance/49` 钉，不塞进金标（塞进去就是 fake 对 fake）。
-
-**两条有意差异（金标里不出现它们，各由谁断言写在括号里）**：
-
-- **`harden_streams()` 在 Go 版没有对位**（CPython 的 `reconfigure(errors="replace")`）：
-  两侧都不记，Go 侧登记在 `notmigrated.go` 的 `NotNeededModules`。
-  （断言：`internal/install/win/assembly_test.go` 的 `TestNotMigratedAndNotNeededAreLoud`。）
-- **`界面诊断：` 那一行**：参考实现打 `str(outcome.get("gui") or {})`，即 **Python 的 dict repr**；
-  Go 侧 `pyFmt` 对 dict 回 `<dict>`。所以**金标只用字符串形态的 `gui` 字段**（喂一个真 dict
-  就等于在冻 Python 的 repr 形状，那是 `ui/*` 与 pyvalue 那一轮的事）。
-  （断言：真机 `acceptance/49` 的 ③.3 —— 它拿一个 dict 形态的界面结果，断言打出的是 `<dict>`。）
-
-**异常分支只冻类名**（掩码成 `<EXC>`，不带正文）：Go 的 `error` 文本本来就不该逐字对齐
-Python 的异常形状。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查（掩码必须被真值喂过，
-否则"掩码坏了"与"没有敏感值"长得一模一样）；`cases.json` 里用 `<LIVE_HOME>` 占位。
-"""
 from __future__ import annotations
 
 import argparse
@@ -97,13 +10,12 @@ import sys
 import zipfile as real_zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# ── 参考实现（**逐文件 import**，不许 `import deployfix`）──────────────────────
 import deployfix as PKG  # noqa: E402
 from deployfix import win_setup as WS  # noqa: E402
 
@@ -132,13 +44,6 @@ _ABSENT = object()
 _MODULE_KEYS = (
     ("mod_winreg", "winreg"),
     ("mod_zipfile", "zipfile"),
-    # ⚠ `ctypes` **必须**在这张表里（v0.56.57 修的漏项）：`_install()` 会把它顶成 `_FakeCtypes`，
-    # 而这张表是**唯一的还原清单** —— 漏了它就等于把这个假模块留在 `sys.modules` 里给后面所有
-    # 用例用。真红现场：全量里 `test_go_golden` 跑完本域之后，`test_kb_modes` 的
-    # `test_vector_mode_when_deps_present` 红成
-    # `ImportError: cannot import name 'c_double' from '_FakeCtypes'`
-    # （`import chromadb` → opentelemetry → `from ctypes import c_double`）。
-    # `_snapshot()` 的 docstring 本来就写着"这一域要顶掉的**每一个**名字" —— 这是漏项，不是设计。
     ("mod_ctypes", "ctypes"),
     ("mod_client_installer", "deployfix.client_installer"),
     ("mod_docker_setup", "deployfix.docker_setup"),
@@ -163,7 +68,6 @@ def rec(op: str, *payload) -> None:
         CALLS.append({op: [jsonable(item) for item in payload]})
 
 
-# ── 通用小工具（照抄已有域，别改口径）────────────────────────────────────────
 def jsonable(value):
     if isinstance(value, FakePath):
         return str(value)
@@ -221,7 +125,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, home: str):
-    """把用例里的两个占位符换成真值（与 `wininstall` 域同一口径）。"""
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", PYHOME)
     if isinstance(value, dict):
@@ -249,7 +152,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -311,16 +213,6 @@ class FakePath:
         return FakePath(_parent(self._value))
 
     def resolve(self):
-        """`Path(p).resolve()` —— **只在 `payload_zip` 的"默认参数求值"里被碰到**。
-
-        参考实现那一行是 `getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)`
-        —— Python **先把默认值算出来再传给 `getattr`**（`_MEIPASS` 在不在都一样）。
-        所以这条缝必须存在，否则假件上会抛 `AttributeError`（`wininstall` 域实测抓到过：
-        整组用例全变成 `{"error": "<EXC>"}`，而且 `calls` 是空的 —— 因为它在第一次
-        `glob` 之前就炸了）。
-
-        **不记账**：那个默认值在所有用例里都不会被用到（用例总给 `_MEIPASS`）。
-        """
         return self
 
     def is_file(self):
@@ -348,7 +240,6 @@ class FakePath:
         return [FakePath(item) for item in sorted(FS_GLOB.get((self._value, str(pattern)), []))]
 
 
-# ── 假 os / sys（**sys 是本域独有的面**）────────────────────────────────────
 class _FakeOS:
     def __init__(self):
         self.environ = ENVIRON
@@ -364,7 +255,7 @@ class _FakeStdin:
 
 
 class _FakeStdout:
-    """`stdout` 的占位（只要**不是 None** 就够 —— `attach_parent_console` 只判这个）。"""
+    pass
 
 
 class _FakeSys:
@@ -377,7 +268,6 @@ class _FakeSys:
         return getattr(sys, item)
 
 
-# ── 假 ctypes（**只有 AttachConsole 一个原语**）──────────────────────────────
 class _FakeKernel32:
     @staticmethod
     def AttachConsole(_flag):
@@ -394,7 +284,6 @@ class _FakeCtypes:
 
 
 class _ConsoleStream:
-    """`open("CONOUT$", "w", …)` 的假句柄：**不记账**（口径 ②）。"""
 
     def write(self, _text):
         return 0
@@ -465,7 +354,6 @@ class _FakeWinreg:
         rec("delete_registry_key", handle.hive, handle.key)
 
 
-# ── 假 deployfix.* 四件（**薄转发面，绝不碰真实现**）────────────────────────
 class _FakeClientInstaller:
     @staticmethod
     def default_root(platform_name=None, *, environ=None):
@@ -514,7 +402,6 @@ class _FakeWinSetupGUI:
 class _FakeConsoleSafe:
     @staticmethod
     def harden_streams():
-        # **不记账**（口径 ③）：Go 版没有这一步（登记在 `NotNeededModules`）。
         return []
 
     @staticmethod
@@ -540,7 +427,6 @@ def _fake_perform_install(payload, *, root="", shortcut=False, docker="",
 
 # ── 注入 / 还原 ──────────────────────────────────────────────────────────────
 def _snapshot() -> dict:
-    """开跑前把**这一域要顶掉的每一个名字与 sys.modules 条目**存下来（身份比对用）。"""
     saved: dict = {}
     _put(saved, "WS_Path", WS.Path)
     _put(saved, "WS_os", WS.os)
@@ -663,7 +549,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**，同域全局也必须清空。"""
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -679,7 +564,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例（`fn` 分派：cases.json 的 `fn` 与下面 _register 的名字**一一对应**）──
 DISPATCH: dict = {}
 
 
@@ -709,7 +593,7 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])
     CALLS.clear()
@@ -717,7 +601,6 @@ def run_case(case: dict, home: str) -> dict:
 
 
 def selfcheck(cases: dict) -> None:
-    """`cases` id ↔ `expected` 键**逐个相等且唯一**（生成前自核，别等守卫来发现）。"""
     ids = [str(item.get("id") or "") for item in cases.get("cases", [])]
     if not ids or any(not item for item in ids):
         raise AssertionError("cases.json 里有空 id")

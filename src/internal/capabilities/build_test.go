@@ -10,16 +10,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 整张能力表 + TTL 缓存的单测。
-//
-// 金标把那 33 条用例（`capabilities_cases` 17 + `cache_cases` 16）冻住了，这里补金标
-// **看不见**的三件事：
-//
-//  1. **装配**：`BuildDeps` 的每一个注入点缺了就 panic（金标里它们永远是注入的，§10.4 第 43 条）；
-//  2. **键序**：整张 caps 表与 engine 的字段顺序（`CanonicalString` 会排序，§10.4 第 49 条）；
-//  3. **缓存语义**：命中要"换个副本 + from_cache=true"、且**命中时不再读时钟**（金标的
-//     calls 钉住了时钟读的次数，这里把它落到真实现上）。
-
 func stubBuildDeps() capabilities.BuildDeps {
 	kbdeps, _ := stubKBDeps()
 	return capabilities.BuildDeps{
@@ -44,12 +34,6 @@ func stubBuildDeps() capabilities.BuildDeps {
 	}
 }
 
-// 装配守卫：`BuildDeps` 的每一项**一个都不能缺**（§10.4 第 43 条）。
-//
-// 每一个零值注入点都会静默给出假结论：没有 Runner → 容器形态恒 false、没有 Host.Which →
-// systemd/helm/k8s 恒 false、没有 CollectEnv → 指纹恒空、没有 ContainerEnv → 容器环境恒缺失、
-// 没有 State → 缓存静默失效、没有 NowISO/Version/Home → 表里出现空值。金标冻不住装配，
-// 所以这里逐项钉住（缺哪个就必须点名哪个）。
 func TestBuildRequiresEveryInjectionPoint(t *testing.T) {
 	drops := map[string]func(d *capabilities.BuildDeps){
 		"Runner":                func(d *capabilities.BuildDeps) { d.Runner = nil },
@@ -99,8 +83,6 @@ func TestBuildRequiresEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// 整张 caps 表的**键序**是契约（原样进 `/api/v1/capabilities`），`capabilities_missing`
-// 是建完表**追加在末尾**的那一列；`engine` 的五个字段同理。
 func TestBuildKeepsCapabilitiesKeyOrder(t *testing.T) {
 	caps := capabilities.Build(stubBuildDeps(),
 		capabilities.BuildOptions{Config: map[string]any{}})
@@ -117,11 +99,6 @@ func TestBuildKeepsCapabilitiesKeyOrder(t *testing.T) {
 		[]string{"version", "pid", "started_at", "home", "api"})
 }
 
-// 缓存命中：回一份**副本**（把 `from_cache` 改成 true、`generated_at` 保持**首次生成**那一刻），
-// 并且**不再读时钟**（`_now_iso` 一次都不调）。
-//
-// "副本"这一条只能这样验：若把缓存里那一份直接返回，命中时写 `from_cache=true` 会把**第一次
-// 返回给调用方的那份对象**一起改掉（第一次的 from_cache 也会变成 true）。
 func TestBuildCacheHitCopiesAndSkipsClock(t *testing.T) {
 	deps := stubBuildDeps()
 	nowCalls, monoCalls := 0, 0
@@ -163,8 +140,6 @@ func TestBuildCacheHitCopiesAndSkipsClock(t *testing.T) {
 	}
 }
 
-// 三个入参**只要有一个被注入**就一律现算、**一次缓存都不读写**（参考实现的 `injectable`：
-// 单测里换了假 Runner 却读到真环境的缓存会错得莫名其妙）。
 func TestBuildInjectedParamsBypassCache(t *testing.T) {
 	deps := stubBuildDeps()
 	monoCalls := 0
@@ -187,7 +162,6 @@ func TestBuildInjectedParamsBypassCache(t *testing.T) {
 	}
 }
 
-// `use_cache=False` 只影响缓存：仍然现算，且**不写缓存**（下一步再问还是现算）。
 func TestBuildUseCacheFalseNeverStores(t *testing.T) {
 	deps := stubBuildDeps()
 	monoCalls := 0
@@ -208,8 +182,6 @@ func TestBuildUseCacheFalseNeverStores(t *testing.T) {
 	}
 }
 
-// `Invalidate` 清空缓存但**不动**首次调用时间（参考实现 `invalidate_cache` 只 clear
-// `_CAPS_CACHE`）；清空之后必须重探。
 func TestBuildStateInvalidateKeepsStartedAt(t *testing.T) {
 	deps := stubBuildDeps()
 	nows := []string{"2026-01-02T03:04:05Z", "2026-01-02T03:04:06Z", "2026-01-02T03:04:07Z"}
@@ -243,8 +215,6 @@ func TestBuildStateInvalidateKeepsStartedAt(t *testing.T) {
 	}
 }
 
-// 装配好之后能力表的基本口径（不该被"顺手优化"改掉）：探针全 127 → 容器后端 none，
-// 且 `capabilities_missing` 里有容器那条 warn。
 func TestBuildDegradesWhenNothingIsInstalled(t *testing.T) {
 	caps := capabilities.Build(stubBuildDeps(),
 		capabilities.BuildOptions{Config: map[string]any{}})

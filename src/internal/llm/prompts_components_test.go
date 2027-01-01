@@ -1,13 +1,5 @@
 package llm
 
-// 第 2 条（前后端分离两仓）：首条上下文消息里的 `components` 段。
-//
-// 两件事一起钉：
-//  1. **金标无感**：没有 `components` 这一格 / 这一格是空数组时，首条消息与加这一段之前
-//     **逐字节相同**（金标域 `llm` 的那些 `prompt` 用例就是靠这个前提继续绿的）；
-//  2. **有组件时真的写清楚了用户要的那三件**：各自落位、前端指向后端实际端口、
-//     两个端口都验证 —— 用户原话是「启动的时候前后端一起启动，且前后端的端口能连通」。
-
 import (
 	"strings"
 	"testing"
@@ -82,7 +74,6 @@ func TestContextMessageListsComponentsAndAssemblyRequirements(t *testing.T) {
 			t.Errorf("组件段里缺 %q：\n%s", anchor, text)
 		}
 	}
-	// 组件清单的**顺序**就是接入顺序（前端先接 → 前端先列）。
 	if strings.Index(text, "前端（frontend）") > strings.Index(text, "后端（backend）") {
 		t.Error("组件清单应当按接入顺序列（这里前端接得早，应当排在前面）")
 	}
@@ -99,9 +90,6 @@ func TestContextMessageKeepsUnknownRolesVerbatim(t *testing.T) {
 	}
 }
 
-// TestComponentRolePairIsTheSingleTableBothSidesUse 是**两面对账**：`internal/web` 拼
-// 「追加组件」那条用户消息时走的是同一个函数（`web.AttachMessage` 调 `ComponentRolePair`），
-// 所以这张表只许有一份 —— 这里把三个分支都钉住。
 func TestComponentRolePairIsTheSingleTableBothSidesUse(t *testing.T) {
 	cases := []struct{ role, label, text string }{
 		{"backend", "后端", "backend"},

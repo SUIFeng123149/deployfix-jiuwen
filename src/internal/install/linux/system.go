@@ -15,27 +15,11 @@ import (
 	"deployfix/src/internal/proc"
 )
 
-// 生产装配 —— 把 `Deps` 的 8 个注入点接上**真实现**（照 `internal/intake` / `internal/sandbox` /
-// `internal/tools` / `internal/verify` / `internal/selfcheck` / `internal/deps` 的模式：
-// 装配集中在一处 + `Require()` 逐项点名 + 两个守卫单测）。
-//
-// **闸门挂在生产原语上**（§10.4 第 108 条）：
-//
-//	Run                              → DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS
-//	HTTPGet                          → DEPLOYFIX_LINUX_PACKAGE_ALLOW_NETWORK
-//	FS 的**写面**                     → DEPLOYFIX_LINUX_PACKAGE_ALLOW_WRITE
-//
-// 关着时原语自己也不许被绕过（第二道保险），业务层的"进门第一步"另有一道
-// （`BuildDeb` / `BuildAppImage` / `FetchRuntime` 里的 `GateClosedX` 判定），保证用户看到的
-// 是"这一步没做"而不是"找不到 dpkg-deb" / "mksquashfs 失败"。落痕哨兵关着时恒 0。
-
 // SystemOptions 生产装配里"由调用方决定"的部分。
 type SystemOptions struct {
-	// GateEnv 读闸门环境（nil → `os.Getenv`）。单测/验收传"全空"以**只跑闸门关着的那条路**。
 	GateEnv func(string) string
 }
 
-// System 是**生产用**的 `Deps`（8 个注入点全部接上真实现）。
 func System(opts SystemOptions) Deps {
 	getenv := opts.GateEnv
 	if getenv == nil {
@@ -60,10 +44,6 @@ func System(opts SystemOptions) Deps {
 
 // ── 生产原语 ────────────────────────────────────────────────────────────────
 
-// gatedRun 生产子进程原语：**闸门挂在它身上**（关着时一个进程都不起）。
-//
-// **子进程只能从 `internal/proc` 起**（源码守卫 `TestNoBareExecOutsideProcPackage`）——
-// 容错解码 + 隐藏控制台 + 超时 + 杀子进程只有那一处实现。
 func gatedRun(getenv func(string) string) RunFunc {
 	return func(argv []string, opts RunOptions) (*RunResult, error) {
 		if GateClosedSubprocess(getenv) {
@@ -88,10 +68,6 @@ func gatedRun(getenv func(string) string) RunFunc {
 	}
 }
 
-// gatedHTTPGet 生产出网原语：**闸门挂在它身上**（关着时一次连接都不发）。
-//
-// 刻意**不走系统代理**（`Transport.Proxy` 为 nil）：避免"企业代理换了内容"这类意外
-// —— 参考实现的 `_http_get_bytes` 也是 `ProxyHandler({})`。
 func gatedHTTPGet(getenv func(string) string) Fetcher {
 	return func(url string, timeoutSeconds float64) ([]byte, error) {
 		if GateClosedNetwork(getenv) {
@@ -116,7 +92,6 @@ func gatedHTTPGet(getenv func(string) string) Fetcher {
 	}
 }
 
-// systemTempDir 生产临时目录（**写面**：闸门关着时如实回错）。
 func systemTempDir(getenv func(string) string) func(string) string {
 	return func(prefix string) string {
 		if GateClosedWrite(getenv) {
@@ -131,7 +106,6 @@ func systemTempDir(getenv func(string) string) func(string) string {
 	}
 }
 
-// systemFS 生产文件系统原语（读面照 `Path.*`；**写面挂写闸门**）。
 type systemFS struct {
 	getenv func(string) string
 }
@@ -184,7 +158,6 @@ func (f systemFS) OpenRead(path string) (FileHandle, error) {
 	return &systemHandle{file: file, path: path}, nil
 }
 
-// OpenWrite 对应 `Path(p).open("wb")`（**写面**：挂写闸门）。
 func (f systemFS) OpenWrite(path string) (FileHandle, error) {
 	if GateClosedWrite(f.getenv) {
 		return nil, ErrWriteGateClosed
@@ -197,11 +170,6 @@ func (f systemFS) OpenWrite(path string) (FileHandle, error) {
 	return &systemHandle{file: file, path: path}, nil
 }
 
-// Rglob 对应 `Path(root).rglob(pattern)`：**递归**枚举（返回完整路径）。
-//
-// **登记在案**：参考实现（`pathlib`）给的是 `os.scandir` 的顺序（文件系统相关），
-// 这里给的是 `filepath.WalkDir` 的**字典序**。这一层**所有调用点都 `sorted()`**
-// （参考实现自己就在那里排），所以顺序差异在这一层不可见。
 func (f systemFS) Rglob(root string, pattern string) []string {
 	out := []string{}
 	_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
@@ -220,12 +188,11 @@ func (f systemFS) Rglob(root string, pattern string) []string {
 	return out
 }
 
-// Glob 对应 `Path(base).glob(pattern)`（**一层**；参考实现在调用点 `sorted()`，本层原语直接给有序表）。
 func (f systemFS) Glob(base string, pattern string) []string {
 	out := []string{}
 	entries, err := os.ReadDir(base)
 	if err != nil {
-		return out // 参考实现里"目录不存在"也是空表（pathlib 吞掉 OSError）
+		return out
 	}
 	for _, entry := range entries {
 		matched, matchErr := filepath.Match(pattern, entry.Name())
@@ -406,7 +373,6 @@ func (s systemShutil) Rmtree(path string, ignoreErrors bool) error {
 	return err
 }
 
-// systemPlatform 生产平台事实（`runtime.GOOS/GOARCH` 的**参考实现口径**）。
 type systemPlatform struct{}
 
 func (systemPlatform) Machine() string { return hostMachine() }

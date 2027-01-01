@@ -7,16 +7,6 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// tool_call 事件的负载契约（v0.56.174）。
-//
-// 背景（`CURRENT.md` 下一轮候选 ②、D131 的后续）：远端会话详情页的工具卡片以前只能说
-// 「没拿到退出码」，说不出是超时 / 空闲切断 / 用户中止 / 起不来 —— 因为事件里没有原因。
-// 这里钉两件事：
-//
-//  1. 老四键（name / ok / output_tail / log_index）**顺序与内容逐字未变**
-//     （`src/testdata/golden/agent` 冻着，全仓 90 条会话）；
-//  2. `exit_code` / `end_reason` 只在工具**真的**报了的时候才出现 ——
-//     缺一个都不许编（前端不许猜死因）。
 func TestToolCallPayloadCarriesExitFacts(t *testing.T) {
 	cases := []struct {
 		id     string
@@ -25,13 +15,11 @@ func TestToolCallPayloadCarriesExitFacts(t *testing.T) {
 		want   string // 序列化后的整份负载（键序也是契约）
 	}{
 		{
-			// 老形状：没有 Data、没有审批 —— 一个键都不许多。
 			id: "plain", tool: "fs_read",
 			result: tools.ToolResult{OK: true, Output: "hello"},
 			want:   `{"name":"fs_read","ok":true,"output_tail":"hello","log_index":0}`,
 		},
 		{
-			// v0.56.110 那一格：只在真的消耗了审批时出现。
 			id: "approval_used", tool: "exec_command",
 			result: tools.ToolResult{OK: true, Output: "ok", ApprovalUsed: true,
 				Data: pyjson.NewObjectFrom(pyjson.F("log_index", 5))},

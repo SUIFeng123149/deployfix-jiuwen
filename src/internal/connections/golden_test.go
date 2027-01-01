@@ -16,13 +16,6 @@ import (
 	"deployfix/src/internal/secrets"
 )
 
-// 连接管理（登记表 / 凭据引用 / 体检 / 能力维度 / 审批桥）的金标（P1 第九包）。
-//
-// 三条纪律在这里：**凭据只引用不落盘**（注册表 0600，只有私钥路径与 keychain 引用）、
-// **健康检查要说人话**（把 ssh 的失败翻成"下一步怎么办"；私钥权限太松要先收紧再连）、
-// **补发不许造假**（`Replayable=False` 时退回 transcript 回放）。
-//
-// 注册表读写跑的是**真实现**（每条用例一个真临时 home）；时间/凭据库/远端探测/私钥收紧是注入的。
 func TestGoldenConnections(t *testing.T) {
 	cases, expected, err := golden.Load("connections")
 	if err != nil {
@@ -110,7 +103,6 @@ func TestGoldenConnections(t *testing.T) {
 			entry, err := connections.EntryFromDict(asMap(golden.Obj(golden.Value(c, "data"))))
 			got := map[string]any{}
 			if err != nil {
-				// `int("abc")` 在参考实现里是 ValueError
 				got["error"] = "ValueError: " + err.Error()
 			} else {
 				got["spec"] = entry.Spec()
@@ -128,7 +120,6 @@ func TestGoldenConnections(t *testing.T) {
 			id := golden.Str(c, "id")
 			caseDir := caseRoot(t, root, id)
 			opts := connections.Options{
-				// `<TMP>` 在这条组里指**共享的临时根**（regen 用整轮共用的 tmp 去替换+掩码）
 				Config:  substMap(golden.Obj(golden.Value(c, "config")), root),
 				Environ: substStrings(stringMap(golden.Obj(golden.Value(c, "environ"))), root),
 			}
@@ -565,7 +556,6 @@ func caseDeps(c *pyjson.Object, calls *[]any) connections.Deps {
 	return deps
 }
 
-// probeFromSpec 按金标里的手写事实造探测结果。
 func probeFromSpec(spec *pyjson.Object) remote.ProbeResult {
 	if spec == nil {
 		return remote.ProbeResult{}
@@ -633,12 +623,10 @@ func (f *fakeKeychain) PurgeRef(ref string) bool {
 	return true
 }
 
-// plainError 只用来演"调用本身失败"（类型名不进契约 → 会被掩成 `<ERR>`）。
 type plainError struct{ Message string }
 
 func (e *plainError) Error() string { return e.Message }
 
-// runRegistryOp 复刻 regen 的 `call_registry_op`（登记表的五个写操作）。
 func runRegistryOp(t *testing.T, c *pyjson.Object, caseDir string) map[string]any {
 	t.Helper()
 	op := golden.Str(c, "op")
@@ -709,7 +697,6 @@ func runRegistryOp(t *testing.T, c *pyjson.Object, caseDir string) map[string]an
 	return out
 }
 
-// updateOptions 把 case 的 `kwargs` 翻成 `UpdateOptions`（**缺键 = 不动**，与参考实现一致）。
 func updateOptions(c *pyjson.Object) connections.UpdateOptions {
 	kwargs := orEmpty(golden.Obj(golden.Value(c, "kwargs")))
 	out := connections.UpdateOptions{}
@@ -756,7 +743,6 @@ func updateOptions(c *pyjson.Object) connections.UpdateOptions {
 // fixedClock 固定时间（注册表里的 `updated_at`/`created_at`/`last_seen_at`）。
 func fixedClock() time.Time { return time.Date(2026, 9, 19, 0, 0, 0, 0, time.UTC) }
 
-// advancingClock 每次 +250ms（体检的 `elapsed_ms` → 固定 250）。
 func advancingClock() func() time.Time {
 	base := time.Date(2026, 9, 19, 0, 0, 0, 0, time.UTC)
 	step := 0
@@ -772,16 +758,10 @@ func homeOptions(caseDir string) connections.Options {
 
 func connErrText(err error) string { return "RegistryError: " + err.Error() }
 
-// excPrefixRe 与 regen 的 `EXC_PREFIX_RE` **同一条规则**：`TypeName: ` 前缀掩成 `<ERR>: `。
-// 分隔符（行首或前面的 `：`）要**留在原位**（RE2 没有 lookbehind，所以用捕获组带上）。
 var excPrefixRe = regexp.MustCompile(`(^|[：:])[A-Za-z_*][A-Za-z0-9_.*]*: `)
 
-// innerExcRe 与 regen 的 `INNER_EXC_RE` 同一条规则：**只掩里层**（前面必须是分隔符）——
-// `重连失败（试了 N 次）：RuntimeError: boom` 里外层的 `RemoteError:` 要留着。
 var innerExcRe = regexp.MustCompile(`([：:])[A-Za-z_*][A-Za-z0-9_.*]*: `)
 
-// errPrefixRe 与 regen 的 `mask_err` 同一条规则：`X失败：<细节>` 的细节整段掩掉，
-// **但要停在包裹用的右括号/分隔符前**（否则两侧"结构"就不一样了）。
 var errMarkers = []string{"注册表读取失败", "读旧凭据失败", "写新凭据失败", "SSH 调用失败"}
 
 func maskErrText(text string) string {
@@ -807,7 +787,6 @@ func maskErrText(text string) string {
 	return text
 }
 
-// maskConn 与 regen 的 `mask()` 同一套：临时根 → `<TMP>`、真实 home → `<HOME>`、错误细节 → `<ERR>`。
 func maskConn(value any, root string) any {
 	switch x := value.(type) {
 	case string:
@@ -838,7 +817,6 @@ func maskConn(value any, root string) any {
 	return value
 }
 
-// asMap 把金标对象折成 `map[string]any`（nil → 空表）。
 func asMap(obj *pyjson.Object) map[string]any {
 	if obj == nil {
 		return map[string]any{}
@@ -850,7 +828,6 @@ func asMap(obj *pyjson.Object) map[string]any {
 	return out
 }
 
-// orEmpty `golden.Str`/`golden.Bool` 不接受 nil 对象 → 这里给一个空对象顶上。
 func orEmpty(obj *pyjson.Object) *pyjson.Object {
 	if obj == nil {
 		return pyjson.NewObject()
@@ -877,7 +854,6 @@ func substStrings(table map[string]string, caseDir string) map[string]string {
 	return out
 }
 
-// stringMap 读金标里的字符串对象（缺失 / null → nil）。
 func stringMap(obj *pyjson.Object) map[string]string {
 	if obj == nil {
 		return nil
@@ -935,8 +911,6 @@ func writeText(t *testing.T, path, content string) {
 	}
 }
 
-// writeJSON 写预置注册表（**逐字节与参考实现一致**：`pyjson.Indent` 保留金标对象的键序，
-// 与 Python 的 `json.dumps(..., indent=2)` 同形；再显式 0644，否则 `registry_mode` 会随 umask 漂）。
 func writeJSON(t *testing.T, path string, obj *pyjson.Object) {
 	t.Helper()
 	text, err := pyjson.Indent(orEmpty(obj), "  ")
@@ -947,7 +921,6 @@ func writeJSON(t *testing.T, path string, obj *pyjson.Object) {
 	_ = os.Chmod(path, 0o644)
 }
 
-// readRegistry 读回注册表（存在 → `(mode, text)`；不存在 → `(nil, "")`）。
 func readRegistry(caseDir string) (any, string) {
 	path := filepath.Join(caseDir, connections.RegistryName)
 	info, err := os.Stat(path)

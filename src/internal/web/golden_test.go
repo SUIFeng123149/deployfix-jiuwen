@@ -19,12 +19,6 @@ import (
 	"deployfix/src/internal/web"
 )
 
-// `webapi` 域金标（P3 第六块）：`internal/web` 对位 `web/app.py` 的
-// `_selfcheck_payload` / `SessionWorker` / `deploy_mode` / `deploy_options`。
-//
-// 重放纪律与其它域一致：**用例里的假件由本文件装**（参考侧 regen.py 装的是同一批假件），
-// calls 逐条比（"读了机器"的顺序与实参），result 比值。一次真子进程、真出网、真写盘都没有。
-
 // rec 是 calls 记账（形状与 regen.py 的 `rec` 一致）。
 type rec struct{ calls []any }
 
@@ -44,11 +38,6 @@ func (r *rec) add(op string, payload ...any) {
 	r.calls = append(r.calls, map[string]any{op: items})
 }
 
-// pyjsonValue 把保序对象/切片折成 `encoding/json` 比得动的形状（键序不影响 CanonicalString）。
-//
-// **浮点要走 Python 的字面量**：参考侧 `json.dumps` 写的是 `42.0` / `300.0`
-// （Python 的 `repr(float)`），而 `strconv.FormatFloat(f,'g',-1,64)` 会写 `42` ——
-// 直接用 Go 的浮点文本会让"数值一样"的两侧假红。
 func pyjsonValue(value any) any {
 	switch item := value.(type) {
 	case *pyjson.Object:
@@ -84,7 +73,6 @@ func pyjsonValue(value any) any {
 	return value
 }
 
-// pyFloatText 复刻 Python 的 `repr(float)`（整数值浮点带 `.0`）。
 func pyFloatText(value float64) string {
 	text := strconv.FormatFloat(value, 'g', -1, 64)
 	if !strings.ContainsAny(text, ".eEnN") {
@@ -251,8 +239,6 @@ func deployOptionsCase(c *pyjson.Object, home string, r *rec) any {
 	for _, item := range golden.Arr(c, "fs_dirs") {
 		dirs[translatePath(pyText(item))] = true
 	}
-	// 假文件系统：`Path.exists()` / `Path.is_dir()` 逐条记账（**短路语义也要对**：
-	// `exists` 为假时参考实现不会问 `is_dir`）。
 	stat := func(path string) (bool, bool) {
 		r.add("exists", path)
 		exists := files[path] || dirs[path]
@@ -270,8 +256,6 @@ func deployOptionsCase(c *pyjson.Object, home string, r *rec) any {
 	if value := golden.Value(c, "base_dir"); value != nil {
 		baseDir = translatePath(pyText(value))
 	}
-	// `~` 展开读的是**这台机器**的家目录（参考侧的 `Path.expanduser()`），
-	// 所以这里用真 home —— 比较时两侧一起掩成 `<HOME>`（见 `maskPaths`）。
 	options, err := web.NormalizeOptions(raw, baseDir, goldenHome(), stat)
 	if err != nil {
 		return map[string]any{"error": "<EXC>"}
@@ -283,7 +267,6 @@ func selfcheckPayloadCase(t *testing.T, c *pyjson.Object, r *rec) any {
 	t.Helper()
 	progress := []any{}
 	say := func(message string) { progress = append(progress, message) }
-	// 与参考侧的分派函数同序：collect_env → load_config → prepare_project → 载荷。
 	config := caseConfig(c)
 	env := caseEnv(c)
 	r.add("collect_env")
@@ -306,8 +289,6 @@ func selfcheckPayloadCase(t *testing.T, c *pyjson.Object, r *rec) any {
 			return caseObject(c, "meta")
 		},
 		ComposeFacts: func(path string) ([]int, []string) {
-			// 参考实现传的是 `profile.compose_file`（**可能是 None**）——
-			// 记 nil 而不是 `""`，否则 calls 会假红。
 			r.add("compose_facts", nilIfEmpty(path))
 			spec := caseObject(c, "compose_facts")
 			return intsOf(valueOf(spec, "ports")), stringsOf(valueOf(spec, "images"))
@@ -375,8 +356,6 @@ func workerPendingCase(c *pyjson.Object, r *rec) any {
 	for _, raw := range golden.Arr(c, "budgets") {
 		session.RequestBudget(objectOf(raw))
 	}
-	// 审批卡**直接摆进去**（参考侧也这么做：这一条冻的是 `pending()` 的形状，
-	// 不是"怎么挂上去"；挂上去那条路由 `worker_approval` 那一组冻）。
 	for _, raw := range golden.Arr(c, "approvals") {
 		session.AdoptApprovalCard(objectOf(raw))
 	}
@@ -410,8 +389,6 @@ func workerBudgetCase(c *pyjson.Object, r *rec) any {
 	first := session.RequestBudget(objectOf(golden.Value(c, "budget")))
 	reqID := ""
 	if late := golden.Str(c, "late_choice"); late != "" {
-		// 用户在卡片上点了一下（**迟到也有效**）：`next(iter(worker._budget_choices))`
-		// 在参考侧是"最早被回答的那一条" —— 这里就是刚点的那一条。
 		reqID = budgetRequestID(session)
 		session.ResolveBudget(reqID, late)
 	}
@@ -451,7 +428,6 @@ func workerEventsCase(t *testing.T, c *pyjson.Object, r *rec) any {
 			pyjson.F("state", "DIAGNOSE"), pyjson.F("n", index+1)))
 	}
 	session.Finish(pyjson.NewObject())
-	// 帧由**真 SSE 写出器**产生（`httpapi` 的那条活流），不是本测试自己拼字符串。
 	handler := httpapi.New(httpapi.Deps{
 		Version: "0.0.0-golden",
 		SessionEvents: func(string) (*httpapi.EventQueue, bool) {
@@ -500,7 +476,6 @@ func workerCancelCase(c *pyjson.Object, r *rec) any {
 
 // ── 假件 ───────────────────────────────────────────────────────────────────
 
-// newSessionCase 按用例声明造一条活会话（**不起 goroutine**：这些用例只驱动方法）。
 func newSessionCase(c *pyjson.Object, config map[string]any, r *rec) *web.LiveSession {
 	stream := stringsOf(golden.Value(c, "uuid_stream"))
 	index := 0
@@ -560,7 +535,6 @@ func (w *waitScript) await(_ *web.LiveSession, reqID string, sliceSeconds float6
 	step := w.steps[0]
 	w.steps = w.steps[1:]
 	if object, ok := step.(*pyjson.Object); ok {
-		// {"resolve": [req_id, approved]}：**在返回之前**替前端点一下。
 		resolve := golden.Arr(object, "resolve")
 		id := reqID
 		approved := false
@@ -641,8 +615,6 @@ func caseReport(c *pyjson.Object) *selfcheck.Report {
 			Manual: golden.Bool(check, "manual"),
 		})
 	}
-	// `blocked` / `fixed` / `manual` / `summary()` 全部由**真 Report** 现算 —— 参考侧的
-	// 假 report 用的是同一套算法（见 regen.py 的 FakeReport）。
 	return report
 }
 
@@ -654,8 +626,6 @@ func caseObject(c *pyjson.Object, key string) *pyjson.Object {
 	return object
 }
 
-// nilIfEmpty 对应参考实现里的 `None`（`""` → `null`，非空原样）——
-// `compose_path` / `compose_facts` 的入参就是这一档。
 func nilIfEmpty(text string) any {
 	if text == "" {
 		return nil
@@ -820,5 +790,4 @@ func derefFloat(value *float64) any {
 	return *value
 }
 
-// 让 filepath 的导入有用（金标根目录断言）。
 var _ = filepath.Join

@@ -1,15 +1,5 @@
 package remote_test
 
-// gobundle_test.go —— 第十七条轨道（Go 单文件引擎包）在**远端首推**这条链上的判据。
-//
-// 这一轨要消掉的前提是**远端必须有 Python**（参考实现：`probe.Python == ""` 直接 blocked，
-// 解压还要 `python -m zipfile`）。所以这里判三件事：
-//
-//	① **没有 Python 的远端** + Go 包 ⇒ `push`（而不是 blocked），且步骤里没有"解压/python"；
-//	② 同一个探测、换成 Python 形态的包 ⇒ 仍然 blocked（**反证**：证明 ① 不是"判据没跑"）；
-//	③ 真跑一次 `Bootstrap`：拿本机当"远端"（注入 `Push` 与 `Run`），
-//	   断言两个文件真的落到了 `<root>/DeployFix` 与 `<root>/bundle.json`、自检真的跑过。
-
 import (
 	"archive/zip"
 	"os"
@@ -22,10 +12,6 @@ import (
 	"deployfix/src/internal/remote"
 )
 
-// writeBundle 造一个合成分发包 zip（只带 `bundle.json` + 一份 POSIX 引擎本体）。
-//
-// 条目的名字与真包一致（`DeployFix`）：那不是审美 —— 推过去之后它会以这个名字落在
-// `<root>/DeployFix`，而 `engine stop` 的 pid 复用防护正是按这个名字认人的。
 func writeBundle(t *testing.T, runtime string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "engine.zip")
@@ -85,8 +71,6 @@ func TestGoBundlePlanNeedsNoPython(t *testing.T) {
 		t.Fatalf("没有 Python 的远端 + Go 单文件包 应当是 push，实际 %q（%s）", plan.Action, plan.Reason)
 	}
 	joined := strings.Join(plan.Steps, " | ")
-	// 判据是"**不依赖** Python 与解压"，不是"一个字都不许提 Python" ——
-	// 步骤里那句「（**不需要 Python**）」是**给人看的收益说明**，留着（它正是这一轨的目的）。
 	if strings.Contains(joined, "解压") || strings.Contains(joined, "zipfile") ||
 		strings.Contains(joined, "没有可用的 Python") {
 		t.Errorf("Go 包的步骤里不该出现解压 / 依赖 Python：%s", joined)
@@ -95,14 +79,12 @@ func TestGoBundlePlanNeedsNoPython(t *testing.T) {
 		t.Errorf("步骤里应当点明推的是哪个文件：%s", joined)
 	}
 
-	// **反证**：同一个探测（没有 Python）+ Python 形态的包 ⇒ 仍然 blocked。
 	blocked := remote.PlanBootstrap(target, pythonZip, noPython, false)
 	if blocked.Action != "blocked" || !strings.Contains(blocked.Reason, "Python") {
 		t.Fatalf("Python 形态的包 + 没有 Python 的远端 应当 blocked 且点名 Python，实际 %q / %q",
 			blocked.Action, blocked.Reason)
 	}
 
-	// 目标平台不在包里 ⇒ blocked，且**点名包里带了哪些平台**。
 	other := remote.PlanBootstrap(target, goZip,
 		remote.ProbeResult{Reachable: true, OSName: "darwin", Arch: "arm64"}, false)
 	if other.Action != "blocked" {
@@ -113,10 +95,6 @@ func TestGoBundlePlanNeedsNoPython(t *testing.T) {
 	}
 }
 
-// TestGoBundleBootstrapPushesTwoFiles 拿本机当"远端"**真跑一次** Bootstrap。
-//
-// 注入两条缝：`Push`（本地文件 → "远端"路径 = 复制）与 `Run`（把 ssh 命令在本机 `sh -c` 跑）。
-// 探测输出**故意假造**成"没有 Python 的 linux/x86_64"——那一格是本轨的前提，必须假造得出来。
 func TestGoBundleBootstrapPushesTwoFiles(t *testing.T) {
 	root := t.TempDir()
 	target := localTarget(t, root)
@@ -137,10 +115,8 @@ func TestGoBundleBootstrapPushesTwoFiles(t *testing.T) {
 			}
 			command := argv[len(argv)-1]
 			if strings.Contains(command, "uname -s") {
-				// 远端"事实"：可用的 linux/x86_64，**没有 Python**（参考实现到这一步就 blocked 了）。
 				return 0, "OS=linux\nARCH=x86_64\n", nil
 			}
-			// 拿本机当"远端"跑那条命令 —— **走 internal/proc**（源码守卫：子进程只能从那儿起）。
 			result, runErr := proc.RunText([]string{"sh", "-c", command},
 				proc.Options{Timeout: 60 * time.Second})
 			if runErr != nil {

@@ -10,17 +10,10 @@ import (
 	"time"
 )
 
-// POSIX 侧的原语（Python 的 `pid_alive`/`process_command`/`process_created`/`kill_pid` 的
-// 非 Windows 分支）。放在 `!windows` 构建标签里：`syscall.Kill` 在 Windows 上不存在。
-//
-// **这些分支不在金标里**（它们读的是活的机器：`/proc/<pid>`、`/proc/stat`），
-// 单测只覆盖"拿不到就降级"的行为。
-
 func posixAlive(pid int) bool {
 	if pid <= 0 {
 		return false
 	}
-	// 与 Python 的 `os.kill(pid, 0)` 等价：只探测存在性，不真发信号
 	process, err := os.FindProcess(pid)
 	if err != nil {
 		return false
@@ -48,7 +41,6 @@ func posixCreated(pid int) (float64, bool) {
 	if err != nil {
 		return 0, false
 	}
-	// comm 里可能有空格/括号 → 从最后一个 ")" 之后切
 	text := string(raw)
 	index := strings.LastIndex(text, ")")
 	if index < 0 {
@@ -62,8 +54,6 @@ func posixCreated(pid int) (float64, bool) {
 	if err != nil {
 		return 0, false
 	}
-	// `sysconf(SC_CLK_TCK)`：Go 的 syscall 包没导出它，而 Linux 上 USER_HZ **恒为 100**
-	// （所有主流架构一致）—— Python 侧读出来的也是 100，所以这里直接写死并在此说明。
 	const clockTicks = 100.0
 	boot := 0.0
 	statRaw, err := os.ReadFile("/proc/stat")

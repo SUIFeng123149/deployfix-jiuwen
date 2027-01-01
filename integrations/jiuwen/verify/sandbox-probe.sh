@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# sandbox-probe.sh —— 判据 N3-a 的**真往返**取证（2026-12-14 新增）。
-#
-# 与 `go test ./internal/sandboxadapter -run TestTier2GoesToSandbox` 的分工：
-#   · 那条 Go 用例钉的是**分流逻辑**（T2 进沙箱、T0/T1 留进程内、T3 永不）；
-#   · 本脚本钉的是**沙箱真的能接上** —— 构造得出对象不等于可用，必须跑一次真往返。
-#
-# 三条纪律（与 run-criteria.sh 同口径）：
-#   1. 缺前置 ⇒ 报 SKIP（不是 PASS）：没起沙箱服务时不假装通过；
-#   2. 机器可判：`sandbox_probe=PASS|FAIL|SKIP`；
-#   3. 退出码：PASS = 0，FAIL = 1，SKIP = 2。
 set -uo pipefail
 cd "$(dirname "$0")/../../.." || exit 1
 
@@ -36,7 +26,6 @@ if ! "$PY" -c "import openjiuwen" >/dev/null 2>&1; then
   exit 2
 fi
 
-# 开关关着 ⇒ 本层不探测，直接 SKIP（不是失败：默认就是关的）。
 case "${DEPLOYFIX_JIUWEN_SANDBOX:-}" in
   1|true|TRUE|yes|YES) ;;
   *) echo "sandbox_probe=SKIP reason=DEPLOYFIX_JIUWEN_SANDBOX 未打开"; exit 2 ;;

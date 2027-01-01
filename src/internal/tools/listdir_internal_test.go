@@ -9,7 +9,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// newListDirContext 造一个真目录树：项目根 + 若干文件/子目录（含一个**空目录**）。
 func newListDirContext(t *testing.T) (Deps, *ToolContext, string) {
 	t.Helper()
 	home := t.TempDir()
@@ -31,15 +30,6 @@ func newListDirContext(t *testing.T) (Deps, *ToolContext, string) {
 	return deps, ctx, projectRoot
 }
 
-// ⑫「没有列目录工具」（v0.56.108 P1-⑥，审计 tool-design-audit.md §3 硬缺口 1）：
-// 改前只有 read_file（对目录回「不是文件」）与 search（rglob，只给命中行）⇒
-// 模型看不见"目录里到底有什么"，为了 ls 只能 exec_command 过审批。
-//
-// 四条判据：
-//   - 一层、不递归（子目录里的文件不许出现）；
-//   - 目录名以 `/` 结尾，**空目录也要出现**（挂载点是不是空的，这正是历史真 bug 的形态）；
-//   - 顺序可复现（目录在前、各自字典序）；
-//   - 越界 / 不存在 / 不是目录 三种错因分开说。
 func TestListDirShowsOneLevelIncludingEmptyDirs(t *testing.T) {
 	deps, ctx, _ := newListDirContext(t)
 
@@ -81,24 +71,20 @@ func TestListDirShowsOneLevelIncludingEmptyDirs(t *testing.T) {
 	}
 }
 
-// 三种错因各说各的（与 read_file 的分工一致：说清**一个**原因，别并列）。
 func TestListDirNamesTheTrueCause(t *testing.T) {
 	deps, ctx, projectRoot := newListDirContext(t)
 
-	// ① 是文件，不是目录 ⇒ 明确指向 read_file
 	file := ListDir(deps, pyjson.NewObjectFrom(pyjson.F("path", "README.md")), ctx)
 	if file.OK || !strings.HasPrefix(file.Output, "不是目录: ") || !strings.Contains(file.Output, "read_file") {
 		t.Fatalf("是文件时要说「不是目录」并指向 read_file：%q", file.Output)
 	}
 
-	// ② 在白名单里、但真的没有 ⇒ 「不存在」
 	missing := ListDir(deps, pyjson.NewObjectFrom(pyjson.F("path", "nope")), ctx)
 	wantMissing := "不存在: " + filepath.Join(projectRoot, "nope")
 	if missing.OK || missing.Output != wantMissing {
 		t.Fatalf("缺失目录要说「不存在」：want %q got %q", wantMissing, missing.Output)
 	}
 
-	// ③ 真越界 ⇒ 只说「路径越界」，不许并列「或不存在」
 	outside := ListDir(deps, pyjson.NewObjectFrom(pyjson.F("path", "../elsewhere")), ctx)
 	if outside.OK || !strings.HasPrefix(outside.Output, "路径越界: ") ||
 		strings.Contains(outside.Output, "或不存在") {
@@ -106,8 +92,6 @@ func TestListDirNamesTheTrueCause(t *testing.T) {
 	}
 }
 
-// 本会话目录也列得到（与 `read_file` 同一套两块白名单）——
-// 模型看自己刚起的后台进程日志目录时，不该只能靠 read_file 撞文件名。
 func TestListDirReadsTheSessionsOwnDir(t *testing.T) {
 	home := t.TempDir()
 	sessionDir := filepath.Join(home, "sessions", "s1")
@@ -126,7 +110,6 @@ func TestListDirReadsTheSessionsOwnDir(t *testing.T) {
 	if !got.OK || !strings.Contains(got.Output, "bg-cmd-1.log") {
 		t.Fatalf("会话自己的目录必须列得到：ok=%v output=%q", got.OK, got.Output)
 	}
-	// 相对路径仍按项目根解析（与 `read_file` 同口径）：会话目录要**给绝对路径**
 	sess := ListDir(deps, pyjson.NewObjectFrom(pyjson.F("path", sessionDir)), ctx)
 	if !sess.OK || !strings.Contains(sess.Output, "logs/") {
 		t.Fatalf("会话根目录必须列得到：ok=%v output=%q", sess.OK, sess.Output)

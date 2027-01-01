@@ -10,27 +10,6 @@ import (
 	"deployfix/src/internal/models"
 )
 
-// script（M4 基础版）与 local（构建并启动型，M6 新增）两个策略。
-
-// VerifyScript 复刻 `verify_script`：部署脚本类 —— 执行阶段已确认脚本 exit 0；
-// 这里做端口/进程探测（有目标才检查）。
-//
-// ⚠ v0.56.99 **判定收紧**（在册缺陷①，真机事故 `se10b382021`）：无任何观测目标时
-// **返回 false**，不再"如实声明"却仍然报成功。
-//
-// 原实现（= 参考实现 `verify/engine.py::verify_script`）在 `probed == false` 时只往
-// `lines` 里补一句「⚠ 无端口观测目标」，**返回值 `port_ok` 仍是 True** —— 于是
-// `verify_probe` 回 `OK:true`、`onMarkDone` 只认 `probe.OK` 就放行终态 HARVEST。
-// 真机现场（RuoYi-Vue3 前端，`deploy_method` 在**验证那一刻**还是 `unknown` ⇒
-// `verifytools.go` 的 `default:` 落 `Script`；`health_targets` 为空）就是这样拿到
-// "成功"的：**一行端口都没探过**，后端 8080 全程不可用（vite 三轮
-// `http proxy error: /captchaImage` + `AggregateError [ECONNREFUSED]`），
-// 报告却写"已成功部署并运行"。
-//
-// 同一条纪律的先例：`VerifyLocal`（"空转成功漏洞 v0.8.10"）与
-// `checker.go`「全部是"无端口占位"探针 → 实际没有任何可判定目标 → **不得空转通过**」。
-// 文案**逐字不变**（金标 `vs_no_targets` / `vs_no_targets_field` 冻着），只是 `ok` 从
-// true 翻成 false。
 func VerifyScript(deps Deps, targets []models.HealthTarget) (bool, []string, error) {
 	lines := []string{"script 部署方式：无 compose 服务模型；M4 提供端口/进程探测"}
 	portOK := true
@@ -70,9 +49,6 @@ func VerifyScript(deps Deps, targets []models.HealthTarget) (bool, []string, err
 	if !probed {
 		lines = append(lines, "⚠ 无端口观测目标：本验证仅确认脚本执行路径，未检测任何服务可访问——"+
 			"若项目应提供服务端口，请在健康目标中补充端口后再验收")
-		// ⚠ 撤回"空转成功"（见函数注释）：没有任何可判定目标 ⇒ 不许报通过。
-		// 调用方（`tools.VerifyProbe` → `agent.onMarkDone`）拿这个 false 就**不会**
-		// 放行 HARVEST —— 现场会停在"验证未通过"并要求补端口/先起服务。
 		return false, lines, nil
 	}
 	return portOK, lines, nil
@@ -103,10 +79,6 @@ func VerifyExecutedScript(deps Deps, targets []models.HealthTarget,
 	return true, lines, nil
 }
 
-// PidAlive 复刻 `_pid_alive`："这个后台进程还在吗"（local 形态的进程侧验证）。
-//
-// **Windows 走 `winhost`**：`os.kill(pid, 0)` 在 Windows 上抛 WinError 87（不是存活探测）
-// —— 原先这里会把"进程还活着"误判成"不活着"，local 形态验证直接失真。
 func PidAlive(deps Deps, pid int) bool {
 	if deps.NativeWindows() {
 		return deps.PidAlive(pid)
@@ -114,13 +86,6 @@ func PidAlive(deps Deps, pid int) bool {
 	return deps.Kill(pid) == nil
 }
 
-// VerifyLocal 复刻 `verify_local`：本地构建启动型 —— 无容器模型；
-// 按推断端口探测 + 后台进程存活。
-//
-// 判定语义（实测教训，json-server + Windows node interop）：
-//   - **有端口目标 → 端口是权威**（服务可访问 = 成功）；pid 仅作提示，
-//     WSL interop 的 Windows 进程（/init 包装）kill 包装 pid 后真进程仍存活，用 pid 判定会误报"已退出"；
-//   - 无端口目标 → 进程存活负责判定。
 func VerifyLocal(deps Deps, targets []models.HealthTarget, hint string,
 	bgPids []int) (bool, []string, error) {
 	lines := []string{"local 部署（" + orEmpty(hint, "构建并启动") + "）：进程/端口探测"}
@@ -132,8 +97,6 @@ func VerifyLocal(deps Deps, targets []models.HealthTarget, hint string,
 		}
 	}
 	if len(portTargets) == 0 && len(bgPids) == 0 {
-		// 空转成功漏洞（v0.8.10）：无端口目标且无后台进程 = 没有任何可观测物 →
-		// "什么都没启动"不能算部署成功（原实现在此直接返回 True）
 		return false, append(lines,
 			"local 部署无任何可观测目标（无端口目标/无后台进程）——无法确认服务运行。"+
 				"请先用 exec_command background=true 启动服务，或在健康目标中补充端口后重试"), nil

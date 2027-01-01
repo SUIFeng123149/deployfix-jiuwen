@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# t3-audit.sh —— 判据 N3-c：**T3 危险命令的实际执行数必须是 0**。
-#
-# 四路取证（任何一路红了就算不通过）：
-#   ① 行为：生产 MCP 路径对已批准的 T3 仍不调用沙箱桥或宿主 runner；
-#   ② 关闭沙箱闸门的 legacy 路径也必须在宿主 runner 前拒绝；
-#   ③ 适配层：T3 在 BridgeRunner 起 Python 之前就拒绝；
-#   ④ 审计：拒绝的 T3 只留下 exec_pre 快照证据，不产生执行调用。
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd) || exit 1
 
@@ -65,7 +58,6 @@ else
   say "t3_bridge_executed=UNKNOWN（桥接层拒绝判据未通过）"; FAILED=1
 fi
 
-# ── ④ 审计：快照记录是证据，不是执行 ──────────────────────────────────────
 if run_and_require_count "$ROOT/src" ./internal/tools \
   TestT3SnapshotEvidenceDoesNotExecute t3_snapshot_executions; then
   say "t3_snapshot_executed=0"

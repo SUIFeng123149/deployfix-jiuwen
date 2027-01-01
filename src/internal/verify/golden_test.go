@@ -13,28 +13,11 @@ import (
 	"deployfix/src/internal/verify"
 )
 
-// `verify/engine.py`（825 行）金标重放（P2 第二十一块）。
-//
-// 这是"**部署到底算不算成功**"那套判据的逐字节复刻（`prompt.md` §3.6：8 种策略，
-// 成功判据写死）。冻的是四类东西：
-//
-//  1. **8 种策略的成功判据**（compose / dockerfile / script / local / services+systemd /
-//     k8s / helm）—— 一条都不许放宽（"只到进程还在"不算成功）；
-//  2. **端口/HTTP 探测的失败形状**（`失败: http:ConnectionRefusedError`、`HTTP 200`）；
-//  3. **轮询/重试次数与超时**（假时钟把 `monotonic` / `sleep` 也写进 `calls`）；
-//  4. 全部可观察原语（compose ps 解析 / 重启计数 / EXPOSE / Pod 状态 / 事件语义化）。
-//
-// **注入面**（与 regen 侧一一对应）：假 `Run`（argv + cwd + 整数秒超时逐字进 `calls`）/
-// 假 `Connect`（TCP）/ 假 `HTTP` 工厂 / 假 `FreePort` / **假时钟** / 假 which / 假 winhost
-// 与 winservice / 假 `IsDir`。**一次真子进程、一次真连接、一次真探端口、一次真写盘都没有** ——
-// 生产的四个原语自己挂闸门，由 `assembly_test.go` 的哨兵单测单独钉。
 func TestGoldenVerify(t *testing.T) {
 	cases, expected, err := golden.Load("verify")
 	if err != nil {
 		t.Fatalf("装载金标失败：%v", err)
 	}
-	// cases.json 里有 `<LIVE_HOME>` 占位符（"掩码真的被喂过一次"，§10.4 第 124 条）：
-	// Go 侧把它换成 `<HOME>`（= 掩码之后的形态），两侧比的是**掩码之后**的文本。
 	cases = liveHomeReplace(cases)
 	allowed, err := golden.LoadAllowed("verify")
 	if err != nil {
@@ -127,8 +110,6 @@ func verifyConstantsObject() *pyjson.Object {
 		pyjson.F("helm_connect_errors", verifyStrings(verify.HelmConnectErrors)),
 	)
 }
-
-// ── 逐条用例分发（与 regen 的 `DISPATCH` 一一对应）──────────────────────────
 
 func runVerifyCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
@@ -419,7 +400,6 @@ func verifyTargets(c *pyjson.Object) []models.HealthTarget {
 	return out
 }
 
-// partsText 复刻 regen 的 `parts()`：长文本用 `[["字符", 次数]]` 表达。
 func partsText(c *pyjson.Object, key string) string {
 	value := golden.Value(c, key)
 	if items, ok := value.([]any); ok {
@@ -643,7 +623,6 @@ func (f *verifyFake) deps() verify.Deps {
 		},
 		Kill: func(pid int) error {
 			if !f.pidsKnown[pid] {
-				// 不在用例声明的 pid 表里 → 走真实现（regen 侧也是"转发真 os.kill"）。
 				return nil
 			}
 			f.record(pyjson.F("os_kill", []any{pid, 0}))
@@ -739,7 +718,6 @@ func (d *verifyDoer) Open(url string, timeoutSeconds float64) (int, error) {
 		status = 200
 	}
 	if status >= 300 {
-		// **照 CPython 默认 opener**：3xx/4xx/5xx 一律抛 HTTPError。
 		return 0, &verify.PyNetError{Name: "HTTPError", Msg: "HTTP " + fmt.Sprint(status)}
 	}
 	return status, nil
@@ -796,12 +774,8 @@ func (f *verifyFake) planInstall(name string, command string, platform string, e
 	return plan, nil
 }
 
-// ── `<LIVE_HOME>` 占位符与掩码（§10.4 第 124 条）────────────────────────────
-
 const verifyLiveHome = "/home/tester"
 
-// liveHomeReplace 把 cases.json 里的 `<LIVE_HOME>` 换成 `<HOME>`
-// （两侧比的是"掩码之后"的文本 —— 与 tools 域同一手法）。
 func liveHomeReplace(cases *pyjson.Object) *pyjson.Object {
 	replaced := replaceInValue(cases, "<LIVE_HOME>", "<HOME>")
 	obj, _ := replaced.(*pyjson.Object)
@@ -829,7 +803,6 @@ func replaceInValue(value any, needle string, replacement string) any {
 	}
 }
 
-// maskVerify 把 `/home/tester` 掩成 `<HOME>`（复刻 regen 的 `_mask_obj` 中与 home 有关的那一半）。
 func maskVerify(value any) any {
 	switch typed := value.(type) {
 	case *pyjson.Object:

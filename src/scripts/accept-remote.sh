@@ -1,34 +1,10 @@
 #!/usr/bin/env bash
-# 远程部署真机验收（一条命令跑完全链路）—— P2 的"真 SSH 目标"验收入口。
-#
-# 用法：
-#   src/scripts/accept-remote.sh --check                     # 只跑本机就绪自检（不需要目标）
-#   src/scripts/accept-remote.sh user@host /path/on/server   # 全链路（目标机上的项目路径）
-#   src/scripts/accept-remote.sh user@host /path --name prod --identity ~/.ssh/id_ed25519
-#   DEPLOYFIX_BIN=/path/to/deployfix src/scripts/accept-remote.sh --check   # 指定已编好的二进制
-#
-# 为什么要这个脚本：真机验收的每一步都有前提（本机 ssh / 凭据 / 引擎分发包 / 目标机能不能跑），
-# 散着手敲容易"跑到一半发现少东西"。这里把前提检查、全链路、证据收集一次做完，
-# **每一步的原始输出都进报告文件**，验收结论以报告为准（不靠回忆）。
-#
-# ⚠ 2026-10-08 改成 Go（布局变更的连带修正）：
-#   本脚本原来打的是 `"$PY" -m deployfix …`（Python 参考实现）与
-#   `deployfix packaging build --out dist/engine --zip`（那个入口已随归档消失）⇒ **一步都跑不动**。
-#   现在：
-#     · CLI 一律走 **Go 二进制**（`$DEPLOYFIX_BIN` > 已构建的 `dist/gobuild/deployfix` >
-#       `go run ./cmd/deployfix`，后者需要 Go 工具链，见 `_scratch/goenv.sh`）；
-#     · 引擎分发包改用 **`_scratch/round_batch16/blockD/build_engine_release.sh`**（Go 形态，落 `dist/gobuild/`）。
-#
-# 退出码：0 全过；1 有步骤失败；2 用法/前提错误。
 set -u
 
-# 脚本在 `src/scripts/` 下 ⇒ 仓库根是往上两层（2026-10-07 起 Go 模块根 = `src/`）。
 REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 MODROOT=$REPO_ROOT/src
 cd "$REPO_ROOT" || exit 2
 
-# ── CLI 解析：三级 ────────────────────────────────────────────────────────
-# ① `$DEPLOYFIX_BIN` 显式指定；② 已构建产物 `dist/gobuild/deployfix`；③ 开发档 `go run ./cmd/deployfix`。
 CLI_MODE=""
 DF=()
 if [ -n "${DEPLOYFIX_BIN:-}" ] && [ -x "${DEPLOYFIX_BIN}" ]; then
@@ -136,7 +112,6 @@ fi
 say ""
 say "分发包：${BUNDLE:-（没做出来 → bootstrap 会跳过）}"
 
-# ── 3. 登记 + 体检 ────────────────────────────────────────────────────────
 if ! df remote list --json 2>/dev/null | grep -q "\"name\": \"$NAME\""; then
   if [ -n "$IDENTITY" ]; then
     run "3/6 登记目标（私钥凭据）" df remote add "$TARGET" --name "$NAME" --identity "$IDENTITY" || true
@@ -161,7 +136,6 @@ else
       --mission "$MISSION" --idle-timeout 600 --json || true
 fi
 
-# ── 6. 证据包 ─────────────────────────────────────────────────────────────
 run "6/6 诊断包（脱敏后的本机证据）" df diag --out "dist/diag-remote-accept-${STAMP}.zip" || true
 
 say ""

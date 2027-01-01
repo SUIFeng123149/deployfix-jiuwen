@@ -14,8 +14,7 @@ type GenerateOptions struct {
 	// Params 用户填的模板参数（nil = 全用默认值）。
 	Params *Params
 	// OutDir 目标目录（`HasOutDir=false` 时用「默认工作区 / 模板 key」）。
-	OutDir string
-	// HasOutDir 区分"没给"与"给了空串"（参考实现是 `out_dir=None` 那个判据）。
+	OutDir    string
 	HasOutDir bool
 	// Force 目录非空时覆盖。
 	Force bool
@@ -23,19 +22,6 @@ type GenerateOptions struct {
 	Config map[string]any
 }
 
-// GenerateProject 复刻 `generate_project`：渲染模板并落盘；目录非空且未 force 时抛
-// `FileExistsError`（文案逐字：`<root> 已存在且非空（--force 覆盖，或换个目录）`）。
-//
-// # 密值这条路（v0.49.0，用户明令）
-//
-// 密码类参数**不进工程** —— 渲染时只放 `${ENV}` 引用，真值写进敏感目录；留空的密值 =
-// 沿用敏感目录里已存的那份（长期记忆）。存下来之后工程里多三个文件：
-// `start.sh` / `start.ps1`（用 `--env-file` 指到敏感目录）与 `SECRETS.md`，README 追加一段说明。
-//
-// # 落盘的调用序列是契约
-//
-// 金标冻住了每一次 `mkdir` / `write`（**顺序、次数、路径**）：`root.mkdir` 一次、每个文件
-// 之前 `path.parent.mkdir` 一次、meta 文件**不** mkdir（它在 root 下）。
 func (d Deps) GenerateProject(tpl *Template, opts GenerateOptions) (*ScaffoldResult, error) {
 	root := ""
 	if opts.HasOutDir {
@@ -43,10 +29,6 @@ func (d Deps) GenerateProject(tpl *Template, opts GenerateOptions) (*ScaffoldRes
 	} else {
 		root = filepath.Join(d.DefaultWorkspace(opts.Config), tpl.Key)
 	}
-	// **短路顺序也是契约**：Python 的 `root.exists() and any(iter(root.iterdir())) and not force`
-	// 是**从左到右**求值的 —— `--force` 为真时 `iterdir()` **照样被调用**（金标
-	// `generate_root_not_empty_force` 的 calls 里就有那一条）。别"顺手优化"成
-	// `!force && exists`，那样 calls 会少一条。
 	if d.FS.Exists(root) {
 		children, err := d.FS.ListDir(root)
 		if err == nil && len(children) > 0 && !opts.Force {
@@ -151,9 +133,6 @@ func (d Deps) GenerateProject(tpl *Template, opts GenerateOptions) (*ScaffoldRes
 	}, nil
 }
 
-// startScript 复刻 `_start_script`：把敏感目录里的 env 文件喂给 compose（工程内不留明文）。
-//
-// `tpl_key` 在参考实现里是**没被用到**的参数（照抄签名上的这一项；Go 侧干脆不传）。
 func (d Deps) startScript(kind, secretsPath string) string {
 	compose := d.ComposeCmdText()
 	if kind == "ps1" {
@@ -171,11 +150,6 @@ func (d Deps) startScript(kind, secretsPath string) string {
 		compose + " --env-file \"$ENV_FILE\" up -d\n"
 }
 
-// ComposeCmdText 复刻 `_compose_cmd_text`：本机可用的 compose 命令。
-//
-// 真机教训（v0.49.1）：脚本里硬编码 `docker compose` 在没有 compose 插件的机器上直接 rc=125
-// 起不来 —— 而这台机器正是"只有 standalone docker-compose"。所以探测失败时**照参考实现**
-// 回落到 `docker compose`（那条 `except Exception` 分支），而不是把错误抛给用户。
 func (d Deps) ComposeCmdText() string {
 	argv, err := d.ComposeCmd()
 	if err != nil {
@@ -184,9 +158,6 @@ func (d Deps) ComposeCmdText() string {
 	return strings.Join(argv, " ")
 }
 
-// ReadMeta 复刻 `read_meta`：读取生成工程随附的元数据（不存在/损坏 → 空对象）。
-//
-// **只有** `OSError` / `ValueError` 会被吞；不是 dict 的顶层也算"读不到"。
 func (d Deps) ReadMeta(projectRoot string) *pyjson.Object {
 	path := filepath.Join(projectRoot, META_NAME)
 	text, err := d.FS.ReadText(path)
@@ -200,7 +171,6 @@ func (d Deps) ReadMeta(projectRoot string) *pyjson.Object {
 	return obj
 }
 
-// directoryNotEmptyError 复刻 `FileExistsError(f"{root} 已存在且非空（--force 覆盖，或换个目录）")`。
 type directoryNotEmptyError struct{ root string }
 
 func (e *directoryNotEmptyError) Error() string {
@@ -220,7 +190,6 @@ func anyNonEmpty(params *Params) bool {
 	return false
 }
 
-// pathOrEmpty 复刻 `str(secrets_path) if secrets_path else ""`。
 func pathOrEmpty(path *string) string {
 	if path == nil {
 		return ""

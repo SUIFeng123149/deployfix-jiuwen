@@ -1,16 +1,5 @@
 package cli_test
 
-// 第十二批 · S 轨：`report` / `replay` / `rollback` 三条命令体的判据。
-//
-// 形状照抄 `run_kb_test.go` / `run_gc_diag_tools_test.go`：**注入钩子 → 断言退出码 +
-// 用户可见文案**。这三条**不在** `testdata/golden/cli` 的 34 条 invocation 里
-//（活的会话库 / 真 git 子进程 / 真文件恢复，没法在 click 的进程内重放）——
-// 与 `setup` / `doctor` / `pick-folder` 同一档；判据本体在金标域 `session`(25) /
-// `uireport`(35)，真机装配在 `acceptance/61`。
-//
-// 每组都钉住**闸门关着那一档的形状**：响亮说"未执行（闸门未开：…）" + **非 0**，
-// **绝不**折成"没有改动 / 完成 0 条"（§10.4 第 72 / 75 条）。
-
 import (
 	"bytes"
 	"errors"
@@ -28,8 +17,6 @@ import (
 	"deployfix/src/internal/ui"
 )
 
-// mkdirAll / writeFile 是测试里造**真**目录/文件的两个小助手（`internal/cli` 的生产文件
-// 不许 import `os`，但测试文件没这条限制 —— 这里走真文件系统，不打桩）。
 func mkdirAll(path string) error { return os.MkdirAll(path, 0o755) }
 
 func writeFile(path string, text string) error {
@@ -49,7 +36,6 @@ func sessionRecord(projectRoot string) *pyjson.Object {
 	)
 }
 
-// reportDeps 是 `report` 那一组的假件（**六个钩子全注入，不碰机器**）。
 func reportDeps(t *testing.T) (cli.Deps, *[]string) {
 	t.Helper()
 	deps := systemForTest(t)
@@ -80,7 +66,6 @@ func reportDeps(t *testing.T) (cli.Deps, *[]string) {
 	return deps, touched
 }
 
-// TestReportRendersMarkdownAndExports ① 报告正文逐段 + `--out` 落盘（原样 Markdown）。
 func TestReportRendersMarkdownAndExports(t *testing.T) {
 	deps, _ := reportDeps(t)
 	deps.GitDiffStat = func(root string) (string, error) {
@@ -117,7 +102,6 @@ func TestReportRendersMarkdownAndExports(t *testing.T) {
 		t.Errorf("成功那一档 stderr 必须为空（闸门开着）：%q", errText)
 	}
 
-	// `--out`：写下去的是**原样 Markdown**，控制台上只多一行"已导出"。
 	written := map[string]string{}
 	deps.WriteUserFile = func(path string, text string) error {
 		written[path] = text
@@ -138,8 +122,6 @@ func TestReportRendersMarkdownAndExports(t *testing.T) {
 	}
 }
 
-// TestReportGitGateClosedIsLoudAndNonZero ② `git diff --stat` 闸门关着：
-// **响亮 + 非 0**，且**绝不许**折成"没有改动"那个形状。
 func TestReportGitGateClosedIsLoudAndNonZero(t *testing.T) {
 	deps, _ := reportDeps(t)
 	deps.GitDiffStat = func(string) (string, error) { return "", sandbox.ErrSubprocessGateClosed }
@@ -152,7 +134,6 @@ func TestReportGitGateClosedIsLoudAndNonZero(t *testing.T) {
 	if !strings.Contains(out, "# 妙手（DeployFix）会话报告 — s1") {
 		t.Errorf("闸门关着也不该把报告本体吞掉：%q", out)
 	}
-	// ……但那一步**没做**这件事必须在 stderr 上如实说出来（点名环境变量）。
 	if !strings.Contains(errText, "未执行（闸门未开：") {
 		t.Errorf("必须原样打出「未执行（闸门未开：…）」：%q", errText)
 	}
@@ -164,8 +145,6 @@ func TestReportGitGateClosedIsLoudAndNonZero(t *testing.T) {
 	}
 }
 
-// TestReportOtherGitFailuresAreSwallowed ③ 参考实现的吞异常那一档（git 没装 / 超时）：
-// **不响亮、退出码 0、那一段不出现**（与闸门那一档分开 —— 那是"试过了没成"）。
 func TestReportOtherGitFailuresAreSwallowed(t *testing.T) {
 	deps, _ := reportDeps(t)
 	deps.GitDiffStat = func(string) (string, error) { return "", errors.New("exec: git: not found") }
@@ -182,7 +161,6 @@ func TestReportOtherGitFailuresAreSwallowed(t *testing.T) {
 	}
 }
 
-// TestReportMissingSessionIsBusinessFailure ④ 会话不存在 → 红字 + 退出码 1（参考实现原话）。
 func TestReportMissingSessionIsBusinessFailure(t *testing.T) {
 	deps, touched := reportDeps(t)
 	deps.SessionGet = func(string) (*pyjson.Object, error) { return nil, nil }
@@ -209,7 +187,6 @@ func replayDeps(t *testing.T) (cli.Deps, *[]string) {
 	return deps, touched
 }
 
-// TestReplayMissingTranscriptIsLoud ① 轨迹不存在 → 参考实现原话 + 退出码 1 + **不**去回放。
 func TestReplayMissingTranscriptIsLoud(t *testing.T) {
 	deps, touched := replayDeps(t)
 	code, out, _ := runCommandForTest(t, deps, "replay", "s1")
@@ -221,7 +198,6 @@ func TestReplayMissingTranscriptIsLoud(t *testing.T) {
 	}
 }
 
-// TestReplayDelegatesFastFlagAndRuns ② `--fast` 逐字转发；回放本体报错 → 退出码 1。
 func TestReplayDelegatesFastFlagAndRuns(t *testing.T) {
 	deps, _ := replayDeps(t)
 	deps.TranscriptIsFile = func(string) bool { return true }
@@ -236,7 +212,6 @@ func TestReplayDelegatesFastFlagAndRuns(t *testing.T) {
 	if seenDir != "/sess/s1" || !seenFast {
 		t.Errorf("入参没转对：dir=%q fast=%v", seenDir, seenFast)
 	}
-	// 不给 `--fast` 时是**假**（参考实现的 `fast: bool = False`）。
 	if _, _, _ = runCommandForTest(t, deps, "replay", "s1"); seenFast {
 		t.Error("不给 --fast 时不该是真")
 	}
@@ -261,8 +236,6 @@ func rollbackDeps(t *testing.T) cli.Deps {
 	return deps
 }
 
-// TestRollbackGateClosedIsLoudAndNonZero ① 闸门关着（`agent.GatesClosedError`）：
-// **非 0** + 文案点名环境变量 + **一行过程行都不打**。
 func TestRollbackGateClosedIsLoudAndNonZero(t *testing.T) {
 	deps := rollbackDeps(t)
 	deps.RollbackRun = func(string, string, string) ([]string, error) {
@@ -282,7 +255,6 @@ func TestRollbackGateClosedIsLoudAndNonZero(t *testing.T) {
 	}
 }
 
-// TestRollbackRendersProcessLines ② 过程行的三段上色口径（恢复: / 含"注意" / 其余）。
 func TestRollbackRendersProcessLines(t *testing.T) {
 	deps := rollbackDeps(t)
 	seen := [3]string{}
@@ -308,7 +280,6 @@ func TestRollbackRendersProcessLines(t *testing.T) {
 		t.Errorf("入参没转对（会话目录/项目根/部署方式）：%v", seen)
 	}
 
-	// 会话不存在 → 红字 + 退出码 1（与 `report` 同一条参考实现原话）。
 	deps.SessionGet = func(string) (*pyjson.Object, error) { return nil, nil }
 	code, out, _ = runCommandForTest(t, deps, "rollback", "s9")
 	if code != cli.ExitBusiness || !strings.Contains(out, "会话不存在: s9") {
@@ -316,16 +287,6 @@ func TestRollbackRendersProcessLines(t *testing.T) {
 	}
 }
 
-// TestRollbackRunKeepsSnapshotError 是**跨层签名缺口**那一处的判据：
-//
-// `agent.SnapshotRollback.RollbackFiles() []string` 没有 error，而
-// `sandbox.SnapshotManager.RollbackFiles()` 有（读 `snapshots.jsonl` 坏了要报错）。
-// 装配处的适配器把 error **留住**并拦下 —— 抹掉它就会把"快照读坏了"折成
-// `PerformRollback` 的「无已备份文件（会话未做过文件修改）」（**假结论**）。
-//
-// 这一条走的是**真生产装配**（`cli.System` + 真 `sandbox` + 真会话目录）：
-// 会话目录里放一行坏 `snapshots.jsonl`，子进程闸门"开着"（注入的 `Environ` 只回答那一个
-// 变量，**不改环境**）⇒ 命令必须**非 0** 且把那条 error 原样打出来，**绝不**说"无已备份文件"。
 func TestRollbackRunKeepsSnapshotError(t *testing.T) {
 	home := t.TempDir()
 	projectRoot := t.TempDir()
@@ -355,7 +316,6 @@ func TestRollbackRunKeepsSnapshotError(t *testing.T) {
 	if err := mkdirAll(sessionDir); err != nil {
 		t.Fatalf("建会话目录失败：%v", err)
 	}
-	// 一行**读不出来**的快照（`SnapshotManager.Entries` 会回 error）。
 	if err := writeFile(filepath.Join(sessionDir, "snapshots.jsonl"), "{ 这不是 JSON }\n"); err != nil {
 		t.Fatalf("写坏快照失败：%v", err)
 	}
@@ -372,10 +332,6 @@ func TestRollbackRunKeepsSnapshotError(t *testing.T) {
 	}
 }
 
-// TestRemoteDeployFailureExitCodeWithJSON `--json` **不改变退出码**：
-// 参考实现是 `if as_json: print_json(...)` 之后**统一** `Exit(0 if ok else 1)` ——
-// 第一版写成 `return writeJSON(...)`（提前返回 ⇒ `--json` 恒回 0），
-// 真机 `acceptance/61` ⑦.2 抓到的。
 func TestRemoteDeployFailureExitCodeWithJSON(t *testing.T) {
 	deps, _ := remoteDeployDeps(t)
 	deps.RemoteDeploy = func(connections.Entry,
@@ -394,17 +350,6 @@ func TestRemoteDeployFailureExitCodeWithJSON(t *testing.T) {
 	}
 }
 
-// ── 生产装配（**真会话库 + 真闸门**那一档）────────────────────────────────────
-
-// TestReportAgainstRealStoreAndRealGate 是这一组的"接线真的通"证据：
-//
-// 用 `cli.System(...)` 的**生产装配**（`systemForTest` 那一份），在临时数据目录里
-// 建一个**真** `sessions.db`（`store.Open` + `Create` + `AddCommand` + `AddPatch`），
-// 然后跑 `report`。两条口径同时钉住：
-//
-//	① `SessionGet` / `SessionCommands` / `SessionPatches` 真的读到了那张表；
-//	② `GitDiffStat` 走的是**真** `sandbox.SnapshotSystem` 的 gated runner ——
-//	   `Environ` 全空 ⇒ 闸门关着 ⇒ **响亮 + 非 0**（一个子进程都不起）。
 func TestReportAgainstRealStoreAndRealGate(t *testing.T) {
 	home := t.TempDir()
 	stdout, stderr := &bytes.Buffer{}, &bytes.Buffer{}
@@ -451,20 +396,16 @@ func TestReportAgainstRealStoreAndRealGate(t *testing.T) {
 		!strings.Contains(dir, "sessions") {
 		t.Errorf("会话目录拼错了：%q", dir)
 	}
-	// `replay` 在同一个 home 上：轨迹不存在 ⇒ 参考实现原话 + 退出码 1。
 	code, out, _ = runCommandForTest(t, deps, "replay", "s1")
 	if code != cli.ExitBusiness || !strings.Contains(out, "会话轨迹不存在: s1") {
 		t.Errorf("真会话目录里没有 transcript.jsonl ⇒ 应当如实说轨迹不存在：code=%d out=%q", code, out)
 	}
-	// `rollback` 在同一个 home 上：闸门关着 ⇒ 响亮 + 非 0（`agent.GatesClosedError`）。
 	code, out, _ = runCommandForTest(t, deps, "rollback", "s1")
 	if code == cli.ExitOK || !strings.Contains(out, "未执行（闸门未开：") {
 		t.Errorf("回滚的闸门默认关着 ⇒ 必须响亮 + 非 0：code=%d out=%q", code, out)
 	}
 }
 
-// TestReplayPrinterIsTheHostConsole `ui.Printer` 的 CLI 实现（`richConsole`）：
-// `PrintNoMarkup` 是降级重试那一档，必须**一个标记都不解析**。
 func TestReplayPrinterIsTheHostConsole(t *testing.T) {
 	deps := systemForTest(t)
 	stdout := &bytes.Buffer{}

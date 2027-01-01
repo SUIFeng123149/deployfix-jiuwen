@@ -20,9 +20,7 @@ const (
 	// IssueBackfillMaxLimit is the hard ceiling even when the caller asks larger.
 	IssueBackfillMaxLimit = 50
 	// IssueBackfillIssueURLTemplate is the canonical single-Issue endpoint.
-	IssueBackfillIssueURLTemplate = "https://api.github.com/repos/%s/%s/issues/%s"
-	// IssueBackfillCommentsURLTemplate is the bounded comments endpoint used by
-	// targeted refresh. It fetches the last page, not the complete comment history.
+	IssueBackfillIssueURLTemplate    = "https://api.github.com/repos/%s/%s/issues/%s"
 	IssueBackfillCommentsURLTemplate = "https://api.github.com/repos/%s/%s/issues/%s/comments"
 )
 

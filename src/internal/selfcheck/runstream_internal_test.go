@@ -5,11 +5,6 @@ import (
 	"testing"
 )
 
-// Run 的 stream=true 在 Go 侧没有「继承终端 stdio」这回事（统一走 proc.RunText，
-// 见 system.go::gatedProc 的登记差异）—— 若照抄参考实现的「见上方输出」，用户看到的是
-// 一句指向空白的话。2026-10-25 实测：docker pull 三个源全失败，日志里三次都是
-// 「见上方输出」，而真因（`Error response from daemon: ... context deadline exceeded`）
-// 明明就在捕获到的 stderr 里。这条测试钉住「把真因带出来」。
 func TestRunStreamBringsTheRealReasonBack(t *testing.T) {
 	cases := []struct {
 		name   string

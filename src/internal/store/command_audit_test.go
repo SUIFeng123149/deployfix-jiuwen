@@ -8,12 +8,6 @@ import (
 	"deployfix/src/internal/store"
 )
 
-// v0.56.164（`CURRENT.md` 下一轮候选 ⑪）：命令**开跑那一刻**就要有一行账，
-// 否则卡住 / 零输出的命令在库里根本不存在 —— 事后看会话像是什么都没做。
-//
-// `exit_code` 为 NULL 在 `internal/deployed/lifecycle.go` 里的既有含义是
-// "会话结束时还在跑"，所以"预落一行 + 结束回填"不需要改表结构。
-
 func TestStartCommandLandsARowThatReadsAsStillRunning(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "sessions.db")
 	st, err := store.Open(dbPath)
@@ -72,8 +66,6 @@ func TestFinishCommandBackfillsTheExitCode(t *testing.T) {
 	}
 }
 
-// FinishCommand(nil) 是**故意的空操作**：错误路径今天写的就是 NULL，
-// 本轮保守不动（改成 0 等于凭空宣布"命令成功退出"）。
 func TestFinishCommandNilKeepsTheRowOpen(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "sessions.db")
 	st, err := store.Open(dbPath)
@@ -100,8 +92,6 @@ func TestFinishCommandNilKeepsTheRowOpen(t *testing.T) {
 	}
 }
 
-// DiscardCommand：命令根本没起来（闸门关着）⇒ 撤掉那行，
-// 留一条 NULL 就是凭空说"它还在跑"，比没有更糟。
 func TestDiscardCommandRemovesThePreLandedRow(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "sessions.db")
 	st, err := store.Open(dbPath)
@@ -123,12 +113,6 @@ func TestDiscardCommandRemovesThePreLandedRow(t *testing.T) {
 		t.Fatalf("撤销之后不该还留着一行：%v", cmds)
 	}
 }
-
-// v0.56.171（`CURRENT.md` 下一轮候选 ④）：`exit_code` 为 NULL 从今往后**只有一个意思** ——
-// 「这条命令还在跑」。之前超时 / 空闲切断 / 用户中止 / 起不来这四条路也写 NULL，
-// 于是死掉的命令在 `SessionOpenCommands` 眼里全是常驻服务，点一下「启动」就重拉一遍。
-// 现在那四条路写 `end_reason`（值见 `tools.EndReason*`），`exit_code` 仍是 NULL；
-// 「还开着」的判据变成**两个条件**，且落在 SQL 里。
 
 func TestFinishCommandRecordsTheEndReasonRatherThanStayingOpen(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "sessions.db")
@@ -155,7 +139,6 @@ func TestFinishCommandRecordsTheEndReasonRatherThanStayingOpen(t *testing.T) {
 	if code, _ := all[0].Get("exit_code"); code != nil {
 		t.Fatalf("没拿到退出码就还是 NULL，拿到 %v", code)
 	}
-	// 但「还开着」的读面必须看不见它了 —— 否则点「启动」会把死命令再拉一遍。
 	open, err := st.OpenCommands("s1")
 	if err != nil {
 		t.Fatalf("读「还开着」的命令失败：%v", err)

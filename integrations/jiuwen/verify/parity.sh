@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# parity.sh —— 两条路径（进程内 / MCP）逐字节一致的**真机**取证。
-#
-# 与 Go 单测的分工：单测在进程内比 ToolResult；这里走**真子进程 + 真 stdio**，
-# 比的是「跨进程传输之后还是不是同一份结果」。
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 

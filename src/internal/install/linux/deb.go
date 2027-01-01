@@ -13,30 +13,16 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// 这一文件是 `linux_package.py` 的 `.deb` 半边（外加两种形态共用的文本生成器）。
-//
-// **产物形状是字节契约**：`control` 的字段顺序 / `Depends:` 恒空 / 启动器与桌面入口的正文
-// 都逐字冻在 `testdata/golden/linux_package/expected.json` 里。改文案 = 改契约。
-
-// TreeEntry 是 staging / AppDir 的一行：`目标路径 ← (源文件|目录 | 文本)`。
-//
-// 保序切片（不是 map）：**顺序是契约** —— `_populate` 按它铺文件，`calls` 逐条对账。
 type TreeEntry struct {
 	Target string
 	Source string // 空串 = 内容是 Text
 	Text   string
-	// Mode 是**文本条目**落盘后要显式置的权限位（0 = 不置，沿用默认的 0644）。
-	//
-	// 只有"这个文本本身就是个可执行文件"才需要它：`/usr/bin/deployfix` 启动器。
-	// 缺了它用户装完敲 `deployfix` 就是 `Permission denied`（v0.56.87 修）。
-	// `Source` 条目不走这里 —— 拷过来的权限由源决定，AppImage 侧另有 NormalizeModes 归一。
-	Mode int
+	Mode   int
 }
 
 // Tree 是保序的条目表。
 type Tree []TreeEntry
 
-// DebResult 一次 `.deb` 构建的事实（给 CLI / 测试 / 验收脚本看）。
 type DebResult struct {
 	Path      string
 	Version   string
@@ -47,7 +33,6 @@ type DebResult struct {
 	Steps     []string
 }
 
-// ToDict 复刻 `DebResult.to_dict()`（**键序照抄**；`ok` 会真去问文件系统）。
 func (r *DebResult) ToDict(d Deps) *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("package", PackageName),
@@ -61,13 +46,8 @@ func (r *DebResult) ToDict(d Deps) *pyjson.Object {
 	)
 }
 
-// OK 复刻 `DebResult.ok`：**产物真的在盘上**且含文件才算成功。
 func (r *DebResult) OK(d Deps) bool { return d.FS.IsFile(r.Path) && r.Files > 0 }
 
-// DebArch 是 Debian 的架构名（`x86_64 → amd64`、`aarch64 → arm64`）。
-//
-// 注意别和 `artifacts.platform_key()` 混：那个是**产物平台标识**（`linux-x86_64`），
-// 这个是**发行版包架构**（`amd64`）。两者用途不同，故意分开。
 func (d Deps) DebArch(machine string) string {
 	mach := machine
 	if mach == "" {
@@ -98,10 +78,6 @@ type Controller struct {
 	Description string
 }
 
-// ControlText 生成 `DEBIAN/control`（字段顺序按 Debian 惯例；`Depends` 留空 + `Suggests` 提示可选件）。
-//
-// **`Depends:` 恒空**：产物自带 CPython 与全部 Python 依赖；容器后端按 ADR-3 绝不代装
-// （`DECISIONS.md` D5）。GTK 栈只 `Suggests`（不自动拉）。
 func (d Deps) ControlText(opts Controller) string {
 	desc := opts.Description
 	if desc == "" {
@@ -163,7 +139,6 @@ func DesktopText(version string) string {
 	}, "\n")
 }
 
-// ReadmeText 是包内 README（含"可选件刻意不自动安装"那一段 —— ADR-3 的用户可见面）。
 func ReadmeText(version string) string {
 	return "DeployFix（妙手）v" + version + " —— 系统级安装（.deb）\n" +
 		strings.Repeat("=", 48) + "\n" +
@@ -192,10 +167,6 @@ func ReadmeText(version string) string {
 		"（数据目录 ~/.deployfix 需要你自己删）\n"
 }
 
-// pySplitLines 复刻 `str.splitlines()` 的常见分支（`\n` / `\r\n` / `\r`）。
-//
-// **登记在案**：Python 还会在 `\v` / `\f` / `\x1c-\x1e` / `\x85` / `U+2028` / `U+2029`
-// 处切行，本实现只认三种换行（描述文案里不会出现那几种字符）。
 func pySplitLines(text string) []string {
 	if text == "" {
 		return []string{}
@@ -205,10 +176,6 @@ func pySplitLines(text string) []string {
 	return strings.Split(normalized, "\n")
 }
 
-// StagingTree 是 staging 里每个**目标路径**对应的内容。
-//
-// 目录项用 `Source` 表示"整棵拷过去"；文本项 `Source == ""` 时用 `Text`。
-// `（返回纯数据，便于测试逐条断言 —— 真的拷贝由 BuildDeb 做。）`
 func (d Deps) StagingTree(artifactDir string, opts StagingOptions) (Tree, error) {
 	artifact := artifactDir
 	exe := hostpath.Join(artifact, ExeName)
@@ -257,13 +224,6 @@ type StagingOptions struct {
 	Maintainer  string
 }
 
-// Populate 按 `tree` 把文件铺出来，返回**文件数**。
-//
-// 三种条目（`StagingTree` / `AppDirTree` 用同一套语义）：
-//
-//   - `Source` 是目录：整棵拷到目标路径**下面**；
-//   - `Source` 是文件：把这个文件拷成**目标路径本身**（AppImage 的图标是单个文件）；
-//   - `Source` 为空：把 `Text` 写在目标路径。
 func (d Deps) Populate(staging string, tree Tree) (int, error) {
 	files := 0
 	for _, entry := range tree {
@@ -320,16 +280,6 @@ func (d Deps) Populate(staging string, tree Tree) (int, error) {
 	return files, nil
 }
 
-// ArtifactVersion 是产物自己的版本号（`""` = 认不出来）。
-//
-// 两条路，**先可靠的那条**：
-//
-//  1. 产物里的清单（`client-bundle.json` / `bundle.json`，根目录或 `_internal/` 下）；
-//  2. **直接问产物**：跑 `<exe> version`，用正则取最后一个 `x.y[.z]` —— onedir 产物**不带**
-//     清单，所以这条才是主路；问不出来才返回空串（调用方据此回落 `0.0.0` 并**在输出里如实显示**）。
-//
-// 坑记：`version` 的输出是 `妙手（DeployFix）v0.31.1` —— 版本号**粘在中文尾部**，
-// 按空格切词拿不到，必须用正则取最后一个 `x.y.z`。
 func (d Deps) ArtifactVersion(artifactDir string, timeout int) (string, error) {
 	artifact := d.FS.ExpandUser(artifactDir)
 	for _, candidate := range []string{
@@ -373,10 +323,6 @@ func (d Deps) ArtifactVersion(artifactDir string, timeout int) (string, error) {
 
 var versionPattern = regexp.MustCompile(`\d+\.\d+(?:\.\d+)*`)
 
-// AssertSanePermissions 检查 `DEBIAN` 目录权限必须落在 0755..0775（dpkg-deb 的硬要求）。
-//
-// 在 Windows 挂载盘（9p/DrvFs）上 chmod 无效、恒为 0777 —— 与其让 dpkg-deb 抛
-// `control directory has bad permissions 777`，不如直接说清"别把工作目录放在那种盘上"。
 func (d Deps) AssertSanePermissions(controlDir string) error {
 	if !d.FS.Exists(controlDir) {
 		return nil
@@ -413,19 +359,7 @@ type DebOptions struct {
 	WorkDir    *string
 }
 
-// BuildDeb 把 onedir 产物打成 `.deb`（免 root 构建；安装才需要 root）。
-//
-// **工作目录默认走系统临时目录**（不是 `out_dir`）：`dpkg-deb` 要求 `DEBIAN` 目录权限在
-// 0755..0775，而 **Windows 挂载盘上 chmod 是空操作、恒为 777** → 在仓库目录里直接打包会报
-// `control directory has bad permissions 777`。所以：在 POSIX 权限的文件系统上做 staging，
-// 最后把成品 `.deb` **拷回** `out_dir`。
-//
-// 缺省落点走 `internal/artifacts`（命名/落点是**单一事实来源**）：
-// `dist/artifacts/deployfix-client-linux-<arch>-<版本>.deb`；`OutDir` 显式给了就照给的来
-// （那时用 Debian 自己的 `deployfix_<版本>_<架构>.deb` —— 两套词表，参考实现如此）。
 func (d Deps) BuildDeb(artifactDir string, opts DebOptions) (*DebResult, error) {
-	// 业务层"进门第一步"：闸门关着就如实说"这一步没做"，**不返回**参考实现里
-	// "找不到 dpkg-deb" / "dpkg-deb 构建失败"那个形状（§10.4 第 55/108 条）。
 	if GateClosedSubprocess(d.GateEnv) {
 		return nil, GateClosedError{Env: EnvAllowSubprocess, What: "打包（.deb）"}
 	}
@@ -554,7 +488,6 @@ func (d Deps) BuildDeb(artifactDir string, opts DebOptions) (*DebResult, error) 
 	return result, nil
 }
 
-// InspectDeb 看包里的元数据与文件清单（`dpkg-deb --info` / `-c`）；测试与验收都用它。
 func (d Deps) InspectDeb(path string) (*pyjson.Object, error) {
 	dpkg, err := d.FindDpkgDeb()
 	if err != nil {

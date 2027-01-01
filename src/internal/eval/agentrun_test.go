@@ -14,10 +14,6 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// 这一层原本是空的：`eval.System` 不注入 `RunAgent` 时每个场景都返回
-// `ErrRunAgentNotWired` —— 评测跑了一遍，其实什么都没跑。本文件的判据是
-// 「真的把生产装配 `agent.System` 跑起来了」，所以它必须走真 Agent 循环、
-// 真工具注册表、真会话库，只在**模型**这一格换成假件。
 func TestNewAgentRunnerDrivesTheRealAgentLoop(t *testing.T) {
 	root := t.TempDir()
 	sessionDir := filepath.Join(root, ".eval-session")
@@ -79,9 +75,6 @@ func TestNewAgentRunnerDrivesTheRealAgentLoop(t *testing.T) {
 	if !strings.Contains(report.Summary, "证据不足") {
 		t.Fatalf("结论没带上模型给的理由：%q", report.Summary)
 	}
-	// `mark_stuck` 是控制类工具：它在 dispatch 里就地 escalate 并直接返回，
-	// 不走 onToolCall，所以迭代数与工具轨迹都还是 0 / 空 —— 这不是缺陷，
-	// 而是「模型一句话就喊停」的真实形状。判据只钉终态与理由。
 	if report.Iterations != 0 {
 		t.Fatalf("mark_stuck 就地收尾，迭代数应当是 0，实际 %d", report.Iterations)
 	}
@@ -90,8 +83,6 @@ func TestNewAgentRunnerDrivesTheRealAgentLoop(t *testing.T) {
 	}
 }
 
-// 假件不齐时必须**响亮**报错，不许悄悄跑一个没有工具的会话（那会让评测
-// 把「模型没工具可用」记成模型的问题）。
 func TestAgentRunnerRefusesAnEmptyRegistry(t *testing.T) {
 	runner := eval.NewAgentRunner(eval.AgentRunnerOptions{
 		GateEnv: func(string) string { return "" },

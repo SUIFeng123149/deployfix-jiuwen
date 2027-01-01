@@ -1,22 +1,3 @@
-"""会话资源回收金标的参考侧生成器（python: src/deployfix/gc.py）。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/gc/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/gc
-
-注入点（全部 monkeypatch，`finally` 还原 —— §11.1 的规矩）：
-  - `datetime.now`（注入固定 `now`，否则「超期」判据随日历漂移）；
-  - `winhost.native_windows` / `winhost.process_command`（`_cmdline_first` 的 Windows 分支）；
-  - `winhost.pid_alive` / `winhost.kill_pid`（Windows 分支的存在性/终止）；
-  - `gc.os`（**只**含 `kill` 的替身：POSIX 分支的存在性探测与 SIGTERM —— 不碰真的 os 模块，
-    否则会影响同进程里其它东西）；
-  - `gc._cmdline_first`（kill_pids 的"还是不是原来那个进程"校验，此处只喂原始 argv）。
-
-会话库是**鸭子类型的假 store**（`list`/`delete`），两侧同一批行 —— 不必起 sqlite。
-其余全是**真实现**：`read_bg_pids`/`_bg_pids_from_logs`/`prune_orphan_dirs`/`prune_sessions`/
-`collect_stale_bg_pids`/`_cmdline_first`/`kill_pids` 的判定与话术都照跑。
-
-顺序不是契约：Python 的 `iterdir`/`glob` 无序，涉及它们的返回值这里已 `sorted`。
-"""
 from __future__ import annotations
 
 import argparse
@@ -29,16 +10,13 @@ from datetime import datetime
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
 from deployfix import gc as G  # noqa: E402
 from deployfix import winhost as W  # noqa: E402
-
-# 注意：`gc.py` 里的 `from deployfix import winhost` 写在**函数体内**，
-# 所以 `G.winhost` 不存在 —— 要 monkeypatch 的是 `deployfix.winhost` 这个模块本身。
 
 
 class FakeStore:
@@ -105,7 +83,6 @@ def bg_pids_cases(cases: dict) -> dict:
                 make_logs(session_dir, case["log_names"])
             out[case["id"]] = {
                 "read": G.read_bg_pids(session_dir),
-                # Python glob 无序 → 排序后才进金标
                 "from_logs": sorted(G._bg_pids_from_logs(session_dir)),
             }
     return out

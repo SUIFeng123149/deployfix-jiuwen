@@ -7,8 +7,6 @@ import (
 	"unsafe"
 )
 
-// 真 Win32 原语（对应 Python 侧 ctypes 的 `kernel32`/`user32` 调用）。
-// **不引新依赖**：全部走 `syscall.NewLazyDLL`。
 const (
 	swHide       = 0 // SW_HIDE
 	swShowNormal = 1 // SW_SHOWNORMAL
@@ -69,9 +67,6 @@ func showAndForeground(hwnd uintptr) bool {
 	return true
 }
 
-// enumerateWindows 枚举本机顶层窗口：`[{hwnd, pid, cls, title, visible}]`。
-//
-// 拿不到就返回空表（**绝不抛**）—— 窗口列表只是诊断/体验用，不该把启动带崩。
 func enumerateWindows() []WindowRow {
 	rows := []WindowRow{}
 	callback := syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {

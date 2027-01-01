@@ -1,12 +1,5 @@
 package web_test
 
-// `ask` 域金标（P3 第十一块后半：`/api/ask` 本体）—— `internal/web/ask.go` + `askhelpers.go`。
-//
-// 重放纪律与其它域一致：**用例里的假件由本文件装**（参考侧 `regen.py` 装的是同一批假件），
-// `calls` 逐条比（"读了机器"的顺序与实参）、`body` 比值、**`body_text` 逐字节比**
-// （成功响应的键序就是契约）、`status` 比状态码。
-// 一次真读盘 / 真写盘 / 真 bind / 真出网 / 真子进程都没有（假件全在这一层）。
-
 import (
 	"errors"
 	"os"
@@ -57,11 +50,6 @@ func TestGoldenAsk(t *testing.T) {
 		}
 		seen++
 		got := runAskCase(t, c)
-		// v0.56.190：与 agent 域同款的一次性转储开关（`GOLDEN_DUMP=<目录>` 才动）。
-		//
-		// 为什么现在才加：这次改确认卡，`body`/`body_text`/`calls` 三样一起变，而失败信息只
-		// 打印第一处不同 —— 逐条把实际值写出来，才能拿脚本只改该改的那几条，并把"除了预期
-		// 的那几处，其余逐字节没动"当成一次可复核的断言（agent 域 `dumpGoldenCase` 的先例）。
 		dumpAskCase(t, id, got)
 		compareAskRow(t, id, got, want)
 	}
@@ -185,10 +173,6 @@ func TestAskKeepsExplicitCloneTargetPendingConfirmation(t *testing.T) {
 	}
 }
 
-// dumpAskCase 是**改契约时的一次性工具**（给 `GOLDEN_DUMP=<目录>` 才动）：把每条用例的
-// **实际** `{status, body, body_text, calls}` 写成 `<目录>/<id>.json`（与 agent 域同形）。
-//
-// 平时不设这个环境变量 ⇒ 一个字节都不写。
 func dumpAskCase(t *testing.T, id string, got *pyjson.Object) {
 	dir := os.Getenv("GOLDEN_DUMP")
 	if dir == "" {
@@ -231,11 +215,6 @@ func compareAskRow(t *testing.T, id string, got *pyjson.Object, want *pyjson.Obj
 	}
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧：`<LIVE_HOME>` → 固定 home、`<REAL_HOME>` → **跑 regen 那台机器**的真 home，
-// 掩码之后两者都变成 `<HOME>`。Go 侧把两个占位符都换成 `<HOME>`（**键与值都要换** ——
-// 假目录树的键就是路径本身），于是两侧比的是**掩码之后**的文本。
 func replaceAskHome(cases *pyjson.Object) *pyjson.Object {
 	return replaceAskObject(cases, 0)
 }
@@ -265,9 +244,6 @@ func replaceAskText(text string) string {
 		text = strings.ReplaceAll(text, "<REAL_HOME>", `D:\deployfix-jiuwen\src\test-home`)
 		return goldenFixturePath(text)
 	}
-	// ⚠ 换成**这台机器的真 home**（不是字面量 `<HOME>`）：Go 侧要用真绝对路径，
-	// 否则 `Path.is_absolute()` 判假、`normalize_dir` 会给路径接上 `base_dir`（假红）。
-	// 比对上再统一走 `maskPaths`（它把真 home 与 `/home/tester` 都掩成 `<HOME>`）。
 	home := realHome()
 	if hostpath.IsWindows() {
 		if strings.Contains(text, "provider=") {
@@ -324,8 +300,6 @@ type askFixture struct {
 	ports  map[int]bool
 }
 
-// maskRegisterWarning 与 regen 侧的 `_mask_register_warning` 同形（**两侧一起掩**）：
-// `「我的项目」登记失败（不影响部署）：<异常详情>` 只冻**前缀**。
 func maskRegisterWarning(text string) string {
 	const head = "「我的项目」登记失败（不影响部署）："
 	if strings.HasPrefix(text, head) {
@@ -484,7 +458,6 @@ func (f *askFixture) normalizeTree() {
 	f.tree.order = order
 }
 
-// askPath 是 `web.AskPath` 的假件（记账口径与 regen 侧的 `FakePath` 逐条对齐）。
 type askPath struct {
 	value string
 	f     *askFixture
@@ -505,7 +478,6 @@ func (p askPath) Join(part string) web.AskPath {
 	return askPath{p.value + separator + part, p.f}
 }
 func (p askPath) ExpandUser(home string) web.AskPath {
-	// **记的是展开前的那一份**（Python 的 `FakePath.expanduser` 也这么记）。
 	p.f.r.add("expanduser", p.value)
 	return askPath{askExpandHome(p.value, home), p.f}
 }
@@ -531,8 +503,6 @@ func (p askPath) ItDir() ([]web.AskPath, error) {
 	return out, nil
 }
 
-// askExpandHome 复刻 `Path.expanduser()`（用例一律用绝对路径，只有 `default_workspace`
-// 的默认值 `~/deployfix-workspace` 会走到这里）。
 func askExpandHome(text string, home string) string {
 	if text == "~" {
 		return home
@@ -548,7 +518,6 @@ func (f *askFixture) expand(text string) string {
 	return askExpandHome(text, f.home)
 }
 
-// stat 复刻 `path.exists() and not path.is_dir()` 的**短路记账**。
 func (f *askFixture) stat(path string) (bool, bool) {
 	f.r.add("exists", path)
 	kind, present := f.tree.kind[path]
@@ -576,7 +545,6 @@ func (s askFakeFS) ReadText(path string) (string, error) {
 }
 func (s askFakeFS) RemoveAll(path string) error { return nil }
 
-// askFakeGateway 是 `intake.Gateway` 的替身（**逐字记 messages + temperature**）。
 type askFakeGateway struct{ f *askFixture }
 
 func (g askFakeGateway) Chat(messages []intake.ChatMessage, temperature float64) (string, error) {
@@ -598,7 +566,6 @@ func (g askFakeGateway) Chat(messages []intake.ChatMessage, temperature float64)
 	return content, nil
 }
 
-// deps 装出这一条用例的 `web.AskDeps`（每一项都是假件，逐条对应 regen 侧的注入面）。
 func (f *askFixture) deps(t *testing.T) web.AskDeps {
 	t.Helper()
 	pathOf := func(value string) web.AskPath { return askPath{value, f} }
@@ -821,8 +788,6 @@ func (f *askFixture) deps(t *testing.T) web.AskDeps {
 	}
 }
 
-// askFileExistsError 让"目录已存在且非空"那条错误**带得上参考实现的后缀**
-// （Go 侧的分类器按后缀认它 —— 见 `askGenerateNotEmptyClassifierMatchesIntake`）。
 type askFileExistsError struct{ message string }
 
 func (e *askFileExistsError) Error() string { return e.message }
@@ -835,7 +800,6 @@ func askObjectOf(c *pyjson.Object, key string) *pyjson.Object {
 	return object
 }
 
-// askStr / askStrList 是**nil 安全**的取值（`golden.Str` 对 nil 对象会 panic）。
 func askStr(object *pyjson.Object, key string) string {
 	if object == nil {
 		return ""

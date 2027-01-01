@@ -11,10 +11,6 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// llmPrompt 是 LLM 兜底的提示词（**逐字照抄**参考实现的 `_LLM_PROMPT`，用户看得见的一句要求）。
-//
-// `{text}` 是唯一的占位（参考实现用 `str.format(text=…)`；Go 侧用一次字面替换 ——
-// 提示词里没有别的花括号，而且 `format` 会把任何花括号都当占位符，替换更安全）。
 const llmPrompt = `你是部署工程师。请为下面的需求生成一份最小可用的 docker-compose.yml。
 
 要求：
@@ -26,7 +22,6 @@ const llmPrompt = `你是部署工程师。请为下面的需求生成一份最�
 需求：{text}
 `
 
-// PromptTextLimit 是参考实现给提示词的输入截断长度（`text[:600]`，进契约）。
 const PromptTextLimit = 600
 
 // LLMOptions 一次 LLM 兜底生成的入参。
@@ -41,26 +36,10 @@ type LLMOptions struct {
 	Force bool
 }
 
-// yamlFenceRe 复刻 `re.search(r"```ya?ml\s*(.*?)```", raw, re.DOTALL | re.IGNORECASE)`。
-//
-// RE2 支持非贪婪 `.*?`，`(?is)` 就是 DOTALL + IGNORECASE。
 var yamlFenceRe = regexp.MustCompile("(?is)```ya?ml\\s*(.*?)```")
 
-// slugRe 复刻 `re.sub(r"[^a-z0-9]+", "-", …)`。
 var slugRe = regexp.MustCompile("[^a-z0-9]+")
 
-// GenerateWithLLM 复刻 `generate_with_llm`：LLM 兜底生成 compose；
-// 解析/校验失败返回 **nil**（调用方回退到"手动给路径"）。
-//
-// # 两道"响亮登记"的未迁移（绝不把"没实现"伪装成参考实现里那条"生成失败"分支）
-//
-// 生产装配的 `Gateway` / `YAML` 都返回点名模块的 error；它们**只可能在闸门开着时**被调到。
-//
-// # 一条安全闸门（用户明令，违反 = 这一轮白干）
-//
-// `DEPLOYFIX_INTAKE_ALLOW_LLM=1` 才真调用大模型。**默认关着**，关着时进门第一步就返回
-// `ErrLLMGateClosed`（点名闸门 + §10.4 第 55 条）：不碰 gateway、不解析 YAML、不写盘，
-// 也不返回 `nil`（那在调用方眼里等于"试过了、失败了"）。
 func (d Deps) GenerateWithLLM(text string, opts LLMOptions) (*ScaffoldResult, error) {
 	if !gateenv.On(d.GateEnv, EnvAllowLLM) {
 		return nil, ErrLLMGateClosed
@@ -68,7 +47,7 @@ func (d Deps) GenerateWithLLM(text string, opts LLMOptions) (*ScaffoldResult, er
 	prompt := strings.Replace(llmPrompt, "{text}", pytext.TruncateRunes(text, PromptTextLimit), 1)
 	content, err := d.Gateway.Chat([]ChatMessage{{Role: "user", Content: prompt}}, 0)
 	if err != nil {
-		return nil, nil // 参考实现：`except Exception: return None`（兜底失败不阻断入口）
+		return nil, nil
 	}
 	yamlText, ok := ExtractYAML(content)
 	if !ok {
@@ -95,8 +74,6 @@ func (d Deps) GenerateWithLLM(text string, opts LLMOptions) (*ScaffoldResult, er
 		target = filepath.Join(d.DefaultWorkspace(opts.Config), slug)
 	}
 	if d.FS.Exists(target) {
-		// 短路顺序照抄参考实现（`… and any(root.iterdir()) and not force`）：force 为真时
-		// `iterdir()` 照样被调用。
 		children, err := d.FS.ListDir(target)
 		if err == nil && len(children) > 0 && !opts.Force {
 			return nil, &directoryNotEmptyError{root: target}
@@ -137,7 +114,6 @@ func (d Deps) GenerateWithLLM(text string, opts LLMOptions) (*ScaffoldResult, er
 	return &ScaffoldResult{Root: target, Project: rendered, Files: written}, nil
 }
 
-// ExtractYAML 复刻 `_extract_yaml`：先找 ```yaml 围栏，再退化到"整段里有 services:"。
 func ExtractYAML(raw string) (string, bool) {
 	if match := yamlFenceRe.FindStringSubmatch(raw); match != nil {
 		return strings.TrimSpace(match[1]), true
@@ -148,10 +124,6 @@ func ExtractYAML(raw string) (string, bool) {
 	return "", false
 }
 
-// FactsFromCompose 复刻 `_facts_from_compose`：从 compose 里抠出镜像表与宿主端口。
-//
-// 遍历顺序 = `services` 的声明顺序（**保序对象**给声明序；普通 map 只能给排序后的键，
-// 而"第一个数字端口"这件事就看顺序 —— 金标用例已经点名）。
 func FactsFromCompose(data any) ([]string, *int) {
 	root, _ := dictOf(data)
 	services, _ := dictOf(root["services"])
@@ -194,7 +166,6 @@ func FactsFromCompose(data any) ([]string, *int) {
 	return images, port
 }
 
-// healthURLFor 复刻 `f"http://localhost:{port}/" if port else ""`。
 func healthURLFor(port *int) string {
 	if port == nil {
 		return ""
@@ -202,7 +173,6 @@ func healthURLFor(port *int) string {
 	return "http://localhost:" + strconv.Itoa(*port) + "/"
 }
 
-// llmSlug 复刻 `re.sub(r"[^a-z0-9]+", "-", (text or "app").lower()).strip("-")[:24] or "app"`。
 func llmSlug(text string) string {
 	base := text
 	if base == "" {

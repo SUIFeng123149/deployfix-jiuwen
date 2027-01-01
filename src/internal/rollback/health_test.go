@@ -1,11 +1,5 @@
 package rollback_test
 
-// 端口探测的四条判据（2026-10-24 · 回滚增强第 3 项）。
-//
-// 这里**故意**用真 listener 而不是 mock 网络栈：要验的那件事就是"本机有没有人在听"，
-// 用假的 dial 只能证明代码调用了它，证明不了判据。真 listener 起在回环的临时端口上
-// （`127.0.0.1:0`），关掉再问一次 —— 两种结局都是确定的。
-
 import (
 	"errors"
 	"net"
@@ -17,11 +11,6 @@ import (
 	"deployfix/src/internal/rollback"
 )
 
-// ProbeStoppedTargets 把「端口能连上」再分一层（v0.56.134）。
-//
-// 难点在于**两种世界看起来一样**：端口有人应答，可能是这套服务没停掉，也可能是别人占了这个
-// 端口。只有再发一次 HTTP 才分得开 —— 而且「连得上但 HTTP 不应答」是第三种情况（进程还在，
-// 但没在服务，或它根本不是 HTTP）。这三条必须各自有名字，否则用户拿不到能照做的下一步。
 func TestProbeStoppedTargetsSaysWhenTheServiceStillAnswers(t *testing.T) {
 	listener, port := listenOnFreePort(t)
 	defer func() { _ = listener.Close() }()
@@ -95,8 +84,6 @@ func TestProbeStoppedTargetsSeparatesListenerFromHttp(t *testing.T) {
 // errNoHTTP 表示「端口有人在听，但 HTTP 没应答」。
 var errNoHTTP = errors.New("connection reset")
 
-// quietPort 返回一个**当前没人监听**的端口：起一个 listener 拿到端口再关掉。
-// （比硬编码 1 号端口稳：那个可能被别的东西占着，也可能因权限直接失败。）
 func quietPort(t *testing.T) int {
 	t.Helper()
 	listener, port := listenOnFreePort(t)
@@ -113,10 +100,6 @@ func listenOnFreePort(t *testing.T) (net.Listener, int) {
 	return listener, listener.Addr().(*net.TCPAddr).Port
 }
 
-// 基线（v0.56.135）：同样的「没有应答」，配上不同的**会话结束时**状态，说出来的话不一样。
-//
-// 这一条是「回滚的完整健康验证」真正的内容 —— 不是再探一次，而是把"这次不通"归因到
-// 「回滚停掉的」（正常，可以收工）还是「它本来就没起来」（部署失败，该回去看日志）。
 func TestProbeStoppedTargetsAttributesQuietPortsToTheBaseline(t *testing.T) {
 	quiet := quietPort(t)
 	cases := []struct {
@@ -165,7 +148,6 @@ func TestProbeStoppedTargetsAttributesQuietPortsToTheBaseline(t *testing.T) {
 	}
 }
 
-// 反过来那一半：端口还通着，而基线说「部署时它不通」⇒ 多半是别人占了，不该说成"没停干净"。
 func TestProbeStoppedTargetsUsesTheBaselineWhenSomethingStillAnswers(t *testing.T) {
 	listener, port := listenOnFreePort(t)
 	defer func() { _ = listener.Close() }()
@@ -271,10 +253,6 @@ func (errNoRoute) Error() string   { return "no route to host" }
 func (errNoRoute) Timeout() bool   { return false }
 func (errNoRoute) Temporary() bool { return false }
 
-// 回滚**之前**那张相（v0.56.140 · 回滚增强第 5 项）。
-//
-// 与上面「回滚之后」的判据刚好相反：回滚之后「没人应答」是好事，回滚之前「有人应答」才是好事。
-// 要回答的问题是「我回滚掉的这套东西，当时到底能不能用」—— 好让用户知道该收工，还是该回去看部署日志。
 func TestProbeServingTargetsSaysWhenTheServiceWasAnswering(t *testing.T) {
 	listener, port := listenOnFreePort(t)
 	defer func() { _ = listener.Close() }()
@@ -311,7 +289,6 @@ func TestProbeServingTargetsSaysWhenNothingWasListening(t *testing.T) {
 	}
 }
 
-// 有人在听 ≠ 这套服务在跑（D84 那条纪律在「回滚前」这一侧同样成立）。
 func TestProbeServingTargetsSeparatesListenerFromServing(t *testing.T) {
 	listener, port := listenOnFreePort(t)
 	defer func() { _ = listener.Close() }()

@@ -6,9 +6,6 @@ import (
 	"testing"
 )
 
-// 这一条守的是**接线**，不是行为：`eval.NewAgentRunner` 自己做对了，但没人把它
-// 塞进 `eval.SystemOptions` 的话，评测照样每个场景都回 `ErrRunAgentNotWired`
-// —— 金标跑不到那条分支（密闭档不许真连网），所以只能按源码钉住。
 func TestSystemEvalWiresTheRealAgentRunner(t *testing.T) {
 	source, err := os.ReadFile("run_eval.go")
 	if err != nil {

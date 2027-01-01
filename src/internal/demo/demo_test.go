@@ -9,8 +9,6 @@ import (
 	"deployfix/src/internal/demo"
 )
 
-// fakeFS 是内存文件系统：这一层只负责「把样例放到数据目录里」，不需要真磁盘。
-// 但要能回答两件事 —— 写没写、模式对不对；以及**已存在的文件不许被覆盖**。
 type fakeFS struct {
 	files map[string][]byte
 	modes map[string]os.FileMode
@@ -90,7 +88,6 @@ func TestResolveOnlyAnswersToTheKeyword(t *testing.T) {
 
 func TestResolvePrefersARealDirectoryNamedDemo(t *testing.T) {
 	fake := newFakeFS()
-	// 当前目录里真有一个叫 demo 的东西 —— 那是用户自己的项目，不许被样例顶掉。
 	fake.files["demo"] = []byte("这是用户自己的 demo")
 	deps := fake.deps("/home/tester")
 	got, err := demo.Resolve(deps, "demo")

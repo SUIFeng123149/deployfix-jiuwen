@@ -14,16 +14,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 组件模板 / 脚手架（`intake/scaffold.py`）金标重放（P2 第十四块）。
-//
-// 这一层冻的是**模板面 + 生成面**：16 个内置模板的解析结果、`/api/meta` 的 `templates` 段
-// （`catalog`）、每个模板的逐字渲染结果、别名匹配、注册表自检的四条文案、`Param.public`
-// 的十格、参数校验/拆分、默认工作区、`read_meta`、`generate_project`（落盘序列 + 密值只进
-// 敏感目录 + `.deployfix-scaffold.json` 的逐字内容）、LLM 兜底的**全部纯逻辑**。
-//
-// 注入面与 regen 侧一一对应：假文件系统（读**写**两面）/ 假 `~` 展开 / 假敏感数据仓 /
-// 假 compose 探测 / 假 LLM 网关（**真入参**）/ 假 YAML 解析器。**一次真连接、一个真子进程、
-// 一次真写盘都没有。**
 func TestGoldenTemplates(t *testing.T) {
 	cases, expected, err := golden.Load("templates")
 	if err != nil {
@@ -71,12 +61,6 @@ func TestGoldenTemplates(t *testing.T) {
 	}
 }
 
-// TestEmbeddedTemplatesMatchGolden 16 个模板 TOML 的**逐字节副本**必须与参考实现那份一致
-// （sha256 冻在 `constants.resources_sha256` 里）。
-//
-// 为什么单独一条：`regen --check` 在 Python 侧也验它，而 Go 侧读的是 `go:embed` 的副本 ——
-// 副本漂了（改了镜像 tag、少了一个模板、动了一个字节）在这里立刻红，而不是等到渲染结果
-// 对不上才去猜。
 func TestEmbeddedTemplatesMatchGolden(t *testing.T) {
 	_, expected, err := golden.Load("templates")
 	if err != nil {
@@ -102,9 +86,6 @@ func TestEmbeddedTemplatesMatchGolden(t *testing.T) {
 	}
 }
 
-// TestCatalogKeepsRowAndParamKeyOrder `/api/meta` 的 `templates` 段是**响应体**，
-// 行序与每行的键序都是契约（§10.4 第 49 条）—— `CanonicalString` 键排序看不见它，
-// 所以这一条单独钉住。
 func TestCatalogKeepsRowAndParamKeyOrder(t *testing.T) {
 	rows, err := intake.SystemRegistry().Catalog()
 	if err != nil {
@@ -142,8 +123,6 @@ func TestCatalogKeepsRowAndParamKeyOrder(t *testing.T) {
 	}
 }
 
-// TestGenerateKeepsMetaKeyOrder `.deployfix-scaffold.json` 的 `params` 键序 = 模板参数
-// **声明顺序**（人也会看、也会手改的文件），头六个键也是参考实现 dict 字面量的顺序。
 func TestGenerateKeepsMetaKeyOrder(t *testing.T) {
 	tree := emptyTree()
 	deps := testDeps(tree)
@@ -250,8 +229,6 @@ func (f *fakeTree) ReadText(p string) (string, error) {
 	return "", fmt.Errorf("No such file or directory: %s", p)
 }
 
-// RemoveAll = `shutil.rmtree(p, ignore_errors=True)`（P2 第十七块：`discover` 克隆失败后清半成品）。
-// 模板面用不到它，加上只为满足 `intake.FS`。
 func (f *fakeTree) RemoveAll(p string) error {
 	f.record(pyjson.NewObjectFrom(pyjson.F("rmtree", []any{p, true})))
 	delete(f.kind, p)
@@ -284,7 +261,6 @@ func (f fakeTemplateFS) ReadText(dir, name string) (string, error) {
 	return f.tree.ReadText(path.Join(dir, name))
 }
 
-// Stats 恒 (0, 0)：假文件系统的读取已经逐条进了 `calls`（与 regen 的 `READS` 口径一致）。
 func (fakeTemplateFS) Stats() (int, int) { return 0, 0 }
 
 type fakeSecrets struct{ tree *fakeTree }
@@ -329,7 +305,6 @@ func (f fakeGateway) Chat(messages []intake.ChatMessage, temperature float64) (s
 	return f.tree.gateway, nil
 }
 
-// testDeps 造一份"全假件"的 Deps（**模板表用真表** —— 它是仓库数据文件，不是"这台机器"）。
 func testDeps(tree *fakeTree) intake.Deps {
 	return intake.Deps{
 		FS: tree,
@@ -348,10 +323,6 @@ func testDeps(tree *fakeTree) intake.Deps {
 		Gateway:   fakeGateway{tree: tree},
 		YAML:      fakeYAMLLoader(tree),
 		Templates: intake.SystemRegistry(),
-		// 金标冻的是**参考实现**的逻辑，而参考实现**没有闸门**（闸门是 Go 侧的安全加法，
-		// 见 docs §10.4 第 55 条）→ 金标重放这一路把闸门当作"开着"。
-		// 闸门**关着**时那条路（以及"一个外部原语都不许碰"的落痕哨兵）另有单测：
-		// `intake_internal_test.go` 的 `TestLLMGateClosedNeverTouchesExternalPrimitives`。
 		GateEnv: func(name string) string {
 			if name == intake.EnvAllowLLM {
 				return "1"
@@ -413,9 +384,6 @@ func treeFromCase(c *pyjson.Object) *fakeTree {
 	return tree
 }
 
-// ── 逐条用例分发（与 regen 的 `dispatch` 一一对应）──────────────────────────
-
-// raisingFns 与 regen 的 `RAISING_FNS` 一字不差：只有这几组的 result 是 `{"value","error"}`。
 var raisingFns = map[string]bool{
 	"load_templates": true, "template_from_toml": true, "preview": true,
 	"validate_templates": true, "generate_project": true, "generate_with_llm": true,
@@ -753,8 +721,6 @@ func anyStrings(items []string) []any {
 }
 
 func paramsFromCase(c *pyjson.Object) *intake.Params {
-	// 两组用例用的键不同：`validate_params` / `split_params` 用 `values`，
-	// `generate_project` / `generate_with_llm` 用 `params`（与参考实现的形参名一致）。
 	values := golden.Obj(golden.Value(c, "values"))
 	if values == nil {
 		values = golden.Obj(golden.Value(c, "params"))
@@ -777,7 +743,6 @@ func mapValue(c *pyjson.Object, key string) map[string]any {
 	return objToMap(obj)
 }
 
-// objToMap 把保序对象折成 map（**嵌套对象保持 `*pyjson.Object`** —— `dictOf` 认两种容器）。
 func objToMap(obj *pyjson.Object) map[string]any {
 	out := map[string]any{}
 	if obj == nil {
@@ -789,7 +754,6 @@ func objToMap(obj *pyjson.Object) map[string]any {
 	return out
 }
 
-// fileOrderOf 取 `data["files"]` 的键序（参考实现是 Python dict，保序）。
 func fileOrderOf(data *pyjson.Object) []string {
 	files := golden.Obj(golden.Value(data, "files"))
 	if files == nil {

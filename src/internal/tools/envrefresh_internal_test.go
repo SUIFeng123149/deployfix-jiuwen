@@ -9,13 +9,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// P1-⑪（v0.56.108）：环境事实的**刷新通道**。
-//
-// 审计原文：「`env_info` / `env_plan` 增加 refresh 语义（或至少让端口冲突预检重新扫一次）。」
-// 改前两个工具都只念 `ctx.Env` —— 那是**接入那一刻**采集的快照；而"端口被残留进程占着"
-// 恰恰是接入之后才发生的事（上次部署没退干净、模型自己起过一版）。模型永远看不到
-// 当下的占用，于是这个最常见的根因它连猜都猜不到。
-
 // refreshEngine 记录 PortOpen 被探了哪些端口，并按 open 表回答。
 type refreshEngine struct {
 	shapeFakeEngine
@@ -49,8 +42,6 @@ func refreshCtx(targets ...int) *ToolContext {
 	return ctx
 }
 
-// TestEnvInfoWithoutRefreshIsByteIdentical 判据①：默认（不传 refresh）必须**逐字节**
-// 等于老输出 —— 金标里 4 条 `env_info_*` 用例冻的就是这段文本，多一个字符都算契约变更。
 func TestEnvInfoWithoutRefreshIsByteIdentical(t *testing.T) {
 	engine := &refreshEngine{open: map[int]bool{8085: true}}
 	ctx := refreshCtx(8085)
@@ -74,8 +65,6 @@ func TestEnvInfoWithoutRefreshIsByteIdentical(t *testing.T) {
 	}
 }
 
-// TestEnvInfoRefreshProbesTheLivePorts 判据②：refresh=true 时探当前健康目标端口，
-// 并把"谁在监听 / 谁不在"如实写出来。
 func TestEnvInfoRefreshProbesTheLivePorts(t *testing.T) {
 	engine := &refreshEngine{open: map[int]bool{8085: true}}
 	ctx := refreshCtx(8085, 9000)
@@ -94,14 +83,11 @@ func TestEnvInfoRefreshProbesTheLivePorts(t *testing.T) {
 			t.Fatalf("输出缺 %q：\n%s", want, result.Output)
 		}
 	}
-	// 快照里**没有**端口（NewEnvFingerprint 是空的）⇒ 老的那行"占用端口"不许凭空出现。
 	if strings.Contains(result.Output, "占用端口:") {
 		t.Fatalf("刷新不许篡改接入快照的措辞（「占用端口」只属于快照）：\n%s", result.Output)
 	}
 }
 
-// TestEnvInfoRefreshAllClosed 判据②的反面：一个都不通时也要明说"都不在监听"，
-// 而不是沉默（沉默会让模型以为"没输出 = 没问题"）。
 func TestEnvInfoRefreshAllClosed(t *testing.T) {
 	engine := &refreshEngine{open: map[int]bool{}}
 	ctx := refreshCtx(8085)
@@ -114,8 +100,6 @@ func TestEnvInfoRefreshAllClosed(t *testing.T) {
 	}
 }
 
-// TestEnvInfoRefreshNoTargets 判据③：没有观测目标时**不探**（探谁？），
-// 但要说清"怎么才能有目标"—— 这正是审计里"无路可走会把模型推向造假"的同一条。
 func TestEnvInfoRefreshNoTargets(t *testing.T) {
 	engine := &refreshEngine{open: map[int]bool{}}
 	ctx := refreshCtx()
@@ -133,8 +117,6 @@ func TestEnvInfoRefreshNoTargets(t *testing.T) {
 	}
 }
 
-// TestEnvInfoRefreshGateClosedIsNotSilence 判据④：闸门关着（原语回错）时
-// **如实说未执行**，绝不把"没探"说成"没开"（§10.4 第 55 条）。
 func TestEnvInfoRefreshGateClosedIsNotSilence(t *testing.T) {
 	engine := &refreshEngine{
 		open:    map[int]bool{},
@@ -153,9 +135,6 @@ func TestEnvInfoRefreshGateClosedIsNotSilence(t *testing.T) {
 	}
 }
 
-// TestEnvPlanReportsLiveOnlyConflicts 判据⑤：`env_plan` 的端口冲突预检除了看接入快照，
-// 还必须在**快照没标占用的**目标端口上做一次即时探测 —— 且文案要标清来源，
-// 免得模型把"接入时就被占"与"会话期间才被占"混为一谈。
 func TestEnvPlanReportsLiveOnlyConflicts(t *testing.T) {
 	engine := &refreshEngine{open: map[int]bool{8085: true}}
 	env := models.NewEnvFingerprint()
@@ -174,14 +153,11 @@ func TestEnvPlanReportsLiveOnlyConflicts(t *testing.T) {
 	if !strings.Contains(result.Output, "端口现在被占用（实时探测）") {
 		t.Fatalf("必须报出「只在实时探测里」的冲突：\n%s", result.Output)
 	}
-	// 只探快照里**没被占**的那个：9000 已经在快照里，再探一次是浪费且会产生两行重复告警。
 	if len(engine.probed) != 1 || engine.probed[0] != 8085 {
 		t.Fatalf("只该探快照没覆盖的端口 8085，实际：%v", engine.probed)
 	}
 }
 
-// TestEnvPlanWithoutTargetsIsUnchanged 判据⑤的反证：没有健康目标时**一次都不探**，
-// 输出逐字节保持老形状（金标 13 条 env_plan 用例里 12 条是这种）。
 func TestEnvPlanWithoutTargetsIsUnchanged(t *testing.T) {
 	engine := &refreshEngine{open: map[int]bool{}}
 	ctx := NewToolContext(models.ProjectProfile{Root: "/proj", DeployMethod: "compose"},

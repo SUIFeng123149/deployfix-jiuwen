@@ -1,24 +1,3 @@
-"""连接管理（`connections.py` 的登记表 / 凭据引用 / 体检 / 能力维度 / 审批桥）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/connections/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/connections
-
-**范围**：`registry`（`~/.deployfix/remotes.json`）+ `Credential`/`RemoteEntry` + 名称归一 +
-健康检查（`check_health`/`check_all`/`explain_failure`）+ 能力维度合并 + 审批桥。
-**不在本轮**（要 `AgentChannel` / `capabilities` 模块）：`resume_session` / `reconnect` /
-`collect_capabilities` / `_remote_capabilities` / `local_capabilities` —— 见 docs §11.9。
-
-注入点（`finally` 逐项还原 —— §11.1 的规矩）：
-  - **时间**：`connections.time` 换成只有 `strftime`/`gmtime`/`monotonic`/`sleep` 的替身
-    （注册表里写 `updated_at`/`created_at`/`last_seen_at`，健康检查算 `elapsed_ms` —— 不冻就没法比）；
-  - **凭据库**：`keychain.backend` / `keychain.get_ref` / `keychain.set_secret` /
-    `keychain.purge_ref`（记录调用、"哪些引用下有真值"由 case 给）；
-  - **远端探测**：`remote.probe`（换成罐头结果或抛错 —— 真跑 ssh 就不可复现了）；
-  - **私钥收紧**：`secrets_store.ensure_private_key`（罐头 `{ok, changed, message}`）；
-  - **数据目录**：每条用例一个真临时 home（`config={"home": <dir>}`）—— **注册表读写是真实现**。
-
-掩码：临时 home → `<TMP>`、真实 home → `<HOME>`、报错细节（Go 侧没有 Python 的异常类名）→ `<ERR>`。
-"""
 from __future__ import annotations
 
 import argparse
@@ -31,7 +10,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -43,16 +22,9 @@ from deployfix import secrets_store as S  # noqa: E402
 
 TMP_TOKEN = "<TMP>"
 FIXED_STAMP = "2026-09-19T00:00:00Z"
-# 「调用本身失败」的细节两侧必然不同（Python 的异常类名 Go 里没有）→ 整段掩掉（§10.2）。
-# 注意要**停在包裹用的右括号/分隔符前**：参考实现的文案形如「（写新凭据失败：RuntimeError: denied）」，
-# 整段吃掉会把那个 `）` 也吞了（两侧就"结构"不一致了）。
 ERR_MARKERS = ("注册表读取失败", "读旧凭据失败", "写新凭据失败", "SSH 调用失败")
 
-# `check_health` 兜底分支里的异常类名前缀（`RuntimeError: boom` → `<ERR>: boom`）：
-# Go 没有 Python 的异常类名，但它确实有"错误类型"，所以只掩前缀、留下消息本身。
 EXC_PREFIX_RE = __import__("re").compile(r"(^|[：:])[A-Za-z_*][A-Za-z0-9_.*]*: ")
-# 只用"前面是分隔符"这一半：`重连失败（试了 N 次）：RuntimeError: boom` 里**外层**的
-# `RemoteError:` 要留着（那是这一层自己的错误类型），只掩里层那个注入异常的类名。
 INNER_EXC_RE = __import__("re").compile(r"([：:])[A-Za-z_*][A-Za-z0-9_.*]*: ")
 
 
@@ -218,12 +190,6 @@ def patched(case: dict, calls: list):
                     else {"ok": True, "changed": False, "message": ""})
 
     S.ensure_private_key = fake_ensure
-    # 本机能力表：**永远注入**（`capabilities.build_capabilities` 会读这台机器的真实状态）。
-    # `local_caps == None` → 让 `suppress(Exception)` 那条分支现形（本机列缺席）。
-    #
-    # ⚠ **必须还原**（§11.1 的规矩）：守卫在**同一个 pytest 进程**里跑所有域的 regen，
-    # 而 `http` 域按字母序排在 `connections` 后面 —— 不还原就会把这个假函数留在模块上，
-    # 让 http 的 `/api/v1/connections/capabilities` 少掉"本机"那一列（本轮就被咬了一次）。
     saved_local = C.local_capabilities
     local_spec = case.get("local_caps")
 
@@ -247,7 +213,6 @@ def patched(case: dict, calls: list):
 
 
 def call_with_registry(case: dict, root: str, func):
-    """按 case 预置注册表，再跑 `func(config)`（**注册表读写都是真实现**）。"""
     config = {"home": root}
     pre = case.get("pre")
     if pre is not None:
@@ -278,7 +243,6 @@ def entries_to_dict(entries) -> dict:
 
 
 def call_registry_op(case: dict, root: str) -> dict:
-    """登记表的写操作：`add` / `enable_password` / `update` / `remove` / `update_probe`。"""
     op = case["op"]
     out = {"error": None, "notes": None, "entry": None}
     keychain_calls: list = []
@@ -567,8 +531,6 @@ def build(cases: dict) -> dict:
             root = os.path.join(tmp, case["id"])
             os.makedirs(root, exist_ok=True)
             payload = mask(call_health(case, root), tmp)
-            # 异常类名不进契约（§10.2）：`check_health` 的兜底分支是 `{type(exc).__name__}: {exc}`，
-            # 而 Go 里没有 Python 的异常类名 → **只掩这个前缀**（后面那句 `boom` 要留下）。
             payload["result"]["detail"] = EXC_PREFIX_RE.sub(r"\1<ERR>: ",
                                                             payload["result"]["detail"])
             payload["summary"] = EXC_PREFIX_RE.sub(r"\1<ERR>: ", payload["summary"])
@@ -631,7 +593,6 @@ def build(cases: dict) -> dict:
             root = os.path.join(tmp, case["id"])
             os.makedirs(root, exist_ok=True)
             payload = mask(jsonable(call_reconnect(case, root)), tmp)
-            # 异常类名不进契约（§10.2）：`重连失败（试了 N 次）：RuntimeError: boom` → 只掩**里层**
             if payload.get("error"):
                 payload["error"] = INNER_EXC_RE.sub(r"\1<ERR>: ", payload["error"])
             out["reconnect"][case["id"]] = payload

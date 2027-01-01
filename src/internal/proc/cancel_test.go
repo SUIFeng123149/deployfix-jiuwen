@@ -11,10 +11,6 @@ import (
 	"deployfix/src/internal/proc"
 )
 
-// runCancelSh 跑一条真命令，并在 after 之后模拟「用户按了停止」。
-//
-// 与 `idle_test.go` 同一条纪律：真子进程、真管道、真时间。取消这件事的全部意义就是
-// 「进程到底死了没有」——打桩只能证明我们调用了某个函数，证明不了它真的不在了。
 func runCancelSh(t *testing.T, script string, after time.Duration) (*proc.StreamResult, error, time.Duration) {
 	t.Helper()
 	cancel := make(chan struct{})

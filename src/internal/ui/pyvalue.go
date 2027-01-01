@@ -10,17 +10,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// ── "值 → 文本" 与 Python 真值表 ─────────────────────────────────────────────
-//
-// 参考实现的渲染层是**一堆 f-string**（`f"状态 → {event.payload.get('state')}"`），
-// 所以"值怎么变成字"是**用户可见契约**的一部分：`None` 要打出 `None`、`True` 要打成 `True`、
-// 整数取值要打成 `1`（不是 `1.0`）、dict 要打成 Python 的 `repr`（`{'a': 1}`）。
-// 这几档漏一处就是用户看得见的分叉（`go-lessons.md` 第 178 条"值 → 文本的档位还在漏"）。
-//
-// 与 `internal/store/pystr.go` **同一口径**（本仓库有十几处同名实现，是 `DECISIONS` D36 的
-// 待收敛清单；本层不 import `internal/cli`，因为依赖方向是 cli → ui，反向就是包环）。
-
-// pyStr 复刻内建 `str(value)`（dict/list 里的字符串不带引号）。
 func pyStr(value any) string {
 	switch item := value.(type) {
 	case nil:
@@ -62,12 +51,10 @@ func pyStr(value any) string {
 		}
 		return pyStr(obj)
 	default:
-		// 未知类型不会出现（payload 只来自 JSON）—— 响亮一点，别静默成空串。
 		return "<" + fmt.Sprintf("%v", value) + ">"
 	}
 }
 
-// pyRepr 复刻内建 `repr(value)`（dict / list 里的字符串带单引号）。
 func pyRepr(value any) string {
 	if text, ok := value.(string); ok {
 		quoted := strings.ReplaceAll(text, `\`, `\\`)
@@ -84,9 +71,6 @@ func pyRepr(value any) string {
 	return pyStr(value)
 }
 
-// pyTruthy 复刻 Python 的真值测试（`if ok:` / `x or default` 那一族）。
-//
-// 三档容易写错的：`0.0` 假、`nan` **真**、空 dict/空 list 假。
 func pyTruthy(value any) bool {
 	switch item := value.(type) {
 	case nil:
@@ -115,7 +99,6 @@ func pyTruthy(value any) bool {
 	}
 }
 
-// pyGet 复刻 `dict.get(key)`（缺键 → nil = Python 的 `None`）。
 func pyGet(obj *pyjson.Object, key string) any {
 	if obj == nil {
 		return nil
@@ -124,11 +107,6 @@ func pyGet(obj *pyjson.Object, key string) any {
 	return value
 }
 
-// pyIntOr 复刻 `int(value or 0)`：`None` / 空串 / `False` / `0` 都走默认值，
-// 其余按 Python 的 `int()` 语义转（浮点**截断**、字符串允许前后空白与正负号）。
-//
-// 转换失败**不 panic**：这一层是"把已经发生的事说出来"，说出不来就打默认值
-// （参考实现会抛 `ValueError`，那条路由金标的 `<EXC>` 档钉 —— 见 `usage_text` 用例）。
 func pyIntOr(value any, fallback int) (int, bool) {
 	if !pyTruthy(value) {
 		return fallback, true
@@ -167,8 +145,6 @@ func pyIntOr(value any, fallback int) (int, bool) {
 	}
 }
 
-// pyTrimSpace 复刻 `str.strip()`（Python 的空白集合比 Go 的 `TrimSpace` 宽：
-// `\x1c`–`\x1f` 与 `\x85` 都算空白 —— 审批问答那条 `.strip().lower()` 是契约）。
 func pyTrimSpace(text string) string {
 	return strings.TrimFunc(text, func(r rune) bool {
 		if r <= 0x7f {
@@ -191,12 +167,6 @@ func pyIsSpace(r rune) bool {
 	return r >= 0x2000 && r <= 0x200a
 }
 
-// pyLower 复刻 `str.lower()` 在**问答归一**里的那一档。
-//
-// ⚠ 不是 `strings.ToLower`：Python 的 `str.lower()` 是**逐字符**的（`İ` → `i̇` 两个码点），
-// 而 Go 的 `strings.ToLower` 用的是全串映射（`İ` → `i`）。审批答案只有 `y/n/d/c/e/s`
-// 与 `stop`/`close`/`continue` 这些 ASCII，但**归一这一步是契约**（用户可能手抖打全角空格），
-// 所以这里按"只对 ASCII 大写做映射"实现，与参考实现的可见行为一致且不做多余的 Unicode 魔法。
 func pyLower(text string) string {
 	return strings.Map(func(r rune) rune {
 		if r >= 'A' && r <= 'Z' {

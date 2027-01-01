@@ -5,10 +5,6 @@ import (
 	"testing"
 )
 
-// 路径代数**本身就是契约**（docs §10.4 第 109/122 条）：
-// `""` → `.`、`a//b/` → `a/b`、`a/../b` **原样保留**（`filepath.Clean` 会吃掉 `..`）。
-//
-// 这一份是**全仓库唯一的一份**（P2 第二十块把 intake / sandbox / packaging 三处收口到这里）。
 func TestStrFollowsPathlib(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"", "."},
@@ -64,7 +60,6 @@ func TestNameAndIsAbs(t *testing.T) {
 	}
 }
 
-// Resolve 与 Str 的区别就在 `..` —— 混用就是改行为（§10.4 第 109 条）。
 func TestResolveEatsDotDotButStrKeepsIt(t *testing.T) {
 	if got := Str("a/../b"); got != "a/../b" {
 		t.Errorf("Str 不该吃掉 `..`：%q", got)

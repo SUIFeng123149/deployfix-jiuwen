@@ -1,60 +1,3 @@
-r"""`agentstdio/*` 金标的参考侧生成器（P3 第五块）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    # 一致性检查（内循环最常用 —— 走 inner.sh；别手敲 uv run：那会去校验/同步依赖）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen agentstdio
-
-    # 重新生成（改完 cases.json 或参考实现之后）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen agentstdio \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/agentstdio
-
-Go 侧对位的包是 `internal/agentstdio`：守卫在 `assembly_test.go`，重放在 `golden_test.go`。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| 帧边界（半帧 / 超长帧 / 裸换行 / 坏 JSON / 顶层不是对象） | `protocol.read_message` + `StdioAgent.run` | "单帧上限 8 MiB 与'必须换行结尾'是同一条判据"；半帧**不是 EOF**；坏帧回 `-32700` + `kind=protocol` 后**继续服务** |
-| 握手与版本协商 | `_m_hello` + `protocol.check_protocol` | `env_report` 形状、`client` 只进能力表不改行为、`-32003` 的 `required/supported/hint` 三格与它的 message 词法 |
-| 会话生命周期 | `_m_session_start/_stop/_list` | 会话 id 形状、`template/params` 被显式拒、`auto_deploy → mission` 折算、上限、清单五键恒在 |
-| 事件与 `seq` | `_relay` / `_emit` / `_drain` | 事件帧形状、`seq` 严格递增过滤（`>` 而不是 `>=`）、payload 非对象折成 `{}`、单行不变量在写出前兜底 |
-| 审批的请求/响应语义 | `_emit`（`approval_request` 分支）+ `_m_approval_resolve` | 审批是**无 id 的通知**、`request_id or req_id` 的 `or` 口径、`detail = description or command`、未知请求回 `{"resolved": false}` **不报错** |
-| 回放 | `_m_session_replay` | `since_seq` 按**会话内 seq** 过滤（与 worker 同一套编号）、无缓冲时给 `note` 而不是报错 |
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `agent_stdio.__version__` | 固定串（版本是机器事实，注入才可复现；生产由 `Deps.Version` 给） |
-| `agent_stdio.os` | 假件（只记 `getpid`） |
-| `agent_stdio.sys` | 假件（`version` / `stderr` 进内存，**stderr 一个字节都不落到真流**） |
-| `agent_stdio.time` | 假时钟（`time()` → 固定值；`sleep()` 只记参数，**不真等**） |
-| `agent_stdio.uuid` | 假件（`uuid4().hex` 由计数器造，会话 id 因此可复现） |
-| `agent_stdio.threading` | 假件（`Thread.start()` **就地跑**；`Lock` 仍是真锁） |
-| `agent_stdio._default_capabilities_provider` | 假件（能力表由用例给；**不真探机器**） |
-| `agent_stdio._selfcheck_payload` | 假件（自检报告由用例给；**不真跑自检**） |
-| `agent_stdio._normalize_location` | 假件（只记输入） |
-| `agent_stdio._classify` | 假件（意图判定由用例给；**不碰 LLM**） |
-| `agent_stdio._load_config` | 假件（配置由用例给；**不读磁盘**） |
-| `agent_stdio.StdioAgent._worker_factory` | 假件（会话执行器由用例的 `workers` 声明） |
-| `deployfix.core.session.SessionStore` | 假件（`list` 由用例给；**不碰 sqlite 文件**） |
-
-**一次真子进程、一次真连接、一次真写盘都没有**：假 stdin / 假 stdout 都是 `io.StringIO`，
-假时钟不真等，假线程就地跑（于是整条链**单线程、确定性**）。
-
-生产闸门（默认关着的那几道）**不进本域契约**：重放走的永远是**注入的假件**。
-"本层没有危险原语 ⇒ 不新增闸门、不加落痕哨兵"（§10.4 第 176 / 193 条）由
-`internal/agentstdio` 的装配守卫与真机验收 `acceptance/35` 单独钉。
-
-**异常分支只冻类名**（掩码成 `<EXC>`，不带正文）：Go 的 `error` 文本本来就不该逐字对齐
-Python 的异常形状。本域只有一处**帧内的解码器文案**需要掩码（`mask_parse_error`）：
-`json.JSONDecodeError` 的措辞是 CPython 的实现细节（Go 的 `encoding/json` 必然不同），
-冻的是"回 `-32700` + `kind=protocol` + 继续服务"这条语义。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查（掩码必须被真值喂过，
-否则"掩码坏了"与"没有敏感值"长得一模一样）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -67,19 +10,16 @@ import sys
 import threading as _real_threading
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# ── 参考实现（**逐文件 import**，不许 `import deployfix`）──────────────────────
 from deployfix import agent_stdio as M  # noqa: E402
 from deployfix import protocol as PROTO  # noqa: E402
 from deployfix.core import session as SESSION_MODULE  # noqa: E402
 
-# ── 资源表 ───────────────────────────────────────────────────────────────────
-# 这一域没有要拷到 Go 侧的**真实资源文件**（常量表由 `Constants()` 现算）。
 RESOURCES: tuple = ()
 
 # ── 记账（`calls`）────────────────────────────────────────────────────────────
@@ -94,17 +34,11 @@ CLASSIFY = {"intent": "", "location": None}
 SELFCHECK = {"payload": {}, "error": False}
 NORMALIZE = {"map": {}}
 PID = 4242
-# `cases.json` 顶层的 `caps`：这一域**所有**用例共用的假能力表（不真探机器）。
 DEFAULT_CAPS = None
 PYHOME = str(pathlib.Path.home())
 
 
 def rec(op: str, *payload) -> None:
-    """`calls` 记账宏：一条调用 = `{op: 参数}`（一个参数）或 `{op: [参数, …]}`（多个）。
-
-    **注入面里不许直接 `CALLS.append`**：手写容易漏字段，而"哪一条没记账"是看不出来的洞。
-    `calls` 是契约的一半 —— 参考实现"读机器"的**顺序与实参**逐字冻在这里。
-    """
     if len(payload) == 0:
         CALLS.append({op: True})
     elif len(payload) == 1:
@@ -113,7 +47,6 @@ def rec(op: str, *payload) -> None:
         CALLS.append({op: [jsonable(item) for item in payload]})
 
 
-# ── 通用小工具（照抄已有域，别改口径）────────────────────────────────────────
 def jsonable(value):
     if isinstance(value, pathlib.PurePath):
         return str(value)
@@ -169,12 +102,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, home: str):
-    """把用例里的两个占位符换成真值。
-
-    - `<LIVE_HOME>` → 固定的 `home`（默认 `/home/tester`，与其余域口径一致，金标与机器无关）；
-    - `<REAL_HOME>` → **跑 regen 这台机器**的真 home（掩码必须被真值喂过：
-      掩码坏了 → `expected.json` 里出现真 home → `build()` 的敏感值自查当场抛）。
-    """
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", PYHOME)
     if isinstance(value, dict):
@@ -202,7 +129,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -222,10 +148,6 @@ class FakeOs:
 
 
 class FakeSys:
-    """`sys` 的假件：`_minimal_capabilities` 读 `version`，`_log` 写 `stderr`。
-
-    `stderr` 是内存缓冲 ⇒ **一个字节都不落到真流**（"零写盘"包括不往真 stderr 写）。
-    """
 
     version = "3.11.4 (agentstdio-golden)"
     stderr = io.StringIO()
@@ -241,12 +163,10 @@ class FakeTime:
 
     @staticmethod
     def sleep(seconds) -> None:
-        # 只记参数：**不真等**（真 sleep 会让金标跑成分钟级，且事件泵的轮询次数不可控）。
         rec("sleep", float(seconds))
 
 
 class FakeThread:
-    """`threading.Thread` 的假件：`start()` **就地跑** ⇒ 整条链单线程、确定性。"""
 
     def __init__(self, target=None, args=(), kwargs=None, name=None, daemon=None):
         self._target = target
@@ -351,7 +271,6 @@ def fake_uuid4() -> FakeUUID:
 
 # ── 注入 / 还原 ──────────────────────────────────────────────────────────────
 def _snapshot() -> dict:
-    """开跑前把**这一域要顶掉的每一个模块级名字**存下来（身份比对用）。"""
     saved: dict = {}
     _put(saved, "version", M.__version__)
     _put(saved, "os", M.os)
@@ -434,14 +353,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**，同域全局也必须清空。
-
-    `subprocess` / `time` / `os` 这类模块级名字**pytest 自己也会用**，所以这一条是
-    **同一次运行里唯一**能把矛头指向泄漏者的警报 —— **不许省，也不许为了让它变绿而放宽**。
-
-    键集必须一致（字典静默压缩会让自检器失明）：`_snapshot()` 少登记一项，
-    这里就少看见一项。
-    """
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -454,17 +365,10 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 解码器文案的掩码（**唯一一处**帧内掩码，理由见文件头）────────────────────────
 _PARSE_ERROR_RE = re.compile(r"帧无法解析: [^\"]*")
 
 
 def _mask_parse_error(value):
-    """把 `帧无法解析: <解码器措辞>` 折成 `帧无法解析: <JSONERR>`。
-
-    `json.JSONDecodeError` 的措辞是 CPython 的实现细节（Go 的 `encoding/json` 必然不同）；
-    冻的是"回 `-32700` + `kind=protocol` + **继续服务**"这条语义，不是解码器的文案。
-    Go 侧金标重放对同一批用例做**同一个**替换（`maskAgentstdioParseError`）。
-    """
     if isinstance(value, str):
         return _PARSE_ERROR_RE.sub("帧无法解析: <JSONERR>", value)
     if isinstance(value, dict):
@@ -474,7 +378,6 @@ def _mask_parse_error(value):
     return value
 
 
-# ── 逐条用例（`fn` 分派：cases.json 的 `fn` 与下面 _register 的名字**一一对应**）──
 DISPATCH: dict = {}
 
 
@@ -487,14 +390,6 @@ def _register(name):
 
 @_register("run")
 def _c_run(case):
-    """跑真参考实现的 `run_stdio_agent`，**喂字节序列 → 断言输出帧序列逐字节**。
-
-    输入由两段拼成（都对客户端可见）：
-      · `frames`：**帧对象列表**，用参考实现自己的 `protocol.dumps` 序列化成 NDJSON
-        （于是"客户端发什么"本身就是参考实现编解码器的输出，不是手写字符串）；
-      · `raw`：**逐字节原文**（坏 JSON / 半帧 / 字符串里的裸换行 / 顶层不是对象这些边界）；
-      · `stdin_fill`：在末尾追加 N 个同一字符（8 MiB 超长帧用，避免把 8 MiB 塞进 cases.json）。
-    """
     parts = [PROTO.dumps(frame) for frame in case.get("frames") or []]
     if case.get("raw"):
         parts.append(str(case["raw"]))
@@ -509,7 +404,6 @@ def _c_run(case):
 
 @_register("constants")
 def _c_constants(case):
-    """常量表：把这一层所有会被用户看见的口径常量逐个列出来（缺一个就是一个漂移入口）。"""
     return {
         "protocol_version": PROTO.PROTOCOL_VERSION,
         "max_line_bytes": PROTO.MAX_LINE_BYTES,
@@ -529,7 +423,7 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])
     CALLS.clear()
@@ -572,7 +466,6 @@ def render(expected: dict) -> str:
 
 
 def copy_resources(res_dir: pathlib.Path) -> None:
-    """把真实资源文件拷到 Go 侧的包目录（本域没有资源文件 ⇒ 直接跳过）。"""
     if not RESOURCES:
         return
     res_dir.mkdir(parents=True, exist_ok=True)

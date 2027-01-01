@@ -10,16 +10,8 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 生产装配的守卫（金标冻不住装配）。
-//
-// 为什么要单独一组：金标与 `TestGoldenLLM` 里的注入点**永远是注入的**，于是
-// "生产装配漏一处"在它们眼里完全看不见 —— 兜底桩会给出"看着像成功"的假结论
-// （缺 `LoadConfig` → provider 链恒为空 = 每次调用都失败、缺 `HTTP` → 静默不可用、
-// 缺 `GateEnv` → 闸门判定失效）。§10.4 第 33 / 43 条。
 func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 	deps := System(SystemOptions{GateEnv: func(string) string { return "" }})
-	// **逐项写 `== nil`**，不能装进 `any` 再判空：Go 里"值为 nil 的函数/接口"装箱进接口后
-	// **不等于 nil**（类型有了），那样这份清单会静默失效（§10.4 第 69 / 80 条）。
 	checks := []struct {
 		name  string
 		value any
@@ -38,12 +30,9 @@ func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 			t.Errorf("生产装配缺 %s（%T）", check.name, check.value)
 		}
 		if assemblyguard.InjectionMissing(check.value) {
-			// 这一条看着与上面重复，防的是另一种写法：`any(nilFunc) == nil` 为 **false**，
-			// 所以"装箱后判空"会把缺装配的项放过去（第 69 / 80 条）。
 			t.Errorf("%s 装箱后是 nil —— 装配清单本身写错了", check.name)
 		}
 	}
-	// 闸门默认关着（这是**事实**，不是配置）：`System` 不带 GateEnv 时读环境变量。
 	if os.Getenv(EnvAllowNetwork) == "" {
 		production := System(SystemOptions{})
 		if !GateClosedNetwork(production.GateEnv) {
@@ -52,7 +41,6 @@ func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestSystemRequiresEveryInjectionPoint 逐项 drop：缺哪个必须 panic 并且**点名**哪个。
 func TestSystemRequiresEveryInjectionPoint(t *testing.T) {
 	drops := []struct {
 		name string
@@ -85,11 +73,6 @@ func TestSystemRequiresEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestNetworkGateClosedNeverTouchesHTTPPrimitive 是**落痕哨兵**：闸门关着时
-// `Chat` / `OllamaModelStatus` 连 HTTP 原语都不许碰。
-//
-// 单测拿不到"真的出网了没有"，但拿得到"碰没碰那个原语" —— `Gateway.exchange` 每次
-// 都会给 `ExternalCalls()` +1。把闸门那道 `if` 拆掉，这一条立刻红。
 func TestNetworkGateClosedNeverTouchesHTTPPrimitive(t *testing.T) {
 	deps := System(SystemOptions{GateEnv: func(string) string { return "" },
 		Environ: func(string) string { return "" }})
@@ -114,7 +97,6 @@ func TestNetworkGateClosedNeverTouchesHTTPPrimitive(t *testing.T) {
 	if !errors.Is(err, ErrNetworkGateClosed) {
 		t.Fatalf("Ollama 探测闸门关着时应当回 ErrNetworkGateClosed，实际 %q / %v", status, err)
 	}
-	// 非 Ollama provider 那一条路本来就不出网 → 照样回空串（不挂闸门）。
 	if status, err := gateway.OllamaModelStatus(ProviderConfig{
 		Name: "api", BaseURL: "https://api.deepseek.com/v1"}); status != "" || err != nil {
 		t.Errorf("非 Ollama provider 不该探测、也不该报错，实际 %q / %v", status, err)
@@ -124,8 +106,6 @@ func TestNetworkGateClosedNeverTouchesHTTPPrimitive(t *testing.T) {
 	}
 }
 
-// TestNetworkGateOpenUsesInjectedPrimitives 闸门**开着**时走注入的原语（假件，零网络）：
-// 证明那道闸门不是"写死关着"。
 func TestNetworkGateOpenUsesInjectedPrimitives(t *testing.T) {
 	fake := &recordingHTTP{response: Response{StatusCode: 200,
 		JSON: pyjson.NewObjectFrom(pyjson.F("choices", []any{pyjson.NewObjectFrom(
@@ -161,8 +141,6 @@ func TestNetworkGateOpenUsesInjectedPrimitives(t *testing.T) {
 	}
 }
 
-// TestProductionHTTPRefusesWhenGateClosed 生产 HTTP 原语**自己也挂同一道闸门**
-// （第二道防线，不是唯一防线）：关着时连 `http.NewRequest` 都不该发生。
 func TestProductionHTTPRefusesWhenGateClosed(t *testing.T) {
 	client := GatedHTTP(func(string) string { return "" }, func(string) string { return "" })
 	_, err := client.Do(Exchange{Method: "POST", URL: "https://api.example.com/v1/chat/completions",
@@ -172,8 +150,6 @@ func TestProductionHTTPRefusesWhenGateClosed(t *testing.T) {
 	}
 }
 
-// TestSystemPromptsAreTheProductText 提示词是产品行为：两份都在、都不是空壳、
-// 关键铁律都还在（逐字由金标 sha256 冻住，这里只防"文件被换成了占位符"）。
 func TestSystemPromptsAreTheProductText(t *testing.T) {
 	if len(PromptFiles()) != 2 {
 		t.Fatalf("应当嵌入两份提示词，实际 %v", PromptFiles())

@@ -12,18 +12,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 闸门与"生产探测原语"的单测（内部包：要替换上面那几个 module 级接缝）。
-//
-// 铁律（用户明令，违反 = 这一轮白干）：**绝不许让这台机器断网**。历史事故是
-// `acceptance/netenv` 里"真 TCP 探测本地代理端口 / 真 clone https / 执行 docker info
-// （WSL interop → Windows 的 docker.exe，会拉起 Docker Desktop）"把 DSH Desktop 直接断网、
-// 只能重启电脑（连踩两次）。所以：
-//
-//   - 这里**只测闸门关着的那条路**（一次网都不出、一个容器都不探、一个子进程都不起）；
-//   - 反过来另配几条"闸门开着时确实去探"的小用例，把接缝换成假件 —— 这样"把闸门写死成
-//     关着"也会当场变红（反证要求的两面都钉住）；
-//   - **不建真监听、不发真请求、不真起容器**。
-
 // closedGates 闸门全关（生产默认）。
 func closedGates(string) string { return "" }
 
@@ -58,10 +46,6 @@ func orderedKeys(obj *pyjson.Object) []string {
 	return out
 }
 
-// 闸门关着时 runner **一次子进程都不起**。
-//
-// 判据用"跑一眼就能看出来的副作用"：`/bin/sh -c 'touch <文件>'` —— 真起了进程，文件必然出现。
-// 这样"没起"与"起了但失败"被彻底分开（只看 rc 是分不开的）。
 func TestGatedRunnerNeverSpawnsWhenGateClosed(t *testing.T) {
 	sentinel := filepath.Join(t.TempDir(), "spawned")
 	code, out, err := gateDeps(closedGates).Runner([]string{"/bin/sh", "-c", "touch " + sentinel}, 8)
@@ -92,7 +76,6 @@ func TestGatedRunnerUsesProbeWhenGateOpen(t *testing.T) {
 	}
 }
 
-// 闸门关着时 ProbeOllama **一次 HTTP 都不发**。
 func TestGatedProbeOllamaNeverConnectsWhenGateClosed(t *testing.T) {
 	calls := 0
 	original := probeOllamaHTTP
@@ -128,7 +111,6 @@ func TestGatedProbeOllamaUsesHTTPWhenGateOpen(t *testing.T) {
 	}
 }
 
-// 闸门关着时容器环境**一次都不探**，而且给的是**如实的"未探明"**（不是"就绪"也不是"缺失"）。
 func TestGatedContainerEnvNeverProbesWhenGateClosed(t *testing.T) {
 	calls := 0
 	original := containerEnvProbe
@@ -178,8 +160,6 @@ func TestGatedContainerEnvUsesProbeWhenGateOpen(t *testing.T) {
 	}
 }
 
-// `UnprobedContainerEnv()` 的**形状**必须与 `containerenv.Env.ToDict()` 一字不差（键序也一致）——
-// 否则前端/能力表读到的"未探测"块与"探测过"块会长得不一样。
 func TestUnprobedContainerEnvKeepsToDictShape(t *testing.T) {
 	want := (&containerenv.Env{State: containerenv.Unknown}).ToDict()
 	got := UnprobedContainerEnv()
@@ -193,7 +173,6 @@ func TestUnprobedContainerEnvKeepsToDictShape(t *testing.T) {
 	}
 }
 
-// 闸门判定表：只有 1/true/yes/on（大小写不敏感、去空白）算开，其余一律**关着**（默认）。
 func TestGateOnTruthTable(t *testing.T) {
 	cases := map[string]bool{
 		"1": true, "true": true, "TRUE": true, "Yes": true, "on": true, " on ": true,
@@ -213,7 +192,6 @@ func TestGateOnTruthTable(t *testing.T) {
 	}
 }
 
-// `_run` 的首行语义：整段 `strip()` 之后再取第一行（不是"第一行再 strip"）。
 func TestFirstLineMatchesPythonStripSemantics(t *testing.T) {
 	cases := map[string]string{
 		"":                                "",
@@ -238,7 +216,6 @@ func TestFormatISOUTC(t *testing.T) {
 	}
 }
 
-// `pythonSystem` / `pythonMachine` 的口径（真机验收会读它们；这里只钉"非空且不是零值"）。
 func TestPlatformPrimitivesAreWired(t *testing.T) {
 	platform := productionPlatform()
 	if strings.TrimSpace(platform.System()) == "" {

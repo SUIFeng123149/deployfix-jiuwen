@@ -1,16 +1,3 @@
-// Package procs 是**后台进程登记与归属**（行为等价迁移自 src/deployfix/procs.py）。
-//
-// 它回答两个真机上反复出问题的问题：
-//
-//  1. **这个 pid 现在还是不是我当初启动的那个进程？**（pid 会被系统回收！v0.56.42 用户报的
-//     「项目文件夹删不掉」就是停服务时误判/漏判）—— 两道锁：**命令行首 token** 与
-//     **进程创建时间**（新进程不可能比"登记时刻"晚 120 秒以上却还是我们起的那一个）。
-//     `Verdict` 返回 `gone | ours | reused`，只有 `ours` 才允许杀。
-//  2. **谁可能占着这个目录？**（`Holders`）—— ①登记在册且还活着的进程；②本机其它命令行里
-//     提到该路径的进程（Windows 上顺带带出 `ppid`，因为真机占端口的往往是**子进程**）。
-//
-// 平台原语（活着吗/命令行/创建时间/杀）全部经 `Deps` 注入 —— 于是这一层的逻辑在 Linux 上
-// 也能被金标逐条驱动（真机行为在 P1 出口用真机验收）。
 package procs
 
 import (
@@ -27,7 +14,6 @@ import (
 	"deployfix/src/internal/registry"
 )
 
-// ReuseToleranceS 创建时间比"登记时刻"晚这么多秒 → 一定是 pid 被复用（新进程）→ 不杀。
 const ReuseToleranceS = 120.0
 
 // Deps 是平台原语的薄封装（Python 的 `Deps` 数据类）。
@@ -38,13 +24,11 @@ type Deps struct {
 	Kill    func(pid int) bool
 	// RunCIM 跑"列进程"的 PowerShell 命令（原生 Windows / interop 才有；其它平台返回 (-1,"")）。
 	RunCIM func() (int, string)
-	// Now 登记时刻（秒）；默认 time.Now。
-	Now func() float64
+	Now    func() float64
 	// Normcase 路径大小写归一（Windows 会小写；POSIX 原样）。默认按宿主决定。
 	Normcase func(string) string
 }
 
-// FirstToken 命令行首个 token（Windows 上 `C:\Program Files\...` 带引号的坑要处理）。
 func FirstToken(cmdline string) string {
 	text := strings.TrimSpace(cmdline)
 	if text == "" {
@@ -81,7 +65,6 @@ func Norm(deps Deps, path string) string {
 	return strings.TrimRight(text, "/")
 }
 
-// HostNormcase 复刻 Python 的 `os.path.normcase`：Windows 上小写 + `/`→`\`，POSIX 原样。
 func HostNormcase(path string) string {
 	if runtime.GOOS != "windows" {
 		return path
@@ -89,7 +72,6 @@ func HostNormcase(path string) string {
 	return strings.ToLower(strings.ReplaceAll(path, "/", "\\"))
 }
 
-// expandUser 复刻 `os.path.expanduser`（~ / ~user）。
 func expandUser(path string) (string, error) {
 	if !strings.HasPrefix(path, "~") {
 		return path, nil
@@ -111,7 +93,6 @@ func expandUser(path string) (string, error) {
 	return filepath.Join(home, rest), nil
 }
 
-// Now 登记时刻（秒）。
 func Now(deps Deps) float64 {
 	if deps.Now != nil {
 		return deps.Now()
@@ -119,18 +100,11 @@ func Now(deps Deps) float64 {
 	return hostNow()
 }
 
-// Verdict 判断这个 pid 现在还是不是"我们当初启动的那个进程"。
-//
-// 返回 `(verdict, why)`，verdict ∈ `gone | ours | reused`：
-//   - `gone`：进程已经不在了（正常收场）；
-//   - `ours`：**两道锁都过**（或至少命令行一致且创建时间不冲突）→ 可以杀；
-//   - `reused`：确认是别的进程（pid 被系统回收）→ **绝不杀**，并把它从登记表摘掉。
 func Verdict(row *registry.Item, deps Deps) (string, string) {
 	pid := row.Int("pid")
 	if deps.Alive == nil || !deps.Alive(pid) {
 		return "gone", "进程已退出"
 	}
-	// 锁 1：创建时间。新进程不可能"比登记时刻还晚 120 秒以上"却是我们启动的
 	created := row.Float("created")
 	registered := row.Float("registered")
 	if created != 0 && registered != 0 && deps.Created != nil {
@@ -162,7 +136,6 @@ func Verdict(row *registry.Item, deps Deps) (string, string) {
 	return "ours", ""
 }
 
-// ForRoot 某个项目名下的登记进程（`aliveOnly` 时顺带把已退出的清掉）。
 func ForRoot(home, root string, deps Deps, aliveOnly bool) []*registry.Item {
 	key := Norm(deps, root)
 	rows := []*registry.Item{}
@@ -199,7 +172,6 @@ type StopResult struct {
 	Count   int   `json:"count"`
 }
 
-// StopProject 停掉某个项目名下的全部登记后台进程（**这是"目录删不掉"的正解**）。
 func StopProject(home, root string, deps Deps) StopResult {
 	rows := ForRoot(home, root, deps, false)
 	result := StopResult{Stopped: []any{}, Exited: []any{}, Reused: []any{}, Failed: []any{}}
@@ -232,7 +204,7 @@ func StopProject(home, root string, deps Deps) StopResult {
 			item["why"] = "终止失败（权限不足或进程受保护）"
 		}
 		result.Failed = append(result.Failed, item)
-		keep = append(keep, row) // 杀不掉 → 留在表里，用户可重试
+		keep = append(keep, row)
 	}
 	others := []*registry.Item{}
 	for _, row := range mustLoad(home) {
@@ -246,9 +218,6 @@ func StopProject(home, root string, deps Deps) StopResult {
 	return result
 }
 
-// Holders 谁可能占着这个目录：①登记在册的进程 ②本机其他命令行里提到该路径的进程。
-//
-// ②只在原生 Windows / interop 下扫；拿不到就返回空 —— **查不到不等于没有**（调用方话术要留这句）。
 func Holders(home, root string, deps Deps, scanForeign bool) []any {
 	key := Norm(deps, root)
 	out := []any{}
@@ -288,11 +257,6 @@ func Holders(home, root string, deps Deps, scanForeign bool) []any {
 	return out
 }
 
-// ForeignProcesses 本机进程清单（原生 Windows / interop 才有；取不到 → 空）。
-//
-// 顺带带出 `ppid`（ParentProcessId）—— 真机上"端口占用者"往往是**子进程**
-// （`cmd /c run_backend.bat` → `java -jar …`），直接按 pid 在 `procs.json` 里查不到，
-// 要能顺着父链找到我们登记过的那个 cmd。
 func ForeignProcesses(deps Deps) []map[string]any {
 	out := []map[string]any{}
 	if deps.RunCIM == nil {
@@ -318,8 +282,6 @@ func ForeignProcesses(deps Deps) []map[string]any {
 		if !ok {
 			continue
 		}
-		// Python 把"取 pid/ppid"整段包在 `suppress(TypeError, ValueError)` 里 ——
-		// 任一转换失败**整行丢掉**（不是当 0 用）。金标用例 `dirty_rows_skipped` 钉住这条。
 		pid, pidOK := registry.AsInt(get(obj, "ProcessId"))
 		ppid, ppidOK := registry.AsInt(get(obj, "ParentProcessId"))
 		if !pidOK || !ppidOK || pid == 0 {
@@ -333,7 +295,6 @@ func ForeignProcesses(deps Deps) []map[string]any {
 	return out
 }
 
-// ParentMap `{pid: ppid}`（拿不到 → 空表）。
 func ParentMap(processes []map[string]any, deps Deps) map[string]any {
 	if processes == nil {
 		processes = ForeignProcesses(deps)
@@ -366,7 +327,6 @@ func ParentMapInt(deps Deps) map[int]int {
 	return out
 }
 
-// Record 登记一个刚启动的后台进程（失败返回 nil，**绝不抛**）。
 func Record(home string, deps Deps, pid int, root, cwd string, argv []string,
 	sessionID, sessionDir string, port int, label, logPath string) *registry.Item {
 	if pid <= 0 {
@@ -423,7 +383,6 @@ func Record(home string, deps Deps, pid int, root, cwd string, argv []string,
 	return row
 }
 
-// Forget 把 pid 从登记表摘掉（已退出/已停止/确认不是我们的），返回摘掉几条。
 func Forget(home string, pids []int) int {
 	drop := map[int]bool{}
 	for _, pid := range pids {
@@ -444,8 +403,6 @@ func Forget(home string, pids []int) int {
 	}
 	return len(rows) - len(keep)
 }
-
-// ── 内部小工具（容错：登记表坏了也不能让业务崩）──────────────────────────────
 
 func mustLoad(home string) []*registry.Item {
 	rows, err := registry.Procs.Load(home)
@@ -485,8 +442,6 @@ func strOf(value any) string {
 	return fmt.Sprintf("%v", value)
 }
 
-// hostNow 登记时刻（秒，浮点）。
 func hostNow() float64 { return float64(time.Now().UnixNano()) / 1e9 }
 
-// isoTimestamp 复刻 Python 的 `time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())`（登记表顶层）。
 func isoTimestamp() string { return time.Now().UTC().Format("2006-01-02T15:04:05Z") }

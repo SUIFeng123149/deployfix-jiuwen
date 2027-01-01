@@ -7,13 +7,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// TestStoreAdapterCreateIsIdempotent 是 v0.56.99「审计链」在 agent 侧的接线判据。
-//
-// 会话行在**准备阶段一开始**就已经由 `web.recordStarted` 写过（走 `store.EnsureCreated`），
-// 而 `agent.Run` 的第一句仍然是同一个 `Create`（同一个 id）⇒ 撞上是常态，不是错误；
-// 撞上时 agent 带来的 payload（`stack` + `env`）必须仍然落地，
-// 已经推进过的 `state` 与已经写好的 `summary` 不许被打回（那会让一次跑了一半的会话
-// 看起来"从未开始"，正是被审计会话 se10b382021 的 ⑫ 条要治的断档）。
 func TestStoreAdapterCreateIsIdempotent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "sessions.db")
 	warnings := []string{}
@@ -22,12 +15,10 @@ func TestStoreAdapterCreateIsIdempotent(t *testing.T) {
 		warn:   func(text string) { warnings = append(warnings, text) },
 	}
 
-	// 第一笔：准备阶段（web 侧的形状）。
 	adapter.Create("s1", "/proj", "local", pyjson.NewObjectFrom(pyjson.F("started_by", "web")))
 	adapter.SetState("s1", "EXECUTE", nil)
 	adapter.SetSummary("s1", "已交付：前端起在 8083")
 
-	// 第二笔：`agent.Run` 的第一句（同一个 id）。
 	adapter.Create("s1", "/proj", "local", pyjson.NewObjectFrom(
 		pyjson.F("stack", "node"),
 		pyjson.F("env", pyjson.NewObjectFrom(pyjson.F("node", "v22.19.0"))),

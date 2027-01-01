@@ -16,21 +16,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// `wininstall` 金标重放（P4 第五块）。
-//
-// 冻的是：ARP 八个值的键名 / 类型 / 正文与写入次序、静默参数表的顺序扫描语义、
-// 内嵌产物的两条认法（命名优先 + `DeployFix.exe` 确认）、引擎包的版本倒序、
-// 产物版本的三步取法、winget 三件套的逐字节正文与微软校验器的判定、
-// 安装根环境变量、结果 JSON 的写盘字节、装完前置检查的四项文案、
-// 安装编排的十个键与进度文案、安装向导的每一句提示语、14 项口径常量。
-//
-// **注入面与 `testdata/golden/wininstall/regen.py` 一一对应**：假文件系统（读写两面 +
-// 一层 glob 排序 + 递归 rglob 声明序）、假 zip（条目名 / 单条内容 / extractall）、
-// 假子进程（argv + timeout + env 三字段平铺）、假注册表（create / set / delete 三件事）、
-// 假 `client_installer` / `docker_setup` / `artifacts` / `bundled_engine_zip`、
-// 假 `which` / `mkdtemp` / `os.name` / `environ` / `_MEIPASS`。
-// `GateEnv` 一律"全开"—— 金标重放走的是**注入的假件**，生产闸门由 `assembly_test.go`
-// 的哨兵单测单独钉（别在金标里验闸门）。
 func TestGoldenWininstall(t *testing.T) {
 	const wantCases = 91
 
@@ -73,12 +58,6 @@ func TestGoldenWininstall(t *testing.T) {
 		t.Errorf("金标里共有 %d 条用例，实际遍历到 %d 条", wantCases, seen)
 	}
 }
-
-// ── 取值守卫 ────────────────────────────────────────────────────────────────
-//
-// `golden.Value/Arr/Str/Bool/Has` 直接在 **nil 对象**上取字段会 panic，而这一域的用例是
-// "按需给字段"的（没有 `fs` / 没有 `docker` 都是常态）。这一层薄封装把"字段缺了"与
-// "整块缺了"折成同一个答案（空值），**不放宽任何断言**：真值仍然只能来自 `cases.json`。
 
 func cval(obj *pyjson.Object, key string) any {
 	if obj == nil {
@@ -130,11 +109,6 @@ func shortenWininstall(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧：`<LIVE_HOME>` → 固定 home、`<REAL_HOME>` → **跑 regen 那台机器**的真 home，
-// 掩码之后两者都变成 `<HOME>`。Go 侧把两个占位符都换成 `<HOME>`（**键与值都要换** ——
-// 假文件系统的键就是路径本身），于是两侧比的是**掩码之后**的文本。
 func replaceWininstallHome(cases *pyjson.Object) *pyjson.Object {
 	return replaceWininstallObject(cases, 0)
 }
@@ -175,12 +149,6 @@ func replaceWininstallAny(value any, depth int) any {
 	return value
 }
 
-// ── 假件 ────────────────────────────────────────────────────────────────────
-//
-// 字段名与形状**逐条照抄** `regen.py` 的注入面：Go 侧多记一个字段 = 每条用例都红。
-
-// winTypedError 复刻"注入的假件抛出的那一类异常"：Go 的 `error` 没有类名，
-// 所以由假件把**参考实现真正会给出的类名**一起带过来（`ErrorType` 缝读它）。
 type winTypedError struct {
 	name string
 	msg  string
@@ -240,7 +208,6 @@ func (f *winFake) callsAny() []any {
 	return out
 }
 
-// deps 组装一份"全部走假件"的注入面（金标重放永远走这一份）。
 func (f *winFake) deps() win.Deps {
 	return win.Deps{
 		FS:                f,
@@ -393,7 +360,6 @@ func (f *winFake) extractZip(archive string, target string) error {
 }
 
 func (f *winFake) clientInstall(source string, opts install.ClientInstallOptions) (*install.ClientInstallResult, error) {
-	// 参考实现那一句是 `root=plan_root or None` —— 空串在两侧都是"用默认根"。
 	var root any
 	if opts.Root != "" {
 		root = opts.Root
@@ -428,8 +394,6 @@ func (f *winFake) clientUninstall(opts install.ClientUninstallOptions) (*pyjson.
 	return value, nil
 }
 
-// clientDefaultRoot 复刻 `ci.default_root()` —— 参考实现那里**没有传参**
-// （`platform_name=None`），所以这条缝的 `calls` 恒为 `null`（参数不进契约）。
 func (f *winFake) clientDefaultRoot(string) string {
 	f.rec1("client_default_root", nil)
 	found := cstr(f.client, "default_root")
@@ -513,8 +477,6 @@ func (f *winFake) ReadText(path string) (string, error) {
 	return text, nil
 }
 
-// SHA256Stream 复刻 `file_sha256`：`open("rb")` + 分块读。
-// **口径 ②**：循环终止那次空读不进契约（内容非空才记 `read`）。
 func (f *winFake) SHA256Stream(path string) (string, error) {
 	f.recN("open", path, "rb")
 	text, ok := f.files[path]
@@ -528,7 +490,6 @@ func (f *winFake) SHA256Stream(path string) (string, error) {
 	return hex.EncodeToString(digest[:]), nil
 }
 
-// Glob 复刻 `sorted(base.glob(pattern))`（**一层**，已排序；口径 ④）。
 func (f *winFake) Glob(base string, pattern string) []string {
 	f.recN("glob", base, pattern)
 	out := append([]string{}, f.glob[base+"\x00"+pattern]...)
@@ -536,7 +497,6 @@ func (f *winFake) Glob(base string, pattern string) []string {
 	return out
 }
 
-// Rglob 复刻 `Path(root).rglob(pattern)`（**不排序** —— 那一处参考实现没带 `sorted`）。
 func (f *winFake) Rglob(root string, pattern string) []string {
 	f.recN("rglob", root, pattern)
 	return append([]string{}, f.rglob[root+"\x00"+pattern]...)
@@ -608,7 +568,6 @@ func (f *winFake) RemoveAll(path string) error {
 
 // ── ZIPReader ──────────────────────────────────────────────────────────────
 
-// Names 复刻 `zf.namelist()`（**口径 ⑤**：`zip` 在"第一次真的用到"时记一次）。
 func (f *winFake) Names(archive string) ([]string, error) {
 	spec, ok := f.zips[archive]
 	if !ok {
@@ -765,7 +724,6 @@ func textOf(value any) string {
 	return ""
 }
 
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
 func runWininstallCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
 	f := newWinFake(t, c)
@@ -782,8 +740,6 @@ func runWininstallCase(t *testing.T, c *pyjson.Object) any {
 			pyjson.F("last_error", res.LastError))
 
 	case "unregister_arp":
-		// 参考实现只回 bool（`False` 的三个原因被调用点吞掉）；`error` 那一半
-		// 由 `assembly_test.go` 的守卫单测钉，不进本域契约。
 		ok, _ := win.UnregisterARP(deps)
 		value = pyjson.NewObjectFrom(pyjson.F("ok", ok))
 
@@ -852,7 +808,6 @@ func runWininstallCase(t *testing.T, c *pyjson.Object) any {
 			golden.Obj(cval(c, "plan")))
 
 	case "constants":
-		// 常量表不碰机器 → `calls` 必须为空表（与 regen 侧 `_c_constants` 对齐）。
 		value = win.Constants()
 
 	default:

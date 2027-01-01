@@ -14,12 +14,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 装配守卫（每个新包两条，逐项点名）——
-// 一个注入点没接上就是**假判据**（缺 `NewProvider` 体检会假装"没有 provider 可达"、
-// 缺 `ModelCacheDir` 会把 embedding 判成"未下载"、缺 `Now` 延迟那一列恒 0），
-// 所以这里既钉"全接上"，也钉"少一个必须点名 panic"（`docs/dev/go-architecture.md` §10.4 第 69 条）。
-
-// TestSystemHasEveryInjectionPoint 生产装配 13 项逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := doctor.System(doctor.SystemOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -51,7 +45,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := doctor.System(doctor.SystemOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -101,12 +94,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestGateConstantsAreByteIdentical 闸门常量**逐字节对账**：
-//
-//	① 本层新闸门属于家族（`DEPLOYFIX_*_ALLOW_*`）；
-//	② 与既有每一道**都不同名**（撞名 = 两道闸门联动，用户开一道连带开了另一道）
-//	   —— 特别是 `internal/llm` 的 `DEPLOYFIX_LLM_ALLOW_NETWORK` 与 C 轨
-//	   `internal/checker` 的 `DEPLOYFIX_CHECKER_ALLOW_NETWORK`：**两层各管各的**。
 func TestGateConstantsAreByteIdentical(t *testing.T) {
 	if doctor.EnvAllowNetwork != "DEPLOYFIX_DOCTOR_ALLOW_NETWORK" {
 		t.Errorf("出网闸门名变了：%q", doctor.EnvAllowNetwork)
@@ -140,24 +127,16 @@ func TestGateConstantsAreByteIdentical(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverTouchesNetwork 闸门关着时**一次连接都不发**，
-// 而且措辞是"这一步没做"（点名环境变量）——**不是**"试过了但连不上"
-// （§10.4 第 55 / 72 条：那会被用户当成真实体检结论）。
-//
-// **判据是落痕哨兵**：把闸门判定从生产原语上摘掉，这条立刻红；而它红的时候
-// **不会真的出网**（哨兵在真发请求之前就 +1）。
 func TestGateClosedNeverTouchesNetwork(t *testing.T) {
 	doctor.ResetSentinels()
 	deps := doctor.System(doctor.SystemOptions{GateEnv: func(string) string { return "" }})
 
-	// ① 构造网关那道原语：如实回错 + 点名环境变量，**且哨兵恒 0**。
 	provider := llm.ProviderConfig{Name: "api", BaseURL: "https://api.example.com/v1", Model: "gpt-x"}
 	if _, err := deps.NewProvider(provider, doctor.DefaultTimeout, doctor.GatewayRetries); err == nil {
 		t.Error("闸门关着时 NewProvider 没有如实回错")
 	} else if !strings.Contains(err.Error(), doctor.EnvAllowNetwork) {
 		t.Errorf("出网闸门关着的错误没有点名环境变量：%v", err)
 	}
-	// ② Ollama 就绪度那道原语：同样不许碰网。
 	if _, err := deps.OllamaStatus(provider); err == nil {
 		t.Error("闸门关着时 OllamaStatus 没有如实回错")
 	} else if !strings.Contains(err.Error(), doctor.EnvAllowNetwork) {
@@ -167,7 +146,6 @@ func TestGateClosedNeverTouchesNetwork(t *testing.T) {
 		t.Errorf("闸门关着却发了 %d 次网络调用（落痕哨兵）", calls)
 	}
 
-	// ③ 整条体检：一行 `未执行`、`ms` 恒 0、聚合为假、零落痕。
 	config := map[string]any{"llm": map[string]any{"providers": []any{
 		map[string]any{"name": "api", "model": "gpt-x"},
 	}}}
@@ -198,7 +176,6 @@ func TestGateClosedNeverTouchesNetwork(t *testing.T) {
 		t.Errorf("闸门关着却发了 %d 次网络调用（落痕哨兵）", calls)
 	}
 
-	// ④ Ollama 那一条分支也不许漏（前置检查会先问就绪度）。
 	config = map[string]any{"llm": map[string]any{"providers": []any{
 		map[string]any{"name": "ollama", "model": "qwen:7b", "base_url": "http://localhost:11434"},
 	}}}
@@ -214,9 +191,6 @@ func TestGateClosedNeverTouchesNetwork(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesPrimitives 闸门**开着**时原语真的被走到 —— 而且**不用真出网**就能证：
-// `NewProvider` 生产实现的第一件事是记落痕、然后才是构造网关（请求发生在更后面），
-// 所以"哨兵 +1"就是"闸门没写死"的一手证据（§10.4 第 55 条：单测不许真出网）。
 func TestGateOpenUsesPrimitives(t *testing.T) {
 	open := func(string) string { return "1" }
 	if doctor.GateClosedNetwork(open) {
@@ -236,9 +210,6 @@ func TestGateOpenUsesPrimitives(t *testing.T) {
 	}
 }
 
-// TestProductionModelCacheDirFollowsReference 生产那一份**两级回落**规则本身
-// （金标里的 `model_cache_dir` 是注入的假件，按同一规则给值 ⇒ 规则漂移它看不出来，
-// 所以这里用真 `setenv` 直接钉）。
 func TestProductionModelCacheDirFollowsReference(t *testing.T) {
 	deps := doctor.System(doctor.SystemOptions{GateEnv: func(string) string { return "" }})
 	home := filepath.Join(t.TempDir(), "home")

@@ -1,55 +1,3 @@
-// Package setupwizard 是**开箱向导**的行为等价迁移（`src/deployfix/setup_wizard.py`，406 行 /
-// 11 个公开名）。用户可见后果：`deployfix setup` 三步开箱向导（全新机器从零到能跑）。
-//
-// # 三条产品纪律（照抄参考实现的模块头，一条都不许"顺手放宽"）
-//
-//  1. **能只读就只读**：非交互（`--yes` / GUI 首次探测 / `--json`）时**不做任何改动、
-//     不装任何东西**，只给结论与可行动作 —— 客户端壳据此渲染按钮；
-//  2. **不做静默安装**：真的执行安装必须是"用户显式确认 + 该动作不需要提权（或提权已被允许）"，
-//     否则只打印**可直接复制**的命令（ADR-3/§3.1：安装器里不装 Docker，提权+重启会毁掉
-//     "免管理员一键"）；
-//  3. **依赖探测结论而不是猜**：所有判断都读 `capabilities`（P0 已冻结的契约），
-//     本模块**不自己** `which`/`docker info` —— 单一事实来源，客户端与 CLI 结论必然一致。
-//     （唯一的例外是"**从能力表的候选里挑一个后端**"这一步：`capabilities.Missing(caps)` 是纯函数，
-//     本层直接调它，不重造一份缺口判定。）
-//
-// # 迁移对照（逐函数）
-//
-//	ProvisionPlan / StepResult / SetupResult   ← 三个 dataclass（`to_dict` 的**键序是契约**）
-//	OSKey                                      ← os_key
-//	BackendSpec / BackendRow / BackendTitle / BackendLicensing ← _backend_spec / _backend_row / …
-//	ProvisioningPlan                           ← provisioning_plan
-//	StartPlan                                  ← start_plan
-//	LLMStep                                    ← llm_step
-//	ContainerStep                              ← container_step
-//	SelfcheckStep                              ← selfcheck_step
-//	RunSetup                                   ← run_setup
-//	RunProvision                               ← run_provision
-//
-// # 三处如实登记的差异（金标 regen.py 的文件头也逐条写着）
-//
-//  1. **死形参/死 helper 照搬不误**：`llm_step(config=…)`、`selfcheck_step(runner=…)`、
-//     `run_provision(backend, …)` 三处的形参在参考实现函数体里**一次都没被读**；
-//     `_backend_row` 在参考实现里**没有任何调用点**。Go 侧照搬（保留形参并写明"死形参"）
-//     并把 `BackendRow` 也冻进金标 —— 它们是这一模块的**既有形状**，不是本轮的改法。
-//  2. **注入面形状**：参考实现的 `which` / `probe_env` / `set_key` / `runner` 都是**函数形参带默认值**，
-//     Go 没有关键字默认值 ⇒ 落在 `Deps`（`LookPath` / `DesktopPath` / `SetLLMAPIKey` / `Run`）上。
-//     `probe_env` 另外收窄成"只抽 `desktop_path`"（参考实现只读这一格）：
-//     `DesktopPath func() (string, error)` 回探测到的路径、`IsFile` 单独判"是不是真文件"
-//     ⟹ "Windows+docker **只认探测到的真实 exe**、绝不退到别名"这条判据一个字没松。
-//  3. **`container_step` 不捕 `provisioner` 的异常**（参考实现里它会直接冒出向导）：
-//     Go 没有异常通道 ⇒ `Provisioner` 的第三返回值是 error、`ContainerStep` / `RunSetup`
-//     把它**原样冒出**（`RunProvision` 那一支照旧**捕**它，因为参考实现捕）。
-//
-// # 闸门账（`go-lessons` 第 176 / 193 条：先数原语、再定闸门数）
-//
-// 本层生产原语**两类**，各挂一道（见 `gates.go`）：
-//
-//	起子进程（起容器后端 / 真执行安装命令）  DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS（**复用家族同名**）
-//	写盘（把 API key 写进 config.toml）      DEPLOYFIX_SETUPWIZARD_ALLOW_WRITE（**本层新增**）
-//
-// **本层没有出网面**（`capabilities` / `llm` / `selfcheck` 各自的出网闸门在它们自己的原语上）
-// ⇒ 不新增网络闸门（凭空造一道没有原语可挂的闸门 = 一条假的"已防护"证据）。
 package setupwizard
 
 import (
@@ -65,36 +13,18 @@ import (
 	"deployfix/src/internal/selfcheck"
 )
 
-// ── 常量（参考实现的模块级表）────────────────────────────────────────────────
-
 const (
 	// LLMHelpURL 是"去哪拿 API key"那条出路（`LLM_HELP_URL`）。
-	LLMHelpURL = "https://platform.deepseek.com/api_keys"
-	// DefaultProvisionTimeout 是 `run_provision` 的默认超时秒数（参考实现 `timeout=900`）。
+	LLMHelpURL              = "https://platform.deepseek.com/api_keys"
 	DefaultProvisionTimeout = 900
-	// StartStepTimeout 是"尝试启动容器后端"那条命令的超时秒数（参考实现写死 `runner(command, 60)`）。
-	StartStepTimeout = 60
-	// NextActionLimit 是 `SetupResult.to_dict()["next"]` 的截断条数（参考实现 `[:6]`）。
-	NextActionLimit = 6
+	StartStepTimeout        = 60
+	NextActionLimit         = 6
 )
 
-// pkgManager 复刻 `_PKG_MANAGER`（判定"这条安装命令现在能不能跑"要看包管理器在不在）。
 var pkgManager = map[string]string{"windows": "winget", "macos": "brew", "linux": "apt-get"}
 
-// PkgManager 是 `_PKG_MANAGER` 的只读视图。
-//
-// 导出**只为守卫对账**（`setupwizard_test.go` 里"`manager` 那一支为什么是空转"的不变式）——
-// 那份不变式必须拿**这一份表**去算，否则守卫自己就变成"第二份清单"（第一份一漂，
-// 守卫要么假绿、要么假红）。
 func PkgManager(osKey string) string { return pkgManager[osKey] }
 
-// startCommand 复刻 `_START_CMD`：**启动已装但没跑的守护进程**（不需要提权的那部分）。
-//
-// 键是 `OSKey` 的取值（windows / macos / linux），**不是** `platform.system()` 的 "darwin"。
-// v0.56.42：**Windows + docker 不再走别名**（`Start-Process 'Docker Desktop'`）——
-// 本机实测 `Get-Command 'Docker Desktop'` 是 alias-missing，跑它会让 Windows 弹
-// 「找不到应用（在 Microsoft Store 中查找应用）」。改成运行时解析真实 exe（见 `StartPlan`）
-// ⇒ 那张表里**只有 macOS + docker 一条**，Windows 走 `DesktopPath` + `IsFile`。
 var startCommand = map[[2]string][]string{
 	{"macos", "docker"}: {"open", "-a", "Docker"},
 }
@@ -113,8 +43,6 @@ type ProvisionPlan struct {
 	Detail         string
 }
 
-// ToObject 折成**保序**对象（`ProvisionPlan.to_dict()` 的 8 键**键序是契约**：
-// 客户端壳按字段名读，键序进了 `acceptance/50` 与金标）。
 func (p ProvisionPlan) ToObject() *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("backend", p.Backend),
@@ -139,13 +67,9 @@ type StepResult struct {
 	Applied bool
 	// Changed 是否改动了用户文件（config.toml）。
 	Changed bool
-	// Extra 附加字段（目前只有自检那一步用：`counts` / `fixed` / `manual`）。
-	//
-	// 用保序对象而不是 `map[string]any`：`counts` 的键序（ok / warn / block）进契约。
-	Extra *pyjson.Object
+	Extra   *pyjson.Object
 }
 
-// ToObject 折成保序对象（`StepResult.to_dict()`：`extra` **只在非空时出现**）。
 func (s StepResult) ToObject() *pyjson.Object {
 	out := pyjson.NewObjectFrom(
 		pyjson.F("key", s.Key),
@@ -164,12 +88,10 @@ func (s StepResult) ToObject() *pyjson.Object {
 
 // SetupResult 是整条向导的结论（`SetupResult`）。
 type SetupResult struct {
-	Steps []StepResult
-	// ConfigPath 是 `config.CONFIG_FILE`（**调用时**由调用方给：Go 侧没有模块级常量）。
+	Steps      []StepResult
 	ConfigPath string
 }
 
-// Blocked 有没有阻断项（`SetupResult.blocked`，**属性**不是字段）。
 func (r *SetupResult) Blocked() bool {
 	if r == nil {
 		return false
@@ -182,9 +104,6 @@ func (r *SetupResult) Blocked() bool {
 	return false
 }
 
-// ToObject 折成保序对象（`SetupResult.to_dict()`：steps / config_path / blocked / next）。
-//
-// `next` = 各步 actions **按步序摊平**后的前 6 条（`[a for s in steps for a in s.actions][:6]`）。
 func (r *SetupResult) ToObject() *pyjson.Object {
 	steps := []any{}
 	next := []any{}
@@ -213,10 +132,6 @@ func (r *SetupResult) ToObject() *pyjson.Object {
 
 // ── Deps（注入面）────────────────────────────────────────────────────────────
 
-// InjectionPointCount 是 `Deps` 的注入点个数（装配守卫用它钉"别悄悄少一个"）。
-//
-// 它是一根**独立于清单的锚**（写死的数，不许写成 reflect 算出来的）：
-// `assembly_test.go` 按结构现算一次、`acceptance/50` 再按本函数对一次。
 const InjectionPointCount = 12
 
 // Deps 是这一层的全部注入点（生产用 `System()`）。
@@ -225,42 +140,20 @@ type Deps struct {
 	IsTTY func() bool
 	// LoadConfig `config.load_config()`（`run_setup(config=None)` 那一支）。
 	LoadConfig func() (map[string]any, error)
-	// ConfigPath `config.CONFIG_FILE`（`SetupResult.config_path`；**调用时**解析）。
 	ConfigPath func() string
-	// BuildCaps `capabilities.build_capabilities(config)`（能力表——判据的单一事实来源）。
-	BuildCaps func(config map[string]any) *pyjson.Object
-	// LookPath `shutil.which`（宿主机类型标识；**当输入**：金标在 Linux 上冻 Windows/macOS 的分支）。
-	LookPath func(name string) (string, bool)
+	BuildCaps  func(config map[string]any) *pyjson.Object
+	LookPath   func(name string) (string, bool)
 	// IsFile `os.path.isfile`（Windows+docker 那一支："探测到的路径是不是真文件"）。
-	IsFile func(path string) bool
-	// DesktopPath `container_env.probe().desktop_path`（探测失败/探不到 → error）。
-	//
-	// **刻意比参考实现窄**：参考实现把整个探测对象交给 `start_plan`，但它只读
-	// `getattr(env, "desktop_path", "")` 这一格（见包注释第 2 条差异）。
+	IsFile      func(path string) bool
 	DesktopPath func() (string, error)
 	// SetLLMAPIKey `config.set_llm_api_key(value)`（把用户粘贴的 key 写进配置文件）。
 	SetLLMAPIKey func(key string) (string, error)
-	// RunSelfcheck `preflight.selfcheck.run_selfcheck(project_root=None, config=…, auto_fix=…,
-	// progress=…)` —— 本层不重造自检引擎，只决定"交给它什么"。
 	RunSelfcheck func(config map[string]any, autoFix bool, progress func(string)) *selfcheck.Report
-	// Run `proc.run_text`（起一个短命子进程并拿到**已解码**的输出）—— `run_provision` 的缺省 runner。
-	//
-	// 返回的 error 只表示"这个进程起不来 / 超时"；非零退出码不是 error
-	// （与 `subprocess.run(check=False)` 同口径，调用方自己看 `ReturnCode`）。
-	Run func(argv []string, timeoutSeconds int) (*proc.Result, error)
-	// Prompt `typer.prompt` 的对位：把提示写进 `out`、从 stdin 读一行；EOF → 空串。
-	//
-	// **为什么在向导这一层**：`internal/cli` 一个机器原语都不持有（源码守卫
-	// `TestLayerOwnsNoPrimitive` 连 `"os"` 都不许 import）⇒ "读终端"只能是本层的原语。
-	Prompt func(prompt string, out io.Writer) string
-	// GateEnv 读闸门环境（生产 = `os.Getenv`；单测/验收传"全空"以**只跑闸门关着的那条路**）。
-	GateEnv func(string) string
+	Run          func(argv []string, timeoutSeconds int) (*proc.Result, error)
+	Prompt       func(prompt string, out io.Writer) string
+	GateEnv      func(string) string
 }
 
-// Require 逐项点名断言注入点都接上了。
-//
-// 每一格都在**具体函数字段上直接判 `== nil`** —— 不许把值装箱进 `any` 再判
-// （Go 里"值为 nil 的函数"装箱后**不等于 nil**，`docs/dev/go-architecture.md` §10.4 第 69 条）。
 func (d Deps) Require() Deps {
 	missing := []string{}
 	add := func(absent bool, name string) {
@@ -290,10 +183,6 @@ func (d Deps) Require() Deps {
 
 // ── 平台与安装计划 ───────────────────────────────────────────────────────────
 
-// OSKey 复刻 `os_key`：`caps.host.os` 风格 → toml 子表键（linux / macos / windows）。
-//
-// **落不到就是 linux**（不是报错）：`darwin` / `mac` / `macos` / `osx` → `macos`、
-// `win*` → `windows`、其余（含空串）→ `linux`。
 func OSKey(system string) string {
 	raw := strings.ToLower(strings.TrimSpace(system))
 	switch raw {
@@ -306,12 +195,6 @@ func OSKey(system string) string {
 	return "linux"
 }
 
-// BackendSpec 复刻 `_backend_spec`：从数据表取后端规格（**安装配方也在这里** ——
-// 能力表对"选中的后端"不带配方）。
-//
-// 表来自 `internal/capabilities.LoadBackends()`（`services/container_backends.toml` 的
-// `//go:embed` 副本，与 Python 侧逐字节相同，由 `services` 域的金标冻着）。
-// 查不到 → **空表**（参考实现 `dict(... or {})`）。
 func BackendSpec(backend string) map[string]any {
 	spec := capabilities.LoadBackends().Specs[backend]
 	if spec == nil {
@@ -320,10 +203,6 @@ func BackendSpec(backend string) map[string]any {
 	return spec
 }
 
-// BackendRow 复刻 `_backend_row`：从 caps 里找到该后端的**检测**信息
-// （选中的在 `container` 本身，其余在 `candidates`）。
-//
-// ⚠ **参考实现里没有任何调用点**（死 helper）；本包照搬并冻进金标 —— 见包注释差异 ①。
 func BackendRow(caps *pyjson.Object, backend string) map[string]any {
 	container := lookup(caps, "container")
 	if pyStrOr(lookup(container, "backend")) == backend {
@@ -337,7 +216,6 @@ func BackendRow(caps *pyjson.Object, backend string) map[string]any {
 	return map[string]any{}
 }
 
-// BackendTitle 复刻 `_backend_title`（`caps` 形参在参考实现里**没被读**）。
 func BackendTitle(caps *pyjson.Object, backend string) string {
 	title := pyStrOr(BackendSpec(backend)["title"])
 	if title == "" {
@@ -346,19 +224,10 @@ func BackendTitle(caps *pyjson.Object, backend string) string {
 	return title
 }
 
-// BackendLicensing 复刻 `_backend_licensing`（`caps` 形参同样没被读）。
 func BackendLicensing(caps *pyjson.Object, backend string) string {
 	return pyStrOr(BackendSpec(backend)["licensing"])
 }
 
-// ProvisioningPlan 复刻 `provisioning_plan`：生成"装这个容器后端"的计划（**不做任何执行**）。
-//
-// 判定"现在能不能自动跑"的三条件：① 该平台有对应安装配方；② 配方是**真命令**
-// （首 token 能在 PATH 上找到 —— 数据表里 nerdctl 那类"请装 Rancher Desktop"的说明文本
-// 不是命令）；③ **不需要提权**（含 `sudo` 的命令一律不代跑 —— 与本项目
-// "sudo 被策略禁止"的边界一致）。
-//
-// `system` 空串 = 参考实现的 `system=None`（回落到 `caps.host.os`）。
 func ProvisioningPlan(deps Deps, backend string, caps *pyjson.Object, system string) *ProvisionPlan {
 	deps = deps.Require()
 	osKey := OSKey(rawSystem(system, caps))
@@ -373,7 +242,6 @@ func ProvisioningPlan(deps Deps, backend string, caps *pyjson.Object, system str
 		(osKey == "windows" && backend == "docker") ||
 		(osKey == "macos" && strings.Contains(command, "cask"))
 	binary := firstField(command)
-	// ⚠ 短路口径照抄：首 token 是空串时**不查 PATH**（`bool(binary) and which(binary)`）。
 	isCommand := false
 	if binary != "" {
 		_, isCommand = deps.LookPath(binary)
@@ -386,10 +254,6 @@ func ProvisioningPlan(deps Deps, backend string, caps *pyjson.Object, system str
 	case needsElevation:
 		detail = "该命令需要管理员/提权：DeployFix 不代跑（sudo/UAC 超出边界），请手动执行"
 	case manager != "":
-		// ⚠ **空转判据**（如实登记，不删代码）：当前数据表下这一支**不可达** ——
-		// 12 条 install 命令里非提权的几条首 token 恒等于包管理器名，
-		// "首 token 找到、包管理器没找到"不可能同时成立（见包注释差异 ③）。
-		// 由 `setupwizard_test.go` 用**注入的假数据表**单独钉。
 		if _, found := deps.LookPath(manager); !found {
 			detail = "未找到包管理器 " + manager + "：请手动安装，或改用其它后端"
 			available = false
@@ -402,12 +266,6 @@ func ProvisioningPlan(deps Deps, backend string, caps *pyjson.Object, system str
 	}
 }
 
-// StartPlan 复刻 `start_plan`："已装但守护进程没跑"时，可用于启动它的命令（不需要提权的才有）。
-//
-// v0.56.42：Windows 上的 docker 后端**只认探测到的真实 exe** —— 解析不到就回 nil
-// （界面显示"手动启动"），**绝不退到别名**：那会弹「找不到应用」把用户带去应用商店。
-//
-// `system` 空串 = 参考实现的 `system=None`（回落到 `caps.host.os`）。
 func StartPlan(deps Deps, backend string, caps *pyjson.Object, system string) []string {
 	deps = deps.Require()
 	osKey := OSKey(rawSystem(system, caps))
@@ -437,20 +295,16 @@ func StartPlan(deps Deps, backend string, caps *pyjson.Object, system string) []
 
 // LLMStepOptions 是 `llm_step` 的其余入参。
 type LLMStepOptions struct {
-	// Config **死形参**：参考实现的 `config=` 在函数体里一次都没被读（包注释差异 ①）。
 	Config map[string]any
 	// Interactive 交互模式（用户能在终端粘贴 key）。
 	Interactive bool
 	// Ask 读一行输入（`typer.prompt` 的对位）；nil = 没有可问的通道（走只读那一支）。
 	Ask func(prompt string) string
 	// Say 进度/提示输出（`console.print` 的对位）；nil = 静默。
-	Say func(message string)
-	// SetKey 覆盖"写 key"那一步（`set_key` 形参）；nil → `Deps.SetLLMAPIKey`。
+	Say    func(message string)
 	SetKey func(key string) (string, error)
 }
 
-// LLMStep 复刻 `llm_step`：LLM 就绪度 —— 有在线 key → ok；只有本地 Ollama → warn；
-// 都没有 → block + 三条出路。
 func LLMStep(deps Deps, caps *pyjson.Object, opts LLMStepOptions) StepResult {
 	deps = deps.Require()
 	say := opts.Say
@@ -503,7 +357,6 @@ func LLMStep(deps Deps, caps *pyjson.Object, opts LLMStepOptions) StepResult {
 	}
 	path, err := writer(answer)
 	if err != nil {
-		// 向导不该因写配置失败而崩：**只把原因缀在 detail 上**（参考实现同一个形状）。
 		base.Detail += "（写入配置失败：" + err.Error() + "）"
 		return base
 	}
@@ -513,11 +366,6 @@ func LLMStep(deps Deps, caps *pyjson.Object, opts LLMStepOptions) StepResult {
 		Applied: true, Changed: true}
 }
 
-// Provisioner 是"真装容器后端"那一步（参考实现的 `provisioner` 形参）。
-//
-// 第三个返回值 = **参考实现里会从 `provisioner` 冒出的异常** —— `container_step` **不捕**它
-// （只捕"尝试启动守护进程"那条 `runner`）。Go 没有异常通道 ⇒ 如实改成 error 冒出，
-// `ContainerStep` / `RunSetup` 原样往上传（包注释差异 ③）。
 type Provisioner func(backend string) (ok bool, message string, err error)
 
 // ContainerStepOptions 是 `container_step` 的其余入参。
@@ -527,9 +375,7 @@ type ContainerStepOptions struct {
 	// Ask 读一行输入（`typer.prompt` 的对位）。
 	Ask func(prompt string) string
 	// Say 进度/提示输出。
-	Say func(message string)
-	// StepRunner 覆盖"尝试启动守护进程"这一步（参考实现的 `runner` 形参，超时写死 60）；
-	// nil = **不自动启动**（`cli/main.py::setup` 就是这一档 ⇒ Go 生产装配同样不填）。
+	Say        func(message string)
 	StepRunner func(argv []string, timeoutSeconds int) error
 	// Provisioner 真执行安装命令（只在"用户显式确认 + 不需要提权"之后被调用）；
 	// nil = 不代跑（只给可复制的命令）。
@@ -538,11 +384,6 @@ type ContainerStepOptions struct {
 	System string
 }
 
-// ContainerStep 复刻 `container_step`：容器后端 —— 可用 → ok；已装没起 → 提供启动/远程两条路；
-// 完全没装 → 给出可复制的安装命令。
-//
-// 容器化形态（compose/dockerfile/k8s/依赖编排）在物理上必须有容器后端，
-// 所以这一步的结论直接决定"能不能用全部功能"，绝不能含糊其辞。
 func ContainerStep(deps Deps, caps *pyjson.Object, opts ContainerStepOptions) (StepResult, error) {
 	deps = deps.Require()
 	say := opts.Say
@@ -593,9 +434,6 @@ func ContainerStep(deps Deps, caps *pyjson.Object, opts ContainerStepOptions) (S
 			Detail: detail, Actions: actions}, nil
 	}
 
-	// 完全没装：从能力表的候选里挑一个（`capabilities` 已按 podman 优先给出推荐）。
-	// ⚠ 过滤键里的 `"container_compose"` 是**参考实现的原文**（真实键是 `"compose"`）——
-	// 照抄，不许"顺手修正"（那会改变 pick 的来源）。
 	missing := any(nil)
 	for _, item := range capabilities.Missing(caps) {
 		key := pyStrOr(lookup(item, "key"))
@@ -617,9 +455,6 @@ func ContainerStep(deps Deps, caps *pyjson.Object, opts ContainerStepOptions) (S
 	}
 	plan := ProvisioningPlan(deps, pick, caps, opts.System)
 	if plan == nil {
-		// ⚠ **空转判据**（如实登记，不删代码）：`missing_capabilities` 给的
-		// `install:<pick>` 只可能落在 docker/podman/nerdctl 上，而这三个后端在三个平台上
-		// 都有配方 ⇒ 当前数据表下这一支**不可达**（见包注释差异 ③）。
 		return StepResult{Key: "container", Status: "warn", Title: "容器后端",
 			Detail:  "未检测到容器后端，且当前平台没有可用的安装配方",
 			Actions: []string{"use:remote-docker", "continue:local-only"}}, nil
@@ -649,7 +484,6 @@ func ContainerStep(deps Deps, caps *pyjson.Object, opts ContainerStepOptions) (S
 	}
 	ok, message, err := opts.Provisioner(pick)
 	if err != nil {
-		// **不吞**：参考实现这里没有 try/except，异常会冒出整条向导（差异 ③）。
 		return StepResult{}, err
 	}
 	if ok {
@@ -664,17 +498,11 @@ func ContainerStep(deps Deps, caps *pyjson.Object, opts ContainerStepOptions) (S
 // SelfcheckStepOptions 是 `selfcheck_step` 的其余入参。
 type SelfcheckStepOptions struct {
 	// Say 进度输出（同时作为自检引擎的 `progress`）。
-	Say func(message string)
-	// Fix 能自动修的先修（参考实现默认 True；`run_setup` 传的是 `interactive`）。
-	Fix bool
-	// Runner **死形参**：参考实现的 `runner=` 在函数体里一次都没被读（包注释差异 ①）。
+	Say    func(message string)
+	Fix    bool
 	Runner any
 }
 
-// SelfcheckStep 复刻 `selfcheck_step`：跑一遍部署前自检（**复用**既有 `run_selfcheck`，
-// 能自动修的先修）。
-//
-// `project_root=None` 是**有意**的：开箱向导这一步还没有项目（参考实现写死关键字参数）。
 func SelfcheckStep(deps Deps, config map[string]any, opts SelfcheckStepOptions) StepResult {
 	deps = deps.Require()
 	say := opts.Say
@@ -726,13 +554,10 @@ func SelfcheckStep(deps Deps, config map[string]any, opts SelfcheckStepOptions) 
 
 // RunSetupOptions 是 `run_setup` 的全部入参。
 type RunSetupOptions struct {
-	// Config 应用配置（nil → `Deps.LoadConfig()`；参考实现 `config=None` 那一支）。
-	Config map[string]any
-	// Interactive 交互模式（`interactive=False` 时**纯只读**：不写配置、不装东西、不起进程）。
+	Config      map[string]any
 	Interactive bool
 	// Say 进度输出。
 	Say func(message string)
-	// Ask 读一行输入（只读模式下**不传**）。
 	Ask func(prompt string) string
 	// Runner `container_step` 的 `runner`（`cli/main.py::setup` 传的是 None）。
 	Runner func(argv []string, timeoutSeconds int) error
@@ -741,25 +566,11 @@ type RunSetupOptions struct {
 	// System 平台覆盖（空串 = 回落到 `caps.host.os`）。
 	System string
 	// WithSelfcheck 是否跑第 3 步（`--no-selfcheck` 关掉）。
-	WithSelfcheck bool
-	// BuildCaps 覆盖能力表构建（参考实现的 `build_caps` 形参）；nil → `Deps.BuildCaps`。
-	BuildCaps func(config map[string]any) *pyjson.Object
-	// BackendOverride 是**Go 侧新增**的字段（**不是** `run_setup` 的形参）：
-	// `cli/main.py::setup` 的 `--backend` 只喂给 `_setup_provision`（`backend_override or backend_key`），
-	// 而"拼缺省 provisioner"那一步在生产装配（`cli.System` 的 `SetupRun` 闭包）里做 ——
-	// 命令体（`internal/cli`）只管把 flag 传下来。
+	WithSelfcheck   bool
+	BuildCaps       func(config map[string]any) *pyjson.Object
 	BackendOverride string
 }
 
-// RunSetup 复刻 `run_setup`：跑向导 —— LLM → 容器后端 → 自检。
-//
-// `Interactive=false`（或客户端只想探测）时**纯只读**：不写配置、不装东西、不起进程，
-// 只返回结论与可行动作 —— 这正是 GUI 壳首启那一屏要的数据。
-//
-// 返回 error 的两条来源都与参考实现一一对应：
-//
-//	`Deps.LoadConfig()` 失败  → 参考实现的 `cfg_mod.load_config()` 抛 `ConfigError` 冒出；
-//	`Provisioner` 失败        → 参考实现里 `container_step` 不捕 provisioner 的异常（差异 ③）。
 func RunSetup(deps Deps, opts RunSetupOptions) (*SetupResult, error) {
 	deps = deps.Require()
 	say := opts.Say
@@ -797,29 +608,17 @@ func RunSetup(deps Deps, opts RunSetupOptions) (*SetupResult, error) {
 	return result, nil
 }
 
-// ProvisionRunner 覆盖"真执行一条安装命令"那一步（参考实现的 `runner` 形参）。
-//
-// 第三个返回值 = 参考实现里**被 `run_provision` 捕到**的那类异常（`FileNotFoundError` /
-// `TimeoutExpired` / `OSError` 都算），折成 `(false, "执行失败：…")`（**不冒出**）。
 type ProvisionRunner func(argv []string) (code int, output string, err error)
 
 // RunProvisionOptions 是 `run_provision` 的其余入参。
 type RunProvisionOptions struct {
-	// Runner 覆盖真执行（参考实现 `runner=None` → `proc.run_text`）。
-	Runner ProvisionRunner
-	// Timeout 秒；**0 → `DefaultProvisionTimeout`**（Go 没有关键字默认值，
-	// 这里是这个默认值的**唯一来源**）。
+	Runner  ProvisionRunner
 	Timeout int
 }
 
-// RunProvision 复刻 `run_provision`：真的执行一条安装命令
-// （**只应由用户已确认的向导调用**）。
-//
-// `command` 收 `string`（像参考实现那样按空白切词）或 `[]string` / `[]any`（逐项当 argv）。
-// 失败/异常一律折成 `(false, "…")` —— 参考实现**捕**这里的异常（与 provisioner 那一处相反）。
 func RunProvision(deps Deps, backend string, command any, opts RunProvisionOptions) (bool, string) {
 	deps = deps.Require()
-	_ = backend // **死形参**：参考实现的 `backend` 在函数体里一次都没被读（包注释差异 ①）。
+	_ = backend
 	argv := commandArgv(command)
 	timeout := opts.Timeout
 	if timeout == 0 {
@@ -828,8 +627,6 @@ func RunProvision(deps Deps, backend string, command any, opts RunProvisionOptio
 	var code int
 	var out string
 	if opts.Runner != nil {
-		// 参考实现的 `except Exception` 把**注入的 runner** 抛的异常也一并捕住 ⇒
-		// Go 侧同样是"error 走进同一条 `执行失败：…`"（不是冒出）。
 		var err error
 		code, out, err = opts.Runner(argv)
 		if err != nil {
@@ -861,11 +658,6 @@ func RunProvision(deps Deps, backend string, command any, opts RunProvisionOptio
 	return code == 0, joined
 }
 
-// Provision 复刻 `cli/main.py::_setup_provision`：执行"装容器后端"
-// （**仅由向导在用户确认后调用**）。
-//
-// 它属于**装配层**（参考实现里住在 CLI 那一侧），所以不进 `setupwizard` 金标域：
-// 判据由 `internal/cli/setup_test.go` 与真机 `acceptance/50` 钉。
 func Provision(deps Deps, config map[string]any, backendKey string, backendOverride string,
 	runner ProvisionRunner) (bool, string) {
 	deps = deps.Require()
@@ -883,8 +675,6 @@ func Provision(deps Deps, config map[string]any, backendKey string, backendOverr
 
 // ── 小工具（Python 语义，别"顺手统一"）───────────────────────────────────────
 
-// rawSystem 复刻 `system or (caps.get("host") or {}).get("os")`（`or` 的假值语义：
-// 空串才回落，`"  "` 是真值 → 走 `OSKey` → `""` → linux）。
 func rawSystem(system string, caps *pyjson.Object) string {
 	if system != "" {
 		return system
@@ -907,7 +697,6 @@ func lookup(value any, key string) any {
 	return nil
 }
 
-// asMap 把一个表值折成 `map[string]any`（**顺序不回传**：调用方只按键读）。
 func asMap(value any) map[string]any {
 	switch item := value.(type) {
 	case map[string]any:
@@ -925,7 +714,6 @@ func asMap(value any) map[string]any {
 	return map[string]any{}
 }
 
-// asList 复刻"这是个列表吗"（`[]any` / `[]string` 都认；其余 → 空）。
 func asList(value any) []any {
 	switch item := value.(type) {
 	case []any:
@@ -940,7 +728,6 @@ func asList(value any) []any {
 	return nil
 }
 
-// isTable 复刻 `isinstance(x, dict)`。
 func isTable(value any) bool {
 	switch item := value.(type) {
 	case map[string]any:
@@ -951,7 +738,6 @@ func isTable(value any) bool {
 	return false
 }
 
-// truthy 复刻 `if x:` 的假值语义（None / False / 0 / "" / 空容器 都是假）。
 func truthy(value any) bool {
 	switch item := value.(type) {
 	case nil:
@@ -978,7 +764,6 @@ func truthy(value any) bool {
 	return true
 }
 
-// pyStrOr 复刻 `str(x or "")`（**假值 → 空串**，不是 "None" / "False"）。
 func pyStrOr(value any) string {
 	if !truthy(value) {
 		return ""
@@ -986,7 +771,6 @@ func pyStrOr(value any) string {
 	return pyStr(value)
 }
 
-// pyStr 复刻不带 `or` 的 `str(x)`（`None` → "None"、`True` → "True"、浮点走 Python repr）。
 func pyStr(value any) string {
 	switch item := value.(type) {
 	case nil:
@@ -1037,8 +821,6 @@ func pyTextValue(value any) string {
 	return ""
 }
 
-// firstField 复刻 `command.split()[0] if command.split() else ""`（Python 的 `split()`
-// 按任意空白切且**去首尾空白**）。
 func firstField(command string) string {
 	fields := strings.Fields(command)
 	if len(fields) == 0 {
@@ -1047,7 +829,6 @@ func firstField(command string) string {
 	return fields[0]
 }
 
-// strOrDash 复刻 `x or "—"`（容器那一步的 compose 列）。
 func strOrDash(value string) string {
 	if value == "" {
 		return "—"
@@ -1055,7 +836,6 @@ func strOrDash(value string) string {
 	return value
 }
 
-// isYes 复刻 `answer.strip().lower() in ("y", "yes")`。
 func isYes(answer string) bool {
 	switch strings.ToLower(strings.TrimSpace(answer)) {
 	case "y", "yes":
@@ -1064,7 +844,6 @@ func isYes(answer string) bool {
 	return false
 }
 
-// countOf 读 `Report.counts()` 里的一格（缺 → 0，照抄 `counts.get(key, 0)`）。
 func countOf(counts *pyjson.Object, key string) int {
 	if counts == nil {
 		return 0
@@ -1081,7 +860,6 @@ func countOf(counts *pyjson.Object, key string) int {
 	return 0
 }
 
-// firstChecks 取前 n 条（参考实现的 `report.manual[:3]`）。
 func firstChecks(checks []selfcheck.Check, limit int) []selfcheck.Check {
 	if len(checks) > limit {
 		return checks[:limit]
@@ -1098,7 +876,6 @@ func checkKeys(checks []selfcheck.Check) []any {
 	return out
 }
 
-// commandArgv 复刻 `command.split() if isinstance(command, str) else list(command)`。
 func commandArgv(command any) []string {
 	switch item := command.(type) {
 	case string:

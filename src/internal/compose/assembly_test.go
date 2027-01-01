@@ -9,16 +9,6 @@ import (
 	"deployfix/src/internal/compose"
 )
 
-// 生产装配的守卫 + **闸门哨兵**（金标冻不住装配）。
-//
-// 这一层会真起子进程（`docker compose version` / `docker-compose version` / …），
-// 所以生产的 `Run` 原语挂显式闸门（用户明令 + docs §10.4 第 55 条）：
-//
-//	DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS=1   真起探测子进程
-//
-// 闸门挂在**生产原语**上（`System` 装配出来的 `Run`），不是挂在业务分支上（§10.4 第 108 条）。
-
-// TestProductionDepsHasEveryInjectionPoint 生产装配逐项非 nil（含"值类型装箱进 any 后 ≠ nil"的坑）。
 func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 	deps := compose.System(compose.SystemOptions{})
 	checks := []struct {
@@ -41,7 +31,6 @@ func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestSystemRequiresEveryInjectionPoint 逐项 drop：缺哪个必须 panic 并且**点名**哪个。
 func TestSystemRequiresEveryInjectionPoint(t *testing.T) {
 	drops := []struct {
 		name string
@@ -71,11 +60,6 @@ func TestSystemRequiresEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverStartsProcess 闸门关着时：**一个子进程都不起**（落痕哨兵恒 0），
-// 而且结论落在参考实现那条**既有**分支上（"没探到 compose" → 回落默认命令）。
-//
-// 单测拿不到"真的起进程了没有"，但拿得到"碰没碰那个原语" —— 拆掉 `systemRun` 里那道
-// `if` 就会立刻红（真去跑 `docker compose`）。
 func TestGateClosedNeverStartsProcess(t *testing.T) {
 	deps := compose.System(compose.SystemOptions{GateEnv: func(string) string { return "" }})
 	compose.ResetProbeCalls()
@@ -88,7 +72,6 @@ func TestGateClosedNeverStartsProcess(t *testing.T) {
 	if text := compose.ErrSubprocessGateClosed.Error(); !strings.Contains(text, compose.EnvAllowSubprocess) {
 		t.Errorf("错误文案必须点名闸门（%s），实际：%s", compose.EnvAllowSubprocess, text)
 	}
-	// 整条链：resolve_compose 走的是默认原语 → 结论是"没探到"（与参考实现在干净机器上同结果）。
 	cmd := deps.ResolveCompose(nil)
 	if strings.Join(cmd, " ") != strings.Join(compose.DefaultCompose, " ") {
 		t.Errorf("闸门关着时应当回落默认命令 %v，实际 %v", compose.DefaultCompose, cmd)
@@ -115,8 +98,6 @@ func TestGateClosedNeverStartsProcess(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesInjectedPrimitives 闸门**开着**时走注入的原语（假件，零真子进程）——
-// 证明那道闸门不是"写死关着"，而且生产原语**真的会**去调它们（落痕哨兵 +1）。
 func TestGateOpenUsesInjectedPrimitives(t *testing.T) {
 	openGate := func(name string) string {
 		if name == compose.EnvAllowSubprocess {
@@ -149,8 +130,6 @@ func TestGateOpenUsesInjectedPrimitives(t *testing.T) {
 	if calls := compose.ProbeCalls(); calls != 0 {
 		t.Errorf("走的是**注入的**原语（不是生产的 systemRun），落痕哨兵不该涨，实际 %d", calls)
 	}
-	// 真·生产原语（不带 Run 覆盖）在闸门开着时会落痕 —— 用一条**必然失败**的命令探测
-	// （不存在于 PATH 上），所以它不会真的跑起来；这里只证"闸门开了就允许走原语"。
 	prod := compose.System(compose.SystemOptions{GateEnv: openGate,
 		Which: func(string) string { return "" }})
 	compose.ResetProbeCalls()

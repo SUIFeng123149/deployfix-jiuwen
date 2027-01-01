@@ -1,18 +1,3 @@
-"""存储位置（`storage.py`）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/storage/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/storage
-
-**范围**：`_dir_size` / `_human` / `_junk_dirs` / `_busy_names` / `footprint` / `cleanup_temp` /
-`migrate`。**真文件系**：目录树、临时残留、迁移的源与目标都是**真造出来的**（不是打桩），
-只有"机器相关"的输入（数据目录 / 安装根 / 临时目录 / 占用者查询 / 指针文件）是注入的。
-
-注入点（`finally` 逐项还原 —— §11.1 的规矩）：
-  - `storage._temp_dir`（`tempfile.gettempdir`）、`storage.os.environ` 的 `LOCALAPPDATA`
-    （`_install_root` 用它）；
-  - `config.APP_DIR` / `config.HOME_POINTER` / `config.DEFAULT_HOME`（数据目录与指针）；
-  - `config.set_home_pointer`（**记录**写指针这一步，别真写用户家目录）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -26,7 +11,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -73,7 +58,6 @@ def jsonable(value):
 
 @contextlib.contextmanager
 def patched(case: dict):
-    """换掉数据目录 / 安装根 / 临时目录 / 指针写入（**全部还原**）。"""
     case = case or {}
     real = {
         "temp_dir": S._temp_dir,
@@ -116,7 +100,6 @@ def patched(case: dict):
 
 @contextlib.contextmanager
 def patched_busy(case: dict):
-    """换掉 `sys.platform` 与 `subprocess.run`（**全部还原**）——`_busy_names` 的两个输入。"""
     real_sys, real_sub = S.sys, S.subprocess
     S.sys = types.SimpleNamespace(platform=case["platform"])
     S.subprocess = types.SimpleNamespace(
@@ -129,7 +112,6 @@ def patched_busy(case: dict):
 
 
 def make_tree(root: pathlib.Path, spec: dict):
-    """按 `{相对路径: 字节数}` 造真目录树（值也可以是 dict → 嵌套；`None` → 空目录）。"""
     for name, size in spec.items():
         path = root / name
         if isinstance(size, dict):
@@ -144,8 +126,6 @@ def make_tree(root: pathlib.Path, spec: dict):
 
 
 def call_footprint(case: dict, tmp: str) -> dict:
-    # **`_junk_dirs` 的顺序不是契约**（`footprint` 的 `children` 直接用它，而 `iterdir()` 的顺序
-    # 取决于文件系统）→ 在输入侧冻结成**按名字排序**（Go 侧同样排序）。集合仍然是真扫出来的。
     real_junk = S._junk_dirs
     S._junk_dirs = lambda: sorted(real_junk(), key=lambda path: str(path.name))
     try:
@@ -162,7 +142,6 @@ def call_cleanup(case: dict, tmp: str) -> dict:
     real_busy = S._busy_names
     real_junk = S._junk_dirs
     S._busy_names = lambda: dict(busy)
-    # 同上：残留的**顺序**不是契约 → 输入侧冻结成按名字排序
     S._junk_dirs = lambda: sorted(real_junk(), key=lambda path: str(path.name))
     try:
         with patched(subst(case, tmp)):

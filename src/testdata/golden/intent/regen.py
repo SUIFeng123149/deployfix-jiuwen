@@ -1,38 +1,3 @@
-r"""`intake/intent.py`（177 行）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/intent/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/intent
-
-Go 侧对位的包是 `internal/intake`（`intent.go`）。
-
-**这一层唯一的"读机器"输入是 LLM 网关**（`gateway_for_config` 构造 + `gateway.chat`），
-所以参考侧把它整个换掉：假 `gateway_for_config`（按用例要么返回假网关、要么抛异常）
-+ 假网关（`chat` 要么回用例声明的 content、要么抛异常）。**一次真出网、一次真模型调用都没有。**
-其余全是纯函数（正则 + 关键词）——不读文件、不起子进程、不看时钟。
-
-**注入面清单**（全部成对 `finally` 还原 + `_assert_restored()` 自检）：
-
-| 被换掉的模块级名字 | 假件回答什么 |
-|---|---|
-| `intake.intent.gateway_for_config` | 返回用例声明的假网关；`build_raise` 时抛异常（冻结"网关都建不起来"那一档） |
-| 假网关 `.chat(messages, temperature=0)` | 回用例声明的 `content`（可为 `None` / 空串）；`chat_raise` 时抛异常 |
-
-**异常正文一律掩码成 `<EXC>`**（与 `docs/go-architecture.md` §10.2 的口径一致）：
-`degrade_reason` 里那两处前缀（`LLM 网关不可用（` / `模型调用失败（`）后面是
-CPython 的异常类名 + 正文，Go 侧不可能逐字节复现 ⇒ 两侧都掩码，**正文由 `intent.go`
-自己的单测钉住**（`TestDegradeReasonKeepsTheErrorDetail`）。
-`模型给出的意图不在允许集合内（…）` 那一档**不掩码** —— 它全是确定值（intent 截 40 字）。
-
-**三条纪律**：
-
-1. `calls` 是"碰了哪些机器"的清单：`build`（构造网关时的 config + `retries_per_provider`）
-   与 `chat`（**完整的 messages + temperature**）逐字进金标 —— 提示词正文与
-   `text[:800]` 的截断都是契约（模型可见行为）。
-2. `[^\s\"'，。]` 用的是 Python **str** 的 `\s`（Unicode 语义）⇒ 用例里必须有
-   全角空格 / 不换行空格的档位（Go 那侧要显式展开成 `pySpaceClass`）。
-3. 空文本 / 非字符串 / 占位词（`"null"` / `"无"` …）那几档各占一条用例。
-"""
 from __future__ import annotations
 
 import argparse
@@ -44,7 +9,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -81,7 +46,6 @@ def jsonable(value):
 
 # ── 假 LLM 网关 ───────────────────────────────────────────────────────────────
 class FakeGateway:
-    """`LLMGateway` 的两个被用到的面：`chat(messages, temperature=0)` → `.content`。"""
 
     def __init__(self, spec: dict) -> None:
         self.spec = dict(spec or {})
@@ -141,7 +105,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ─────────────────────────────────────────────────────────────────
 def _decision(value) -> dict:
     return {
         "intent": value.intent,

@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Build deterministic SwarmSkills release archives from canonical sources."""
 from __future__ import annotations
 
 import argparse

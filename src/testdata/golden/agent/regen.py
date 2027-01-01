@@ -1,63 +1,3 @@
-r"""`agent` 金标的参考侧生成器（P3 第四块）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    # 一致性检查（内循环最常用 —— 走 inner.sh；别手敲 uv run：那会去校验/同步依赖）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen agent
-
-    # 重新生成（改完 cases.json 或参考实现之后）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen agent \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/agent
-
-Go 侧对位的包是 `internal/agent`：守卫在 `assembly_test.go`，重放在 `golden_test.go`。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| 状态机转移表 | `core/state_machine.py`（11 态 / 121 格） | 每个状态 × 每个事件的去向、终止态、非法转移的**告警文案**（不崩） |
-| 护栏档位 | `sandbox.analyze_command` + `sandbox.decide_approval`（**单一事实来源**）+ `core/agent.py` 的处置 | 哪条命令被判成什么档 → Agent 的处置（"有推进"/EXECUTE 转移/修复尝试计数）；含 **T3 边界样例**与 `sudo/su` 直拒 |
-| 审批语义（D16） | `_ask_budget` / `_take_late_budget_choice` | **只有命令审批阻塞**；预算询问**非阻塞**（推卡片即返回；迟到点选在下一轮闸门生效） |
-| 预算阈值（数值即契约） | `_budget_gate` / `budget_state` | 轮数 / token 占比 / 收口预留 / 续期三段；到顶之后**怎么办**（续期、强制收口、升级）逐档 |
-| 上下文压缩 | `_maybe_compress` / `_messages_valid` | 触发阈值、剪切点、保留段对齐、摘要内容、翻倍才重压、协议自检不合法就放弃 |
-| 终局判定 | `_escalate` / `_verdict_summary` / `_on_mark_done` | "这一轮算结束了吗"的判据：成功（verify_probe 过 → SUCCESS→HARVEST）/ 失败 / 待用户输入 |
-| 主循环 | `Agent.run` | 每轮的**次序**（取消 → 心跳 → 闸门 → 压缩 → chat → usage → 分发 → 护栏 → 闸门二次）逐条 |
-| 回滚 | `core/rollback.py` | 回滚点与动作（文件恢复 + 按部署方式的服务清理），含**带 `-f`** 的 compose down |
-| 常量表 | `CONTROL_TOOL_SCHEMAS` / `NUDGE` / `config.DEFAULTS["agent"]` | 三个控制工具的 schema 与全部护栏/预算默认值 |
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `agent.time` | 假时钟（`monotonic` / `sleep` / `now_utc_iso` 逐条进 `calls`） |
-| `agent.uuid` | 假 uuid（`uuid` 进 `calls`；会话 id 可复现） |
-| `agent._compose_command_hint` | 假探测（本机 compose 命令进上下文，**不起子进程**） |
-| `agent.os` | 假 `os`（只顶 `path.expanduser`，且**不记账** —— 构造期读面） |
-| `agent.Path`（`_harvest_case` 里那次） | 不顶（`~` 已被顶掉，路径是普通字符串） |
-| `deployfix.intake.discover.refresh_facts` / `facts_of` | 假探测（入参进 `calls`；可注入"失败"） |
-| `deployfix.kb.db.KBStore` | 假句柄（**不记账** —— 构造期） |
-| `deployfix.kb.harvest.harvest_session` | 假沉淀（入参进 `calls`；可注入"失败"） |
-| `deployfix.kb.search.harvest_index_case` | 假索引（case_id 进 `calls`） |
-| `rollback.subprocess` | 假子进程（argv + cwd + 超时进 `calls`） |
-| `rollback.resolve_compose` / `with_file` | 假（compose 命令前缀进 `calls`） |
-| `deployfix.intake.deploy_detect.find_compose` | 假（项目根进 `calls`） |
-| 构造注入的 `gateway` / `registry` / `store` / `events` / `ctx.*` | 假件（**消息序列、每次工具调用的名字+参数、事件、审批/预算应答**逐条进 `calls`） |
-
-**一次真子进程、一次真连接、一次真写盘都没有。**
-生产闸门（默认关着的那几道）**不进本域契约**：重放走的永远是**注入的假件**；
-"闸门关着时一次都不碰机器 + 措辞是'这一步没做'而不是'试过了但失败'"
-由 `internal/agent` 的哨兵单测（`assembly_test.go`）与真机验收
-`acceptance/34` 单独钉。
-
-**异常分支只冻类名**（掩码成 `<EXC>`，不带正文）：Go 的 `error` 文本本来就不该逐字对齐
-Python 的异常形状；金标冻的是"这一条会**响亮报错**，而不是静默返回一个成功值"。
-例外（**逐字冻**）：`refresh_facts` / `harvest_session` 的失败文案 —— 参考实现把
-`type(exc).__name__` 直接拼进**用户可见**的 `state_warning`，所以两侧用同一组
-"类名 + 正文"（`_exc()` 造一个名字固定的异常类）。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查（掩码必须被真值喂过，
-否则"掩码坏了"与"没有敏感值"长得一模一样）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -70,13 +10,12 @@ import sys
 import uuid as _uuid
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# ── 参考实现（**逐文件 import**，不许 `import deployfix`）──────────────────────
 from deployfix.core import agent as M  # noqa: E402
 from deployfix.core import rollback as RB  # noqa: E402
 from deployfix.core import state_machine as SM  # noqa: E402
@@ -100,7 +39,6 @@ CALLS: list = []
 CLOCK = {"mono": 0.0}
 PYHOME = str(pathlib.Path.home())
 
-# 固定的小 schema 表（每次 chat 都进 calls；**故意很小**，它只证明"顺序与实参"）。
 SCHEMAS = [
     {"type": "function", "function": {"name": "exec_command"}},
     {"type": "function", "function": {"name": "verify_probe"}},
@@ -120,7 +58,6 @@ def rec(op: str, *payload) -> None:
         CALLS.append({op: [jsonable(item) for item in payload]})
 
 
-# ── 通用小工具（照抄已有域，别改口径）────────────────────────────────────────
 def jsonable(value):
     if isinstance(value, FakePath):
         return str(value)
@@ -206,7 +143,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -279,7 +215,6 @@ FS_FILES: dict = {}
 
 # ── 其它假件 ─────────────────────────────────────────────────────────────────
 class FakeTime:
-    """假时钟：`monotonic` / `sleep` / `now_utc_iso`（真 sleep 会让金标跑成分钟级）。"""
 
     def monotonic(self):
         CLOCK["mono"] += 1.0
@@ -308,14 +243,12 @@ class FakeOs:
     class _Path:
         @staticmethod
         def expanduser(value):
-            # **不记账**：这是构造期的读面（§10.4 第 146 条：假件的粒度按"两侧都存在的那一半"）。
             return KB_DIR
 
     path = _Path()
 
 
 class FakeBus:
-    """事件总线：`emit(type, payload)` 逐条进 calls（`agent` 与 `ctx` 两条用不同 op 名）。"""
 
     def __init__(self, op):
         self.op = op
@@ -392,7 +325,6 @@ class FakeRegistry:
 
 
 class FakeGateway:
-    """假 LLM 网关：**消息序列逐字进 `calls`**（这是本域最重要的一条注入面）。"""
 
     def __init__(self, script, verdict_script):
         self.script = script
@@ -474,11 +406,10 @@ class FakeBudget:
 
 
 class FakeOsShimmedHarvest:
-    """`_harvest_case` 的 KB 面：构造期静默、沉淀与索引逐条记账。"""
+    pass
 
 
 def _exc(name: str, message: str) -> Exception:
-    """造一个**类名固定**的异常（参考实现把类名拼进用户可见文案，所以要逐字对账）。"""
     cls = type(name, (Exception,), {})
     return cls(message)
 
@@ -505,7 +436,6 @@ def _snapshot() -> dict:
 
 ORIGINALS = _snapshot()
 
-# 逐条用例的可变状态（`injected()` 里按用例装）
 APPROVAL_CFG: dict = {}
 APPROVED_T1: list = []
 APPROVED_FAMILIES: list = []
@@ -570,7 +500,6 @@ def injected(case: dict):
 
 
 def _config_of(case: dict) -> dict:
-    """用例的配置：默认给 `[agent]` 与 `[approval]` 的**真默认值**（单一事实来源）。"""
     from deployfix.config import DEFAULTS
 
     config = copy.deepcopy(DEFAULTS)
@@ -676,7 +605,6 @@ class _Completed:
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**，同域全局也必须清空。"""
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -690,7 +618,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例（`fn` 分派）────────────────────────────────────────────────────
 DISPATCH: dict = {}
 
 
@@ -716,7 +643,6 @@ def _report_obj(report) -> dict:
 
 @_register("constants")
 def _c_constants(case):
-    """常量表：把这一层所有会被用户看见的口径常量逐个列出来（缺一个就是一个漂移入口）。"""
     from deployfix.config import DEFAULTS
 
     agent_defaults = DEFAULTS.get("agent") or {}
@@ -746,7 +672,6 @@ def _c_state_row(case):
 
 @_register("state_assert")
 def _c_state_assert(case):
-    """非法转移的**告警文案**（`非法状态转移: SRC → DST`）—— 它进 `state_warning`，用户可见。"""
     src = SM.State(case["src"])
     dst = SM.State(case["dst"])
     try:
@@ -768,7 +693,6 @@ def _c_flow(case):
 
 @_register("text_blocks")
 def _c_text_blocks(case):
-    """两段"用户要求"逐字渲染（进首条用户消息 —— 模型可见行为）。"""
     from deployfix.deploy_mode import requirement_block as mode_block
 
     options = case.get("deploy_options") or {}

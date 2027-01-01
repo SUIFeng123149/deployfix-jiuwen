@@ -1,25 +1,3 @@
-"""容器环境探测（`container_env.py`）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/container_env/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/container_env
-
-**范围**：`_decide_state` / `_steps_for` / `_windows_desktop_paths` / `_desktop_from_docker_path` /
-`_registry_uninstall_names` / `_probe_desktop` / `_probe_wsl` / `probe` / `summary_for_ui` /
-`launch_desktop` / 缓存。**机器读全部注入**：环境变量 / `sys.platform` / `os.name` /
-`shutil.which` / 命令执行 / 文件存在性 / 卸载注册表 / `platform.release()`。
-
-两条纪律在这里：**绝不抛**（探不到就标未知）、**不猜**（Docker Desktop 是否存在看**安装痕迹**，
-不看 PATH）。第七个状态 `wsl_missing` 是 v0.45.0 用户实测场景的核心：一台既没 WSL 也没装
-Docker Desktop 的 Windows 上，旧文案直接说"安装 Docker Desktop 并勾选 WSL Integration" ——
-中间那两步硬前置（`wsl --install` 要管理员 + 重启）当时**从来没被检查过**。
-
-路径分隔符：`FakePath` 按传入基串里有没有 `\\` 决定用哪种分隔符，用例统一给 POSIX 形态
-（Go 侧用 `filepath.Join`，金标比较时把 `\\` 归一成 `/` —— 见 Go 测试的文件头注释）。
-
-注入点（`finally` 逐项还原 —— §11.1 的规矩）：`container_env.os` / `container_env.sys` /
-`container_env.shutil` / `container_env.Path` / `container_env.time` /
-`container_env._platform_release` / `container_env._registry_uninstall_names` / `sys.modules["winreg"]`。
-"""
 from __future__ import annotations
 
 import argparse
@@ -32,7 +10,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -248,11 +226,6 @@ def call_probe(case: dict, tmp: str) -> dict:
 
 
 def call_cache(case: dict, tmp: str) -> dict:
-    """缓存：第一次真探、第二次必须命中缓存（不再起子进程）、过期后重探、`force=True` 绕缓存。
-
-    用**调用序号**当版本号（`v1`/`v2`…）：缓存命中时版本号不变，重探时才涨 —— 一眼看得出。
-    只探 docker（把 `wsl` 的 which 留空）→ 每次探测正好一次子进程调用。
-    """
     log: list = []
 
     def indexed(argv, timeout=20):

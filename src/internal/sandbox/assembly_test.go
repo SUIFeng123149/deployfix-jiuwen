@@ -13,7 +13,6 @@ import (
 	"deployfix/src/internal/sandbox"
 )
 
-// 生产装配守卫（金标冻不住装配：金标里的注入点永远是注入的，见 docs §10.4 第 33/43 条）。
 func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 	deps := sandbox.SnapshotSystem(sandbox.SystemOptions{
 		GateEnv: func(string) string { return "" },
@@ -45,7 +44,6 @@ func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequirePanicsNamingEveryMissingPoint 逐项 drop → panic 并**点名那一项**。
 func TestRequirePanicsNamingEveryMissingPoint(t *testing.T) {
 	base := sandbox.SnapshotDeps{
 		FS:  noopFS{},
@@ -82,10 +80,6 @@ func TestRequirePanicsNamingEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverStartsProcess 闸门关着时：一个子进程都不起，且快照**照常写**。
-//
-// 写盘是这一层的功能本身（不是危险原语），所以闸门只挡 `git` 子进程 —— 这一条同时证明
-// "闸门没有顺手把备份也挡掉"（那会让回滚变成空操作，是最坏的一种"安全加固"）。
 func TestGateClosedNeverStartsProcess(t *testing.T) {
 	sandbox.ResetExternalCalls()
 	deps := sandbox.SnapshotSystem(sandbox.SystemOptions{
@@ -122,7 +116,6 @@ func TestGateClosedNeverStartsProcess(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesInjectedPrimitives 闸门开着时走**真原语**（这里换成看得见的假件）。
 func TestGateOpenUsesInjectedPrimitives(t *testing.T) {
 	seen := 0
 	deps := sandbox.SnapshotDeps{
@@ -151,7 +144,6 @@ func TestGateOpenUsesInjectedPrimitives(t *testing.T) {
 	}
 }
 
-// TestSystemFSWritesAndRollsBack 真文件系统那一半（写/读/回滚三步都真跑，**只用临时目录**）。
 func TestSystemFSWritesAndRollsBack(t *testing.T) {
 	deps := sandbox.SnapshotSystem(sandbox.SystemOptions{
 		GateEnv: func(string) string { return "" },
@@ -185,7 +177,6 @@ func TestSystemFSWritesAndRollsBack(t *testing.T) {
 	}
 }
 
-// TestFormatISOUTC 复刻 `datetime.now(timezone.utc).isoformat()` 的两档（微秒为 0 时无小数）。
 func TestFormatISOUTC(t *testing.T) {
 	withMicros := time.Date(2026, 1, 2, 3, 4, 5, 123456000, time.UTC)
 	if got := sandbox.FormatISOUTC(withMicros); got != "2026-01-02T03:04:05.123456+00:00" {
@@ -197,7 +188,6 @@ func TestFormatISOUTC(t *testing.T) {
 	}
 }
 
-// TestGateConstantIsShared 同一道闸门现在挂**五处**：常量名必须逐字节相等（§10.4 第 119 条）。
 func TestGateConstantIsShared(t *testing.T) {
 	names := map[string]string{
 		"intake":         intake.EnvAllowSubprocess,

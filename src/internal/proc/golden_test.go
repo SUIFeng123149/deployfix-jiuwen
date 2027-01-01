@@ -15,12 +15,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 子进程层金标对账（阶段二）：同一批字节/命令 → Python 参考实现的行为 vs Go 实现。
-//
-// 判定口径：
-//   - 解码：字节样本（hex 来自 expected.json）→ 文本**完全相同**（这是 GBK 那条真实故障的回归）；
-//   - 运行：returncode / stdout / stderr 相同；超时与"check 失败"只比**归类**（异常类型体系不同）；
-//   - 隐藏窗口：只在原生 Windows 上给 `creationflags` —— 平台不符时跳过（Linux 上给了会报错）。
 func TestGoldenProc(t *testing.T) {
 	cases, expected, err := golden.Load("proc")
 	if err != nil {
@@ -75,7 +69,6 @@ func TestGoldenProc(t *testing.T) {
 			id := golden.Str(c, "id")
 			want := mustRecord(t, expected, "run", id)
 			t.Run(id, func(t *testing.T) {
-				// 超时在用例里是小数秒（如 0.4）→ 用毫秒精度换算，别用整秒截断。
 				opts := proc.Options{Timeout: timeoutOf(c)}
 				if golden.Has(c, "input_text") {
 					opts.Input = golden.Str(c, "input_text")
@@ -141,8 +134,6 @@ func mustRecord(t *testing.T, expected *pyjson.Object, group, id string) *pyjson
 	return record
 }
 
-// timeoutOf 从用例里取超时（可能是小数秒，如 0.4）→ time.Duration。
-// 金标把数字存成 json.Number，所以按 float 解析（支持 0.4 这种亚秒超时）。
 func timeoutOf(c *pyjson.Object) time.Duration {
 	raw, ok := c.Get("timeout")
 	if !ok {

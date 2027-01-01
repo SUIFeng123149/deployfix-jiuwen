@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Generate and validate an openJiuwen MCP configuration for one project."""
 from __future__ import annotations
 
 import argparse

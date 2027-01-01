@@ -1,7 +1,3 @@
-"""让 **Python** 写一个会话库（给 Go 侧读）—— "Python 写 → Go 读"方向的工具。
-
-用法：python3 make_py_db.py <db 路径> <sequence id>
-"""
 from __future__ import annotations
 
 import json
@@ -11,7 +7,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()

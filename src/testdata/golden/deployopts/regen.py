@@ -1,33 +1,3 @@
-r"""`intake/deploy_options.py`（329 行）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/deployopts/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/deployopts
-
-Go 侧对位的包是 `internal/intake`（`deployopts.go`）。
-
-**这一层读机器的面只有两处**，参考侧把它们都换掉：
-
-| 注入面 | 换成 | 记进 `calls` 的字段 |
-|---|---|---|
-| `intake.deploy_options.Path` | 假件 `FakePath`（`expanduser` / `exists` / `is_dir` / `is_file` / `read_text` / `glob` / `iterdir` / `mkdir`） | `expanduser` / `exists` / `is_dir` / `is_file` / `read` / `glob` / `iterdir` / `mkdir` |
-| `intake.scaffold.Path` | **同一份** `FakePath`（`_meta_port` → `read_meta` 走的是 scaffold 的 `Path`） | 同上 |
-| `socket.socket` | 假件（`bind` 命中 `ports_in_use` 就抛 `OSError`） | `bind` / `close` |
-
-**一次真读盘、一次真写盘、一次真 bind 都没有。** `_reuse_section` 走的是**真
-`reuse.render`**（它是纯函数：dict → 文本，不读机器），所以复用段的文案是真参考实现给的。
-
-**三条纪律**：
-
-1. **短路语义也是契约**：`normalize_dir` 那句 `path.exists() and not path.is_dir()` ——
-   `exists()` 为假时参考实现**不问** `is_dir()`；Go 侧那个 `StatFunc` 假件按同一顺序记账
-   （`exists` → 有才 `is_dir`），与 `webapi` 域的既有写法一致。
-2. **`calls` 是"读了哪些机器"的清单**（docs §10.4 第 87 / 105 条）：顺序逐字进金标
-   （`meta → compose 四个名字 → Dockerfile 两个名字` 这条顺序就是 `detect_port` 的证据链）。
-3. **异常正文一律掩码**：`ensure_dir` 的失败文案里嵌着 CPython 的 `type(exc).__name__ + exc`
-   （Go 不可能逐字节复现）⇒ 掩码成 `（<EXC>）`；`OptionsError` 那几档**全是确定文案**
-   （端口/目录那几句），**不掩码**。
-"""
 from __future__ import annotations
 
 import argparse
@@ -41,7 +11,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -110,11 +80,6 @@ class Tree:
 
 
 class FakePath:
-    """`deploy_options.py` / `scaffold.py` 里 `Path(...)` 的替身。
-
-    两个模块的 `Path` 都是**模块级名字**（`from pathlib import Path`）⇒ 各自整份顶掉；
-    `read_meta` 走的是 `scaffold.Path`，所以两处都要换（否则它会去读**真**文件系统）。
-    """
 
     def __init__(self, value):
         self._value = str(value)
@@ -136,7 +101,6 @@ class FakePath:
         return FakePath(base + "/" + str(other) if not base.endswith("/") else base + str(other))
 
     def is_absolute(self):
-        # **不记账**：判"是不是绝对路径"是纯字符串判定（与 webapi 域的 FakePath 同口径）。
         return self._value.startswith("/")
 
     def expanduser(self):
@@ -244,7 +208,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ─────────────────────────────────────────────────────────────────
 _MASK_PAREN = re.compile(r"（[^（）]*）\s*$")
 
 
@@ -268,7 +231,7 @@ def _tpl(spec) -> types.SimpleNamespace:
 def _call(fn, *args, mask=False, **kwargs):
     try:
         return {"result": jsonable(fn(*args, **kwargs)), "error": None}
-    except Exception as exc:                      # noqa: BLE001 —— 失败分支是用户可见文案
+    except Exception as exc:
         return {"result": None, **_error(exc, mask=mask)}
 
 

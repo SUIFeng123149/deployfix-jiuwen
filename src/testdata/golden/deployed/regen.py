@@ -1,27 +1,3 @@
-"""已部署项目登记 + 端口归属与冲突 + **状态与启停**金标的参考侧生成器。
-
-（python: src/deployfix/deployed.py）
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/deployed/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/deployed
-
-注入点 —— 全部 monkeypatch，`finally` 还原（§11.1 的规矩：**动过的全局状态必须还原**）：
-  - `_port_open`（端口有没有人应）、`_listen_rows`（监听表）、`_process_cmdline`（命令行）、
-    `procs.parent_map`（父链）、`tracked_processes`（"谁的端口"映射，直接给注入值）；
-  - **`winhost` 四个原语**（`pid_alive`/`process_command`/`process_created`/`kill_pid`）——
-    `procs.Deps()` 的默认值就是取它们，所以换掉这一处，"谁还活着"在 Linux 上也能逐条对账；
-  - **`procs.Deps` 换成"注入版工厂"**（`for_root` / `stop_project` 内部 `Deps()` 拿到的是注入结果）；
-  - `_run`（compose 命令的执行器，**记录 argv/cwd/timeout** —— 命令形态是契约）、
-    `_compose_cmd`（compose 探测的最终 argv）、`listeners_snapshot`、
-    `procs.stop_project` / `procs.holders` / `procs.record`、`fs_clean.remove_tree`、
-    `config.APP_DIR`（数据目录，日志与会话日志都在它下面）；
-  - **后台起进程的三个边界**：`subprocess.Popen`（假的 child 对象）、`time`（固定 clock + 不睡）、
-    `uuid.uuid4`（固定后缀）→ 于是"起了又秒死 / 真的活下来 / Popen 自己报错"三条路都能对账，
-    且日志文件名**逐字可复现**；
-  - `compose` 域的 `_run`（探测表 → 候选顺序/回落路径）。
-
-其余全是**真实现**：派生语义、话术、去重、自愈写盘、日志汇总都照跑。
-"""
 from __future__ import annotations
 
 import argparse
@@ -35,7 +11,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -64,7 +40,6 @@ def make_facts(facts: dict) -> dict:
 
 
 def tracked_from(rows: list, facts: dict) -> dict:
-    """用注入的 procs.json 行 + 活着的事实，跑**真** `tracked_processes`（deps 注入 → 不走缓存）。"""
     ports: dict[str, set[int]] = {}
     pids: dict[int, str] = {}
     for row in rows:
@@ -92,7 +67,6 @@ def subst(value, tmp: str):
 
 
 def mask(value, tmp: str):
-    """把结果里的临时目录换回 `<TMP>`（否则金标不可复现）。"""
     if isinstance(value, str):
         return value.replace(tmp, TMP_TOKEN)
     if isinstance(value, list):
@@ -127,7 +101,6 @@ class Stub:
 
 @contextlib.contextmanager
 def patched(facts: dict, tracked: dict, inject: dict, tmp: str):
-    """按 case 的 facts/inject 换掉平台原语与命令执行（`finally` 逐项还原）。"""
     win = dict(inject.get("winhost") or {})
     alive = {int(pid) for pid in win.get("alive", sorted(facts["alive"]))}
     cmdline = {int(k): v for k, v in (win.get("cmdline") or facts["cmdline"]).items()}
@@ -399,7 +372,6 @@ def fake_store(inject: dict):
 
 
 def capture_record(call: dict) -> dict:
-    """`procs.record(...)` 的关键字（**只取入参** —— cmdline/created/registered 是环境事实）。"""
     result = {}
     for key in ("pid", "root", "cwd", "argv", "session_dir", "port", "label", "session_id",
                 "log_path"):
@@ -409,7 +381,6 @@ def capture_record(call: dict) -> dict:
 
 
 def make_dirs(case: dict, deployed_rows: list, args: dict, tmp: str) -> None:
-    """把 case 里要用到的目录建出来（`missing_dirs` 除外 —— 那些是**故意不存在**的）。"""
     missing = {subst(item, tmp) for item in (case.get("missing_dirs") or [])}
     wanted: list[str] = []
     for row in deployed_rows:
@@ -441,7 +412,6 @@ def write_registry(rows: list, procs_rows: list) -> None:
 
 
 def compose_case(case: dict) -> list:
-    """compose 探测：跑**真** `_compose_cmd`（只把探测执行器换成查表）。"""
     saved_run = COMPOSE._run
     spec = case.get("probe") or {}
     raise_ = bool(case.get("raise"))
@@ -493,28 +463,7 @@ def registry_case(case: dict, tmp: str) -> dict:
     return mask(jsonable(result), tmp)
 
 
-# ── P3 第十一块新增分组：`register`（**写面**）─────────────────────────────────
-#
-# 这一组冻的是 `deployed.register` 的**写面契约**（`internal/deployed/register.go` 的对位）：
-#   ① 按 **`(expanduser(root), target)`** 去重合并（同 root 重复登记只出一条；换 target 出两条）；
-#   ② `_apply_starts` / `_apply_ports` / `_apply_env_patches` 的**叠加与覆盖**语义
-#      （显式传空 = 保留旧值；`form` 无条件覆盖；`env_patches` 按 key 合并、新值优先）；
-#   ③ `last_message` 的**逐字文本**（`ask` 传的就是「已确认部署」那句）；
-#   ④ 坏文件 / 老格式（裸列表）的**降级**（读不到 / 坏了 → 空表，**不抛**）；
-#   ⑤ `root` 是仓库/网址 → **响亮报错**，且**报错之前一个字节都不写盘**。
-#
-# 注入面只有两个（其余全是**真实现**：`load` / `save` / `_slug` / `_apply_*` / `str(Path)`）：
-#   - `D.uuid`（`uuid.uuid4().hex[:10]` → 新行 id 可复现）；
-#   - `D._now`（`deployed_at` / `updated_at` 的时钟）。
-# **一次真写盘都没有**：`DEPLOYFIX_HOME` 指向 `build()` 里的临时目录（与既有分组同一个）。
-#
-# **路径一律用字面量（`/srv/...`），不用 `<HOME>`** —— 这一组的输出里出现的是**登记数据**
-# （用户给的 root），不是数据目录；用 `<HOME>` 会要求 Go 侧也做一遍替换，白白多一个注入面。
-# 临时目录只出现在**文件位置**上，永远不进输出。
-
-
 def write_raw_registry(text) -> None:
-    """按 case 直接把 `deployed.json` 写成**原始文本**（`None` = 让文件不存在）。"""
     path = D.registry_path()
     if text is None:
         if path.exists():
@@ -527,7 +476,6 @@ def write_raw_registry(text) -> None:
 def seed_registry(case: dict) -> None:
     spec = case.get("initial")
     if spec == "broken":
-        # 坏 JSON：`load()` 必须降级成空表（管理页要能打开），**不是**抛。
         write_raw_registry("{ 这不是 JSON")
         return
     if spec == "bare_list":
@@ -563,13 +511,12 @@ def register_case(case: dict) -> dict:
             try:
                 row = D.register(**kwargs)
                 calls.append({"ok": True, "row": row.to_dict()})
-            except Exception as exc:                        # noqa: BLE001 —— 只冻类名（掩码）+ 逐字文案
+            except Exception as exc:
                 calls.append({"ok": False, "error": "<EXC>", "message": str(exc)})
     finally:
         D.uuid, D._now = saved_uuid, saved_now
     table = [row.to_dict() for row in D.load()]
     return jsonable({"calls": calls, "table": table})
-
 
 
 def build(cases: dict) -> dict:
@@ -604,7 +551,6 @@ def build(cases: dict) -> dict:
 
 
 def parse_ss(text: str) -> list[dict]:
-    """复刻 `_posix_listeners` 的解析（拿到 `ss` 输出之后那一段）。"""
     rows: list[dict] = []
     for line in (text or "").splitlines():
         fields = line.split()

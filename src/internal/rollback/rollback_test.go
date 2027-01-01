@@ -1,14 +1,5 @@
 package rollback_test
 
-// 这一层是 **CLI 与界面共用**的那份回滚装配（2026-10-23 R1 从 `internal/cli` 抽出来的）。
-// 判据全部落在**真文件**上：备份 → 改坏 → 回滚 → 恢复，一条桩都不打。
-//
-// 三条出口各一个用例（缺一条就等于那条路没人看着）：
-//
-//	① 闸门开着 → 文件真的回到快照里的样子，过程行里有「恢复: <路径>」与最后那句「注意：」；
-//	② 闸门关着 → `agent.GatesClosedError`，且**一个字节都没动**（"没做"不许长得像"做过"）；
-//	③ 快照文件读坏了 → error 必须点名 `snapshots.jsonl`，**绝不**折成「无已备份文件」。
-
 import (
 	"errors"
 	"os"
@@ -21,7 +12,6 @@ import (
 	"deployfix/src/internal/sandbox"
 )
 
-// gateEnv 只回答那一道子进程闸门（**不改进程环境** —— 与 `cli.System` 的注入口径同形）。
 func gateEnv(open bool) func(string) string {
 	return func(name string) string {
 		if open && name == agent.EnvAllowSubprocess {
@@ -31,10 +21,6 @@ func gateEnv(open bool) func(string) string {
 	}
 }
 
-// prepare 造一份"部署改过一个文件"的现场：项目根 + 会话目录 + 真快照。
-//
-// 备份走的是**生产装配**（`sandbox.SnapshotSystem` + `SnapshotManager.BackupFile`），
-// 与回滚读的是同一份 `snapshots.jsonl` —— 自己手搓一行 JSON 会把"两边格式对不上"藏起来。
 func prepare(t *testing.T) (projectRoot string, sessionDir string, target string, modified string) {
 	t.Helper()
 	projectRoot, sessionDir = t.TempDir(), t.TempDir()
@@ -68,7 +54,6 @@ func readFile(t *testing.T, path string) string {
 	return string(raw)
 }
 
-// ① 闸门开着：真恢复 + 过程行。
 func TestPerformRestoresTheBackedUpFile(t *testing.T) {
 	projectRoot, sessionDir, target, _ := prepare(t)
 
@@ -92,7 +77,6 @@ func TestPerformRestoresTheBackedUpFile(t *testing.T) {
 	}
 }
 
-// ② 闸门关着：如实报错、**一个字节都不动**。
 func TestPerformStopsAtTheClosedGate(t *testing.T) {
 	projectRoot, sessionDir, target, modified := prepare(t)
 
@@ -110,7 +94,6 @@ func TestPerformStopsAtTheClosedGate(t *testing.T) {
 	}
 }
 
-// ③ 快照读坏了：error 原样带出来（**绝不**折成「无已备份文件」）。
 func TestPerformKeepsTheSnapshotError(t *testing.T) {
 	projectRoot, sessionDir, _, _ := prepare(t)
 	if err := os.WriteFile(filepath.Join(sessionDir, "snapshots.jsonl"),
@@ -131,10 +114,6 @@ func TestPerformKeepsTheSnapshotError(t *testing.T) {
 	}
 }
 
-// ④ 预览：**只描述、不执行** —— 文件一个字节没动，计划里却已经列出要恢复哪一个。
-//
-// 这条判据的意义：用户就是靠这张清单决定"要不要按下去"。清单错了（少一个文件、
-// 多一条不存在的动作）比不给清单更糟 —— 他会以为自己看过了。
 func TestPlanListsTheFilesWithoutTouchingThem(t *testing.T) {
 	projectRoot, sessionDir, target, modified := prepare(t)
 
@@ -164,7 +143,6 @@ func TestPlanListsTheFilesWithoutTouchingThem(t *testing.T) {
 	}
 }
 
-// ⑤ 预览与执行**同一条判据**：预览说会恢复的，执行时真的恢复；预览说不能跑，执行也别假装。
 func TestPlanAndPerformAgree(t *testing.T) {
 	projectRoot, sessionDir, target, _ := prepare(t)
 	preview, err := rollback.Plan(rollback.Options{Environ: gateEnv(true)},
@@ -192,7 +170,6 @@ func TestPlanAndPerformAgree(t *testing.T) {
 	}
 }
 
-// ⑥ 预览**不查闸门**：闸门关着正是最需要先看一眼的时候（gate.open 只是告诉界面能不能跑）。
 func TestPlanWorksWithTheGateClosed(t *testing.T) {
 	projectRoot, sessionDir, _, _ := prepare(t)
 	preview, err := rollback.Plan(rollback.Options{Environ: gateEnv(false)},
@@ -222,12 +199,6 @@ func TestPlanKeepsTheSnapshotError(t *testing.T) {
 	}
 }
 
-// ⑧–⑪ 回滚之后的**只读核验**（v0.56.129）。
-//
-// 它回答的不是"服务健康吗"（回滚本来就是要把服务停掉，健康检查必然说"连不上"，那是假失败），
-// 而是"**停干净了吗**"：compose 数还在跑的容器、local 数残留的 pid 记录。
-
-// ⑧ local 且没有后台进程记录 ⇒ 跑过、结论 ok（这是最常见的一档：脚本方式部署）。
 func TestVerifyLocalWithoutBackgroundPidsIsClean(t *testing.T) {
 	projectRoot, sessionDir, target, modified := prepare(t)
 	check, err := rollback.Verify(rollback.Options{Environ: gateEnv(true)},
@@ -241,7 +212,6 @@ func TestVerifyLocalWithoutBackgroundPidsIsClean(t *testing.T) {
 	if len(check.Lines) == 0 {
 		t.Error("跑过就要说话 —— 通过也要给一行，别让界面显示空白")
 	}
-	// 核验是**只读**的：文件必须还是"改坏"的样子（回滚才负责改回去）。
 	raw, err := os.ReadFile(target)
 	if err != nil {
 		t.Fatalf("读文件失败：%v", err)
@@ -251,7 +221,6 @@ func TestVerifyLocalWithoutBackgroundPidsIsClean(t *testing.T) {
 	}
 }
 
-// ⑨ local 且**有** pid 记录 ⇒ 跑过、结论不 ok —— 回滚不 kill 这些进程，必须如实说。
 func TestVerifyLocalReportsLeftoverPids(t *testing.T) {
 	projectRoot, sessionDir, _, _ := prepare(t)
 	if err := os.WriteFile(filepath.Join(sessionDir, "bg_pids.json"),
@@ -272,7 +241,6 @@ func TestVerifyLocalReportsLeftoverPids(t *testing.T) {
 	}
 }
 
-// ⑩ compose 且闸门关着 ⇒ 如实说"没跑"，而不是假装干净。
 func TestVerifyComposeWithClosedGateSaysItDidNotRun(t *testing.T) {
 	projectRoot, sessionDir, _, _ := prepare(t)
 	if err := os.WriteFile(filepath.Join(projectRoot, "docker-compose.yml"),
@@ -292,7 +260,6 @@ func TestVerifyComposeWithClosedGateSaysItDidNotRun(t *testing.T) {
 	}
 }
 
-// ⑪ 没有可自动核验的服务面（systemd / k8s / dockerfile）⇒ ran=false + 说明，不许沉默。
 func TestVerifyUnsupportedDeployMethodExplainsItself(t *testing.T) {
 	projectRoot, sessionDir, _, _ := prepare(t)
 	for _, method := range []string{"systemd", "k8s", "helm", "dockerfile"} {

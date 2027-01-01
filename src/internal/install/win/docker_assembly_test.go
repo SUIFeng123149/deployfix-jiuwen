@@ -20,24 +20,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// `dockersetup` 那一族的装配守卫（P4 第八块：`docker_setup.py` 242 行迁完）。
-//
-// 与 `assembly_test.go` 的分工：那一份管**入口面**（29 个注入点 + 入口那三道闸门 + 两张登记表）；
-// 这一份管**docker 族**（出网那道新闸门 + 取消边界 + 销账 + 常量）。
-// **两份都不改注入点个数**（`InjectionPointCount()` 仍是 29，被 `acceptance/45` / `49` 钉着）：
-// docker 那一族的机器面是**函数参数**（参考实现的关键字参数），不是 `Deps` 的字段
-// —— 理由写在 `docker.go` 文件头。
-
-// ── ① 闸门账（先数原语再定闸门数）────────────────────────────────────────────
-//
-// 这一族碰机器的原语三类：真出网 / 真起子进程 / 真写盘。⇒ **新增 1 道 + 复用 2 道**。
-// 这一组钉四件事（与入口面那一组同形，但**判据是这一族自己的**）：
-//
-//	① 家族命名 `DEPLOYFIX_*_ALLOW_*`；
-//	② 计数 **3 道 / 新增 1 道**；
-//	③ 新增那道**既不撞既有每一道、也不撞同包入口面那道**（撞名 = 开一道连带开另一道）；
-//	④ 复用的两道与父层**逐字节相同**（不是"又造了一个同义名"）。
-
 func TestDockerGateFamilyIsDistinctAndReusesParentGates(t *testing.T) {
 	names := win.DockerGateNames()
 	for _, name := range names {
@@ -53,13 +35,11 @@ func TestDockerGateFamilyIsDistinctAndReusesParentGates(t *testing.T) {
 	if novel != win.EnvAllowNet {
 		t.Fatalf("docker 族新增的那道不是出网闸门：%s", novel)
 	}
-	// ③ 与**既有每一道**（其它包）都不同名 —— 也**不许**撞同包入口面那三道。
 	for _, other := range append(otherGates(), win.GateNames()...) {
 		if novel == other {
 			t.Errorf("新增的闸门与既有闸门撞名：%s（撞名 = 用户开一道连带开了另一道）", novel)
 		}
 	}
-	// ④ 复用的两道**逐字节相同**。
 	if win.EnvAllowWrite != install.EnvAllowWrite {
 		t.Errorf("写盘闸门必须与父层逐字节相同：win=%s install=%s", win.EnvAllowWrite, install.EnvAllowWrite)
 	}
@@ -76,15 +56,10 @@ func TestDockerGateFamilyIsDistinctAndReusesParentGates(t *testing.T) {
 	}
 }
 
-// TestDockerGatesClosedLeaveNoTrace 闸门关着时**零落痕**，且措辞是"未执行"。
-//
-// 这一条同时是"闸门挂在**生产原语**上、不是挂在业务分支上"的机械证据：三条缝在闸门全关时
-// 一个子进程都不起、一个字节都不落、一次外网都不连（哨兵恒 0）。
 func TestDockerGatesClosedLeaveNoTrace(t *testing.T) {
 	win.ResetSentinels()
 	system := win.System(win.SystemOptions{GateEnv: func(string) string { return "" }})
 
-	// 出网原语（生产实现）单独判：闸门关着时**连 DNS 都不查**。
 	target := filepath.Join(t.TempDir(), "DockerDesktopInstaller.exe")
 	err := win.SystemDockerDownload(func(string) string { return "" })(
 		"https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe", target)
@@ -119,10 +94,6 @@ func TestDockerGatesClosedLeaveNoTrace(t *testing.T) {
 	}
 }
 
-// TestDockerDownloadPrimitiveIsReal 闸门开着时走的是**真原语**（证明闸门不是写死的）。
-//
-// 只碰**本机回环**（`httptest`）与 `t.TempDir()` —— **绝不出网、绝不碰真安装根**
-// （§10.4 第 55 条：验收/单测不许做会打断宿主的动作）。
 func TestDockerDownloadPrimitiveIsReal(t *testing.T) {
 	win.ResetSentinels()
 	payload := []byte("installer-bytes")
@@ -150,17 +121,6 @@ func TestDockerDownloadPrimitiveIsReal(t *testing.T) {
 			win.NetCalls(), win.WriteCalls())
 	}
 }
-
-// ── ② 取消面（P1 新增的真原语）─────────────────────────────────────────────
-//
-// 这一组钉四件事：
-//
-//	① **每一次 `Cancel()` 只在第一次回 true**（绝不"每次都回 true" = 假的取消成功）；
-//	② 取消**落在步骤边界**：令牌在 `ClientInstall` 中途被翻 ⇒ 在**下一个边界**上收尾，
-//	   错误类型可断言、人话里带"已完成且不回滚的步骤"；
-//	③ `Cancelled` 缺省（nil）⇒ 行为与参考实现**逐字一致**（一次都不查、不报错）；
-//	④ `CancellableSteps()` 的**每一个名字**都能在 `setup.go` 里找到对应调用点
-//	   （少一个 = "页面上说能取消、其实那一步不停"）—— 源码级判据，**只扫代码不扫注释**。
 
 func TestCancelTokenOnlyReportsTheFirstCancel(t *testing.T) {
 	token := win.NewCancelToken()
@@ -191,7 +151,6 @@ func TestPerformInstallStopsAtTheNextBoundary(t *testing.T) {
 		t.Error("「不可取消的步骤」必须如实登记（否则用户以为点一下立刻停）")
 	}
 
-	// ① 一开始就取消 ⇒ 在**第一个**边界上停下，且"已完成"是空的。
 	early := win.NewCancelToken()
 	early.Cancel()
 	deps := win.System(win.SystemOptions{GateEnv: func(string) string { return "" }})
@@ -217,8 +176,6 @@ func TestPerformInstallStopsAtTheNextBoundary(t *testing.T) {
 		t.Errorf("人话里必须带上取消边界那一句口径：%v", err)
 	}
 
-	// ② 在**铺文件那一半**中途翻令牌（用假的 ClientInstall 模拟"做到一半收到取消"）⇒
-	//    在下一个边界上收尾，且"已完成"里有第一步。
 	late := win.NewCancelToken()
 	midway := deps
 	midway.ClientInstall = func(source string, o install.ClientInstallOptions) (*install.ClientInstallResult, error) {
@@ -248,7 +205,6 @@ func TestPerformInstallStopsAtTheNextBoundary(t *testing.T) {
 		t.Errorf("中途取消时人话里必须说清「已完成的步骤不回滚」：%v", err)
 	}
 
-	// ③ `Cancelled` 缺省 ⇒ 与参考实现逐字一致：不报取消类错误。
 	plain := win.System(win.SystemOptions{GateEnv: func(string) string { return "" }})
 	_, plainErr := win.PerformInstall(plain, "payload.zip", win.PerformInstallOptions{
 		Root: "/tmp/df-cancel-none", Say: func(string) {}})
@@ -257,13 +213,6 @@ func TestPerformInstallStopsAtTheNextBoundary(t *testing.T) {
 	}
 }
 
-// asInstallCancelled 已并入 `errors.As`（见上面的断言）—— 这里不再留自定义判定。
-
-// TestCancelBoundariesAreCoveredByPerformInstall 取消边界的**源码级**守据。
-//
-// `CancellableSteps()` 是给用户看的契约（"取消能停在哪"）⇒ 它的每一个名字都必须在
-// `setup.go` 的源码里**真的**有一个 `checkCancel("<名字>")` 调用点。
-// 只扫代码不扫注释（`parser.ParseFile` 不带 `ParseComments`）—— 第 214 条。
 func TestCancelBoundariesAreCoveredByPerformInstall(t *testing.T) {
 	literals := stringLiteralsIn(t, filepath.Join(winPackageDir(t), "setup.go"))
 	for _, step := range win.CancellableSteps() {
@@ -276,7 +225,6 @@ func TestCancelBoundariesAreCoveredByPerformInstall(t *testing.T) {
 	}
 }
 
-// stringLiteralsIn 收集一个文件里所有**字符串字面量**（只扫代码，不含注释）。
 func stringLiteralsIn(t *testing.T, path string) map[string]bool {
 	t.Helper()
 	parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
@@ -297,11 +245,6 @@ func stringLiteralsIn(t *testing.T, path string) map[string]bool {
 	return out
 }
 
-// ── ③ 销账（可断言）─────────────────────────────────────────────────────────
-
-// TestDockerSeamsAreRetiredFromNotMigrated 三条 Docker 缝**已销账**，提权那一支仍在册。
-//
-// 判据**精确到函数名**（不能用"整个 `docker_setup` 前缀" —— `relaunch_as_admin` 还在册）。
 func TestDockerSeamsAreRetiredFromNotMigrated(t *testing.T) {
 	retired := []string{"docker_setup.plan_docker", "docker_setup.detect_docker",
 		"docker_setup.install_docker"}
@@ -318,7 +261,6 @@ func TestDockerSeamsAreRetiredFromNotMigrated(t *testing.T) {
 	if win.NotMigratedIsEmpty() {
 		t.Error("NotMigratedModules 被清空了 —— 归零必须是一次可断言的账")
 	}
-	// 三条缝的**行为面**：闸门全关时回的是闸门错误（真实现那条路），不是未迁移。
 	deps := win.System(win.SystemOptions{GateEnv: func(string) string { return "" }})
 	for name, call := range map[string]func() error{
 		"DockerPlan":    func() error { _, err := deps.DockerPlan(); return err },
@@ -331,7 +273,6 @@ func TestDockerSeamsAreRetiredFromNotMigrated(t *testing.T) {
 	}
 }
 
-// TestRelaunchAsAdminIsHonest 提权重跑：非 Windows 照参考实现回 false；Windows 响亮回未迁移。
 func TestRelaunchAsAdminIsHonest(t *testing.T) {
 	fake := &dockerFake{state: map[string]any{"os_name": "posix"}}
 	ok, err := win.RelaunchAsAdmin(win.Deps{}, win.DockerOptions{
@@ -348,8 +289,6 @@ func TestRelaunchAsAdminIsHonest(t *testing.T) {
 		t.Errorf("Windows 上必须响亮回未迁移：%v", err)
 	}
 }
-
-// ── ④ 常量与注入面 ──────────────────────────────────────────────────────────
 
 func TestDockerConstantsAreSingleSourced(t *testing.T) {
 	want := []string{"DOCKER_DESKTOP_EXE", "DOCKER_DESKTOP_URL", "DOCKER_SERVICE", "WINGET_ID"}
@@ -375,11 +314,6 @@ func TestDockerConstantsAreSingleSourced(t *testing.T) {
 	}
 }
 
-// TestDockerFaceDoesNotGrowTheInjectionPointTable docker 族的机器面**不是** `Deps` 的注入点。
-//
-// 为什么单钉一条：`InjectionPointCount()` 那个数被 `acceptance/45` / `acceptance/49` 的清单
-// 逐项钉着；参考实现里 `runner` / `downloader` / `launcher` 是**函数的关键字参数**，
-// 塞进 `Deps` 会让"注入点个数"与"参考实现的关键字参数个数"混成一件事。
 func TestDockerFaceDoesNotGrowTheInjectionPointTable(t *testing.T) {
 	if win.InjectionPointCount() != 29 {
 		t.Errorf("注入点个数变了：%d（docker 族的机器面不该进这张表，见 docker.go 文件头）",
@@ -404,7 +338,6 @@ func TestDockerSentinelsResetTogether(t *testing.T) {
 		t.Errorf("ResetSentinels 没把四个哨兵一起清零：net=%d write=%d external=%d registry=%d",
 			win.NetCalls(), win.WriteCalls(), win.ExternalCalls(), win.RegistryCalls())
 	}
-	// 「docker 族的闸门名字」是**唯一一份**清单（GateNames 那一份没被改过 —— 入口面那三道）。
 	if fmt.Sprint(win.GateNames()) != fmt.Sprint([]string{
 		win.EnvAllowRegistry, win.EnvAllowWrite, win.EnvAllowSubprocess}) {
 		t.Errorf("入口面那三道闸门的**次序**变了：%v", win.GateNames())

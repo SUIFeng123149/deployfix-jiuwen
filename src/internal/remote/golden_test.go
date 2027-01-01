@@ -16,13 +16,6 @@ import (
 	"deployfix/src/internal/remote"
 )
 
-// 远程目标/传输层的金标（P1 第八包）。
-//
-// 三条纪律在这里：**ssh 绝不交互提问**（`BatchMode=yes`，认证失败要快速失败）、
-// **密码不进 argv**（只经 `SSH_ASKPASS` 助手 + 0600 临时文件）、
-// **失败要能说下一步**（把 ssh 的几种失败翻译成"怎么办"，而不是抛原文）。
-//
-// Windows 凭据管理器/真 ssh 那两条在 Linux 上跑不了 → 判据归**真机验收**（acceptance/remote）。
 func TestGoldenRemote(t *testing.T) {
 	cases, expected, err := golden.Load("remote")
 	if err != nil {
@@ -248,7 +241,7 @@ func TestGoldenRemote(t *testing.T) {
 
 	t.Run("channel", func(t *testing.T) {
 		want := golden.Obj(golden.Value(expected, "channel"))
-		remote.ClientVersion = "9.9.9" // 金标里注入的客户端版本（别钉真版本号）
+		remote.ClientVersion = "9.9.9"
 		for _, raw := range golden.Arr(cases, "channel_cases") {
 			c := golden.Obj(raw)
 			id := golden.Str(c, "id")
@@ -321,7 +314,6 @@ func TestGoldenRemote(t *testing.T) {
 			out["closed"] = fake.closedFlag()
 			out["spawns"] = spawns
 			if text, ok := out["error"].(string); ok && text != "" {
-				// 异常类名不进契约（§10.2）：与 regen 的 `CHANNEL_EXC_RE` 同一条规则。
 				out["error"] = channelExcRe.ReplaceAllString(text, "<ERR>: ")
 			}
 			compareJSON(t, id, maskRemote(out, root), golden.Value(want, id))
@@ -332,9 +324,6 @@ func TestGoldenRemote(t *testing.T) {
 
 // ── 注入点的装配 ─────────────────────────────────────────────────────────────
 
-// cannedEnv 按 case 的 `canned` 顺序作答，并记录 `(argv, timeout, env)`。
-//
-// `caseDir` 用来把金标里的 `<TMP>` 占位替换成这条用例自己的目录（与 regen 的 `subst` 同一件事）。
 func cannedEnv(c *pyjson.Object, calls *[]any, caseDir string) remote.Env {
 	pending := golden.Arr(c, "canned")
 	index := 0
@@ -380,12 +369,10 @@ func cannedEnv(c *pyjson.Object, calls *[]any, caseDir string) remote.Env {
 	return env
 }
 
-// plainError 只用来演"runner 自己抛了别的异常"（异常类型名不进契约 → 会被掩成 `<ERR>`）。
 type plainError struct{ Message string }
 
 func (e *plainError) Error() string { return e.Message }
 
-// remoteErrFromText 造一个 `*remote.Error`（金标说"要原样上抛"的那些）。
 func remoteErrFromText(text string) error { return &remote.Error{Message: text} }
 
 // mustTarget 按 case 造目标（spec + kwargs）。
@@ -399,8 +386,6 @@ func mustTarget(t *testing.T, c *pyjson.Object) remote.Target {
 	return target
 }
 
-// applyTargetOptions 把 case 里的 `kwargs` 覆盖到目标上（**逐字段显式赋值**：
-// Go 没有 `**kwargs`，而"没写"与"写了空串"必须能区分 —— 见 `remote.Target` 的注释）。
 func applyTargetOptions(target *remote.Target, c *pyjson.Object) {
 	kwargs := golden.Obj(golden.Value(c, "kwargs"))
 	if kwargs == nil {
@@ -426,7 +411,6 @@ func applyTargetOptions(target *remote.Target, c *pyjson.Object) {
 	}
 }
 
-// probeFromCase 造一个 `ProbeResult`（`plan` 组直接用金标里手写的事实）。
 func probeFromCase(c *pyjson.Object) remote.ProbeResult {
 	spec := golden.Obj(golden.Value(c, "probe"))
 	if spec == nil {
@@ -445,7 +429,6 @@ func probeFromCase(c *pyjson.Object) remote.ProbeResult {
 	}
 }
 
-// makeBundle 按 case 的 `bundle` 规格**造真文件**（与 regen 的 `make_bundle` 一一对应）。
 func makeBundle(t *testing.T, caseDir string, c *pyjson.Object) string {
 	t.Helper()
 	spec := golden.Obj(golden.Value(c, "bundle"))
@@ -515,17 +498,12 @@ func makeBundle(t *testing.T, caseDir string, c *pyjson.Object) string {
 
 // ── 小工具 ───────────────────────────────────────────────────────────────────
 
-// remoteErrText 与参考实现的异常记录同形（`RemoteError: <消息>`）。
 func remoteErrText(err error) string { return "RemoteError: " + err.Error() }
 
-// errRe 与 regen 的 `ERR_RE` **同一条规则**：Go 没有 Python 的异常类名，
-// "SSH 调用失败：" 之后的细节整段掩成 `<ERR>`（§10.2 报错文案不进契约）。
 var errRe = regexp.MustCompile(`(SSH 调用失败：).*`)
 
-// channelExcRe 与 regen 的 `CHANNEL_EXC_RE` 同一条规则（只掩**开头**的异常类名）。
 var channelExcRe = regexp.MustCompile(`^[A-Za-z_*][A-Za-z0-9_.*]*: `)
 
-// maskRemote 与 regen 的 `mask()` 同一套：临时根 → `<TMP>`、真实 home → `<HOME>`、错误细节 → `<ERR>`。
 func maskRemote(value any, root string) any {
 	switch x := value.(type) {
 	case string:
@@ -568,7 +546,6 @@ func nullableMap(table map[string]string) any {
 	return out
 }
 
-// stringMap 读金标里的字符串对象（缺失 / null → nil）。
 func stringMap(obj *pyjson.Object) map[string]string {
 	if obj == nil {
 		return nil
@@ -582,7 +559,6 @@ func stringMap(obj *pyjson.Object) map[string]string {
 	return out
 }
 
-// stringMapSubst 读金标里的字符串对象，并把 `<TMP>` 换成这条用例自己的目录（regen 的 `subst`）。
 func stringMapSubst(obj *pyjson.Object, caseDir string) map[string]string {
 	table := stringMap(obj)
 	for key, value := range table {
@@ -599,7 +575,6 @@ func stringsToAny(items []string) []any {
 	return out
 }
 
-// isNull 判断金标里这个键是不是显式的 `null`（区分"没写"与"写了 null"）。
 func isNull(c *pyjson.Object, key string) bool {
 	value, ok := c.Get(key)
 	return !ok || value == nil
@@ -620,7 +595,6 @@ func jsonQuote(text string) string {
 	return string(raw)
 }
 
-// caseRoot 每条用例一个自己的目录（金标里 `<TMP>` 就是它）。
 func caseRoot(t *testing.T, root, id string) string {
 	t.Helper()
 	path := filepath.Join(root, id)

@@ -7,7 +7,6 @@ import (
 	"deployfix/src/integrations/jiuwen/internal/panel"
 )
 
-// 判据 N6-a：给定固定脚本，事件序列必须**逐条一致**（可回放、可比对）。
 func TestReplayIsDeterministic(t *testing.T) {
 	script := []panel.Event{
 		{Seq: 1, Agent: "IntakeScout", Action: "侦察", HandoffTo: "DependencyPlanner", Reason: "形态识别完成"},
@@ -27,7 +26,6 @@ func TestReplayIsDeterministic(t *testing.T) {
 	}
 }
 
-// 每次交棒都必须给理由 —— 没有理由的交接在评审面前等于「甩锅」。
 func TestEveryHandoffCarriesReason(t *testing.T) {
 	script := []panel.Event{
 		{Seq: 1, Agent: "A", Action: "do", HandoffTo: "B", Reason: "有证据"},
@@ -41,7 +39,6 @@ func TestEveryHandoffCarriesReason(t *testing.T) {
 	}
 }
 
-// 空理由必须被**标记**出来，而不是被静默接受。
 func TestEmptyReasonIsFlagged(t *testing.T) {
 	script := []panel.Event{{Seq: 1, Agent: "A", Action: "do", HandoffTo: "B", Reason: ""}}
 	lines := panel.Replay(script)

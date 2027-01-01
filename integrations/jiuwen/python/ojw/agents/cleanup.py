@@ -1,4 +1,3 @@
-"""Shared, independently protected teardown for verification scripts."""
 from __future__ import annotations
 
 import inspect

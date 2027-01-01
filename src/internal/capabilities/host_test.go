@@ -15,11 +15,6 @@ type noopFS struct{}
 func (noopFS) ReadText(string) (string, error) { return "", nil }
 func (noopFS) IsDir(string) bool               { return false }
 
-// 装配守卫之一：宿主探测面**必须显式注入** Which / FS（§10.4 第 43 条）。
-//
-// 零值 `HostDeps{}` 的后果是"看着像成功"的假结论：`Which` 为空 → `services.systemd` 与
-// `cli_present` 恒 false（用户看到"这台机器没有 systemd / 没有 helm"），`FS` 为空 →
-// distro 恒空。金标冻不住装配（金标里永远是注入的），所以这两条单独钉住。
 func TestHostDepsRequireWhichAndFS(t *testing.T) {
 	defer func() {
 		recovered := recover()
@@ -50,8 +45,6 @@ func TestHostDepsRequirePlatform(t *testing.T) {
 	})
 }
 
-// 装配守卫之三：工具链解析的注入点必填（`Resolver` 为 nil 时静默返回空表 = 把"待安装"
-// 报成"不可用"，正是 §10.4 第 43 条那种最危险的缺口）。
 func TestToolchainRowsRequiresResolver(t *testing.T) {
 	defer func() {
 		recovered := recover()
@@ -65,12 +58,6 @@ func TestToolchainRowsRequiresResolver(t *testing.T) {
 	_ = capabilities.ToolchainRows(map[string]any{}, nil, nil)
 }
 
-// 工具链表的**顺序**是契约：缺项与提示都按这张表的顺序排（用户可见），而金标比对走
-// `CanonicalString`（键排序）—— 顺序它一点都看不见。这里单独钉死，与
-// `TestLoadBackendsKeepsFileOrder` 同一个理由（§10.4 第 49 条）。
-//
-// 期望顺序 = maven（注入）→ gradle（resolve）→ zeta / alpha（注入表里的其它 key，**按插入序**）。
-// 若把注入表当成 Go map 迭代（或排序），这里会变成 alpha…zeta 而当场红。
 func TestToolchainRowsKeepsInsertionOrder(t *testing.T) {
 	injected := pyjson.NewObjectFrom(
 		pyjson.F("zeta", pyjson.NewObjectFrom(
@@ -97,8 +84,6 @@ func TestToolchainRowsKeepsInsertionOrder(t *testing.T) {
 	}
 }
 
-// 注入表里没有的 key 才该问 `resolve`；**表里有但值为 null** 的 key 不能漏（`_toolchain_rows`
-// 写的是 `if key in injected`，不是 `if injected.get(key)`）。
 func TestToolchainRowsNullValueStillCountsAsInjected(t *testing.T) {
 	called := []string{}
 	resolve := func(key string, root *string, config map[string]any) (any, error) {

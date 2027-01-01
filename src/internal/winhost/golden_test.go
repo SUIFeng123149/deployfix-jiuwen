@@ -13,13 +13,6 @@ import (
 	"deployfix/src/internal/winhost"
 )
 
-// Windows 宿主原语金标（P1 第一包）。
-//
-// 这一层没法在这台机器上"真跑 Windows"，所以金标的做法是：**把宿主事实与命令执行都注入**，
-// 于是"命令形态（argv）"与"解析结果"在 Linux 上就是可逐字对账的字节 ——
-// `taskkill` 到底带不带 `/T /F`、`netstat` 解析不出会不会重试 TCP-only、
-// 中文系统下 `tasklist` 表格能不能只靠 PID 列读出来，全都在这里钉住。
-// （真正的 Win32 调用与真机行为在 P1 出口用真机验收，见 docs §5。）
 func TestGoldenWinhost(t *testing.T) {
 	cases, expected, err := golden.Load("winhost")
 	if err != nil {
@@ -133,8 +126,6 @@ func TestGoldenWinhost(t *testing.T) {
 		}
 	})
 
-	// 控制台 / GUI 那三条（§5 清单第三组）：真 Win32 调用在 Windows 上由真机验收兜底，
-	// 这里钉住"什么时候该动手、什么时候一根汗毛都不许动"。
 	t.Run("gui_console", func(t *testing.T) {
 		want := golden.Obj(golden.Value(expected, "gui_console"))
 		for _, raw := range golden.Arr(cases, "gui_console_cases") {
@@ -189,7 +180,6 @@ func TestGoldenWinhost(t *testing.T) {
 				Clock: func() float64 { return now },
 			}
 			if golden.Has(c, "inject_enumerate") && !golden.Bool(c, "inject_enumerate") {
-				// 不注入枚举 → 参考实现在非原生 Windows 上返回 "unsupported"
 			} else {
 				opts.EnumerateWindows = func() []winhost.WindowRow { return windows }
 			}
@@ -294,7 +284,6 @@ func caseFloat(c *pyjson.Object, key string, fallback float64) float64 {
 	return fallback
 }
 
-// roundTo 保留 n 位小数（金标里的 sleeps 就是这么记的）。
 func roundTo(value float64, digits int) float64 {
 	factor := 1.0
 	for index := 0; index < digits; index++ {
@@ -303,7 +292,6 @@ func roundTo(value float64, digits int) float64 {
 	return float64(int(value*factor+0.5)) / factor
 }
 
-// depsFor 用金标里的事实造一份注入版 Deps（`_is_wsl` 用 ReadFile 假装 /proc/version）。
 func depsFor(facts *pyjson.Object) winhost.Deps {
 	deps := winhost.Deps{}
 	if facts != nil {
@@ -341,9 +329,6 @@ func depsWithCanned(facts *pyjson.Object, c *pyjson.Object) (winhost.Deps, *[]an
 			[2]any{int(golden.Int(item, "code")), golden.Str(item, "output")}
 	}
 	deps.RunText = func(args []string, _ time.Duration) (int, string) {
-		// Python 侧的假 `run_windows` 记录/命中都是**未解析**的 args（逻辑工具名），
-		// 而 Go 这层注入在 RunWindows 解析之后 —— 这里把首元素折回工具名，两边才可比。
-		// 注意表里可能是 `NETSTAT.EXE`（大写），所以去扩展名后要小写。
 		base := filepath.Base(args[0])
 		base = strings.TrimSuffix(base, filepath.Ext(base))
 		logical := append([]string{strings.ToLower(base)}, args[1:]...)
@@ -383,7 +368,6 @@ func parserResult(fn, text string) any {
 	panic("未知解析器：" + fn)
 }
 
-// 下面几个转换器按 Python 侧 dict 的键**原样**输出（含空串，别用 omitempty 省掉键）。
 func tasklistCSVToAny(rows []winhost.TasklistRow) []any {
 	out := make([]any, 0, len(rows))
 	for _, row := range rows {

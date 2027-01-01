@@ -6,27 +6,6 @@ import (
 	"deployfix/src/internal/secrets"
 )
 
-// ── `remote doctor`（第十二批 · S 轨）──────────────────────────────────────────
-//
-// 参考实现 `cli/main.py::remote_doctor`（1933–2032）：**远程部署就绪自检** ——
-// 把"要真机验证远程部署"之前该准备好的东西逐条查一遍（查的是**本机侧**）。
-//
-// 判据层分两处（都已迁完）：
-//
-//	shutil.which("ssh")           → `internal/shellenv.LookPath`（全树唯一一处 `exec.LookPath`）
-//	keychain.ssh_version/askpass_supported/summarize/available/backend
-//	                              → `internal/secrets` 的 `KeychainEnv`（第十一批 W7/W8 的落点）
-//	Path("dist/build/engine").exists() → `internal/sandbox` 的 `SnapshotFS.Exists`（同一个 os.Stat）
-//	cx.get_remote / cx.list_remotes / entry.secret_status()
-//	                              → `internal/connections`（与 `remote secret` **同一份**钩子）
-//
-// ⚠ 一处**如实登记的生产装配缺口**（不在本轨写权，交给合并轮）：`secrets.SystemKeychain()`
-// 交回的 `KeychainEnv.Which` 是 **nil** ⇒ `Backend()` 的"这台机器有没有 `secret-tool` /
-// `security`"永远问不出来（Linux 上会**一律**报 `libsecret 不可用`）。本轨在**自己这一处**
-// 把 `Which` 接上（`shellenv.LookPath`）；`internal/connections` 那一条同样的路径
-//（`connections.SystemKeychain()` → `secrets.SystemKeychain()`）**还是 nil** ——
-// 影响面：`remote secret status` / `remote probe` 的凭据那一段在 Linux 上会误报"不可用"。
-
 // check 是一行自检项（`checks` 里的一个 dict，键序即契约）。
 type remoteDoctorCheck struct {
 	Item  string
@@ -47,9 +26,7 @@ type remoteDoctorTarget struct {
 	Note          string
 	LastReachable any // nil = 从未体检（Python 的 `None`）
 	Next          string
-	// ProbeDetail 从 `last_probe` 里取到的远端事实（OS/架构/python/已装引擎版本）。
-	// **只进人读的那一行，不进 `--json`**（JSON 的键与键序是契约，加一格就是改契约；D14，v0.56.177）。
-	ProbeDetail string
+	ProbeDetail   string
 }
 
 // commandRemoteDoctor `cli/main.py::remote_doctor`（1933–2032）。
@@ -75,7 +52,6 @@ func commandRemoteDoctor(deps Deps, values map[string][]string) int {
 	available := keychain.Available(platform)
 	backend := keychain.Backend(platform)
 
-	// **别用字符串判断可用性**：`"不可用"` 里也含 `"可用"`（v0.27.0 真机实测踩到）⇒ 一律用布尔字段。
 	askpassOK := false
 	if value, ok := supportsAskpass.(bool); ok {
 		askpassOK = value
@@ -114,10 +90,6 @@ func commandRemoteDoctor(deps Deps, values map[string][]string) int {
 	}
 	bundle, hasBundle := deps.EngineBundlePath()
 	checks = append(checks, remoteDoctorCheck{Item: "引擎分发包（bootstrap 用）", OK: hasBundle,
-		// ⚠ 2026-10-08 订正：这里原来写死 `dist/build/engine`（Python 时代的落点）+ 那句
-		// `python -m deployfix.packaging build --zip`。Go 链的产物在 `dist/gobuild/`
-		// （正式档再进 `dist/artifacts/`），命令是 `build_engine_release.sh` ——
-		// 原来那句照敲只会得到"模块不存在"。
 		Value: conditional(hasBundle, bundle) + conditional(!hasBundle, "未找到（找过 dist/artifacts 与 dist/gobuild）"),
 		Next: conditional(!hasBundle,
 			"`bash _scratch/round_batch16/blockD/build_engine_release.sh`（Go 形态产物落 dist/gobuild/）")})
@@ -143,9 +115,6 @@ func commandRemoteDoctor(deps Deps, values map[string][]string) int {
 		status := deps.RemoteSecretStatus(entry)
 		kind := entry.Credential.Kind()
 		var reachable any
-		// `last = entry.last_probe or {}` … `bool(last.get("reachable")) if last else None`
-		// ⇒ **空 dict 也是假值**（Python 的 `if last`），所以"有 last_probe 但一个字段都没有"
-		// 与"从来没有体检过"是同一档：`None`（不是 `False`）。
 		if entry.LastProbe != nil && len(entry.LastProbe.Fields()) > 0 {
 			value, _ := entry.LastProbe.Get("reachable")
 			reachable = truthy(value)
@@ -218,20 +187,13 @@ func commandRemoteDoctor(deps Deps, values map[string][]string) int {
 	} else {
 		writeConsole(deps, "\n还没有登记目标：`deployfix remote add user@host --name prod`\n")
 	}
-	// ⚠ v0.56.110：这条指路原来写 `docs/remote-accept.md` —— 2026-09-29 的文档归类
-	// 把远程那一族挪进了 `docs/remote/`，于是**用户照着敲的那个文件根本不存在**
-	// （`acceptance/61` ⑥.1 一直是红在这一格上，而它红得对：这是给用户看的路径）。
 	writeConsole(deps, "\n真机验收清单见 docs/remote/remote-accept.md（一条命令跑完全链路）\n")
-	// `ready=false` 不再是退出码 0（D14，v0.56.177）：`ready` 存在的唯一意义就是「能不能真机验收」，
-	// 而以前它算出来了、打印了、然后**永远 return 0** ⇒ CI 与脚本把「有缺项」当成功。
-	// 用户手敲时看到的是同一份输出，只是退出码现在与结论一致（`--json` 的键序一个字节不动）。
 	if !ready {
 		return ExitBusiness
 	}
 	return ExitOK
 }
 
-// conditional 复刻 Python 里 `x if cond else ""` 那一档（本层用得极多）。
 func conditional(condition bool, text string) string {
 	if condition {
 		return text
@@ -239,7 +201,6 @@ func conditional(condition bool, text string) string {
 	return ""
 }
 
-// reachableWord 复刻 `{'是' if row['last_reachable'] else '否/未体检'}`。
 func reachableWord(value any) string {
 	if truthy(value) {
 		return "是"

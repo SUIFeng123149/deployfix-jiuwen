@@ -1,45 +1,3 @@
-// Package doctor 是**连通性体检**（参考实现 `src/deployfix/doctor.py`，**90 行**）：
-// 逐个 LLM provider 实测一次最简请求，把"网络 / 配置"问题在启动前暴露出来。
-//
-//	deployfix doctor    非交互、可脚本化；每个 provider **单独构造网关**（`retries=1`），
-//	                    一个 provider 失败**不阻塞**其余 provider 的检测。
-//
-// # 判据（参考实现的模块 docstring + `cli/main.py::doctor`，逐字照抄）
-//
-//	① 每个 provider 一行 `{name, model, ok, ms, detail}`；**顺序 = provider 链的顺序**
-//	   （`_providers_from_config` 按 `priority` 稳定排序）；
-//	② `Ollama` 类型的 provider **先做本地就绪度前置检查**（`GET /api/tags`，秒级）：
-//	   "服务未运行 / 模型未拉取"与"网络、认证问题"必须分得开，所以**不发无意义的 chat ping**；
-//	③ `ms` 是 `time.monotonic()` 的前后差（**整数毫秒**）；前置检查那一档 `ms` 恒 0；
-//	④ 聚合结论 `any_ok` = 任意一个 provider 通 ⇒ 通过；全不通 ⇒ 命令体回退出码 1。
-//
-// # ⚠ 闸门（默认关，挂在**生产原语**上；`docs/dev/go-architecture.md` §10.4 第 55 / 108 条）
-//
-// 这一层唯一的机器原语是**出网**（向 provider 发一次 `chat/completions`，或向本地
-// Ollama 发 `GET /api/tags`）：
-//
-//	出网   DEPLOYFIX_DOCTOR_ALLOW_NETWORK   构造 provider 网关 / Ollama 就绪度探测
-//
-// **与既有每一道都不同名**（`llm` 那一层另有一道 `DEPLOYFIX_LLM_ALLOW_NETWORK`，
-// 它是"网关内部发请求"那一道；这一道是"体检命令决定去探"那一道，两层各管各的，
-// **不联动**）。`internal/llm` 的闸门仍然在里层生效 —— 这里是"进门第一步"。
-//
-// 关着时**绝不返回**"试过了但连不上"那个形状（那会被用户当成真实体检结论）：
-// 那一行如实写「连通性体检未执行（闸门未开：DEPLOYFIX_DOCTOR_ALLOW_NETWORK=1）」、
-// `ms` 恒 0，落痕哨兵 `NetworkCalls()` 恒 0。
-//
-// # 注入面
-//
-// `Deps` 的 14 个注入点把"出网 / 读时钟 / 读环境 / 读配置 / 读目录"全部换成可替换件；
-// **复用**已迁的层而不是重造判据：
-//
-//	internal/llm         `ProvidersFromConfig` / `IsOllamaProvider` / `NewGateway` /
-//	                     `Gateway.OllamaModelStatus` / `Gateway.Chat`（闸门在那一层）
-//	internal/toolchain   `ListInstalled` / `ToolsDir` / 进程级工具链表（命令体的表格）
-//	internal/config      `LoadConfig` + `ConfigError`（命令体的第一件事）
-//	internal/pyjson      保序对象（`ToObject()` 的键序是契约）
-//	internal/pytext      `TruncateRunes`（Python 的字符切片）/ `Repr`（`!r`）
-//	internal/hostpath    `Path.home()/"deployfix-data"/"models"` 的纯拼接语义
 package doctor
 
 import (
@@ -54,7 +12,6 @@ import (
 	"deployfix/src/internal/toolchain"
 )
 
-// 常量 —— 全都是**用户看得见**的口径（进 `Constants()`，缺一个就是一个漂移入口）。
 const (
 	// PingMessage 是 `chat` 的那一条最简消息（逐字）。
 	PingMessage = "ping：请只回复 OK"
@@ -92,7 +49,6 @@ const (
 
 // ── 闸门（默认关；名字与既有每一道都不同）────────────────────────────────────
 
-// EnvAllowNetwork 闸门：真发起 HTTP 请求（本层新增的同类闸门 —— 体检要探 provider）。
 const EnvAllowNetwork = "DEPLOYFIX_DOCTOR_ALLOW_NETWORK"
 
 // GateClosedNetwork 如实回答"出网闸门是不是关着"。
@@ -113,7 +69,6 @@ func (e GateClosedError) Error() string {
 // ErrNetworkGateClosed 是出网闸门关着的单例。
 var ErrNetworkGateClosed = GateClosedError{Env: EnvAllowNetwork, What: "连通性体检"}
 
-// GateNote 是那一行的**如实措辞**（点名环境变量；`what` 空则用默认的"连通性体检"）。
 func GateNote(env string) string {
 	return ErrNetworkGateClosed.What + "未执行（闸门未开：" + env + "=1）"
 }
@@ -129,42 +84,28 @@ func isGateClosed(err error) bool {
 
 // ── 注入面 ──────────────────────────────────────────────────────────────────
 
-// Provider 是一次体检用的**单个 provider 网关**（参考实现 `LLMGateway(providers=[p], …)`）。
-//
-// 只抽出这一层真正用到的那一半（`chat`）：`temperature` 是**整数**
-// （参考实现的调用点写的是 `temperature=0`）。
 type Provider interface {
-	// Chat 复刻 `gateway.chat(messages, temperature=0)`，返回 `reply.content or ""`。
 	Chat(messages []any, temperature int) (string, error)
 }
 
-// NewProviderFunc 是"按单个 provider 构造网关"的原语（**生产实现挂 `EnvAllowNetwork`**）。
 type NewProviderFunc func(provider llm.ProviderConfig, timeoutSeconds float64,
 	retriesPerProvider int) (Provider, error)
 
-// OllamaStatusFunc 是 `ollama_model_status(provider)` 的接缝（**生产实现挂 `EnvAllowNetwork`**）。
 type OllamaStatusFunc func(provider llm.ProviderConfig) (string, error)
 
-// Deps 是这一层的注入面（**13 个注入点**）。
 type Deps struct {
 	// ProvidersFromConfig `_providers_from_config(cfg)`（复用 `internal/llm`）。
 	ProvidersFromConfig func(config map[string]any) ([]llm.ProviderConfig, error)
 	// IsOllamaProvider `is_ollama_provider(provider)`（复用 `internal/llm`）。
 	IsOllamaProvider func(provider llm.ProviderConfig) bool
-	// OllamaStatus `ollama_model_status(provider)`（**生产实现挂 `EnvAllowNetwork`**）。
-	OllamaStatus OllamaStatusFunc
-	// NewProvider 构造单 provider 网关（**生产实现挂 `EnvAllowNetwork`**）。
-	NewProvider NewProviderFunc
+	OllamaStatus     OllamaStatusFunc
+	NewProvider      NewProviderFunc
 	// Now `time.monotonic`（假时钟：延迟那一列由此进契约）。
-	Now func() float64
-	// ModelCacheDir `rag/store.py::model_cache_dir()`：`DEPLOYFIX_EMBED_CACHE` →
-	// 否则 `~/deployfix-data/models`（**两级回落**；生产实现读环境变量与 home）。
+	Now           func() float64
 	ModelCacheDir func() string
 	// IsDir `Path.is_dir`（模型缓存目录在不在）。
-	IsDir func(path string) bool
-	// ListDir `Path.iterdir` 的**名字**那一半（只读面，不挂闸门）。
-	ListDir func(path string) []string
-	// LoadConfig `config.load_config()`（命令体的第一件事；失败回 `*config.ConfigError`）。
+	IsDir      func(path string) bool
+	ListDir    func(path string) []string
 	LoadConfig func() (map[string]any, error)
 	// ListInstalled `toolchain.list_installed(config)`（命令体的工具链表格）。
 	ListInstalled func(config map[string]any) ([]any, error)
@@ -172,11 +113,9 @@ type Deps struct {
 	ToolsDir func(config map[string]any) string
 	// SpecByKey `specs().get(key)`（表格最后一列"容器兜底"的来源）。
 	SpecByKey func(key string) *toolchain.Spec
-	// GateEnv 读闸门环境（生产 = `os.Getenv`；单测/验收传"全空"以**只跑闸门关着的那条路**）。
-	GateEnv func(string) string
+	GateEnv   func(string) string
 }
 
-// Require 断言每一个注入点都接上了 —— 缺哪个就点哪个的名。
 func (d Deps) Require() Deps {
 	missing := []string{}
 	add := func(absent bool, name string) {
@@ -208,9 +147,6 @@ func (d Deps) Require() Deps {
 // InjectionPointCount 是 `Deps` 的注入点个数（装配守卫用它钉"别悄悄少一个"）。
 func InjectionPointCount() int { return 13 }
 
-// ── 常量表（进金标 `constants`）──────────────────────────────────────────────
-
-// Constants 把这一层"会被用户看见 / 被调用方依赖"的口径折成保序对象。
 func Constants() *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("ping_message", PingMessage),
@@ -232,9 +168,6 @@ func Constants() *pyjson.Object {
 	)
 }
 
-// ── ① 逐 provider 体检（`run`）──────────────────────────────────────────────
-
-// Row 是一个 provider 的体检结论（字段名与顺序 = 参考实现那个 dict 的插入序）。
 type Row struct {
 	Name   string
 	Model  string
@@ -243,7 +176,6 @@ type Row struct {
 	Detail string
 }
 
-// ToObject 折成**保序**对象（CLI 表格 / HTTP 响应体都读它）。
 func (r Row) ToObject() *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("name", r.Name), pyjson.F("model", r.Model), pyjson.F("ok", r.OK),
@@ -260,7 +192,6 @@ func RowsToAny(rows []Row) []any {
 	return out
 }
 
-// Run 复刻 `run(config, timeout_s=20.0)`：返回逐 provider 的结论；未配置 provider 时给出说明项。
 func Run(d Deps, config map[string]any, timeoutSeconds float64) ([]Row, error) {
 	d.Require()
 	providers, err := d.ProvidersFromConfig(config)
@@ -272,8 +203,6 @@ func Run(d Deps, config map[string]any, timeoutSeconds float64) ([]Row, error) {
 	}
 	rows := []Row{}
 	for _, provider := range providers {
-		// 本地模型前置检查（v0.8.12）：Ollama 就绪度秒级探测 —— "服务未运行 / 模型未拉取"
-		// 与"网络、认证问题"区分开，**不发无意义的 chat ping**。
 		if d.IsOllamaProvider(provider) {
 			status, err := d.OllamaStatus(provider)
 			if err != nil {
@@ -315,7 +244,6 @@ func Run(d Deps, config map[string]any, timeoutSeconds float64) ([]Row, error) {
 				MS: 0, Detail: GateNote(EnvAllowNetwork)})
 			continue
 		}
-		// `except LLMError` 与 `except Exception` 两档的**文案形状不同**（参考实现逐字）。
 		var llmError *llm.Error
 		detail := ""
 		if errors.As(err, &llmError) {
@@ -329,7 +257,6 @@ func Run(d Deps, config map[string]any, timeoutSeconds float64) ([]Row, error) {
 	return rows, nil
 }
 
-// AnyOK 复刻 `any_ok(results)`：任意一个 provider 通 ⇒ 通过。
 func AnyOK(rows []Row) bool {
 	for _, row := range rows {
 		if row.OK {
@@ -339,13 +266,10 @@ func AnyOK(rows []Row) bool {
 	return false
 }
 
-// PyTypeNamer 让注入的假异常也能给出 Python 的 `type(exc).__name__`
-// （参考实现把类名写进用户可见的说明里；Go 的 error 类型名不是那个东西）。
 type PyTypeNamer interface {
 	PyTypeName() string
 }
 
-// pyTypeName 取 Python 异常类名（认不出来就回 Go 的类型名 —— 只在测试替身上出现）。
 func pyTypeName(err error) string {
 	var named PyTypeNamer
 	if errors.As(err, &named) {
@@ -354,12 +278,6 @@ func pyTypeName(err error) string {
 	return "Exception"
 }
 
-// ── ② embedding 就绪度（`embedding_status`）────────────────────────────────
-
-// EmbeddingStatus 复刻 `embedding_status(config)`：`local` 模式检查模型缓存是否已下载
-// （**不加载模型**，秒级）。
-//
-// 缓存布局：fastembed 的 `models--ORG--NAME` 目录（`model_cache_dir` 持久目录）。
 func EmbeddingStatus(d Deps, config map[string]any) *pyjson.Object {
 	d.Require()
 	section := tableOf(config, "embedding")
@@ -369,7 +287,6 @@ func EmbeddingStatus(d Deps, config map[string]any) *pyjson.Object {
 	}
 	model := DefaultEmbedModel
 	if raw, has := section["model"]; has {
-		// 参考实现写的是 `str(emb_cfg.get("model", 默认))` —— 显式给了 `None` 就是 `"None"`。
 		model = pyStr(raw)
 	}
 	if mode == "api" {
@@ -400,7 +317,6 @@ func EmbeddingStatus(d Deps, config map[string]any) *pyjson.Object {
 
 // ── Python 值语义小工具 ─────────────────────────────────────────────────────
 
-// tableOf 取一个"必须是表"的段（缺失/假值 → 空表）。
 func tableOf(source map[string]any, key string) map[string]any {
 	if source == nil {
 		return map[string]any{}
@@ -422,7 +338,6 @@ func tableOf(source map[string]any, key string) map[string]any {
 	return map[string]any{}
 }
 
-// pyStr 是 Python `str()` 的标量子集（与其余层同一条口径）。
 func pyStr(value any) string {
 	switch item := value.(type) {
 	case nil:

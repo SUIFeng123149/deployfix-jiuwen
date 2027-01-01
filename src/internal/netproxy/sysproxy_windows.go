@@ -7,15 +7,11 @@ import (
 	"unsafe"
 )
 
-// Windows 系统代理 = 注册表 WinINET 的 `ProxyEnable` / `ProxyServer`
-// （对应 Python 的 `winreg.OpenKey(HKEY_CURRENT_USER, r"Software\Microsoft\Windows\
-// CurrentVersion\Internet Settings")`）。**只读**，不写注册表。
 const (
-	hkeyCurrentUser = 0x80000001
-	keyRead         = 0x20019
-	regSZ           = 1
-	regDWORD        = 4
-	// internetSettingsKey 是 WinINET 设置的位置（与参考实现逐字相同）。
+	hkeyCurrentUser     = 0x80000001
+	keyRead             = 0x20019
+	regSZ               = 1
+	regDWORD            = 4
 	internetSettingsKey = `Software\Microsoft\Windows\CurrentVersion\Internet Settings`
 	// maxProxyValueBytes 单个注册表值读取缓冲（ProxyServer 是短字符串，4KB 足够）。
 	maxProxyValueBytes = 4096
@@ -28,10 +24,6 @@ var (
 	procRegCloseKey      = advapi32.NewProc("RegCloseKey")
 )
 
-// systemProxyValues 读注册表里的 `(ProxyEnable != 0, ProxyServer, 读到了吗)`。
-//
-// 任何一步失败（键不存在 / 值不存在 / 权限）都返回 `ok=false` —— 与参考实现
-// `except OSError: return []` 同口径：**探不到就当没有**，绝不抛。
 func systemProxyValues() (bool, string, bool) {
 	subkey, err := syscall.UTF16PtrFromString(internetSettingsKey)
 	if err != nil {
@@ -58,7 +50,6 @@ func systemProxyValues() (bool, string, bool) {
 	return enabled != 0, server, true
 }
 
-// regDWORDValue 读一个 DWORD 值（拿不到 / 类型不对 → ok=false）。
 func regDWORDValue(handle syscall.Handle, name string) (uint32, bool) {
 	namePtr, err := syscall.UTF16PtrFromString(name)
 	if err != nil {
@@ -79,7 +70,6 @@ func regDWORDValue(handle syscall.Handle, name string) (uint32, bool) {
 	return data, true
 }
 
-// regStringValue 读一个 REG_SZ 值（拿不到 / 类型不对 → ok=false）。
 func regStringValue(handle syscall.Handle, name string) (string, bool) {
 	namePtr, err := syscall.UTF16PtrFromString(name)
 	if err != nil {

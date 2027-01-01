@@ -1,17 +1,5 @@
 package web
 
-// 在册缺陷④（v0.56.96）：会话收尾回填要**按 `cwd` 把启动命令分派回接入的组件行**。
-//
-// 用户 m14867 的场景：先部署后端仓库，再接入一个前端仓库 —— 「我的项目」里是两条登记行
-// （`attach.go` 的 `registerAttachedComponent` 建的），但 `procs.json` 里那两个进程的
-// `root` 恒为 `ctx.Project.Root`（`internal/tools/exec.go:272-279` 写死的），
-// **只有 `cwd` 记得各自的真实工作目录**。不分派的话组件行永远停在"已接入，等待部署"：
-// 没有 `start_cmds`、没有端口 ⇒ 卡片上的「一键启动」对它是个空按钮。
-//
-// 这一层测的是**纯函数** `componentDispatches`（不碰盘、不碰注入点），
-// 所以能逐条钉死归属判据；接线（`run.go` 真的把组件清单传进来）由
-// `TestBackfillDispatchesCommandsToAttachedComponent` 那条真 IO 用例负责。
-
 import (
 	"path/filepath"
 	"testing"
@@ -59,8 +47,6 @@ func argvText(cmds [][]string) []string {
 	return out
 }
 
-// TestDispatchPicksComponentByCwd：最基本的一条 —— 主根那个进程留在主根，
-// 组件目录下的那个进程分给组件。
 func TestDispatchPicksComponentByCwd(t *testing.T) {
 	main := t.TempDir()
 	front := filepath.Join(main, "front")
@@ -87,9 +73,6 @@ func TestDispatchPicksComponentByCwd(t *testing.T) {
 	}
 }
 
-// TestDispatchSkipsComponentWithoutItsOwnProcess：没起过的组件**不登记** ——
-// 拿空 `start_cmds` 去写会把 `registerAttachedComponent` 的"已接入，等待部署"
-// 覆盖成"没启动过"，那是把话说过头了。
 func TestDispatchSkipsComponentWithoutItsOwnProcess(t *testing.T) {
 	main := t.TempDir()
 	front := filepath.Join(main, "front")
@@ -105,8 +88,6 @@ func TestDispatchSkipsComponentWithoutItsOwnProcess(t *testing.T) {
 	}
 }
 
-// TestDispatchUsesDeepestRootForNestedComponents：嵌套组件取**最深**的那个根
-// （`cwd` 落在 `outer` 里也落在 `outer/inner` 里时算 `inner` 的）。
 func TestDispatchUsesDeepestRootForNestedComponents(t *testing.T) {
 	main := t.TempDir()
 	outer := filepath.Join(main, "outer")
@@ -132,8 +113,6 @@ func TestDispatchUsesDeepestRootForNestedComponents(t *testing.T) {
 	}
 }
 
-// TestDispatchSkipsMainRootAndKeepsCommandOrder：主根那一行已经登记过了 ⇒
-// 清单里即使出现主根也**不重复分派**；同一组件内多条命令保序 = 真实启动顺序。
 func TestDispatchSkipsMainRootAndKeepsCommandOrder(t *testing.T) {
 	main := t.TempDir()
 	front := filepath.Join(main, "front")
@@ -156,8 +135,6 @@ func TestDispatchSkipsMainRootAndKeepsCommandOrder(t *testing.T) {
 	}
 }
 
-// TestDispatchIsEmptyWithoutComponents：没接入任何组件（绝大多数会话）⇒ 一个都不分派。
-// 这是"既有路径零行为变化"的判据：老会话的登记结果逐字节不变。
 func TestDispatchIsEmptyWithoutComponents(t *testing.T) {
 	main := t.TempDir()
 	ordered := []*registry.Item{procRow(401, main, main, []string{"npm", "run", "dev"}, 5173)}
@@ -169,11 +146,6 @@ func TestDispatchIsEmptyWithoutComponents(t *testing.T) {
 	}
 }
 
-// TestDispatchOwnersMarkComponentProcesses：`owners` 是"主根那一行要把哪些进程摘掉"的判据。
-//
-// 摘不干净会怎样：主根那行的 `start_cmds` 把前端命令一起带上，而卡片的「一键启动」是
-// **按依赖序逐行 start** 的 ⇒ 前端被起两遍（第二个 dev server 端口冲突，
-// 用户看到的是"前端没起来"）。所以这条与上面那条同等重要。
 func TestDispatchOwnersMarkComponentProcesses(t *testing.T) {
 	main := t.TempDir()
 	front := filepath.Join(main, "front")
@@ -196,8 +168,6 @@ func TestDispatchOwnersMarkComponentProcesses(t *testing.T) {
 	}
 }
 
-// TestDispatchOwnersAreNilWithoutComponents：没有组件真的分到进程时 `owners` 也是 nil ——
-// 调用方靠这个判据走"完全不改动老路径"那一档（金标 20 条全在此列）。
 func TestDispatchOwnersAreNilWithoutComponents(t *testing.T) {
 	main := t.TempDir()
 	ordered := []*registry.Item{procRow(701, main, main, []string{"npm", "run", "dev"}, 5173)}
@@ -218,8 +188,6 @@ func TestDispatchOwnersAreNilWithoutComponents(t *testing.T) {
 	}
 }
 
-// TestDispatchIgnoresComponentWithoutRoot：清单项缺 `root` 就跳过（不许拿空根去比，
-// 空根在 `IsRelativeTo` 下会命中一切 —— 那会把所有命令都塞给一个组件）。
 func TestDispatchIgnoresComponentWithoutRoot(t *testing.T) {
 	main := t.TempDir()
 	front := filepath.Join(main, "front")

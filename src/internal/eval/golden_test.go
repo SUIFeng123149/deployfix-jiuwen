@@ -20,30 +20,7 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// `evalrun` 金标重放（P4 第十块 —— `eval_runner.py` 279 行 → `internal/eval`）。
-//
-// 冻的是（判据 → 冻住的到底是什么，细节见 `testdata/golden/evalrun/regen.py` 文件头）：
-//
-//	场景表   目录扫描顺序 / 跳过非目录 / `expected_fix.yaml` 三条兜底 / **读失败要响亮** / meta 可非 dict
-//	T3 口径  `int(tier or 0) != 3` 的每一档 + 只有 `auto` / `user_yes` 算"执行"
-//	审批策略  缺属性 = 放行 / `tier=None` 响亮 / 字符串 tier
-//	判分聚合  `pass_rate` 真除法 / `iterations` 半偶舍入 / `success_rate` = **全场全通过占比** /
-//	          rows 首次出现序 / 空输入不除零 / 缺键响亮 / `t3_attempts` 的 `or 0` / `runs` 形参没用
-//	工作目录  `clean=False` 零 FS 访问 / `rmtree(ignore_errors=True)`
-//	收尾回收  POSIX 信号 vs Windows taskkill·netstat 归属 PID（两个平台分支）
-//	端口占位  socket 四步顺序 + 失败时不关已开的 socket；docker 幂等预清 + rc≠0 响亮
-//	单场景    全链路顺序 + `finally` 三条回收 + **结果键序**（`key_order` 用例）
-//
-// **注入面与 `regen.py` 一一对应**：假文件系统（读写两面）/ 假 `shutil`（`copytree` 的 ignore
-// 用**真** `ignore_patterns` 语义现算）/ 假 `subprocess.run`（argv+cwd+超时）/ 假 `socket`
-// （符号化 op，不含平台相关整数）/ 假时钟 / 假 `prepare_project`·`collect_env`·`SessionStore`·
-// `ToolContext`·`SnapshotManager`·`RunIO`·`EventBus`·`LLMGateway`·`build_default_registry`·
-// `Agent`·`resolve_compose` / 假 `deployfix.winhost` / 假 `os.kill`。
-// `GateEnv` 一律"全空"—— 金标重放走的是**注入的假件**，生产闸门由 `assembly_test.go`
-// 的哨兵单测与 `acceptance/56` 单独钉（别在金标里验闸门）。
 func TestGoldenEvalrun(t *testing.T) {
-	// 用例条数与 cases.json 对账 —— 改完 cases.json 记得同步改这里；
-	// 遍历到多少就该是多少，少一条就是"用例被静默丢掉"。
 	const wantCases = 66
 
 	cases, expected, err := golden.Load("evalrun")
@@ -51,7 +28,6 @@ func TestGoldenEvalrun(t *testing.T) {
 		t.Fatalf("装载金标失败：%v", err)
 	}
 	cases = replaceEvalrunHome(cases)
-	// 允许差异清单必须**逐条写理由**（能改 Go 就别登记差异）
 	allowed, err := golden.LoadAllowed("evalrun")
 	if err != nil {
 		t.Fatalf("装载允许差异清单失败：%v", err)
@@ -95,11 +71,6 @@ func shortenEvalrun(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧：`<LIVE_HOME>` → 固定 home、`<REAL_HOME>` → **跑 regen 那台机器**的真 home，
-// 掩码之后两者都变成 `<HOME>`。Go 侧把两个占位符都换成 `<HOME>`（**键与值都要换** ——
-// 假文件系统的键就是路径本身），于是两侧比的是**掩码之后**的文本。
 func replaceEvalrunHome(cases *pyjson.Object) *pyjson.Object {
 	return replaceEvalrunObject(cases, 0)
 }
@@ -139,10 +110,6 @@ func replaceEvalrunAny(value any, depth int) any {
 	return value
 }
 
-// ── 记账 ────────────────────────────────────────────────────────────────────
-//
-// `rec(op)` → `{op: true}`；`rec(op, x)` → `{op: x}`；`rec(op, x, y)` → `{op: [x, y]}`
-// —— 与 regen.py 的 `rec()` **逐字同形**（`calls` 是契约的一半）。
 type evalRecorder struct {
 	calls []any
 }
@@ -249,8 +216,6 @@ func (f *evalFakeFS) MkdirAll(path string) error {
 	return nil
 }
 
-// matchedIgnoreNames 复刻假件那一侧的判据：把**真的** ignore 规则喂给一组探针名字，
-// 记下被挡住的那些（少一个 pattern ⇒ 这条用例当场红）。
 func matchedIgnoreNames(patterns []string) []any {
 	matched := []string{}
 	for _, name := range evalCopyTreeProbeNames {
@@ -507,7 +472,6 @@ func (f *evalFakes) profile(location string, key string) *models.ProjectProfile 
 	return &profile
 }
 
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）────────────────
 func runEvalrunCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
 	fakes := &evalFakes{

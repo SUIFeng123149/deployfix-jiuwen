@@ -1,82 +1,3 @@
-r"""`kbingest/*` 金标的参考侧生成器（P2 第二十五块：**KB 写面 + 真出网摄取**）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    # 一致性检查（内循环最常用 —— 走 inner.sh；别手敲 uv run：那会去校验/同步依赖）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen kbingest
-
-    # 重新生成（改完 cases.json 或参考实现之后）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen kbingest \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/kbingest
-
-Go 侧对位的包是 `internal/kb`：重放在 `ingest_golden_test.go`，装配守卫在
-`ingest_assembly_test.go`，真 sqlite 行为在 `write_test.go` / `ingest_assembly_test.go`。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| **写面四条语句** | `kb/db.py::KBStore.upsert_case` / `set_case_status` / `add_vote` + `kb/search.py::KnowledgeBase.drop_docs` / `index_docs` | 每条语句的 **SQL 文本 + 参数 + 次序**；`INSERT OR REPLACE` 的 14 列（**打码之后**的）与**返回那一份（没打码）**；`rowcount > 0` 那一档的真假；`drop_docs` 的**动态 `IN (?,?)` 占位符**（条数随命中变） |
-| **GitHub 搜索的请求形状** | `kb/ingest.py::github_fetch_sync` | 请求 **URL 逐字**（`q=` 的 `quote_plus` 口径 + `per_page` + `sort=updated&order=desc`）、两个请求头与次序、每个仓库**两条子句**、**每条子句之后 sleep(delay_s) 一次**（含失败那一档）、非 200 → `f"{repo} (HTTP {status})"` 且继续、仓库内按 `html_url` 去重、输出 5 个键 |
-| **质量闸门** | `kb/ingest.py::_quality_gate` | 错误特征词（含中文三词）命中**且**正文长度 > 60（**码点**，不是字节） |
-| **摄取入库链** | `kb/ingest.py::ingest_github` | 状态库 **`SELECT url FROM kb_seen` → 逐条 `INSERT OR IGNORE INTO kb_seen (url, ts)`**；`chunk_text` 的 500/50 分块；`KBDoc` 的 8 个字段与 `doc_id` 里的 `"/" → "_"`；`title[:180]`、`stack = repo.split("/")[-1]` |
-| **向量降级那一支** | `kb/search.py::KnowledgeBase.reindex` | `vector is None` → **0**（不报错）+ `mode == "bm25"` + `vector_error` 的**逐字文案**（`rag/store.py::VectorDepsMissing`，客户端原样展示） |
-| **注入面自己的形状** | —— | 连的是**哪个 DSN**（`opens`）、假件有没有漏记（`calls`） |
-
-**注入面**（每一条都是"写机器 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `sqlite3.connect(db_path)`（`KBStore.__init__` 那一次 / `ingest_github` 打开状态库那一次） | **假可写连接**（`connect` 的 DSN 进 `opens`；`execute` 的 **SQL + 参数**逐字进 `calls`） |
-| `kb/ingest.py` 的模块级 `sqlite3` | 假 `sqlite3.connect`（**不顶掉它就会真的建出一个 `fetch_state.db`**） |
-| `state_path.parent.mkdir(...)` 那一句里的 `Path` | 假 path（`parent` / `mkdir` 两格；建目录与建表同属写面形态，**不进契约**） |
-| `httpx.Client`（`kb/ingest.py` 的模块级名字） | 假 client：**请求 URL 用真 `httpx.URL(url, params=…)` 算**（那正是参考实现真正发出去的地址），URL / 请求头 / 超时进 `calls`；响应按用例给定的序列逐条消费 |
-| `time.sleep`（`github_fetch_sync` 函数体内的 `import time`） | 假 sleep：`delay_s` 逐次进 `calls`（**真 sleep 会让金标跑成分钟级**；判据是"等了几次、每次多久"） |
-| `deployfix.secrets_store.mask_patterns` | **真实现**（打码是契约的一半：落库那一份必须被打码，`secrets` 域已逐字冻过） |
-| `deployfix.rag.bm25.BM25Index.add` / `deployfix.rag.chunker.chunk_text` | **真实现**（写语句与分块口径就是契约本体） |
-| `deployfix.rag.store.VectorDepsMissing` | **真实现**（降级文案逐字来自它） |
-
-**一次真子进程、一次真连接、一次真写盘、一次真出网都没有。**
-
-四处**假件口径**（都是"Go 侧形态不同 / 不该真做"的那一半，写在这里而不是藏起来）：
-
-1. **建表 / DDL / `commit()` 不进契约**：参考实现的 `KBStore.__init__` 会
-   `parent.mkdir` + `executescript`（**真写盘**），`BM25Index.__init__` 会建 FTS5 虚表 +
-   `_migrate_legacy_fts`，`ingest_github` 开头还有两条 `CREATE TABLE`。Go 侧只有
-   `SQLiteConn.Execute` 一个原语（参考实现是 `executescript` / `executemany`，形态不同），
-   所以假件**不记**这几条（`_WriteConn.execute` 的 DDL / `sqlite_master` 分支、
-   `executescript` / `commit` / `mkdir`）。**建表是不是真的能建出来**，由真 sqlite 单测
-   （`write_test.go`）与真机验收 `acceptance/59` 钉；被冻的是**写操作本身**。
-2. **`SELECT changes()` 不进契约**：Go 的 `SQLiteCursor`（P0 冻住的接口）只有
-   `fetchone`/`fetchall`，没有 `rowcount` ⇒ Go 侧用 `SELECT changes()` 取同一个值
-   （CPython 的 `sqlite3` 就是拿 `sqlite3_changes()` 填 `rowcount` 的）。它是**驱动形态**：
-   假件认它、**不记进 `calls`**，只把上一次 DML 的影响行数交给它。
-3. **`executemany` 折成逐条 `execute`**：`INSERT OR IGNORE INTO kb_seen (url, ts)` 参考实现走
-   `executemany`，Go 侧只有"一条 SQL 一次调用"⇒ `calls` 里记成**逐条**。
-   语句、参数、次序两侧同形，差别只在驱动形态。
-4. **`drop_docs` / `index_docs` 的 `opens` 只记一条**：参考实现那两条是 `KnowledgeBase` 的方法，
-   而 `KnowledgeBase.__init__` 会同时建 `KBStore` 与 `BM25Index`（**两条**连接，同一个文件）。
-   Go 侧开**一条**写连接（`WriteStore`）—— 与 kbharvest 域的 `_fake_get_kb` 同一条口径
-   （"连几条连接"是性能面，不是判据；连的是**哪个文件**才是）。
-
-**传输层失败只冻类名的那一半**：参考实现记 `f"{repo} ({type(exc).__name__})"`
-（httpx 的 `ConnectError` / `ReadTimeout` / …）。Go 没有 httpx 的异常类名 ⇒ 统一记
-`NetworkError`。这一条**逐用例登记**在 `allowed_differences.json` 里（**必须写理由**），
-不是悄悄放过。
-
-**生产闸门不进本域契约**：两道闸门（`DEPLOYFIX_KB_ALLOW_NETWORK` / `…_ALLOW_WRITE`，默认都关）
-不进金标 —— 重放走的永远是**注入的假件**；"闸门关着时一次都不碰机器 + 措辞是'这一步没做'
-而不是'试过了但失败'"由 `ingest_assembly_test.go` 的哨兵单测与真机验收 `acceptance/59` 单独钉。
-
-**异常分支只冻类名**（掩码成 `<EXC>`，不带正文）：`resp.json()` 坏掉、
-`items` 里的元素不是对象、`KBDoc(url=None)` 这几档，参考实现会抛
-`JSONDecodeError`/`AttributeError`/`ValidationError` 一路冒到调用方 —— Go 侧照
-"响亮回错"，错误文本不对齐 Python 异常形状。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查（掩码必须被真值喂过，
-否则"掩码坏了"与"没有敏感值"长得一模一样）。用例里的假 token（`sk-live-…`）是**编造的**，
-它出现在 `result` 里是**契约**（参考实现返回的是没打码那一份）—— 铁律 6 说的是真密钥。
-"""
 from __future__ import annotations
 
 import argparse
@@ -88,13 +9,13 @@ import sys
 import time as REAL_TIME
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-import httpx as REAL_HTTPX  # noqa: E402  ← **真的** httpx：只用来算请求 URL（不发请求）
+import httpx as REAL_HTTPX
 
 from deployfix.kb import db as KDB  # noqa: E402
 from deployfix.kb import ingest as ING  # noqa: E402
@@ -108,7 +29,6 @@ OPENS: list = []
 CURRENT: dict = {}
 PYHOME = str(pathlib.Path.home())
 
-# ── 通用小工具（照抄已有域，别改口径）────────────────────────────────────────
 def jsonable(value):
     if isinstance(value, KM.FixCase):
         return jsonable(value.model_dump())
@@ -168,12 +88,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, home: str):
-    """把用例里的两个占位符换成真值。
-
-    - `<LIVE_HOME>` → 固定的 `home`（默认 `/home/tester`，与其余域口径一致，金标与机器无关）；
-    - `<REAL_HOME>` → **跑 regen 这台机器**的真 home（掩码必须被真值喂过：
-      掩码坏了 → `expected.json` 里出现真 home → `build()` 的敏感值自查当场抛）。
-    """
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", PYHOME)
     if isinstance(value, dict):
@@ -201,7 +115,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -217,15 +130,12 @@ def rec(name: str, *payload) -> None:
         CALLS.append({name: [jsonable(item) for item in payload]})
 
 
-# ── 假可写连接（带一个**迷你内存模型**：rowcount / LIKE / seen 要有真值可算）──────
 _DDL_PREFIXES = ("create", "drop", "pragma", "begin", "commit")
 
-# LIKE 只在 `drop_docs` 用到（`url LIKE ?`）：`%` → `.*`、`_` → `.`，其余转义。
 _LIKE_SPECIAL = (".", "+", "*", "?", "(", ")", "[", "]", "{", "}", "^", "$", "|", "\\")
 
 
 class _Model:
-    """用例给定的**库状态**（`cases[].db`）：案例表 / FTS 表 / `kb_seen`。"""
 
     def __init__(self, spec) -> None:
         spec = spec or {}
@@ -264,20 +174,19 @@ class _WriteConn:
         if "sqlite_master" in lowered or lowered.startswith(_DDL_PREFIXES):
             return _Cursor()                                          # 建表 / 老索引探测：不进契约
         CALLS.append({"sqlite": "execute", "sql": text, "params": list(params or ())})
-        # **先**跑语句模型，**再**读 `changes` —— 顺序反了 `rowcount` 就永远是上一条语句的值。
         rows = self._rows(text, list(params or ()))
         return _Cursor(rowcount=self.model.changes, rows=rows)
 
     def executemany(self, sql, seq):
         for params in seq:
-            self.execute(sql, params)                                  # 折成逐条（见文件头第 3 条）
+            self.execute(sql, params)
         return _Cursor()
 
     def commit(self):
         pass                                                          # Go 侧 autocommit；不是判据
 
     def close(self):
-        pass                                                          # 参考实现从不 close
+        pass
     def _rows(self, text, params):
         """迷你模型：只认这几条语句（多了就是"假件比被测对象聪明"）。"""
         model = self.model
@@ -377,13 +286,6 @@ class _FakeResponse:
 
 
 class _FakeClient:
-    """`httpx.Client(headers=…, timeout=…)` 的替身（同步、按顺序消费用例给的响应序列）。
-
-    **不记** client 的构造：参考实现整个 `github_fetch_sync` 建**一个** client，
-    而 Go 的生产出网原语是**每次请求**建一个（`internal/tools` 早就统一到那条口径）。
-    "一次还是多次建 client"是连接复用策略、不是判据 —— 判据是
-    **每次请求的 URL / 请求头 / 超时**（都记在 `get` 那一条里）。
-    """
 
     def __init__(self, headers=None, timeout=None) -> None:
         self.headers = dict(headers or {})
@@ -396,7 +298,6 @@ class _FakeClient:
         return False
 
     def get(self, url, params=None):
-        # **请求 URL 用真 httpx 算**（参考实现真正发出去的地址就是它）。
         effective = str(REAL_HTTPX.URL(url, params=params))
         rec("get", effective, [[str(k), str(v)] for k, v in self.headers.items()], self.timeout)
         queue = CURRENT.get("http") or []
@@ -416,10 +317,6 @@ class _FakeHttpx:
 
 
 class _FakeSqlite3:
-    """`kb/ingest.py` 里那个模块级名字 `sqlite3` 的替身（`ingest_github` 那次 connect）。
-
-    不顶掉它就会**真的**建出一个 `fetch_state.db`（那是真写盘，本域一次都不许有）。
-    """
 
     @staticmethod
     def connect(path):
@@ -428,12 +325,6 @@ class _FakeSqlite3:
 
 
 class _FakePath:
-    """只实现 `ingest_github` 真正用到的两格：`parent` 与 `parent.mkdir`。
-
-    参考实现第一句就是 `state_path.parent.mkdir(parents=True, exist_ok=True)`（**真写盘**）；
-    Go 侧建目录在写原语里（`systemSQLiteWrite.Open`），所以这一格**不进契约**
-    （与"建表不进契约"同一条，见文件头第 1 条）。
-    """
 
     def __init__(self, value) -> None:
         self._value = str(value)
@@ -494,11 +385,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**，同域全局也必须清空。
-
-    这是**同一次运行里唯一**能把矛头指向泄漏者的警报（`time.sleep` 被顶掉没还原，
-    会让后面所有的用例都跑在"假时间"上，而它们照样"绿"）—— 不许省、不许放宽。
-    """
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -511,7 +397,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例（`fn` 分派）─────────────────────────────────────────────────────
 DISPATCH: dict = {}
 
 
@@ -586,7 +471,7 @@ def _c_upsert_case(case):
     store = _store_of(case)
     fix_case = KM.FixCase(**(case.get("case") or {}))
     store.upsert_case(fix_case)
-    return jsonable(fix_case)          # ← **返回那一份**（参考实现改的是局部变量）
+    return jsonable(fix_case)
 
 
 @_register("drop_docs")
@@ -600,12 +485,6 @@ def _c_index_docs(case):
     engine = _engine_of(case)
     docs = [KM.KBDoc(**item) for item in (case.get("docs") or [])]
     return {"count": int(engine.index_docs(docs))}
-
-
-# 计数读面（`SELECT count(*) FROM cases`）**不在本域冻第二份**：语句已经在 `kb` 域的
-# `constants.count_sql` 里，`internal/kb` 侧直接复用 `capabilities.KBCountSQL`
-# （单一事实来源）；"这一层真能不能数出来"由 `write_test.go` 的真 sqlite 单测钉。
-
 
 
 # ── 摄取面（G2）──────────────────────────────────────────────────────────────
@@ -657,7 +536,6 @@ def _c_ingest(case):
 
 @_register("reindex")
 def _c_reindex(case):
-    """`reindex()` 的**降级那一支**：`vector is None` → 0 + `mode` + `vector_error` 逐字文案。"""
     engine = KS.KnowledgeBase.__new__(KS.KnowledgeBase)
     engine.store = None
     engine.bm25 = None
@@ -673,12 +551,6 @@ def _c_reindex(case):
 
 @_register("constants")
 def _c_constants(case):
-    """常量表：把这一层所有会被用户看见的**值**常量逐个列出来（缺一个就是一个漂移入口）。
-
-    **SQL 文本不在这里抄第二份** —— 它们由各用例的动态 `calls` 逐字冻着
-    （`ingest` 的两条 / `set_case_status` / `add_vote` / `drop_docs` / `index_docs` /
-    `upsert_case` 各一条）。这条口径与 `kbharvest` 域一致。
-    """
     return {
         "search_api_url": "https://api.github.com/search/issues",
         "search_queries": [str(item) for item in ING.SEARCH_QUERIES],
@@ -704,7 +576,7 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])
         opens = jsonable([dict(item) for item in OPENS])

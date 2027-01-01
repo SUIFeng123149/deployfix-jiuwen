@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# memory-hitrate.sh —— 判据 N4-a 的**离线可复现那一半**：两档召回条数对比。
-#
-# 为什么只算一半：真模型的命中率要接 LLM 才能算（Task 8 的对照报告做）。
-# 这里量的是「记忆层本身有没有多召回东西」，与模型无关、可重复。
-# **没接线就打印 SKIP**，不许打印一个看起来像结果的数字。
 set -uo pipefail
 cd "$(dirname "$0")/../python" || exit 1
 PY=${PYTHON:-python}

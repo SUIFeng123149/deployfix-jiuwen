@@ -1,90 +1,3 @@
-r"""形态识别面（`src/deployfix/intake/locations.py` + `stack_detect.py` + `deploy_detect.py`）
-金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/detect/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/detect
-
-**本域冻三个模块的全部纯逻辑**（一个域，不拆 —— 它们是同一条链：`locations` 归一化入口、
-`stack_detect` 认技术栈、`deploy_detect` 定部署形态 + 健康目标，彼此没有循环依赖）：
-
-| 组（`fn`） | 对应的参考实现 | 钉住的判据 |
-|---|---|---|
-| `looks_like_git_url` | `locations.looks_like_git_url` | 五个 URL 前缀 + `.git` 后缀（本地路径 `.git` 结尾也算） |
-| `strip_url_tail` | `locations.strip_url_tail` / `_URL_RE` | URL 开头的输入只取 URL 片段、去掉尾随中英文标点；**本地路径原样保留**（含空格）；`_URL_RE` 认不出时的 `split()[0]` 兜底 |
-| `normalize_location` | `locations.normalize_location` | 去首尾空白/反引号/引号、`None`/非字符串/空串 → `None`、只留引号 → `None` |
-| `extract_url` | `locations.extract_url` | 自由文本里第一个 URL（全角标点是终止符，半角 `,;()` 不是） |
-| `detect_stacks` | `stack_detect.detect_stacks` / `_search_roots` | 标记文件**用 `.exists()` 问**（不是 `is_file`）、常见子目录（仅一层）、`*.csproj` 走 `rglob`、**栈序 = STACK_MARKERS 声明序** |
-| `primary_stack` | `stack_detect.primary_stack` | 优先级取自 `models.STACK_PRIORITY`（node > python > go > java > …），空/不认得 → `unknown` |
-| `find_compose` | `deploy_detect.find_compose` | 根目录优先、`COMPOSE_NAMES` 名字序、`COMPOSE_DIRS` 子目录序（仅一层） |
-| `find_dockerfile` | `deploy_detect.find_dockerfile` | `Dockerfile` > `Containerfile` > 三个变体、常见子目录 |
-| `find_script` | `deploy_detect.find_script` | **平台自己的脚本名排前面**（`shellenv.default_script_names`）、根目录先于 `deploy`/`scripts` |
-| `find_systemd_units` | `deploy_detect.find_systemd_units` | `*.service` 的 **stem**、根目录 `glob` + `SYSTEMD_DIRS` 递归、两处都显式排序 |
-| `find_run_script` | `deploy_detect.find_run_script` | 先按名字找（`find_script`），再退回 `*.sh` → `*.ps1` → `*.bat` 的排序首项 |
-| `find_helm_chart` | `deploy_detect.find_helm_chart` | 必须同目录有 `values.yaml` 或 `templates/`；根 → `iterdir` 子目录 → `K8S_MANIFEST_DIRS` 及其子目录 |
-| `find_k8s_manifests` | `deploy_detect.find_k8s_manifests` | 只读前 4000 字符、**子串**匹配五种工作负载 kind、跳过 `.` 开头的文件、读失败跳过、`*.yaml` 全部先于 `*.yml` |
-| `detect_deploy_method` | `deploy_detect.detect_deploy_method` | 七级优先级 compose > dockerfile > script > systemd > helm > k8s > local > unknown；compose 命中时**照样**回一个 dockerfile |
-| `detect_local_kind` | `deploy_detect.detect_local_kind` | local 子类的优先级表（maven > gradle > node > python > go > rust > dotnet > php > make）；`php` 要 `artisan` + `composer.json` **双命中** |
-| `detect_local_kinds` | `deploy_detect.detect_local_kinds` | 主组件 + 次级组件（`LOCAL_SUBDIRS` 序）、同 kind 的子目录不重复、`unknown` 不进表 |
-| `derive_script_port` | `deploy_detect.derive_script_port` / `_SCRIPT_PORT_PATTERNS` | 两条正则的**先后**、`\d{2,5}` 边界、读失败 → `None` |
-| `derive_script_steps` | `deploy_detect.derive_script_steps` | `shellenv.script_argv` 的平台分流 + **项目内相对路径** + `Path(plan.tool).name` 去 `.exe/.cmd/.bat`；跑不了时给"为什么跑不了" |
-| `derive_local_steps` | `deploy_detect.derive_local_steps` + `_node_pm`/`_py_pm`/`find_python_entry`/`_make_run_target` | 九个 local 子类各自的建议步骤与端口（用户可见文案逐字） |
-| `maven_port` | `deploy_detect._maven_port` | properties / YAML 嵌套两种写法、`#` 注释、`server:` 段被别的键打断就退出、`InetSocketAddress(n)` 兜底、默认 8080 |
-| `python_port` | `deploy_detect._python_port` | 四个入口文件的**读取顺序**与 `port\s*[=:]` |
-| `node_port` | `deploy_detect._node_dev_port` / `_node_frontend_default` / `_first_port` | 四级证据链：scripts → `.env*` → 入口 `listen()` → 前端框架默认（**只有确属前端才回落默认端口**） |
-| `parse_port` | `deploy_detect._parse_port` | `"host:container"` 取宿主端口、`/udp` 这类协议后缀一律拒绝、非数字 head → `None` |
-| `derive_health_targets` | `deploy_detect.derive_health_targets` | 每个 service 一条 `HealthTarget`（`model_dump()` 八格）、`healthcheck` 标记、`ports` 先于 `expose`、非 dict 服务行跳过、解析/打开失败静默 `[]` |
-| `looks_like_project` | `discover.looks_like_project` | 先归一化再判定：四个 URL 前缀为真；本地路径看 `expanduser().exists()`；`OSError` → False |
-| `repo_name` | `discover._repo_name` | 只保留 `[A-Za-z0-9_.-]`、其余折成 `-`、`strip("-.")`、空 → `repo`（克隆缓存目录名） |
-| `head_commit` | `discover._head_commit` | `git -C <root> rev-parse HEAD` 的 **argv 逐字** + `rc != 0` / stdout 空 → `None` |
-| `clone_repo` | `discover._clone` | 成功 → 没代理就不加告警、走代理加一条（用户可见文案逐字）；失败 → `RuntimeError` 的正文逐字（`（已尝试：…）`） |
-| `prepare_project` | `discover.prepare_project` | 本地分支（`resolve`/`is_dir`/`_build_profile`）与 git URL 分支（`APP_DIR/projects/<name>-<sha1[:10]>`、`mkdir`、克隆、失败清理、`dest_dir` 非空 → `FileExistsError`）；错误分支只冻 `<EXC>` + 正文 |
-| `parse_workloads` | `k8s_parse.parse_workloads` | 多文档 `\n---\n` 切分、`{{` 跳过、kind 收 WORKLOAD_KINDS、`metadata.name` 缺失跳过、`metadata.namespace or default_ns`、三者去重**保序** |
-| `read_ns_override` | `k8s_parse.read_ns_override` | 四个候选路径的**顺序**、只认非空字符串、解析失败/读不到继续下一个 |
-| `split_docs` | `k8s_parse._split_docs` | `\n---\n` 切分 + 丢掉空白片段；读不到 → `[]` |
-
-**注入面（本域读的"机器"，全部成对 `finally` 还原 + `_assert_restored()` 自检器）**：
-**假文件系统**（`Path.exists` / `is_file` / `is_dir` / `iterdir` / `glob` / `rglob` /
-`read_text` / `open` / `read_bytes` / `resolve` / `expanduser` / `mkdir` + `shutil.rmtree`）、
-假 `shutil.which`（`shellenv` 用它挑解释器）、
-假 `sys.platform`（参考实现的 `find_script(platform_name=None)` 与 `_is_windows()` 都读它）、
-假 `deploy_detect.yaml` **与假 `k8s_parse.yaml`**（两个模块级名字各换一份"只回答用例声明的
-解析结果"的替身）、**假 `subprocess.run`**（`git rev-parse`：argv/timeout 逐字进 `calls`）、
-**假 `netproxy.clone`**（URL + 落点 + 该次直连尝试的 argv 全进 `calls`）、
-假 `discover.config.APP_DIR`（克隆缓存根）、假 `Path.home` 语义（`expanduser` 的 `~` 落点）。
-**一次真子进程、一次真网络、一次真读盘、一次真写盘都没有。**
-
-**P2 第十七块补的第 5 条纪律（`discover` 本机面）**：这一半会 **`git clone`（出网）** 与
-**起子进程（`git rev-parse`）**，所以参考侧把它们换成假件；Go 侧同名的两道**生产闸门**
-（`DEPLOYFIX_INTAKE_ALLOW_CLONE` / `…ALLOW_SUBPROCESS`，默认关着）**不进本域契约**：
-金标重放走的是**注入的假件**（= 任务里说的"开着时走真原语（假件）"那一档），
-"闸门关着时一个原语都不碰"由 `internal/intake` 的单测与真机验收单独钉。
-
-**四条纪律**：
-
-1. **枚举顺序不是契约**（docs §10.4 第 53 条）：`iterdir` / `glob` / `rglob` 的返回顺序在真机上
-   就是文件系统顺序 —— 参考实现在**每一个会把结果拿去判断的地方**都写了 `sorted()`，本域的假件
-   按用例里的**声明序**返回；`_maven_port` 的 `rglob("application*.yml")` 是**少数没排序**的地方，
-   所以那几组用例一律只放**一个**匹配文件（顺序敏感的地方不冻结，只冻结"找到了哪个"）。
-2. **`Path.glob` 与 `glob.glob` 的隐藏文件语义不同**（实测：`pathlib` 的 `*` **匹配** `.hidden.yaml`，
-   `glob.glob` 不匹配）—— 假件按 `pathlib` 的语义实现（`find_k8s_manifests` 里那句
-   `f.name.startswith(".")` 因此是**活代码**，有用例钉住）。
-3. **`.ps1` 的 `read_bytes`（编码提示）不进 `calls`**：那条读在 `internal/shellenv` 内部，
-   已由 `shellenv` 域自己冻住；本域只冻"提示有没有出现"（用例里的 `.ps1` 都是 ASCII/无内容，
-   提示恒为空串）。同理，**无扩展名脚本的 shebang 探测**也不进本域（它会真读文件，
-   `shellenv` 域已冻）。
-4. **报错只冻"给用户看的怎么办"那一半**：本域没有把异常正文带进结果的路径（读失败一律静默
-   `None`/`[]`），所以没有 `<EXC>` 掩码。
-
-**暴露出来的两条"参考实现怪癖"（照抄）**：
-
-- `find_k8s_manifests` 的 kind 判据是**子串**：`kind: DeploymentConfig` 也算 Deployment。
-- `DefaultScriptNames` 把**另一个平台**的脚本名也追加在列表里（只是排在后面）—— 于是在 Linux 上
-  只有 `deploy.ps1` 的项目照样会被判成 `script` 形态。
-
-**Go 侧对位的包**：`internal/intake`（`locations.go` / `stack.go` / `detect.go` / `ports.go` /
-`steps.go` / `health.go`）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -97,7 +10,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -119,7 +32,6 @@ TREE = None
 HOST_PLATFORM = DEFAULT_HOST_PLATFORM
 YAML_RESULT = None
 YAML_RAISE = False
-# P2 第十七块（`discover` 本机面 / `k8s_parse`）新增的"读机器"输入。
 YAML_BY_TEXT: dict = {}
 YAML_RAISE_TEXTS: set = set()
 HOME_DIR = "/home/tester"
@@ -144,11 +56,6 @@ def jsonable(value):
 
 # ── 假文件系统 ────────────────────────────────────────────────────────────────
 class Tree:
-    """一棵只读的假文件系统树。
-
-    用例里的 `fs` 段：`dirs`（目录）/ `files`（文件，内容为空 → 读会失败）/
-    `read`（文件 + 文本内容）。**`iterdir`/`glob`/`rglob` 的顺序 = 声明序**。
-    """
 
     def __init__(self, case: dict) -> None:
         spec = case.get("fs") or {}
@@ -163,8 +70,6 @@ class Tree:
         for path, text in (spec.get("read") or {}).items():
             self.content[str(path)] = str(text)
             self._put(str(path), "file")
-        # `exists`："存在但既不是文件也不是目录"（只有 `.exists()` 说是）——
-        # `detect_stacks` 用的正是这一问法，所以这条得能表达出来。
         for path in spec.get("exists") or []:
             self.extra_exists.add(str(path).rstrip("/") or "/")
 
@@ -268,8 +173,6 @@ def _fake_read_text(self, encoding=None, errors=None):
 
 
 def _fake_read_bytes(self) -> bytes:
-    # 刻意**不进 calls**：这条读（`.ps1` 的编码提示）在 Go 侧发生在 `internal/shellenv`
-    # 内部，已由 `shellenv` 域冻住；本域只冻"提示有没有出现"（见文件头纪律 3）。
     return TREE.text(str(self)).encode("utf-8")
 
 
@@ -279,20 +182,12 @@ def _fake_open(self, mode="r", buffering=-1, encoding=None, errors=None, newline
     return _FakeHandle(data.encode("utf-8") if "b" in str(mode) else data)
 
 
-# ── P2 第十七块：discover 本机面新增的四个"读/写机器"原语 ──────────────────────
 def _fake_resolve(self, strict=False):
-    """`Path.resolve()` 也是**读机器**（会 stat 各层父目录解析符号链接）。
-
-    假件按"原样返回"实现：路径**不存在**时 CPython 的 `resolve()` 本来就只做
-    `abspath` + `normpath`（不做符号链接解析），本域所有用例的路径都不存在
-    （假文件系统里的树没有真身），所以这一条与真实现同结果。
-    """
     CALLS.append({"resolve": str(self)})
     return pathlib.Path(str(self))
 
 
 def _fake_expanduser(self):
-    """`Path.expanduser()`：`~` 落点由用例声明（`home`），**不进真 HOME**。"""
     CALLS.append({"expanduser": str(self)})
     text = str(self)
     if text == "~":
@@ -303,7 +198,6 @@ def _fake_expanduser(self):
 
 
 def _fake_mkdir(self, mode=0o777, parents=False, exist_ok=False):
-    """`Path.mkdir(parents=True, exist_ok=True)`：只记调用，**不真建目录**。"""
     CALLS.append({"mkdir": [str(self), bool(parents), bool(exist_ok)]})
     return None
 
@@ -315,15 +209,6 @@ def fake_rmtree(path, ignore_errors=False, **kwargs):
 
 
 def fake_subprocess_run(argv, **kwargs):
-    """假 `subprocess.run`：只回答用例声明的 rc/stdout（argv 与 timeout **逐字**进 calls）。
-
-    `capture_output` / `text` / `errors` / `check` 是**调用约定**（Go 侧的注入点签名就是
-    这套约定），不逐条进契约 —— 冻的是"跑了哪条命令、给了多少超时"。
-
-    P2 第十八块起支持**按 argv 回答**（`runner_by_argv`）：`prepare_project(dest_dir=…)` 的
-    复用判定（`reuse.same_origin` → `reuse.git_facts`）会连问五条 `git -C …` 命令，
-    一份 `runner` 答不了它们 —— 而旧的 302 条用例仍然只声明 `runner`（逐字节未变）。
-    """
     key = " ".join(str(item) for item in argv)
     CALLS.append({"run": [str(item) for item in argv], "timeout": int(kwargs.get("timeout") or 0)})
     if RUNNER_RAISE == "timeout":
@@ -344,12 +229,6 @@ class _FakeCompleted:
 
 
 def fake_netproxy_clone(url, dest, *, say=None, **kwargs):
-    """假 `netproxy.clone`：**不 clone 任何东西**，只回答用例声明的结果。
-
-    `calls` 里记 `{url, dest, argv}`：`argv` 是参考实现自己那份"直连尝试"的命令构造
-    （`netproxy._git_argv(url, dest, "")` → `["git", "clone", "--depth", "1", url, dest]`）——
-    这样"**是否 `--depth`**"这条也进了契约，而 `--depth` 不在本函数的参数里。
-    """
     CALLS.append({"clone": {"url": str(url), "dest": str(dest),
                             "argv": [str(item) for item in NP._git_argv(str(url), str(dest), "")]}})
     return dict(CLONE_RESULT)
@@ -357,11 +236,6 @@ def fake_netproxy_clone(url, dest, *, say=None, **kwargs):
 
 # ── 假 yaml / which / sys.platform ───────────────────────────────────────────
 class _FakeYAML:
-    """`deploy_detect.yaml` / `k8s_parse.yaml` 的替身：只回答用例声明的解析结果（绝不真解析）。
-
-    P2 第十七块起支持**按文本**回答（`yaml_by_text` / `yaml_raise_texts`）—— `discover`
-    的 k8s 分支会把**多份清单**喂进来，一份一份地给结果才冻得住"哪一份被跳过了"。
-    """
 
     def __init__(self, error_type) -> None:
         self.YAMLError = error_type
@@ -418,7 +292,6 @@ _REAL_YAML = DD.yaml
 
 @contextlib.contextmanager
 def injected(case: dict):
-    """把"读这台机器"的输入全换掉，**finally 里逐项还原**（docs §11.1 / §10.4 第 47 条）。"""
     global TREE, HOST_PLATFORM, YAML_RESULT, YAML_RAISE, WHICH
     global YAML_BY_TEXT, YAML_RAISE_TEXTS, HOME_DIR, APP_DIR, RUNNER, RUNNER_RAISE, CLONE_RESULT
     global RUNNER_BY_ARGV
@@ -498,12 +371,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：**22 个模块级名字**必须都回到开跑前的身份。
-
-    这条是"漏还原"的第一道警报 —— 漏了的话，同一次 pytest 进程里**排在后面的域**
-    会拿到假的文件系统 / 假的 sys.platform 而变红，而那种红看起来像"那个域自己坏了"
-    （docs §10.4 第 47 / 84 / 91 / 106 条）。
-    """
     now = _snapshot()
     leaked = [name for name, value in ORIGINALS.items() if now[name] is not value]
     if TREE is not None:
@@ -528,7 +395,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ─────────────────────────────────────────────────────────────────
 def _root(case: dict) -> pathlib.Path:
     return pathlib.Path(str(case.get("root") or DEFAULT_ROOT))
 
@@ -538,19 +404,10 @@ def _rel(path) -> str | None:
 
 
 def _error_shape(exc: BaseException) -> dict:
-    """异常分支的形状：**类名掩码成 `<EXC>`、正文逐字**（docs §10.2）。
-
-    为什么掩类名：Go 的错误类型体系与 Python 完全不同（`ValueError` vs `*intake.Error`），
-    而"正文"是**用户看得见的那一半**（`v1_detect` 把它拼进 `识别失败：{exc}`）—— 那一半必须逐字。
-    """
     return {"error": "<EXC>", "message": str(exc)}
 
 
 def _profile(case: dict):
-    """把用例里声明的画像 JSON 还原成参考实现的 `ProjectProfile`（`facts_of` / `access_points` 用）。
-
-    这两个函数是**纯函数**（不读机器）—— 所以它们的用例只声明一份画像，`calls` 恒为空。
-    """
     return PP(**case["profile"])
 
 
@@ -611,7 +468,6 @@ def dispatch(case: dict):
             pathlib.Path(str(compose)) if compose is not None else None,
             str(case.get("stack") or "unknown"))
         return [target.model_dump() for target in targets]
-    # ── P2 第十七块：`discover` 的本机面 + `k8s_parse` ────────────────────────
     if fn == "looks_like_project":
         return DIS.looks_like_project(str(case.get("location") or ""))
     if fn == "repo_name":
@@ -619,21 +475,21 @@ def dispatch(case: dict):
     if fn == "head_commit":
         try:
             return DIS._head_commit(_root(case))
-        except Exception as exc:                      # noqa: BLE001 —— 冻结"异常会冒泡"这条
+        except Exception as exc:
             return _error_shape(exc)
     if fn == "clone_repo":
         notes: list = []
         try:
             DIS._clone(str(case.get("url") or ""), pathlib.Path(str(case.get("dest") or "")),
                        notes=notes)
-        except Exception as exc:                      # noqa: BLE001 —— 失败分支是用户可见文案
+        except Exception as exc:
             return {**_error_shape(exc), "notes": notes}
         return {"notes": notes}
     if fn == "prepare_project":
         dest_dir = case.get("dest_dir")
         try:
             profile = DIS.prepare_project(str(case.get("location") or ""), dest_dir)
-        except Exception as exc:                      # noqa: BLE001 —— 同上
+        except Exception as exc:
             return _error_shape(exc)
         return profile.model_dump()
     if fn == "parse_workloads":
@@ -648,21 +504,12 @@ def dispatch(case: dict):
         return DIS.facts_of(_profile(case))
     if fn == "access_points":
         return DIS.access_points(_profile(case))
-    # ── P2 第十九块：`discover.refresh_facts`（刷新面：`_STALE_WHEN_READY` 三条告警的撤销）──
     if fn == "refresh_facts":
         return _refresh_facts(case)
     raise AssertionError(f"未知 fn：{fn}")
 
 
 def _refresh_facts(case: dict):
-    """`refresh_facts(profile)` 的两种形态：
-
-    - 只给 `profile`（`_STALE_WHEN_READY` 的撤销是纯函数那一档）；
-    - 给 `profile` + `fs`（走 `_build_profile` 重新探测一次 —— 假文件树）。
-
-    返回**前后两份**画像（`before` / `after`）—— 这样"原样返回"与"只改了几个字段"
-    两种结果都能逐字冻住（`model_copy` 出来的是一份新对象，值相同）。
-    """
     profile = _profile(case)
     before = profile.model_dump()
     after = DIS.refresh_facts(profile)
@@ -703,10 +550,7 @@ def build(cases: dict) -> dict:
         "NODE_ENTRY_FILES": list(DD._NODE_ENTRY_FILES),
         "NODE_FRONTEND_DEFAULTS": [[name, port] for name, port in DD._NODE_FRONTEND_DEFAULTS],
         "NODE_FRONTEND_CONFIGS": [[name, port] for name, port in DD._NODE_FRONTEND_CONFIGS],
-        # P2 第十七块：`k8s_parse` 的工作负载 kind 表（**声明序**就是"算不算工作负载"的判据）。
         "WORKLOAD_KINDS": list(KP.WORKLOAD_KINDS),
-        # 刻意不冻 `SCRIPT_NAMES` / `WINDOWS_SCRIPT_NAMES`：它们在参考实现里是**死常量**
-        # （`find_script` 走的是 `shellenv.default_script_names`），Go 侧照旧不搬。
     }
     _assert_restored()
     return {"note": "由 regen.py 跑参考实现生成（文件系统（exists/is_file/is_dir/iterdir/glob/"

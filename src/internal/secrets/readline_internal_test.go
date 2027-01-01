@@ -13,19 +13,6 @@ import (
 	"time"
 )
 
-// ── 两块交互原语的真读/真写单测（第十三批 · S3 轨）──────────────────────────────
-//
-// 纪律：**不许打桩** —— EOF / 中断 / 空行全用**真文件 / 真管道 / 真伪终端**造出来；
-// 读的那一头就是被测代码本身。三条判据：
-//
-//	① **空行与 EOF 分得开**（这一条要是塌了，`ask` 的对话框在管道/CI 里就是死循环）；
-//	② **非交互终端一个字节都不读**（"绝不静默 hang" 的形状判据）；
-//	③ **不回显真的关得掉、也真的恢复得回来**（真 PTY 上验，不靠"TYY 元数据"自证）。
-
-// TestReadLineEOFSeparatesEmptyLineFromEOF 是最要紧的一条：**回车 != EOF**。
-//
-// 用真临时文件造四档：`alice\n`（有内容）、`\n`（**空行 = 用户直接回车**）、
-// `bob`（末行无换行 —— Python 的 `input()` 也把它当一行）、以及其后的**真 EOF**。
 func TestReadLineEOFSeparatesEmptyLineFromEOF(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "answers.txt")
 	if err := os.WriteFile(path, []byte("alice\n\nbob"), 0o600); err != nil {
@@ -43,9 +30,9 @@ func TestReadLineEOFSeparatesEmptyLineFromEOF(t *testing.T) {
 		kind LineKind
 	}{
 		{"alice", LineInput},
-		{"", LineInput}, // **空行也是 LineInput**（回车 = 用默认值）
+		{"", LineInput},
 		{"bob", LineInput},
-		{"", LineEOF}, // 真 EOF：与上面那条空行**分得开**
+		{"", LineEOF},
 		{"", LineEOF}, // 到家之后再读还是 EOF（不是"再问一次"）
 	}
 	for index, item := range want {
@@ -57,7 +44,6 @@ func TestReadLineEOFSeparatesEmptyLineFromEOF(t *testing.T) {
 	}
 }
 
-// TestReadLineEOFReadsRealPipeUntilEOF 真管道：写到一半关掉写端 ⇒ 后面的都是 EOF。
 func TestReadLineEOFReadsRealPipeUntilEOF(t *testing.T) {
 	reader, writer, err := os.Pipe()
 	if err != nil {
@@ -82,8 +68,6 @@ func TestReadLineEOFReadsRealPipeUntilEOF(t *testing.T) {
 	}
 }
 
-// TestReadLineEOFInterruptedWhenStreamIsClosed 真中断：读被卡住时把读端关掉 ⇒
-// `LineInterrupted`（**不是** EOF，也**不是**空串）——三档里的第三档。
 func TestReadLineEOFInterruptedWhenStreamIsClosed(t *testing.T) {
 	reader, writer, err := os.Pipe()
 	if err != nil {
@@ -96,7 +80,6 @@ func TestReadLineEOFInterruptedWhenStreamIsClosed(t *testing.T) {
 		done <- ReadLineEOF(Stream{In: reader, Reader: bufio.NewReader(reader),
 			Out: io.Discard}, "")
 	}()
-	// 等读**真的**卡在 read 上（不然下面那次 Close 只是"关一个没人读的 fd"）。
 	time.Sleep(50 * time.Millisecond)
 	if err := reader.Close(); err != nil {
 		t.Fatalf("关读端失败：%v", err)
@@ -114,11 +97,6 @@ func TestReadLineEOFInterruptedWhenStreamIsClosed(t *testing.T) {
 	}
 }
 
-// TestReadLineEOFNonInteractiveNeverReads 是本轨的"绝不静默 hang"判据。
-//
-// `Interactive=true`（这一步必须问到真人）+ 非终端 ⇒ **一个字节都不读**，
-// 直接回 `LineNoTerminal`。判据不只看返回值：还把**同一个 reader** 交给一次
-// 非交互读，验证那个字节**还在**（"没读"是可观测的，不是自我声称）。
 func TestReadLineEOFNonInteractiveNeverReads(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "piped.txt")
 	if err := os.WriteFile(path, []byte("keep-me\n"), 0o600); err != nil {
@@ -143,7 +121,6 @@ func TestReadLineEOFNonInteractiveNeverReads(t *testing.T) {
 	if out.Len() != 0 {
 		t.Fatalf("非交互终端上连提示语都不该打（用户看不见、只会脏管道）：%q", out.String())
 	}
-	// **没读**的自证：同一个 reader 还能把第一行原样交出来。
 	scripted := ReadLineEOF(Stream{In: file, Reader: reader, Out: io.Discard}, "")
 	if scripted.Kind != LineInput || scripted.Text != "keep-me" {
 		t.Fatalf("非交互那一档把字节读走了（拿到 %s, %q）—— 那正是「绝不 hang」的反面",
@@ -151,8 +128,6 @@ func TestReadLineEOFNonInteractiveNeverReads(t *testing.T) {
 	}
 }
 
-// TestReadLineEOFNonInteractiveReadsScriptedInput `Interactive=false`（读脚本喂的输入）：
-// 非终端**照读**（参考实现的 `input()` 也这么读），流一关就是 `LineEOF` ⇒ 不会 hang。
 func TestReadLineEOFNonInteractiveReadsScriptedInput(t *testing.T) {
 	stream := Stream{In: strings.NewReader("y\n"), Out: io.Discard, TTY: false}
 	if got := ReadLineEOF(stream, ""); got.Kind != LineInput || got.Text != "y" {
@@ -163,7 +138,6 @@ func TestReadLineEOFNonInteractiveReadsScriptedInput(t *testing.T) {
 	}
 }
 
-// TestReadLineEOFWithoutStreamIsLoud 没有输入流时：**响亮**（不是静默空串）。
 func TestReadLineEOFWithoutStreamIsLoud(t *testing.T) {
 	got := ReadLineEOF(Stream{}, "> ")
 	if got.Kind != LineNoTerminal || got.Err == nil {
@@ -185,13 +159,6 @@ func TestReadLineEOFWritesPromptAndTrimsCRLF(t *testing.T) {
 	}
 }
 
-// TestOneReaderSurvivesTheWholeDialog 对话框是**循环**问的：同一个缓冲读入器
-// 连读多行，一行都不许丢。
-//
-// ⚠ 这条测试是**契约的守卫**，不是形式：`Stream.Reader` 必须由调用方造一次、
-// 一直用。若每次调用现造一个 `bufio.Reader`（`Stream{In: …}` 而不给 `Reader`），
-// 第一次读会把后面几行**预读进那个临时缓冲**、随它一起被丢掉 ——
-// 表现就是"用户输了三行、第二行凭空消失"。（第一版这条测试就是这么红的。）
 func TestOneReaderSurvivesTheWholeDialog(t *testing.T) {
 	answers := "1\n2\n3\n0\n"
 	source := strings.NewReader(answers)
@@ -212,8 +179,6 @@ func TestOneReaderSurvivesTheWholeDialog(t *testing.T) {
 	}
 }
 
-// TestReadSecretHiddenRefusesWithoutTerminal 非终端上**一个字节都不读**就响亮回错
-// （读了就是把密值念到屏幕上；与 `remote secret set` 交互档同一处纪律）。
 func TestReadSecretHiddenRefusesWithoutTerminal(t *testing.T) {
 	// 真文件（是 `*os.File`，但不是终端）。
 	path := filepath.Join(t.TempDir(), "secret.txt")
@@ -248,9 +213,6 @@ func TestReadSecretHiddenRefusesWithoutTerminal(t *testing.T) {
 	}
 }
 
-// TestReadSecretHiddenOnRealTerminalHidesEcho 是"不回显"的**真机判据**：
-// 自己开一对真伪终端，读期间从**从设备**上直接查 termios（ECHO 必须是 0），
-// 读完再查（必须恢复成 1），并且输入的那串字符**不许被回显到主设备**。
 func TestReadSecretHiddenOnRealTerminalHidesEcho(t *testing.T) {
 	master, slave, err := openPTY()
 	if err != nil {
@@ -266,7 +228,6 @@ func TestReadSecretHiddenOnRealTerminalHidesEcho(t *testing.T) {
 			Out: io.Discard, TTY: true}, "密码（输入不回显）> ")
 	}()
 
-	// ① **读期间**从设备上的回显必须是关的 —— 这一步是"关回显真的发生了"的自证。
 	hidden := false
 	for attempt := 0; attempt < 200; attempt++ {
 		enabled, err := echoEnabled(slave)
@@ -293,7 +254,6 @@ func TestReadSecretHiddenOnRealTerminalHidesEcho(t *testing.T) {
 		t.Fatalf("读密值拿到 (%s, %q)，期望 (LineInput, %q)（err=%v）",
 			got.Kind, got.Text, secret, got.Err)
 	}
-	// ② 读**完**之后回显必须恢复。
 	restored := false
 	for attempt := 0; attempt < 200; attempt++ {
 		enabled, err := echoEnabled(slave)
@@ -306,11 +266,6 @@ func TestReadSecretHiddenOnRealTerminalHidesEcho(t *testing.T) {
 	if !restored {
 		t.Fatal("读完密值之后回显没有恢复（终端被留在关回显的状态）")
 	}
-	// ③ 主设备上**不该看到**那串字符被回显回来（回显关着时行规程不回送输入）。
-	//    这一条是**补充**证据：不同内核对 `ECHONL`/`ONLCR` 的处理略有差别，
-	//    所以只断言"密值本身不许出现"，不断言"一个字节都没有"。
-	//    读放 goroutine + 超时（`SetReadDeadline` 在伪终端上不保证有效）：
-	//    超时 = 一个字节都没回送 = 回显确实关着，**正是期望**。
 	echoedCh := make(chan string, 1)
 	go func() {
 		echoed := make([]byte, 512)
@@ -326,8 +281,6 @@ func TestReadSecretHiddenOnRealTerminalHidesEcho(t *testing.T) {
 	}
 }
 
-// TestEchoRoundTripOnThisMachine 是验收程序（`acceptance/61`）消费的同一个自证入口：
-// 本机做得到就必须**真的做到**（做不到则只跳过，不算通过）。
 func TestEchoRoundTripOnThisMachine(t *testing.T) {
 	ok, detail := EchoRoundTrip()
 	if !ok {
@@ -336,7 +289,6 @@ func TestEchoRoundTripOnThisMachine(t *testing.T) {
 	t.Logf("回显自证：%s", detail)
 }
 
-// TestSystemStreamWiresTTYAndOut `SystemStream` 的元数据必须来自**真探测**，不是猜的。
 func TestSystemStreamWiresTTYAndOut(t *testing.T) {
 	out := &bytes.Buffer{}
 	stream := SystemStream(out)

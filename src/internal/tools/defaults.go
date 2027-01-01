@@ -2,16 +2,6 @@ package tools
 
 import "deployfix/src/internal/pyjson"
 
-// 本文件是**给 LLM 的工具契约**：14 个内置工具的名字 / 描述 / 参数 JSON Schema / 注册顺序
-// （参考实现 `tools/builtin.py::build_default_registry`；`list_dir` 是 v0.56.108 新增的
-// 第 14 个 —— 参考实现侧没有对位，它是审计 P1-⑥ 补的「列目录」缺口）。
-//
-// **名字与描述逐字照抄 `prompt.md` §3.5 那张表后面的实现** —— 它们是 LLM 的函数契约，
-// 改一个字都可能让模型不再调用它。参数 schema 同一句话：`required`、`enum`、`default`、
-// 键序全都在内（键序另有 `TestDefaultSchemasKeepKeyOrder` 单独钉，因为 `CanonicalString`
-// 会把键序抹平 —— docs §10.4 第 107 条）。
-//
-// `includeKB=false` 是评测等场景（禁用 `kb_search`，不依赖 embedding 模型）。
 func buildRegistry(includeKB bool) *ToolRegistry {
 	registry := NewToolRegistry()
 	registry.MustRegister(ToolSpec{
@@ -59,9 +49,6 @@ func buildRegistry(includeKB bool) *ToolRegistry {
 			"端口现在还在不在监听就用它，别凭印象假设。",
 		Parameters: toolParams(
 			pyjson.NewObjectFrom(
-				// v0.56.108（P1-⑪）：给"环境事实"一条刷新通道。
-				// 改前零参数、只念接入快照 —— 部署失败后端口早已换人占用，模型看到的
-				// 仍是接入那一刻的结论，于是"端口冲突"这个最常见的根因它永远看不到。
 				pyjson.F("refresh", propDefault("boolean",
 					"重新探测当前观测端口，而不是只念接入时的快照（默认 false）", false)),
 			),
@@ -81,9 +68,6 @@ func buildRegistry(includeKB bool) *ToolRegistry {
 					pyjson.F("type", "string"),
 					pyjson.F("description", "日志来源：docker=compose 聚合日志 | container=单个容器 | "+
 						"file=项目内日志文件 | systemd=journalctl"),
-					// v0.56.108（P1-⑨）：加 container（`docker logs`）。
-					// 改前 docker 分支只会拼 compose logs —— `docker run` 形态的部署没有日志通道，
-					// 而 system_up.txt 又要求"先取证再下结论"，模型只能绕 `exec_command` 拿日志。
 					pyjson.F("enum", []any{"docker", "container", "file", "systemd"}))),
 				pyjson.F("service", prop("string", "compose 服务名（source=docker 时），可空")),
 				pyjson.F("container", prop("string", "容器名或 ID（source=container 时必填）；不知道就先跑 docker ps")),
@@ -118,17 +102,9 @@ func buildRegistry(includeKB bool) *ToolRegistry {
 					"超时秒数（1-7200，默认取配置 command_timeout_s）")),
 				pyjson.F("background", prop("boolean",
 					"true=后台启动常驻服务（如 java -jar/dev server），立即返回 pid")),
-				// v0.56.108（P2-⑮）：这个参数**改前就在读**（`exec.go::backgroundStart`
-				// 用它登记端口归属到 `procs.json`），但 schema 里一直没声明 ⇒ 模型无从知道、
-				// 于是 `port` 永远记 0，"这个项目占着哪个端口"这条归属信息实际是空的。
 				pyjson.F("port", prop("integer",
 					"background=true 时顺带登记该进程监听的端口（可选；用于进程归属与残留清理）")),
 			),
-			// v0.56.108 P0-①：`argv` 不再列为 required —— `argv` 与 `command`
-			// 是**二选一**（同时给以 argv 为准），严格按 schema 校验的 provider 会把
-			// 「只给 command」的合法调用拒掉。二者都不给时由实现回
-			// 「需要 argv（数组）或 command（字符串）」（`exec.go::ExecCommand`），
-			// 这条判据比 schema 更准确（空数组/空串同样算没给）。
 			[]any{"justification"},
 		),
 		Handler: ExecCommand,
@@ -146,10 +122,6 @@ func buildRegistry(includeKB bool) *ToolRegistry {
 				pyjson.F("delete", prop("boolean",
 					"true=删除文件（需审批+快照；此时 old/new 忽略，可省略）")),
 			),
-			// v0.56.108 P0-②：`old`/`new` 只在「非删除」时才必须 —— 删除文件时实现
-			// （`exec.go::FsPatch` 的 `remove` 分支）根本不读它们。schema 无法表达条件
-			// required，所以只把 `path` 钉成必填，其余由实现按 delete 分支校验，
-			// 并在 description 里写清规则（schema 描述 = 对 LLM 的契约）。
 			[]any{"path"},
 		),
 		Handler: FsPatch,
@@ -161,11 +133,6 @@ func buildRegistry(includeKB bool) *ToolRegistry {
 			"拒绝则降级为只读状态检查。local/systemd/k8s/helm 为纯只读，无需审批。" +
 			"默认只验证接入时采集到的观测目标；服务其实跑在别的端口、或需要探某个 HTTP 路径时，" +
 			"用 port / url / service 显式指定（它们会追加为观测目标，**不覆盖**已有目标）。",
-		// v0.56.108（P1-⑧）：参数从"完全零参"改成可选显式目标。
-		//
-		// 改前：`{"type":"object"}` 什么都传不了 ⇒ 模型只能吃接入期快照；快照为空的会话里
-		// `verify_probe` 恒回「无端口观测目标」，而 `noTargetNextSteps` 又让模型去
-		// `wait_service_ready(port=…)` 建目标 —— 绕一大圈才走得到同一件事。
 		Parameters: toolParams(
 			pyjson.NewObjectFrom(
 				pyjson.F("port", prop("integer", "要验证的宿主端口（1-65535）")),
@@ -228,7 +195,6 @@ func buildRegistry(includeKB bool) *ToolRegistry {
 			Handler: KBSearch,
 		})
 	}
-	// ── 排障证据与判定（v0.46.0）：只读、零审批、不依赖网络/知识库 ──────────
 	registry.MustRegister(ToolSpec{
 		Name: "known_issue_lookup",
 		Description: "已知故障模式查询（本地正则库）：把报错原文（异常首行/stderr/响应体）粘进来，" +
@@ -274,21 +240,6 @@ func buildRegistry(includeKB bool) *ToolRegistry {
 	return registry
 }
 
-// ── schema 小工具（v0.56.108，P2-⑭） ─────────────────────────────────────────
-//
-// 改前 14 个 schema 是**逐个手抄**的长字面量：`default` 键时有时无（`read_file` 的
-// offset/max_lines 只把默认值写在 description 里，`search.max_results` 却是真的
-// `default` 键），也没有一个 schema 带 `additionalProperties:false`。后果是同一套
-// 契约出现两种表达，模型对"这个参数到底有没有默认值"只能猜；而多余的参数会被
-// 静默忽略，模型以为自己传对了。
-//
-// 下面三个小工具把三种写法收敛成一种：
-//   - `prop(type, desc)`：必填感的普通参数；
-//   - `propDefault(type, desc, def)`：**有默认值**的参数 —— `default` 与 description
-//     同时写，二者不可能再脱节；
-//   - `toolParams(properties, required)`：统一拼出 `{type, properties, required?,
-//     additionalProperties:false}`，无属性时退化成 `{"type":"object"}`（`env_plan`
-//     这种真·零参工具保持与参考实现逐字一致的形状）。
 func prop(kind string, description string) *pyjson.Object {
 	fields := []pyjson.Field{pyjson.F("type", kind)}
 	if description != "" {
@@ -317,8 +268,6 @@ func toolParams(properties *pyjson.Object, required []any) *pyjson.Object {
 	if len(required) > 0 {
 		fields = append(fields, pyjson.F("required", required))
 	}
-	// 多余的参数**不许静默吞掉**：模型传错名字时应当被 provider 或实现指出，
-	// 而不是"看起来成功了、其实一个字没生效"。
 	fields = append(fields, pyjson.F("additionalProperties", false))
 	return pyjson.NewObjectFrom(fields...)
 }

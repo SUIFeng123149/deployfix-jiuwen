@@ -13,24 +13,9 @@ import (
 	"deployfix/src/internal/pyyaml"
 )
 
-// CI 模板（deployfix check <项目> --init --ci 的产物）的判据。
-//
-// 为什么单列一个文件钉它：这串字节会进**用户的仓库**、被 GitHub Actions 直接执行 ——
-// 它是本仓库少数「生成物即交付物」的地方之一。P5 卡把它从 Python 时代口径
-// （python -m pip install ...）改成 **Go 时代口径**：
-//
-//	actions/checkout → 取得/构建 deployfix 二进制 → ./deployfix check .
-//
-// 这是**有意的契约变更**（Constants() 的 ci_template 随之变，金标 checker 域那条用例
-// 由 lead 更新），所以这里逐条钉死「新口径是怎么个 Go 法」。
-//
-// 每条判据都写成**可反证**的形状：把模板换回 Python 时代口径（pip / python -m），
-// 或者把构建目标改成一个不存在的包，下面几条会立刻红。
 func TestCITemplateIsAValidGoEraWorkflow(t *testing.T) {
 	steps := ciTemplateSteps(t)
 
-	// ① 模板是**合法 YAML**，且结构是 GitHub Actions 的 jobs.check.steps[]。
-	//    （能不能解析本身就是判据：缩进错一个空格，用户 push 上去 GitHub 就静默不跑。）
 	if len(steps) < 4 {
 		t.Fatalf("模板只有 %d 个 step —— 回归骨架被掏空了？", len(steps))
 	}
@@ -56,8 +41,6 @@ func TestCITemplateIsAValidGoEraWorkflow(t *testing.T) {
 		}
 	}
 
-	// ② 「按你的部署方式改写启动步骤」那段**必须保留** —— 模板给的是回归骨架，
-	//    启动命令得用户按自己的部署形态填（这是这条模板唯一的用处，P5 卡点名要保留）。
 	start := ciTemplateStepWithRun(t, steps, "docker compose up -d --build")
 	if !strings.Contains(ciStepName(t, start), "启动服务（按部署方式改写）") {
 		t.Errorf("启动步骤的 name 变了：%q", ciStepName(t, start))
@@ -73,8 +56,6 @@ func TestCITemplateIsAValidGoEraWorkflow(t *testing.T) {
 		}
 	}
 
-	// ③ 取得二进制**两条路**都在：从源码构建（默认）与从 release 下载（注释里备选）。
-	//    两条都写清楚，是为了让用户在没有 Go 工具链 / 想钉版本的场景下知道怎么改。
 	for _, needle := range []string{
 		"从源码构建", "从 release 下载", "releases/download", "deployfix-engine-", ".zip",
 	} {
@@ -83,8 +64,6 @@ func TestCITemplateIsAValidGoEraWorkflow(t *testing.T) {
 		}
 	}
 
-	// ④ 从源码构建那条路：checkout 仓库 → actions/setup-go 装工具链 → go build 产品入口。
-	//    这里逐项对平，**并且**验证 build 的目标在模块里真的存在（死了就是 CI 里 no such package）。
 	if !strings.Contains(checker.CITemplate, "actions/setup-go@v5") {
 		t.Error("从源码构建这条路缺 actions/setup-go（CI 里没有 Go 工具链就编不出来）")
 	}
@@ -100,7 +79,7 @@ func TestCITemplateIsAValidGoEraWorkflow(t *testing.T) {
 		t.Errorf("go build 的落点不是工作区根 ./deployfix：%q", buildRun)
 	}
 	// build 指向的包必须真实存在（这条能抓住「模板指向一个不存在的 entry」）。
-	moduleRoot := golden.Root() // src/internal/golden → ../.. = 模块根 src/
+	moduleRoot := golden.Root()
 	if _, err := os.Stat(filepath.Join(moduleRoot, "cmd", "deployfix-client", "main.go")); err != nil {
 		t.Errorf("模板 go build 的包在模块里不存在：%v", err)
 	}
@@ -108,7 +87,6 @@ func TestCITemplateIsAValidGoEraWorkflow(t *testing.T) {
 		t.Errorf("模板 setup-go 引用的 go.mod 不存在：%v", err)
 	}
 
-	// ⑤ 最后一次 checkout 是「取 deployfix 源码」：项目自己的 checkout 在最前、源码那份带 path。
 	if count := strings.Count(checker.CITemplate, "actions/checkout@v4"); count < 2 {
 		t.Errorf("checkout 只有 %d 次 —— 项目与 deployfix 源码各要一次", count)
 	}
@@ -123,16 +101,12 @@ func TestCITemplateIsAValidGoEraWorkflow(t *testing.T) {
 		t.Errorf("最后一步不是 ./deployfix check .，而是 %q", run)
 	}
 
-	// ⑦ **Python 时代口径一个字节都不许留**：Go 版没有 Python 依赖，
-	//    留着 pip 安装行 = 用户照抄模板必然在 CI 里失败（或者更糟：装回 Python 版跑 Go 的清单）。
 	for _, forbidden := range []string{"pip install", "python -m", "python3 -m", "setup-python"} {
 		if strings.Contains(checker.CITemplate, forbidden) {
 			t.Errorf("模板里还留着 Python 时代的安装口径：%q", forbidden)
 		}
 	}
 }
-
-// ── 模板遍历小工具（都按「解析出来**真的**是这个形状」判，不做字符串猜）──────────
 
 // ciTemplateSteps 解析模板，返回 jobs.check.steps。
 func ciTemplateSteps(t *testing.T) []*pyjson.Object {
@@ -178,7 +152,6 @@ func ciTemplateStepWithRun(t *testing.T, steps []*pyjson.Object, needle string) 
 	return nil
 }
 
-// ciStepRun 取一步的 run 正文（没有 → 空串）。
 func ciStepRun(t *testing.T, step *pyjson.Object) string {
 	t.Helper()
 	raw, present := step.Get("run")
@@ -192,7 +165,6 @@ func ciStepRun(t *testing.T, step *pyjson.Object) string {
 	return text
 }
 
-// ciStepName 取一步的 name（没有 → 空串）。
 func ciStepName(t *testing.T, step *pyjson.Object) string {
 	t.Helper()
 	raw, present := step.Get("name")
@@ -217,14 +189,6 @@ func ciObjectField(t *testing.T, object *pyjson.Object, key string) *pyjson.Obje
 	return nested
 }
 
-// TestOtherConstantsAreByteIdentical 把 P5 卡的「其它常量一个字节没变」写成判据。
-//
-// 改 CI 模板是**有意的契约变更**（只有 cid_template 那一项该动）；同一张 Constants()
-// 表里其余每一项都是**用户可见结论的形状**（三个标记、清单与 workflow 的落点、
-// compose ps 的 --format、三个超时、两道闸门名），P5 一个都不许碰。
-//
-// 这里逐项写**字面量**（不是引用常量自己跟自己比 —— 那样改了就测不出来），
-// 所以任何一项被改动，这条立刻红并指出是哪一项。
 func TestOtherConstantsAreByteIdentical(t *testing.T) {
 	constants := checker.Constants()
 	want := []struct {
@@ -280,8 +244,6 @@ func constantPath(object *pyjson.Object, path string) (any, bool) {
 	return nil, false
 }
 
-// sameConstant 比数值时放行 int/int64/float64 三档（http_timeout_s 是 6.0 的浮点口径，
-// 超时那一族是未定型整数常量 ⇒ 落进 any 之后是 int）。
 func sameConstant(got any, want any) bool {
 	gotFloat, gotIsNumber := constantNumber(got)
 	wantFloat, wantIsNumber := constantNumber(want)

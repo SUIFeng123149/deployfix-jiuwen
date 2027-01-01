@@ -10,12 +10,6 @@ import (
 	"deployfix/src/internal/store"
 )
 
-// persistTerminalState 的判据（v0.56.126，架构审查 R4）。
-//
-// 为什么值得钉住：`sessions.state` 是 `internal/gc` 决定「这条会话能不能回收」的唯一依据。
-// ERROR 这条结局以前**从来不写库** ⇒ 会话停在 DIAGNOSE：界面显示「诊断中」、目录永远不回收。
-// 反过来的错误（把非终态写进去）会让 GC 把一个还在跑的会话删掉 —— 两侧都要有反证。
-
 func terminalStateFixture(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
@@ -108,10 +102,6 @@ func TestPersistTerminalStateDoesNotCreateRows(t *testing.T) {
 	}
 }
 
-// 接线守卫：`RunSession` 的闭包**必须**在 `runSessionSafely` 返回之后调它。
-//
-// 为什么不满足于"函数写对了"：这条判据的价值全在"每次会话收尾都会跑"。漏了这一句，
-// 单测照样全绿，而真机上 ERROR 依旧停在 DIAGNOSE —— 又是"存在性满足"那一类假账。
 func TestRunSessionPersistsTheTerminalState(t *testing.T) {
 	source, err := os.ReadFile("run.go")
 	if err != nil {

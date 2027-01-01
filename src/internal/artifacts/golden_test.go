@@ -14,10 +14,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 产物命名金标对账（阶段二）：同一批输入 → Python 参考实现（artifacts.py）的行为 vs Go 实现。
-//
-// 这一层大多是**纯函数**，所以判据可以直接"逐字相同"（没有时间戳/路径噪声）；
-// 路径类用例在临时根下跑，两侧都按同一套"相对根前缀"记录规则折成字符串。
 func TestGoldenArtifacts(t *testing.T) {
 	cases, expected, err := golden.Load("artifacts")
 	if err != nil {
@@ -234,7 +230,6 @@ func newRoots(t *testing.T) map[string]string {
 	return roots
 }
 
-// recordPath 与 regen.py 的 relative_or_absolute 同规则：命中最长的根 → `<根名>/相对路径`。
 func recordPath(path string, roots map[string]string) string {
 	names := make([]string, 0, len(roots))
 	for name := range roots {

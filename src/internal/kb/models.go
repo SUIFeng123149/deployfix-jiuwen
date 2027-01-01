@@ -7,17 +7,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 知识库数据模型（参考实现 `kb/models.py`，34 行）：
-// `KBDoc`（语料块）与 `FixCase`（自建修复案例）。
-//
-// 两者都是 **pydantic BaseModel** —— 字段**声明序**就是 `model_dump()` 的键序，
-// 也会原样进用户可见的返回体（`kb_search` 的"自建案例"那一段），
-// 所以 Go 侧给的是**保序** `*pyjson.Object`（docs §10.4 第 49/77 条）。
-
-// KBDoc 是知识库文档块（`KBDoc`）—— 语料抓取/分块的产物。
-//
-// **本层不产生它**（抓取与写库都未迁移）；列在这里是为了"字段名与默认值有一份权威定义"：
-// `rag/bm25.py::doc_id_for(source, url, chunk_index)` 的键就从这里来。
 type KBDoc struct {
 	DocID      string
 	Source     string // github | docs | self
@@ -29,16 +18,10 @@ type KBDoc struct {
 	CreatedAt  string
 }
 
-// NewKBDoc 复刻 pydantic 的默认值（`source="github"`，其余为空）。
 func NewKBDoc(docID string) KBDoc {
 	return KBDoc{DocID: docID, Source: "github"}
 }
 
-// Object 把 `KBDoc` 转成**保序**对象（键序 = pydantic 的字段声明序 = `model_dump()` 的键序）。
-//
-// G2（摄取）要它：`ingest_github` 交回来的块会被序列化进金标/事件，
-// 而 `pyjson.CanonicalString` 会按键排序 —— 键序只能靠**保序对象**承载
-// （docs §10.4 第 2 条 / 第 188 条）。
 func (d *KBDoc) Object() *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("doc_id", d.DocID),
@@ -52,7 +35,6 @@ func (d *KBDoc) Object() *pyjson.Object {
 	)
 }
 
-// FixCase 是自建修复案例（`FixCase`，字段名与默认值 = 参考实现的数据模型）。
 type FixCase struct {
 	ID           string
 	SigHash      string
@@ -70,18 +52,11 @@ type FixCase struct {
 	CreatedAt    string
 }
 
-// CaseColumns 是 `cases` 表的列序（`kb/db.py::_row_to_case` 的 keys 元组 + DDL 的列序）。
-//
-// **它是契约**：`SELECT *` 的结果就是按这个顺序解包的（金标 `constants.case_columns` 冻住它）。
 var CaseColumns = []string{
 	"id", "sig_hash", "kind", "stack", "deploy_method", "symptom", "root_cause",
 	"steps", "verification", "session_id", "env_snapshot", "status", "votes", "created_at",
 }
 
-// Object 把 `FixCase` 转成**保序**对象（键序 = pydantic 的字段声明序 = `model_dump()` 的键序）。
-//
-// `steps` / `env_snapshot` 按 Python 的形状：空列表就是 `[]`、空 dict 就是 `{}`
-// （`model_dump()` 不会把默认值变成 `null`）。
 func (c *FixCase) Object() *pyjson.Object {
 	steps := make([]any, 0, len(c.Steps))
 	for _, item := range c.Steps {
@@ -109,20 +84,8 @@ func (c *FixCase) Object() *pyjson.Object {
 	)
 }
 
-// ErrRowShape 是"行与 schema 对不上"（对应 `_row_to_case` 里那句
-// `data["steps"]` 对短行抛的 **KeyError**，以及 `FixCase(**data)` 的 ValidationError）。
-//
-// 金标只冻到 `<EXC>` 那一层（见 regen 文件头）；这里给出 Go 的形状，
-// "响亮报错而不是静默给一个空壳 case"由 `TestRowToCaseRejectsShortRow` 钉。
 var ErrRowShape = errors.New("kb: cases 行与 schema 对不上")
 
-// RowToCase 复刻 `kb/db.py::_row_to_case`：
-//
-//	keys = CaseColumns（固定 14 个）
-//	data = dict(zip(keys, row))        ← **strict=False**：短行只映射前几列
-//	data["steps"] = json.loads(data["steps"] or "[]")       ← 短行在这里 KeyError
-//	data["env_snapshot"] = json.loads(data["env_snapshot"] or "{}")
-//	return FixCase(**data)
 func RowToCase(row Row) (*FixCase, error) {
 	data := map[string]any{}
 	for index, key := range CaseColumns {
@@ -140,7 +103,6 @@ func RowToCase(row Row) (*FixCase, error) {
 			return nil, err
 		}
 	}
-	// 短行：`data["steps"]` / `data["env_snapshot"]` 在参考实现里会 KeyError（**响亮**）。
 	if _, present := data["steps"]; !present {
 		return nil, ErrRowShape
 	}
@@ -204,12 +166,6 @@ func assignCaseField(out *FixCase, key string, value any) error {
 	return nil
 }
 
-// asOptionalString 复刻 pydantic 对 `str` 字段的处理：
-// **键缺省** → 字段默认值（空串）；**值是 `None`** → ValidationError（`str` 不接受 None）。
-//
-// 这一档照抄而不是放宽：`cases` 表的列允许 NULL，真库上"某一列是 NULL"在参考实现里
-// 会让 `_row_to_case` **响亮报错**（用户看到"知识库未就绪"），Go 侧悄悄折成空串
-// 就是"给了个看起来正常的案例"——那是假结论（docs §10.4 第 82 条同族）。
 func asOptionalString(value any) (string, error) {
 	if value == nil {
 		return "", ErrRowShape
@@ -227,9 +183,6 @@ func assignString(target *string, value any) error {
 	return nil
 }
 
-// decodeSteps 复刻 `json.loads(data["steps"] or "[]")`。
-//
-// `or` 的假值语义照抄：`None` / `""` / `"[]"` 都走"空列表"那一支（§10.4 第 127 条同族）。
 func decodeSteps(value any) ([]string, error) {
 	if !truthy(value) {
 		return []string{}, nil
@@ -256,7 +209,6 @@ func decodeSteps(value any) ([]string, error) {
 	return out, nil
 }
 
-// decodeSnapshot 复刻 `json.loads(data["env_snapshot"] or "{}")`（必须是映射）。
 func decodeSnapshot(value any) (*pyjson.Object, error) {
 	if !truthy(value) {
 		return pyjson.NewObject(), nil
@@ -276,7 +228,6 @@ func decodeSnapshot(value any) (*pyjson.Object, error) {
 	return object, nil
 }
 
-// asInt 复刻 pydantic 对 `int` 字段的宽松转换（`"7"` → 7；`None` → 报错，因为默认值只在字段缺省时生效）。
 func asInt(value any) (int, error) {
 	switch typed := value.(type) {
 	case nil:

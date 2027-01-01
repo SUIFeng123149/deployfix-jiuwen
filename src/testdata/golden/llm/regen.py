@@ -1,50 +1,3 @@
-"""LLM 网关 + 提示词（`src/deployfix/llm/gateway.py` 402 行 + `llm/prompts.py` 227 行）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D: 权威副本）：
-
-  python3 testdata/golden/llm/regen.py \
-      --out-dir /mnt/d/.new_project/deployfix/testdata/golden/llm
-
-**这一域冻什么**（`llm` 也是 `internal/intake` 那两处"响亮登记的未迁移"里 `Gateway` 的真实现，
-以及 `/api/v1/llm*` 那四条的底座）：
-
-| 组（`fn`） | 对应的参考实现 | 钉住的判据 |
-|---|---|---|
-| `providers_from_config` | `_providers_from_config` / `ProviderConfig` | 没有 `model` 的行被丢掉、按 `priority` **稳定排序**、缺字段走默认值、`cfg=None` 走 `load_config()`、**读了几次配置**（`config_reads`） |
-| `gateway_for_config` | `gateway_for_config` | 超时取自 `[llm].timeout_s`（缺省 240s）、显式 `timeout` 覆盖、非法 timeout 吞掉、**provider 链为空时回落到默认配置文件**（cfg 也空 → 再读一次配置） |
-| `is_ollama` | `is_ollama_provider` | 命中四选一（`11434` / `ollama` / `localhost` / `127.0.0.1`，大小写不敏感）/ `None` 兜底 |
-| `ollama_status` | `ollama_model_status` | 非 ollama provider **一次连接都不发**（`calls` 为空）、HTTP != 200 / 没有模型 / 模型没拉 / tag 匹配 / 异常兜底文案 |
-| `parse_tool_calls` | `_parse_tool_calls` | `arguments` 非法 JSON → 空字典、缺 `function` / 缺 `id` 的兜底、`"{}"` 默认 |
-| `chat` | `LLMGateway.chat` / `_chat_chain` / `_chat_once` | **按什么顺序试了哪条路由**（sticky `_cursor` → 代理链 → 直连）、瞬态重试与退避（`1.5s/3s`）、4xx 不重试、全失败文案 + 代理提示 + 本地模型就绪度提示、HTTP 状态码透传、`Authorization` 头 |
-| `stream` | `_chat_once_stream` | SSE 逐段 `on_delta`、`data:` 前缀/`[DONE]`/坏 JSON 行的跳过、按 `index` 拼接的 `tool_calls` 分片、`usage`、**没吐字时退回非流式 / 吐过字就如实报错** |
-| `prompt` | `prompts.build_context_message` | 首条用户消息的**逐字文本**（含用户指定目录端口 / compose 命令 / 环境指纹 / 本地步骤 / 依赖栈 / 续诊 / 提示 / 证据九段） |
-
-**注入面（本域读/写的"机器"）**
-
-| 假件 | 对应的真读写点 |
-|---|---|
-| 假 `httpx.Client` | 所有 HTTP 出网（chat / 流式 / Ollama 就绪度探测）—— `calls` 里逐条记 `method` / `url` / `headers` / `json` / `timeout` / `trust_env` / `stream` |
-| 假 `os.environ` | `_has_proxy_env` / `_proxy_hint` / `DEPLOYFIX_API_KEY` 兜底（§10.4 第 67 条） |
-| 假 `gateway.load_config` | provider 链的来源；**读了几次**进结果（§10.4 第 84 条） |
-| 假 `time.sleep` | 瞬态重试的退避（1.5s/3s）—— 真 sleep 会让金标慢且不可控 |
-
-**四条纪律**：
-
-1. **金标里一次真连接都不许发生**（§10.4 第 55 / 66 条）：所有出网点都换成假 `httpx.Client`，
-   `calls` 能看出"按什么顺序试了哪条路由、什么情况下回退"。
-2. **密钥/令牌永不进金标**：`Authorization` 头里的 token 一律掩码成 `<MASKED>`（仓库铁律 6），
-   provider 的 api_key 值**不进结果**（只留 `has_api_key` 布尔）；`build()` 收尾会**自查**
-   （拿用例里出现过的每一个真 key 去搜序列化后的 expected.json，命中就报错）。
-3. **注入成对 `finally` 还原** + `_assert_restored()` 自检器（§10.4 第 47 / 84 / 91 条）：
-   本域动了 4 个模块级名字（`httpx.Client` / `os.environ` / `gateway.load_config` /
-   `time.sleep`）与本文件自己的 6 个全局。`llm` 在字母序上排在 `http` / `registry` 之前
-   还是之后都不重要 —— **唯一**的警报是自检器（反证脚本里有阴性对照）。
-4. **报错只冻"给用户看的怎么办"那一半**（§10.2）：异常**类名**掩码成 `<EXC>`，
-   消息正文逐字（`所有 LLM provider 均失败：…`、`Ollama 未运行/不可达（<EXC>: …）`）。
-
-**Go 侧对位的包**：`internal/llm`（`llm.go` / `providers.go` / `gateway.go` / `ollama.go` /
-`status.go` / `prompts.go` / `system.go`）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -59,7 +12,7 @@ import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -75,15 +28,13 @@ HTTP_SCRIPT: list = []          # 当前用例脚本化的 HTTP 应答（按顺�
 ENV: dict = {}                  # 当前用例的假 environ
 CONFIG: object = {}             # 当前用例的假 load_config() 返回值
 CONFIG_RAISE = ""               # 假 load_config 要不要抛
-CONFIG_READS = 0                # 读了几次配置（§10.4 第 84 条的口径：只数次数、不记路径）
+CONFIG_READS = 0
 SCRIPT_INDEX = 0
 DELTAS: list = []               # 流式用例收到的文本增量
 
 # 假件看过/放行过的全部真 key（收尾自查用）
 SECRETS_SEEN: set[str] = set()
 
-# 异常**类名**掩码表（docs §10.2）。消息正文逐字保留。
-# `LLMError` 也进表：它是参考实现自己的异常类，类名属实现细节（与 `TemplateError` 同一条口径）。
 _EXC_TYPES = {
     "RuntimeError": RuntimeError,
     "ValueError": ValueError,
@@ -103,7 +54,6 @@ _EXC_TYPES = {
 _MASK_EXC_RE = re.compile(r"\b(" + "|".join(_EXC_TYPES) + r"): ")
 _AUTH_RE = re.compile(r"(?i)^(bearer)\s+\S+$")
 
-#: 环境变量里**属于密钥**的那些（值进"泄露自查"名单，绝不许出现在金标文本里）。
 _KEY_ENV_NAMES = frozenset({"DEPLOYFIX_API_KEY"})
 
 
@@ -186,7 +136,6 @@ class _FakeStreamCtx:
 
 
 def _next_entry() -> dict:
-    """取下一条脚本化应答（用完后**复用最后一条** —— `calls` 已经把次数冻住了）。"""
     global SCRIPT_INDEX
     if not HTTP_SCRIPT:
         raise RuntimeError("HTTP 脚本为空（用例没写 http 段）")
@@ -211,11 +160,6 @@ def _record(method: str, url: str, *, headers=None, body=None, timeout=None,
 
 
 class _FakeClient:
-    """假 `httpx.Client`：**一次真连接都不发**，把每次交换逐字记进 `calls`。
-
-    记的是"发出去的那一份"（method / url / headers / json / timeout / trust_env / stream）——
-    于是"直连回退时 `trust_env` 翻转""重试了几次""按什么顺序试了哪条路由"都是契约。
-    """
 
     def __init__(self, timeout=None, transport=None, trust_env=True) -> None:
         self._timeout = timeout
@@ -273,7 +217,6 @@ ORIGINALS = _snapshot()
 
 @contextlib.contextmanager
 def injected(case: dict):
-    """把"读/写这台机器"的输入全换掉，**finally 里逐项还原**（§11.1 / §10.4 第 47 条）。"""
     global HTTP_SCRIPT, ENV, CONFIG, CONFIG_RAISE, CONFIG_READS, SCRIPT_INDEX, DELTAS
     saved = _snapshot()
     HTTP_SCRIPT = [dict(item) for item in (case.get("http") or [])]
@@ -284,7 +227,6 @@ def injected(case: dict):
     SCRIPT_INDEX = 0
     DELTAS = []
     for name, value in ENV.items():
-        # 只有 **key 类**环境变量进"密钥名单"：代理地址之类会（正当地）出现在用户可见文案里。
         if value and name.upper() in _KEY_ENV_NAMES:
             SECRETS_SEEN.add(value)
     for provider in case.get("providers") or []:
@@ -293,8 +235,6 @@ def injected(case: dict):
             SECRETS_SEEN.add(key)
 
     httpx.Client = _FakeClient                     # type: ignore[assignment]
-    # 经模块名改写（`G.os.environ`）—— 与 capabilities / toolchain 两个域同一个手法：
-    # `os.environ = …` 这种直写会被 ruff 的 B003 拦下，而它改的本来就是**同一个模块对象**。
     G.os.environ = dict(ENV)
     G.load_config = fake_load_config
     time.sleep = fake_sleep
@@ -329,7 +269,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ─────────────────────────────────────────────────────────────────
 def _opt(case: dict, *names) -> dict:
     return {name: case[name] for name in names if name in case}
 
@@ -339,7 +278,6 @@ def provider_from(spec: dict) -> G.ProviderConfig:
 
 
 def provider_dump(provider: G.ProviderConfig) -> dict:
-    """provider 行**绝不带 api_key 值**（铁律 6）—— 只留"有没有配"这个布尔。"""
     return {"name": provider.name, "base_url": provider.base_url, "model": provider.model,
             "priority": provider.priority, "has_api_key": bool(provider.api_key)}
 
@@ -369,8 +307,6 @@ def gateway_from(case: dict) -> G.LLMGateway:
         retries_per_provider=int(case.get("retries", 3)),
         transport=object() if case.get("transport") else None,
     )
-    # sticky（`_cursor`）与直连记忆（`_no_proxy`）都是**跨调用的状态**，行为全看它们 →
-    # 用例显式把它们摆到起始位置上（不然只能靠"先跑一次再跑一次"间接冻住）。
     gateway._cursor = int(case.get("cursor", 0))
     gateway._no_proxy = bool(case.get("no_proxy"))
     return gateway
@@ -435,12 +371,6 @@ RAISING_FNS = frozenset({"providers_from_config", "gateway_for_config", "ollama_
 
 
 def mask_tree(value):
-    """把结果里**所有字符串**过一遍 `mask_exc`。
-
-    为什么不能只掩 `error` 那一半：Ollama 就绪度那三句文案把异常类名**写在正文里**
-    （`Ollama 未运行/不可达（ConnectError: …）`），它是**成功**返回的一句话 ——
-    按"只掩 error 分支"的口径就会把 CPython 的类名冻进契约（金标第一版就红了）。
-    """
     if isinstance(value, str):
         return mask_exc(value)
     if isinstance(value, dict):
@@ -456,12 +386,11 @@ def dispatch(case: dict):
         return mask_tree(jsonable(_dispatch(case)))
     try:
         return {"value": mask_tree(jsonable(_dispatch(case))), "error": None}
-    except Exception as exc:                       # noqa: BLE001 —— 用户看到的就是这句话
+    except Exception as exc:
         return {"value": None, "error": mask_exc(str(exc))}
 
 
 def run_case(case: dict) -> dict:
-    """跑一条用例 → `{"result": …, "calls": [...]}`（与其余域同形）。"""
     CALLS.clear()
     with injected(case):
         result = dispatch(case)
@@ -481,8 +410,6 @@ GROUPS = (
     ("prompt_cases", "prompt"),
 )
 
-#: 提示词逐字节拷进 Go 包做 embed（`llm/prompts.py` 的那两段里**有反引号**，
-#: Go 的原始字符串字面量放不下；与 `internal/intake/templates/` 同一个先例）。
 RESOURCES = ("system_v1.txt", "system_up.txt")
 PROMPT_SOURCES = {
     "system_v1.txt": P.SYSTEM_PROMPT_V1,
@@ -531,7 +458,6 @@ def build(cases: dict, res_dir: pathlib.Path) -> dict:
 
 
 def _assert_no_secrets(payload: dict) -> None:
-    """收尾自查：用例里出现过的每一个真 key 都不许出现在金标文本里（铁律 6）。"""
     text = json.dumps(payload, ensure_ascii=False)
     leaked = sorted(secret for secret in SECRETS_SEEN if secret and secret in text)
     if leaked:

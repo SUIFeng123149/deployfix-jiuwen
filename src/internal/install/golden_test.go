@@ -17,38 +17,7 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// `install` 金标重放（P4 第三块）。
-//
-// 冻的是**安装器那五类判据**（判据 → 冻住的到底是什么）：
-//
-//  1. **路径与护栏**（`default_root` / `data_root` / `_check_root_allowed` × 两份实现）：
-//     装到哪（平台分支 / 环境变量覆盖）、数据目录、拒装系统目录与"根过浅"；
-//     **两份名单的差异是契约**（客户端那份多了 Windows 四项、且比对**做小写归一**）。
-//  2. **源定位与解包**（`find_payload` / `_locate_exe` / `extract_zip`）：三种源形态、
-//     **非法路径拒收**、`external_attr` 权限位还原（`extractall` 不还原 Unix 权限）。
-//  3. **安装与回滚**（两份 `install`）：`install.json` 的**键序与字节**、启动器/README/
-//     卸载脚本文本、`say` 进度文案、**装后自检失败必须回滚**。
-//  4. **让位替换**（`keep_root` + `_install_files`）：默认"整根清掉"会连 `app.old-*`
-//     一起删（更新器的备份活不过 install）；清单**跳过** `app.old-*` / `.update/`。
-//  5. **校验 / 清单 / 卸载**：逐文件 sha256 与**记账次序**、BOM 容错（客户端容忍 / 引擎不容忍）、
-//     `--purge` 删什么留什么、被改过的文件默认拒删、"正被本进程占用时先让位"。
-//
-// **注入面与 regen.py 一一对应**（字段名与顺序以 regen 侧为准；Go 侧多记一个字段 = 每条用例都红）：
-// 假文件系统（读写两面 + `open`/`read`/`copy2`/`rmtree`/`copyfileobj`/`mkdir`/`chmod`/`rglob`/
-// `resolve`/`iterdir`/`unlink`）/ 假 zip / 假子进程（argv + timeout + env）/ 假 which /
-// 假 mkdtemp / 假时钟 / 假 environ / 假 machine（platform/osname/executable/frozen/tempdir/home/cwd）。
-// `GateEnv` 一律"全开"—— 金标重放走的是**注入的假件**，生产闸门由 `assembly_test.go`
-// 的哨兵单测单独钉（别在金标里验闸门）。
-//
-// **一条与 regen 侧不同的登记（有意差异，写在明处）**：regen 的假 `Path.read_text(encoding=…)`
-// 会在 `encoding == "utf-8-sig"` 时剥 BOM（因为 Python 侧那件事就是 `encoding` 参数做的）；
-// Go 侧没有 `encoding` 这个参数，**剥 BOM 是生产代码自己的事**（`ClientReadManifest` 调
-// `stripBOM`、`EngineReadManifest` 不调）。所以 Go 的假 `ReadText` **原样返回**（不剥）——
-// 两侧净行为相同，而"哪一半剥"这件事正好被 `eng_read_manifest_bom_rejected` /
-// `cli_read_manifest_bom_tolerated` 这对用例冻住。
 func TestGoldenInstall(t *testing.T) {
-	// 与 cases.json 对账：改完 cases.json 记得同步改这里（少一条就是"用例被静默丢掉"）。
-	// 92 → **98**（第十二批 V 轨：`eng_provision_uv` 5 条 + `eng_install_from_uv` 1 条）。
 	const wantCases = 98
 
 	cases, expected, err := golden.Load("install")
@@ -99,13 +68,6 @@ func shortenInstall(text string, limit int) string {
 	return string(runes[:limit]) + "…（共 " + strconv.Itoa(len(runes)) + " 字）"
 }
 
-// ── `<LIVE_HOME>` / `<REAL_HOME>` 的 Go 侧对位 ──────────────────────────────
-//
-// regen 侧两步（**照抄这个次序**）：
-//
-//	① `live_expand(case, home)` —— 把 `<LIVE_HOME>` / `<REAL_HOME>` 展开成固定的
-//	   `/home/tester` 与**跑 regen 那台机器**的真 home；
-//	② `_mask_obj(结果, home)` —— 把展开后的真值掩码回 `<HOME>`。
 func expandInstallCase(cases *pyjson.Object) *pyjson.Object {
 	return mapInstallText(cases, func(text string) string {
 		return strings.NewReplacer("<LIVE_HOME>", installGoldenHome,
@@ -182,17 +144,11 @@ type insFake struct {
 	machine insMachine
 	mkdirs  []string
 
-	// desktopDir 是假件的"用户桌面"（第十二批 V 轨新增的注入点）。
-	//
-	// **为什么要有它**：`ClientMakeShortcut` 在 Windows 上会问 `Deps.DesktopDir()`，
-	// 假件不给值就是 nil 解引用（而"金标里跑不到"这种理由撑不住：平台字段是用例给的，
-	// 谁都能加一条 Windows 用例）。默认取用例机器的 home 下 `Desktop`。
 	desktopDir string
 
 	calls []*pyjson.Object
 }
 
-// insMachine 是"这台机器告诉我什么"（**取值原语 → 输入，不进 calls**）。
 type insMachine struct {
 	platform    string
 	osName      string
@@ -217,7 +173,6 @@ func (f *insFake) callsAny() []any {
 	return out
 }
 
-// deps 组装一份"全部走假件"的注入面（金标重放永远走这一份）。
 func (f *insFake) deps() install.Deps {
 	return install.Deps{
 		FS:         f,
@@ -242,9 +197,8 @@ func (f *insFake) deps() install.Deps {
 			f.record(pyjson.F("unregister_arp", true))
 			return nil
 		},
-		ErrorType: f.errorType,
-		GateEnv:   func(string) string { return "1" },
-		// 第十二批 V 轨的两条新缝（见 `insFake.desktopDir` 的注释）。
+		ErrorType:  f.errorType,
+		GateEnv:    func(string) string { return "1" },
 		DesktopDir: func() string { return f.desktopDir },
 		ShortcutWrite: func(request install.ShortcutRequest) (install.ShortcutResult, error) {
 			f.record(pyjson.F("shortcut", []any{request.Where, request.Link,
@@ -308,7 +262,6 @@ func (f *insFake) ReadBytes(path string) ([]byte, error) {
 	return nil, os.ErrNotExist
 }
 
-// ReadText **原样返回**（不剥 BOM）—— 见文件头那条"有意差异"。
 func (f *insFake) ReadText(path string) (string, error) {
 	f.record(pyjson.F("read_text", path))
 	if text, ok := f.files[path]; ok {
@@ -320,7 +273,6 @@ func (f *insFake) ReadText(path string) (string, error) {
 	return "", os.ErrNotExist
 }
 
-// SHA256Stream 复刻 `_sha256`：`open("rb")` + **一次** `read`（空文件不记 `read` —— 见 regen 口径 ②）。
 func (f *insFake) SHA256Stream(path string) (string, error) {
 	f.record(pyjson.F("open", []any{path, "rb"}))
 	data, err := f.rawBytes(path)
@@ -350,7 +302,6 @@ func (f *insFake) WriteText(path string, text string) error {
 	return nil
 }
 
-// WriteStream 复刻 zip 解包那一步：`open("wb")` + `shutil.copyfileobj`（**两次记账**）。
 func (f *insFake) WriteStream(path string, data []byte) error {
 	f.record(pyjson.F("open", []any{path, "wb"}))
 	f.record(pyjson.F("copyfileobj", path))
@@ -430,7 +381,6 @@ func (f *insFake) RemoveAll(path string) error {
 	return nil
 }
 
-// IterDir 复刻 `sorted(target.iterdir())`（**已排序** —— regen 侧就是这样）。
 func (f *insFake) IterDir(path string) ([]string, error) {
 	f.record(pyjson.F("iterdir", path))
 	prefix := strings.TrimRight(path, "/") + "/"
@@ -465,7 +415,6 @@ func (f *insFake) Resolve(path string) string {
 	return resolvePosix(f.machine.cwd, path)
 }
 
-// Rglob 返回**用例声明的顺序**（真 `pathlib.Path.rglob` 是 OS 顺序，见 regen 口径 ④）。
 func (f *insFake) Rglob(root string, pattern string) []string {
 	f.record(pyjson.F("rglob", []any{root, pattern}))
 	return append([]string{}, f.glob[[2]string{root, pattern}]...)
@@ -581,7 +530,6 @@ func newInsFake(c *pyjson.Object) *insFake {
 			platformKey: "linux-x86_64", stamp: "2026-09-20T12:00:00Z",
 		},
 	}
-	// 假件的"用户桌面"：**由用例的 `desktop_dir` 字段给**（不给就按机器 home 下的 Desktop）。
 	f.desktopDir = golden.Str(c, "desktop_dir")
 	if f.desktopDir == "" {
 		f.desktopDir = f.machine.home + "/Desktop"
@@ -690,8 +638,6 @@ func newInsFake(c *pyjson.Object) *insFake {
 	return f
 }
 
-// ── 抓文案（复刻 regen 的 `_captured`）──────────────────────────────────────
-
 func captureInstall(fn func() (any, error)) any {
 	value, err := fn()
 	if err == nil {
@@ -710,7 +656,6 @@ func captureInstall(fn func() (any, error)) any {
 	return pyjson.NewObjectFrom(pyjson.F("error", "<EXC>"))
 }
 
-// plainInstall 复刻 regen 的 `run_case` 那一层 try/except：非 `_captured` 的错误只冻类名。
 func plainInstall(fn func() (any, error)) any {
 	value, err := fn()
 	if err != nil {
@@ -718,8 +663,6 @@ func plainInstall(fn func() (any, error)) any {
 	}
 	return value
 }
-
-// ── 逐条用例（`fn` 分派：与 regen.py 的 DISPATCH **一一对应**）─────────────
 
 func runInstallCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
@@ -751,13 +694,10 @@ func runInstallCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	case "eng_runtime_ok":
 		timeout := int(golden.Int(c, "timeout"))
 		if timeout == 0 {
-			timeout = 20 // 参考实现 _runtime_ok(exe, timeout=20)
+			timeout = 20
 		}
 		return result(install.RuntimeOK(deps, golden.Str(c, "exe"), timeout))
 	case "eng_provision_uv":
-		// `provision_runtime_with_uv`（第十二批 V 轨：从"未迁移"变成落地）。
-		// 参考实现收一个 `root` 参数（**它自己没用**，运行时落在 uv 的托管目录里）——
-		// Go 侧同样收下、同样不用，只把它当"这条缝在那儿"的记号。
 		return result(captureInstall(func() (any, error) {
 			said, say := sayCapture()
 			runtime, err := install.ProvisionRuntimeWithUV(deps, golden.Str(c, "root"), say)
@@ -825,7 +765,7 @@ func runInstallCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 		return result(func() any {
 			timeout := int(golden.Int(c, "timeout"))
 			if timeout == 0 {
-				timeout = 120 // 参考实现 verify_install(root, timeout=120)
+				timeout = 120
 			}
 			ok, output := install.EngineVerifyInstall(deps, golden.Str(c, "root"), timeout)
 			return pyjson.NewObjectFrom(pyjson.F("ok", ok), pyjson.F("output", output))
@@ -963,7 +903,6 @@ func runInstallCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 			return pyjson.NewObjectFrom(pyjson.F("result", out), pyjson.F("said", *said)), nil
 		}))
 	case "constants":
-		// 常量表不碰机器 → `calls` 必须为空表（与 regen 侧 `_c_constants` 对齐）。
 		return pyjson.NewObjectFrom(pyjson.F("result", constantsInstall()), pyjson.F("calls", []any{}))
 	default:
 		t.Fatalf("未知 fn：%s", fn)
@@ -971,13 +910,10 @@ func runInstallCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	}
 }
 
-// constantsInstall 走**生产的那一份**常量表（测试不许自己造一张表 ——
-// 那样测的是"测试自己的表"，生产改错了也照样绿）。
 func constantsInstall() *pyjson.Object { return install.Constants() }
 
 // ── 极小助手 ───────────────────────────────────────────────────────────────
 
-// resolvePosix 复刻 regen 的 `_resolve`（词法；相对路径接到用例给的 cwd 上）。
 func resolvePosix(cwd string, path string) string {
 	text := normPosix(path)
 	if !strings.HasPrefix(text, "/") {
@@ -1004,7 +940,6 @@ func resolvePosix(cwd string, path string) string {
 	return "/" + strings.Join(stack, "/")
 }
 
-// normPosix 复刻 regen 的 `_norm`（构造期归一：去掉重复分隔符与 `.`，**保留 `..`**）。
 func normPosix(path string) string {
 	if path == "" {
 		return "."
@@ -1026,7 +961,6 @@ func normPosix(path string) string {
 	return strings.Join(parts, "/")
 }
 
-// pathChain 复刻 `mkdir(parents=True)` 会创建的整条目录链。
 func pathChain(path string) []string {
 	out := []string{}
 	current := normPosix(path)
@@ -1115,11 +1049,6 @@ func sha256HexForTest(data []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// nilifyInstall 把**类型化的 nil**（`(*pyjson.Object)(nil)`）折成 untyped nil。
-//
-// 为什么必须折（§10.4 第 145 条同族）：`pyjson.CanonicalString` 见到 `*Object` 就取
-// `x.fields` —— 一个"接口里装着 nil 指针"的值会让它**段错误**，于是"这一条根本没有期望值"
-// 会被伪装成崩溃（读日志的人会去查被测代码，而真正的问题是测试自己的形状）。
 func nilifyInstall(value any) any {
 	if obj, ok := value.(*pyjson.Object); ok && obj == nil {
 		return nil

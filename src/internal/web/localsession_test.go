@@ -1,17 +1,5 @@
 package web_test
 
-// 本地（CLI）会话装配的**黑盒**判据（第十二批 · T 轨 · `acceptance/62` 的单测版）。
-//
-// 这一层最危险的错误与 `internal/web` 其它部分同一类：**装配悄悄缺一块**——
-// 缺 `SessionID` 会话目录不知道在哪、缺 `Policy.Approver` 每条命令无人应答、
-// 缺 `OnEvent` 用户看不到任何进展。三种都不会报错，只是"看起来卡住了"。
-//
-// 判据分四类：
-//  1. **注入点逐项非 nil + 逐项 drop 必须点名 panic**；
-//  2. **本地策略的 fail-closed**（零值 / 回调出错 ⇒ 不放行，且留痕）；
-//  3. **`--yes` 永不自动放行 T3**（D10 的二道闸）+ 交互档要 `danger` 魔法词；
-//  4. **装配期零副作用**（落痕哨兵恒 0）。
-
 import (
 	"os"
 	"path/filepath"
@@ -28,8 +16,6 @@ import (
 	"deployfix/src/internal/ui"
 	"deployfix/src/internal/web"
 )
-
-// ── 造一个能跑的最小装配 ──────────────────────────────────────────────────────
 
 // recordingPrinter 收 `ui.SafeConsole` 的载荷（宿主 Console 的替身；与 `acceptance/54` 同形）。
 type recordingPrinter struct {
@@ -88,8 +74,6 @@ func noopPolicy() web.LocalPolicy {
 	}
 }
 
-// localOptions 造一份**结构上完整**的本地会话装配输入（各自装配件都是假件：
-// 一次真网络 / 真子进程都不发生）。
 func localOptions(t *testing.T) web.LocalSessionOptions {
 	t.Helper()
 	home := t.TempDir()
@@ -108,9 +92,6 @@ func localOptions(t *testing.T) web.LocalSessionOptions {
 	}
 }
 
-// ── ① 注入点 ────────────────────────────────────────────────────────────────
-
-// TestLocalSessionSmoke：装配自检（与真机验收 `acceptance/62` ①.4 同一份清单）。
 func TestLocalSessionSmoke(t *testing.T) {
 	if err := web.LocalSessionSmoke(); err != nil {
 		t.Fatalf("LocalSessionSmoke 失败：%v", err)
@@ -124,11 +105,6 @@ func TestLocalSessionSmoke(t *testing.T) {
 	}
 }
 
-// TestLocalSessionInjectionPointDropIsReal：**反证入口本身要真的是反证** ——
-// 每一项 `Drop` 之后，它自己那一条 `Missing` 必须**真的**变成 true。
-//
-// 这一条治的是"清单腐坏"：`Drop` 改错字段 / `Missing` 判错字段时，
-// "逐项 drop 必须 panic"那条判据会**假绿**（drop 了没判的那一格）。
 func TestLocalSessionInjectionPointDropIsReal(t *testing.T) {
 	points := web.LocalSessionInjectionPoints()
 	if len(points) == 0 {
@@ -149,10 +125,6 @@ func TestLocalSessionInjectionPointDropIsReal(t *testing.T) {
 	}
 }
 
-// TestLocalSessionInjectionPointNamesMatchStructFields：**结构即规格** ——
-// 清单里的名字必须**逐字**是 `LocalSessionOptions`（或其嵌套 `Policy`）的字段名
-// （与 `internal/cli` 的 `TestInjectionPointTableCoversEveryFuncField` 同一条口径：
-// 名字级漂移会在这里当场红，而不是等到真机上"那一格悄悄缺了"）。
 func TestLocalSessionInjectionPointNamesMatchStructFields(t *testing.T) {
 	typ := reflect.TypeOf(web.LocalSessionOptions{})
 	for _, point := range web.LocalSessionInjectionPoints() {
@@ -176,8 +148,6 @@ func TestLocalSessionInjectionPointNamesMatchStructFields(t *testing.T) {
 			t.Errorf("注入点 %q 的内层字段不存在（%s 里没有 %s）", point.Name, parts[0], parts[1])
 		}
 	}
-	// 反向：`LocalPolicy` 里**可 nil** 的三格（Approver / Budget / Notice）必须都在清单里
-	// 或者被显式标成"可选"（Notice 就是可选的那一格 —— 缺了会退回 stderr）。
 	policyNames := map[string]bool{}
 	for _, point := range web.LocalSessionInjectionPoints() {
 		policyNames[strings.TrimPrefix(point.Name, "Policy.")] = true
@@ -192,7 +162,6 @@ func TestLocalSessionInjectionPointNamesMatchStructFields(t *testing.T) {
 	}
 }
 
-// TestLocalSessionRequireNamesEachMissingPoint：逐项 drop ⇒ `Require()` **panic 且点名那一个**。
 func TestLocalSessionRequireNamesEachMissingPoint(t *testing.T) {
 	for _, point := range web.LocalSessionInjectionPoints() {
 		t.Run(point.Name, func(t *testing.T) {
@@ -213,7 +182,6 @@ func TestLocalSessionRequireNamesEachMissingPoint(t *testing.T) {
 	}
 }
 
-// TestLocalSessionRequireListsAllMissing：全缺 ⇒ 四个名字**一个都不少**。
 func TestLocalSessionRequireListsAllMissing(t *testing.T) {
 	opts := localOptions(t)
 	for _, point := range web.LocalSessionInjectionPoints() {
@@ -234,9 +202,6 @@ func TestLocalSessionRequireListsAllMissing(t *testing.T) {
 	_ = opts.Require()
 }
 
-// ── ② 本地策略的 fail-closed ─────────────────────────────────────────────────
-
-// TestZeroLocalPolicyRefusesEverything：**零值不是"全放行"**。
 func TestZeroLocalPolicyRefusesEverything(t *testing.T) {
 	notices := []string{}
 	policy := web.LocalPolicy{Notice: func(text string) { notices = append(notices, text) }}
@@ -246,13 +211,11 @@ func TestZeroLocalPolicyRefusesEverything(t *testing.T) {
 	if len(notices) == 0 || !strings.Contains(notices[0], "按**拒绝**处理") {
 		t.Errorf("零值策略拒绝时必须留痕（不许静默），实际：%v", notices)
 	}
-	// 预算那一半是**有意不一样**的：参考实现的默认值就是 continue（`tools/ctx.py:72`）。
 	if got := policy.BudgetChoice(pyjson.NewObject()); got != "continue" {
 		t.Errorf("零值策略的预算出口应当回 continue（软闸门），实际 %q", got)
 	}
 }
 
-// TestApproverErrorIsRefusal：回调回 error = **不放行**（"这一步没做成" ≠ "用户同意了"）。
 func TestApproverErrorIsRefusal(t *testing.T) {
 	notices := []string{}
 	policy := web.LocalPolicy{
@@ -268,7 +231,6 @@ func TestApproverErrorIsRefusal(t *testing.T) {
 	}
 }
 
-// TestBudgetErrorIsContinue：预算回调出错 → continue（与审批那一档**有意不同**）。
 func TestBudgetErrorIsContinue(t *testing.T) {
 	policy := web.LocalPolicy{
 		Approver: func(tools.ApprovalRequest) (bool, error) { return false, nil },
@@ -285,7 +247,6 @@ func TestBudgetErrorIsContinue(t *testing.T) {
 	}
 }
 
-// TestLocalPolicyRequireNamesMissing：缺 Approver / Budget ⇒ **panic 点名**。
 func TestLocalPolicyRequireNamesMissing(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -311,9 +272,6 @@ func TestLocalPolicyRequireNamesMissing(t *testing.T) {
 	}
 }
 
-// ── ③ `--yes` 永不自动放行 T3（D10）──────────────────────────────────────────
-
-// TestTerminalPolicyAutoNeverApprovesDanger：`--yes` 那一档对 T3 **一律拒绝**并留痕。
 func TestTerminalPolicyAutoNeverApprovesDanger(t *testing.T) {
 	printer := &recordingPrinter{}
 	policy := web.TerminalPolicy(web.TerminalPolicyOptions{
@@ -335,7 +293,6 @@ func TestTerminalPolicyAutoNeverApprovesDanger(t *testing.T) {
 	}
 }
 
-// TestTerminalPolicyInteractiveNeedsDangerWord：交互档必须**逐字**输入 `danger` 才放行 T3。
 func TestTerminalPolicyInteractiveNeedsDangerWord(t *testing.T) {
 	printer := &recordingPrinter{answers: []string{"y", "danger"}}
 	policy := web.TerminalPolicy(web.TerminalPolicyOptions{
@@ -353,8 +310,6 @@ func TestTerminalPolicyInteractiveNeedsDangerWord(t *testing.T) {
 	}
 }
 
-// TestTerminalPolicyInteractiveEOFIsRefusal：问答通道关着（EOF / 管道）= **按拒绝处理**，
-// 既不挂死也不裸崩。
 func TestTerminalPolicyInteractiveEOFIsRefusal(t *testing.T) {
 	printer := &recordingPrinter{eof: true}
 	policy := web.TerminalPolicy(web.TerminalPolicyOptions{
@@ -386,8 +341,6 @@ func TestTerminalPolicyWithoutConsolePanics(t *testing.T) {
 	web.TerminalPolicy(web.TerminalPolicyOptions{Auto: true})
 }
 
-// ── ④ 事件出口 ──────────────────────────────────────────────────────────────
-
 // TestRenderersConsumerFiltersByType：一个事件只被它自己的渲染器消费；错误不吞。
 func TestRenderersConsumerFiltersByType(t *testing.T) {
 	console := testConsole(&recordingPrinter{})
@@ -395,9 +348,7 @@ func TestRenderersConsumerFiltersByType(t *testing.T) {
 	errs := []error{}
 	consumer := web.RenderersConsumer(renderers, func(err error) { errs = append(errs, err) })
 
-	// `state_changed` 有渲染器 → 打一行。
 	consumer("state_changed", pyjson.NewObjectFrom(pyjson.F("state", "DIAGNOSE")))
-	// `project_ready` 没有 → 一个字都不打，也不报错（那是"这条链不打这种事件"）。
 	consumer("project_ready", pyjson.NewObjectFrom(pyjson.F("stack", "compose")))
 	if len(errs) != 0 {
 		t.Errorf("不该有渲染错误：%v", errs)
@@ -407,8 +358,6 @@ func TestRenderersConsumerFiltersByType(t *testing.T) {
 	}
 }
 
-// TestRenderersConsumerReportsErrors：渲染失败必须交回 onError（参考实现是抛出去，
-// 绝不静默吞 —— `events.Subscriber` 没有 error 通道，所以由接线方决定怎么响亮）。
 func TestRenderersConsumerReportsErrors(t *testing.T) {
 	boom := os.ErrInvalid
 	errs := []error{}
@@ -421,10 +370,6 @@ func TestRenderersConsumerReportsErrors(t *testing.T) {
 	}
 }
 
-// ── ⑤ 装配期零副作用 + 目录口径 ──────────────────────────────────────────────
-
-// TestNewLocalSessionTouchesNoPrimitive：`NewLocalSession` **只组装** ——
-// 闸门全关时一个真原语都不碰（与 `TestBuildTouchesNoPrimitive` 同一条纪律）。
 func TestNewLocalSessionTouchesNoPrimitive(t *testing.T) {
 	agent.ResetSentinels()
 	selfcheck.ResetSentinels()
@@ -459,7 +404,6 @@ func TestNewLocalSessionTouchesNoPrimitive(t *testing.T) {
 	}
 }
 
-// TestLocalSessionDirMatchesAgentAndWorkers：**会话目录只有一份语义**（三处现算对账）。
 func TestLocalSessionDirMatchesAgentAndWorkers(t *testing.T) {
 	home := t.TempDir()
 	id := "s0123456789"
@@ -488,8 +432,6 @@ func TestLocalSessionDirMatchesAgentAndWorkers(t *testing.T) {
 	}
 }
 
-// TestBuildKeepsWebBackfillEnabledButLocalDefaultsOff：回填那一格是**显式开关**，
-// 两档口径不同（参考实现里只有 Web 那条路回填）。
 func TestBuildKeepsWebBackfillEnabledButLocalDefaultsOff(t *testing.T) {
 	system := buildTestSystem(t, nil)
 	if !system.RunnerOptions.BackfillEnabled {
@@ -502,7 +444,6 @@ func TestBuildKeepsWebBackfillEnabledButLocalDefaultsOff(t *testing.T) {
 	}
 }
 
-// TestSpawnLocalSessionNeedsSessionID：缺会话 id **当场点名**（不生成一个"孤儿目录"的 id）。
 func TestSpawnLocalSessionNeedsSessionID(t *testing.T) {
 	opts := localOptions(t)
 	opts.SessionID = ""

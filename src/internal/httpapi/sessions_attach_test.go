@@ -1,13 +1,5 @@
 package httpapi_test
 
-// 第 2 条（前后端分离两仓）：两条新路由（`POST …/attach`、`GET …/components`）的**协议面**。
-//
-// 这一层只判"请求体校验 + 错误映射 + 参数怎么交给业务层"三件；判据本体在
-// `internal/web/attach_internal_test.go`（真目录、真写盘）。
-//
-// 校验口径照抄 `POST /api/sessions`：缺字段 / 类型不对 → 422（FastAPI 形状）；
-// `location.strip()` 为空 → **400**「location 不能为空」。
-
 import (
 	"fmt"
 	"net/http/httptest"
@@ -123,7 +115,6 @@ func TestSessionAttachPassesTheBodyThroughAndMapsStatus(t *testing.T) {
 	if !strings.Contains(recorder.Body.String(), `"ok":true`) {
 		t.Errorf("响应体应当是业务层那份：%s", recorder.Body.String())
 	}
-	// 业务错误自带状态码 → `{"detail": 原样文案}`（与其它会话写接口同一形状）。
 	failing := attachHandler(t, &attachCall{}, &attachStatusError{status: 409,
 		message: "会话还在接入项目（还没拿到项目根），请稍后再接入组件"})
 	failed := failing("POST", "/api/sessions/sabc/attach", `{"location":"/x"}`)

@@ -15,12 +15,6 @@ import (
 	"deployfix/src/internal/toolchain"
 )
 
-// `deployfix doctor` 的**命令体**单测（参考实现 `cli/main.py::doctor`，第 1380–1431 行）。
-//
-// 金标冻的是**判据层**（`run` / `any_ok` / `embedding_status` / 常量表）；
-// 命令体没有可对位的参考函数（它是 CLI 外壳），所以它的**表题 / 列名 / 逐格内容 /
-// 渲染顺序 / 退出码**在这里钉死 —— 那些字符串是从 `cli/main.py` 逐字抄下来的。
-
 func TestRunCommandRendersEveryPart(t *testing.T) {
 	deps := commandDeps()
 	deps.ListInstalled = func(map[string]any) ([]any, error) {
@@ -116,15 +110,10 @@ func TestRunCommandAllFailedWordingAndExitCode(t *testing.T) {
 		t.Errorf("全不可达时应当判失败并回退出码 1：%+v", result)
 	}
 	rendered := result.Render()
-	// ⚠ **这里必须用字面量，不许再跟 `doctor.AllFailedMessage` 自己比**（教训 **225**，本批销的老账）：
-	// 常量同时喂两侧 ⇒ 改文案两边一起变、判据恒绿（第十批反证实测：把"均"改成"都"，一条判据都不红）。
-	// 这一份是"本地冻结"；**跨实现的冻结**在同文件的
-	// `TestAllFailedMessageIsVerbatimFromReferenceSource`（拿 `cli/main.py` 的原话对）。
 	const wantAllFailed = "所有 provider 均不可达：检查网络（代理/直连）、api_key 或本地 Ollama。"
 	if rendered[len(rendered)-1] != wantAllFailed {
 		t.Errorf("全不可达那一句没落在最后（或文案被改过）：got %q want %q", rendered, wantAllFailed)
 	}
-	// 没有工具链 ⇒ 参考实现**不打**那张表（`if rows:`）。
 	if result.ToolTitle != "" || len(result.ToolCells()) != 0 {
 		t.Errorf("没有工具链时不该有工具链表：%q", result.ToolTitle)
 	}
@@ -202,22 +191,6 @@ type okProvider struct{}
 
 func (okProvider) Chat(messages []any, temperature int) (string, error) { return "OK", nil }
 
-// TestAllFailedMessageIsVerbatimFromReferenceSource 把 `doctor.AllFailedMessage` 与**参考实现的原话**对一次。
-//
-// 为什么它降级成"溯源检查"（2026-10-07）：
-//
-//	这句话**不在** `doctor.py` 里 —— 它是 **CLI 外壳**的字面量
-//	（原 `src/deployfix/cli/main.py:1430` 的 `console.print("[yellow]…[/yellow]")`），
-//	而 `testdata/golden/doctor` 冻的是**判据层**（`doctor.py` 的 `run` / `constants` …）
-//	⇒ **金标域覆盖不到它**。所以当年这条判据把「Go 常量」与「Python 原话」绑起来。
-//
-//	Python 参考实现**已归档出 `src/`**（Go 是唯一实现，见 `python-reference/README.md`）
-//	⇒ 这份"原话"不再会变，`regen`/冻结期的跨实现冻结**已无对象**。
-//	**真正的守卫现在是同文件的 `TestRunCommandAllFailed`（第 122 行的字面量 `wantAllFailed`）** ——
-//	它本来就"不跟常量自比"，改文案会红。本条保留只为**溯源**：解包出参考实现时，
-//	再核一次"Go 侧这句话确实逐字来自当年那份 CLI 外壳"。
-//
-// 参考实现不在 ⇒ **响亮 skip**（打印解包命令），**不许**静默通过。
 func TestAllFailedMessageIsVerbatimFromReferenceSource(t *testing.T) {
 	ref := goldentest.PyRefDir(t)
 	refPath := filepath.Join(ref, "deployfix", "cli", "main.py")

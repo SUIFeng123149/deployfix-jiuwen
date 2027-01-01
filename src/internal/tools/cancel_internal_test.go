@@ -10,14 +10,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 本文件钉 v0.56.163「停止按钮真杀」在**工具层**的两件事：
-
-//  ① 三种死法（超时 / 零输出 / 人叫停）在文案上必须分得开 —— 混成一句，模型就会去改错的东西
-//     （人叫停的却让它调 timeout_s，它会把好好的命令改坏）；
-//  ② 被叫停时，砍前收到的输出要照样带回来。
-//
-// 真子进程、真管道：`gatedRunner` 是生产原语，绕开它这条判据就证明不了「命令真的不在了」。
-
 func TestAsCancelCutKeepsThePartialOutput(t *testing.T) {
 	wrapped := &wrapErr{inner: CancelCutError{Output: "working..."}}
 	cut, ok := asCancelCut(wrapped)

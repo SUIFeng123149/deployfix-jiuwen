@@ -13,14 +13,6 @@ import (
 	"deployfix/src/internal/webstatic"
 )
 
-// `engine serve` 那一条链的**入口判据**：`web.Build(...).Handler()` 就是交给
-// `engine.Deps.RunApp` 的那个 `http.Handler`，所以"`/` 到底回什么"必须在**这一层**钉住 ——
-// 金标冻的是 `internal/webstatic` 自己的服务面，冻不住"生产装配有没有把它接上"
-// （§10.4 第 43 条：金标冻不住装配）。
-//
-// 没有这几条守卫，"接线被回退成 `return s.Server.Handler()`"就会一路绿到用户那里，
-// 唯一的哨兵是 `acceptance/38` ④.4（真机起引擎）—— 那太远了。
-
 // TestRootServesTheEmbeddedIndex `/` == `go:embed` 的那份首页（逐字节 + 四个头）。
 func TestRootServesTheEmbeddedIndex(t *testing.T) {
 	system := buildTestSystem(t, nil)
@@ -47,7 +39,6 @@ func TestRootServesTheEmbeddedIndex(t *testing.T) {
 	}
 }
 
-// TestRootRejectsNonGetMethods `/` 只认 GET（**HEAD 也 405** —— 参考实现的实测口径）。
 func TestRootRejectsNonGetMethods(t *testing.T) {
 	system := buildTestSystem(t, nil)
 	handler := system.Handler()
@@ -63,11 +54,6 @@ func TestRootRejectsNonGetMethods(t *testing.T) {
 	}
 }
 
-// TestIndexHTMLPathWinsWhenGiven `IndexHTML` 显式给路径时走**盘上那份**
-// （httpapi 的 `GET /{$}` → `http.ServeFile`），两条路不许打架。
-//
-// 为什么要钉：给了路径还让内嵌副本接管 `/`，金标 `http` 域的 `index_html` 用例
-// 与"界面改了即生效"那条开发路径都会静默失效。
 func TestIndexHTMLPathWinsWhenGiven(t *testing.T) {
 	home := t.TempDir()
 	path := filepath.Join(home, "index.html")

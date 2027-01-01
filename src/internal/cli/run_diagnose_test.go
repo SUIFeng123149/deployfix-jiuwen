@@ -1,20 +1,5 @@
 package cli_test
 
-// 第十二批 · S2 轨（T 组三条）：`diagnose` / `up` / `resume` 的接线判据。
-//
-// 这一组钉的是**命令体那一半**（参考实现 `cli/main.py::_run_diagnose` 828–905 行的
-// 可打印部分 + 三条命令各自的进门那一段）；会话本体（装配 / 前台跑 / 终局面板 /
-// finally 收尾）在 `AgentSessionRun` 钩子里，由两平台 `acceptance/61` 真跑。
-//
-// 逐条判据（每一档都是"用户看到的形状"）：
-//
-//	① 顺序即契约：画像表 → `⚠ warning` → `开始诊断/开始部署` → 进会话；
-//	② `mission` 决定三件事：部署要求确认 / 形态冲突 / 自检闸门 / 预检表（排障三条都不碰）；
-//	③ 失败一律**响亮 + 非 0**（项目接入失败 / 部署方式非法 / 无法识别的部署方式 /
-//	   resum 的会话不存在 / 会话目录写闸门关着）；
-//	④ `--yes` 只影响两处（部署要求确认不问 + 依赖编排不打那句），**审批策略**由
-//	   `web.TerminalPolicy{Auto:…}` 在会话那一层决定。
-
 import (
 	"errors"
 	"strings"
@@ -96,22 +81,18 @@ func diagnoseDeps(t *testing.T, deployMethod string) (cli.Deps, *diagnoseRecorde
 	return deps, rec
 }
 
-// ── `diagnose`：mission="" ⇒ **不碰** bringup 那四块 ───────────────────────────
-
 func TestDiagnosePrintsProfileThenRunsSession(t *testing.T) {
 	deps, rec := diagnoseDeps(t, "compose")
 	code, out, errText := runCommandForTest(t, deps, "diagnose", "/tmp/proj")
 	if code != cli.ExitOK {
 		t.Fatalf("退出码 %d（期望 0）：%q / %q", code, out, errText)
 	}
-	// ① 画像表（标题里的根目录就是 `prepare_project` 认下来的那个）。
 	if !strings.Contains(out, "项目画像 — /tmp/proj") {
 		t.Errorf("没有打项目画像表：%q", out)
 	}
 	if !strings.Contains(out, "开始诊断（Agent 循环）：") {
 		t.Errorf("没有打那句「开始诊断」：%q", out)
 	}
-	// ② mission=""：预检表 / 自检闸门 / 部署要求确认**一个都不许碰**。
 	if strings.Contains(out, "部署预检 — ") {
 		t.Error("排障档不该打部署预检表")
 	}
@@ -121,8 +102,6 @@ func TestDiagnosePrintsProfileThenRunsSession(t *testing.T) {
 	if rec.has("DeployOptionsNormalize") || rec.has("DeployOptionsSuggest") {
 		t.Error("排障档不该走部署要求确认")
 	}
-	// ③ 进会话的那一份输入：Mission=""、DeployMode 已 normalize、DeployOptions 为 nil、
-	//    ResumeOf 为 nil、Yes=false。
 	if len(rec.runOpts) != 1 {
 		t.Fatalf("AgentSessionRun 调用次数 %d（期望 1）", len(rec.runOpts))
 	}
@@ -246,20 +225,14 @@ func TestResumeSeedsSessionWithPreviousRecord(t *testing.T) {
 	}
 }
 
-// ── `up`：mission="bringup" ⇒ bringup 那四块都要走 ───────────────────────────
-
 func upDeps(t *testing.T) (cli.Deps, *diagnoseRecorder) {
 	t.Helper()
 	deps, rec := diagnoseDeps(t, "compose")
-	// **非交互**那一档（管道 / CI / 无人值守）：部署要求没给参数时**不发明要求**。
-	// 交互那一档（真 TTY 下问"部署到哪个目录"）由 `internal/setupwizard` 的 `IsTTY` 决定，
-	// 单测里钉死为假 —— 否则 `go test` 的 stdin 形态会让这一档飘。
 	deps.SetupInteractive = func() bool { return false }
 	deps.DeployOptionsNormalize = func(raw *pyjson.Object) (*pyjson.Object, error) {
 		rec.note("DeployOptionsNormalize")
 		dir, _ := raw.Get("deploy_dir")
 		rawPort, _ := raw.Get("port")
-		// **与生产同一口径**：端口归一成整数或 nil（`intake.ParsePort`）。
 		port, err := intake.ParsePort(rawPort)
 		if err != nil {
 			return nil, err
@@ -283,9 +256,6 @@ func upDeps(t *testing.T) (cli.Deps, *diagnoseRecorder) {
 		rec.note("DeployReuse")
 		return "上次的构建产物还在（可复用）"
 	}
-	// v0.56.158：收尾体检。默认**什么都不说**（空 CommandResult）——
-	// 这一组钉的是部署那半段；体检本身由 run_up_check_internal_test.go 专门钉。
-	// 真去 intake 一遍 /tmp/proj 是打桩禁忌：那个目录不存在，也违反「只记录、不碰机器」。
 	deps.CheckRun = func(checker.CommandOptions) (checker.CommandResult, error) {
 		rec.note("CheckRun")
 		return checker.CommandResult{}, nil
@@ -309,14 +279,12 @@ func TestUpRunsBringupBlocksAndPrintsPreflight(t *testing.T) {
 			t.Errorf("缺少 %q：%q", want, out)
 		}
 	}
-	// 端口占用那一条（`⚠ <port_conflict 原文>`）—— 判据是"**探过**" + 输出里有那一档。
 	if !rec.has("DeployOptionsPortInUse") {
 		t.Error("给了 --port 就该做一次端口占用探测")
 	}
 	if !strings.Contains(out, "8080") {
 		t.Errorf("端口占用提示里应当出现那个端口号：%q", out)
 	}
-	// 自检闸门走了，而且**没有**阻断 ⇒ 继续进会话。
 	if !rec.has("SelfcheckRun") {
 		t.Error("bringup 必须走部署前自检闸门")
 	}
@@ -357,7 +325,6 @@ func TestUpSelfcheckBlockStopsBeforeSession(t *testing.T) {
 
 func TestUpDeployModeConflictStops(t *testing.T) {
 	deps, rec := upDeps(t)
-	// 项目是 compose 形态，而用户要求"本地部署" ⇒ 明说冲突并停下（不偷偷换形态）。
 	code, out, _ := runCommandForTest(t, deps, "up", "/tmp/proj", "--deploy-mode", "local")
 	if code != cli.ExitBusiness {
 		t.Fatalf("退出码 %d（期望 1）：%q", code, out)
@@ -381,8 +348,6 @@ func TestUpDeployModeTextWhenNotAuto(t *testing.T) {
 		t.Errorf("mode != auto 要打那一行中文说明：%q", out)
 	}
 }
-
-// ── 会话起不来（写闸门关着）必须**原样**响亮 ─────────────────────────────────
 
 func TestDiagnoseSessionWriteGateIsPrintedVerbatim(t *testing.T) {
 	deps, rec := diagnoseDeps(t, "compose")

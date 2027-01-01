@@ -16,15 +16,6 @@ import (
 	"deployfix/src/internal/registry"
 )
 
-// 状态与启停金标（P1 第五包）。
-//
-// 这一层把三个用户报过的真机问题钉住：v0.56.43「启动/停止/日志/打开目录按钮完全失效」、
-// v0.56.46「点启动只拉起前端」、v0.56.47「点启动报 ✗ 但其实起来了」。
-//
-// **注入点全部来自金标数据**：compose 探测表、`run`/`spawn` 的执行器与调用记录、文件管理器、
-// `procs.stop_project`/`holders`、`fs_clean.remove_tree`、会话命令、以及后台起进程的三个边界
-// （假 child + 固定时钟 + 固定 uuid 后缀）。于是"真机才能看到"的那几条路在 Linux 上也能逐条对账；
-// 真机三场景（起 A→B 报冲突 / 已跑不重复起 / 手工占用不误报）留到 P1 出口。
 func TestGoldenDeployedActions(t *testing.T) {
 	cases, expected, err := golden.Load("deployed")
 	if err != nil {
@@ -65,7 +56,6 @@ func TestGoldenDeployedActions(t *testing.T) {
 				installRegistryFrom(t, home, prepared)
 				makeCaseDirs(t, prepared, home)
 				writeCaseFiles(t, prepared, home)
-				// 两个模块级缓存（"谁的端口"与监听表快照）跨用例共享 —— 每个用例开头都清一次。
 				deployed.InvalidateTrackedCache()
 				deployed.InvalidateListenerCache()
 				env, cap := envFor(t, home, prepared)
@@ -323,7 +313,6 @@ func envFor(t *testing.T, home string, c *pyjson.Object) (deployed.Env, *actionC
 			env.PIDAlive = func(pid int) bool { return aliveFlag }
 		}
 	}
-	// 登记表写盘计数（`refresh_start` 要证明"幂等时不写盘"）。
 	env.SaveFn = func(items []*registry.Item) error {
 		cap.saveCalls++
 		return registry.Deployed.Save(home, items, "2026-09-19T00:00:00Z")
@@ -459,7 +448,6 @@ func filepathDir(path string) string {
 
 // ── 占位符 / 掩码 ────────────────────────────────────────────────────────────
 
-// deepSubst 把 case 里的 `<HOME>` 换成真实临时目录（**返回新对象，不改金标原件**）。
 func deepSubst(value any, home string) any {
 	switch x := value.(type) {
 	case string:

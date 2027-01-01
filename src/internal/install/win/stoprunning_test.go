@@ -1,16 +1,5 @@
 package win_test
 
-// 「安装前先把本根里正在跑的妙手停掉」的判据（用户 2026-09-24 报的
-// 「没装成功：remove D:\DeployFix\app\DeployFix\DeployFix.exe: Access is denied.」）。
-//
-// 三层判据，一层都不能少：
-//  ① **归属**：只认可执行文件路径在安装根之下的进程（`D:\DeployFixX` 不算 `D:\DeployFix` 的）；
-//  ② **说不清就回错**：没有 PowerShell / 命令失败 ⇒ 回错（调用方据此"一个文件都不删"）；
-//  ③ **次序**：`PerformInstall` 必须在**任何删除之前**调它，且它回错时 `ClientInstall` 一次都不调
-//     （这一条是"旧安装不会被删残"的全部保证）。
-//
-// 全程假件：一次子进程都不起（`go-lessons.md` 第 55 条那一族）。
-
 import (
 	"errors"
 	"fmt"
@@ -72,7 +61,6 @@ func TestRunningUnderOnlyCountsProcessesBelowTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("列进程失败：%v", err)
 	}
-	// 脚本那边按前缀筛（`D:\DeployFixX` 在真机上不会被列出来）；这一层只保证**解析**不吞行。
 	if len(running) != 2 {
 		t.Fatalf("解析出的行数不对：%v", running)
 	}
@@ -82,8 +70,6 @@ func TestRunningUnderOnlyCountsProcessesBelowTheRoot(t *testing.T) {
 	if !strings.HasSuffix(running[0].Path, `DeployFix.exe`) {
 		t.Errorf("路径解析不对：%q", running[0].Path)
 	}
-	// ① 归属判据在**给 PowerShell 的那段脚本里**：前缀必须去掉尾部分隔符，否则
-	//    `D:\DeployFix\` 会把 `D:\DeployFixX\…` 也算进来（真机上就是"杀了别人的进程"）。
 	argv := (*calls)[0].Argv
 	script := argv[len(argv)-1]
 	if strings.Contains(script, `$root='D:\DeployFix\'`) {
@@ -98,11 +84,6 @@ func TestRunningUnderOnlyCountsProcessesBelowTheRoot(t *testing.T) {
 }
 
 func TestRunningUnderIsLoudWhenItCannotTell(t *testing.T) {
-	// ② 没有 PowerShell ⇒ **回错**（绝不当成"没有在跑"）。
-	//
-	// 假文件系统 + `OSName=posix` 是**判据的一部分**：真机上的固定落点（`%SystemRoot%…`）
-	// 与原生枚举只在 Windows 上存在，装上真件会让这条判据跟着"跑测试那台机器"变
-	// （§10.4 第 208 条：判据必须对被测行为敏感、对宿主不敏感）。
 	deps := win.System(win.SystemOptions{GateEnv: func(string) string { return "" }})
 	deps.Which = func(string) string { return "" }
 	deps.FS = emptyFS{}
@@ -130,7 +111,6 @@ func TestRunningUnderIsLoudWhenItCannotTell(t *testing.T) {
 }
 
 func TestStopRunningClientKillsOnlyItsOwnAndVerifies(t *testing.T) {
-	// ① 列到两个 ⇒ 两次 taskkill（带 /T /F）⇒ 再列一次（空）⇒ 无错。
 	deps, calls := stopFakeDeps(t, []runResult{
 		{Result: &win.RunResult{Code: 0, Stdout: "4321\tD:\\DeployFix\\app\\DeployFix\\DeployFix.exe\n" +
 			"555\tD:\\DeployFix\\app\\DeployFix\\DeployFix.exe\n"}},
@@ -161,7 +141,6 @@ func TestStopRunningClientKillsOnlyItsOwnAndVerifies(t *testing.T) {
 		t.Errorf("杀的不是列出来的那两个 pid：%v / %v", (*calls)[1].Argv, (*calls)[2].Argv)
 	}
 
-	// ② 一个都没在跑 ⇒ **一次杀都不发**（正常情形）。
 	quiet, quietCalls := stopFakeDeps(t, []runResult{{Result: &win.RunResult{Code: 0}}})
 	stopped, err = win.StopRunningClient(quiet, `D:\DeployFix`)
 	if err != nil || len(stopped) != 0 {
@@ -171,7 +150,6 @@ func TestStopRunningClientKillsOnlyItsOwnAndVerifies(t *testing.T) {
 		t.Errorf("没在跑时只该列一次：%d", len(*quietCalls))
 	}
 
-	// ③ 停完还在 ⇒ **回错**（`taskkill` 回 0 不等于进程没了）。
 	stubborn, _ := stopFakeDeps(t, []runResult{
 		{Result: &win.RunResult{Code: 0, Stdout: "4321\tD:\\DeployFix\\app\\DeployFix\\DeployFix.exe\n"}},
 		{Result: &win.RunResult{Code: 0}},
@@ -183,8 +161,6 @@ func TestStopRunningClientKillsOnlyItsOwnAndVerifies(t *testing.T) {
 	}
 }
 
-// TestPerformInstallStopsRunningBeforeAnyDeletion ③：**次序**判据 —— 这是"旧安装不会被删残"
-// 的全部保证。两条：① 先停后装（调用次序）；② 停不掉 ⇒ `ClientInstall` 一次都不许调。
 func TestPerformInstallStopsRunningBeforeAnyDeletion(t *testing.T) {
 	order := []string{}
 	fake := func(root string) ([]string, error) {
@@ -213,7 +189,6 @@ func TestPerformInstallStopsRunningBeforeAnyDeletion(t *testing.T) {
 		t.Errorf("停了谁必须如实进日志：%q", joined)
 	}
 
-	// ② 停不掉 ⇒ 一个文件都不许动。
 	installed := false
 	broken := win.System(win.SystemOptions{GateEnv: func(string) string { return "" }})
 	broken.ClientInstall = func(string, install.ClientInstallOptions) (*install.ClientInstallResult, error) {
@@ -234,7 +209,6 @@ func TestPerformInstallStopsRunningBeforeAnyDeletion(t *testing.T) {
 		t.Errorf("失败话术要说清「一个文件都没删」：%v", err)
 	}
 
-	// ③ 空缝 ⇒ 整段不做（参考实现那条路一个调用都不多做 —— 金标的 calls 靠这一条不变）。
 	if _, err := win.PerformInstall(deps, "payload.zip", win.PerformInstallOptions{
 		Root: `D:\DeployFix`, Say: func(string) {},
 	}); err != nil {
@@ -244,11 +218,6 @@ func TestPerformInstallStopsRunningBeforeAnyDeletion(t *testing.T) {
 
 // ── 2026-10-21 现场的两条判据（另一台电脑上"找不到 PowerShell" + 安装根是 posix 形态）──
 
-// TestRunningUnderNormalizesPosixShapedRoot：安装根是**契约形态**（`C:/Users/…/DeployFix`，
-// 用户日志里就是那样），而进程路径永远是反斜杠 ⇒ 前缀比较必须先把根统一成反斜杠形态。
-//
-// 反证：不统一的话，那条 PowerShell 的比较**永远不匹配** ⇒ "先停掉正在跑的妙手"形同虚设
-// （旧安装照样被删残 —— 正是这个函数存在的理由）。
 func TestRunningUnderNormalizesPosixShapedRoot(t *testing.T) {
 	deps, calls := stopFakeDeps(t, []runResult{{Result: &win.RunResult{Code: 0}}})
 	if _, err := win.RunningUnder(deps, "D:/DeployFix/"); err != nil {
@@ -267,13 +236,10 @@ func TestRunningUnderNormalizesPosixShapedRoot(t *testing.T) {
 	}
 }
 
-// TestRunningUnderFallsBackToWellKnownPowerShell：PATH 里没有 PowerShell 时，按 Windows 的
-// **固定落点**再找一次（用户 2026-10-21 现场：SETUP 第一步就因"找不到 PowerShell"失败）。
 func TestRunningUnderFallsBackToWellKnownPowerShell(t *testing.T) {
 	wellKnown := `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`
 	deps := win.System(win.SystemOptions{GateEnv: func(string) string { return "" }})
 	deps.Which = func(string) string { return "" }
-	// 固定落点这条判据**不许**让原生枚举兜底（否则 Windows 上测的就不是这一档了）。
 	deps.OSName = func() string { return "posix" }
 	deps.FS = filesFS{files: map[string]bool{wellKnown: true}}
 	deps.Environ = func(name string) string {
@@ -295,8 +261,6 @@ func TestRunningUnderFallsBackToWellKnownPowerShell(t *testing.T) {
 	}
 }
 
-// TestPerformInstallSaysCannotTellHonestly：**说不清**时不许说"检测到妙手正在运行"
-// （用户 2026-10-21 看到的正是这句，而真相是连看都没看到）。
 func TestPerformInstallSaysCannotTellHonestly(t *testing.T) {
 	installed := false
 	deps := win.System(win.SystemOptions{GateEnv: func(string) string { return "" }})

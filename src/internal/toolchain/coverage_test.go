@@ -7,20 +7,8 @@ import (
 	"deployfix/src/internal/toolchain"
 )
 
-// 这两条是 v0.56.145（CURRENT.md 产品能力审查 P5「工具链扩表」）的回归面。
-//
-// 修之前的样子：`resolve.go` 的 NEED_MAP 点名了 cargo / dotnet / php，可表里没有对应的
-// `[<key>]` 段 ⇒ `Resolve` 返回 (nil, nil) ⇒ `ResolveForProject` 直接跳过 ⇒ rust / dotnet /
-// php 的 local 项目**一条工具链行都没有**。既不告诉用户"没装"，也不给容器兜底 ——
-// 静默地少一层保护，比报错更糟。
-
-// osLevelTools 是"不该由工具链表安装"的那几个：npm 随 node 一起来，make 归系统包管理器。
-//
-// v0.56.186（E3）：make 现在**有 spec 了**（容器兜底要它），所以它不再走这条豁免；
-// 这条表只剩 npm。保留机制本身（下一次有什么"有 NEED_MAP 但不该进表"的，照样登记在这）。
 var osLevelTools = map[string]bool{"npm": true}
 
-// NEED_MAP 点名的每个工具，表里都要有对应的一条（或明确登记在 osLevelTools 里）。
 func TestEveryToolNamedByTheNeedMapHasASpec(t *testing.T) {
 	deps := productionDeps()
 	specs, err := toolchain.LoadSpecs()
@@ -41,12 +29,6 @@ func TestEveryToolNamedByTheNeedMapHasASpec(t *testing.T) {
 	_ = deps
 }
 
-// 没有可下载归档的工具链，**不许**把结论说成"将自动安装"。
-//
-// v0.56.168 起 dotnet / php 有了版本级下载地址（`DECISIONS` D120），这条判据只剩 cargo
-// （它拿不到一份能把 cargo 与 rustc 装齐的归档）；dotnet / php 的平台口径由下面两条钉住。
-// 旧逻辑：`AutoInstallEnabled && 运行时齐` 就直接给 `install` ——「将自动安装 …」说出口之后，
-// 用户点下去才在 `Install` 里撞见「没有可下载的 URL」。
 func TestNoArchiveMeansNoInstallPromise(t *testing.T) {
 	deps := productionDeps()
 	dockerYes := true
@@ -69,10 +51,6 @@ func TestNoArchiveMeansNoInstallPromise(t *testing.T) {
 	}
 }
 
-// 登记了归档、但**本平台没有那一份**时，也不许许愿「将自动安装」。
-//
-// php 官方只发 Windows 包：Linux 上必须落到容器，并在 notes 里说清是「没有适用于本平台的那一份」，
-// 而不是让用户点下去在下载/解包阶段撞墙（v0.56.168 之前就是这样）。
 func TestWindowsOnlyArchiveDoesNotPromiseAnInstallOnLinux(t *testing.T) {
 	deps := productionDeps()
 	deps.Platform = toolchain.PlatformDeps{
@@ -94,7 +72,6 @@ func TestWindowsOnlyArchiveDoesNotPromiseAnInstallOnLinux(t *testing.T) {
 	}
 }
 
-// 反过来：dotnet 两个平台都登记了，Linux 上就应当**真的**许愿安装（别因为收紧过滤器而过度拒绝）。
 func TestCrossPlatformArchiveStillPromisesAnInstallOnLinux(t *testing.T) {
 	deps := productionDeps()
 	deps.Platform = toolchain.PlatformDeps{
@@ -129,19 +106,6 @@ func TestNoArchiveAndNoDockerEndsInAnExplicitStop(t *testing.T) {
 	}
 }
 
-// ── E3（M2）：工具链表补齐的判据 ────────────────────────────────────────────
-//
-// 这一批的四条处置各自对应一条**可反证**的断言（挖空修复立刻红）：
-//
-//	cargo  —— 不发 T2 许愿（rustup-init 只装 rustup 本体，拿不到 cargo+rustc）⇒ 永远 container；
-//	dotnet —— 有跨平台归档 ⇒ 两平台都该许愿 install；
-//	php    —— 只有 Windows 包 ⇒ Linux 上不许许愿（上面的 TestWindowsOnlyArchiveDoesNotPromiseAnInstallOnLinux）；
-//	make / ruby —— 故意没有归档 ⇒ 永远 container，且 notes 里必须**说清是没有归档**。
-
-// cargo 的"没有可用归档"是一条**产品决策**（D97），不是漏填：rustup-init 装完之后 cargo / rustc
-// 还要 rustup 在运行时从 static.rust-lang.org 再拉整套组件，本表的 T2（一份归档 → 一个可执行
-// 文件 → 原子改名）表达不了这件事。这条测试盯住两件事：① 结论是 container；② 一旦有人
-// 给 cargo 填了 urls，它会立刻红 —— 那种改动必须先改这条判据（也就是必须先想清楚怎么装齐）。
 func TestCargoStaysContainerOnlyByDesign(t *testing.T) {
 	deps := productionDeps()
 	dockerYes := true
@@ -163,8 +127,6 @@ func TestCargoStaysContainerOnlyByDesign(t *testing.T) {
 	}
 }
 
-// make / ruby 走同一档（T1 本机 + T3 容器）：没有归档就**不许**出现 install 许愿，
-// 且 notes 必须写明「没有登记可下载的归档」—— 用户看到的是这句话，不是空白。
 func TestToolsWithoutArchivesNeverPromiseAnInstall(t *testing.T) {
 	deps := productionDeps()
 	dockerYes := true
@@ -178,9 +140,6 @@ func TestToolsWithoutArchivesNeverPromiseAnInstall(t *testing.T) {
 			if toolchain.HasDownloadableArchive(spec) {
 				t.Fatalf("%s 按设计不登记归档，实际 urls=%v", key, spec.URLs)
 			}
-			// **显式给一个空 HostProbe**：不这么做的话，本机真装了 make（WSL 默认就有）
-			// 就会走 T1 host —— 那是对的，但这条判据要看的是「有归档/没归档」这一维，
-			// 不能被跑测试那台机器上装了什么带偏（同一份用例两个平台两个结论 = 假红）。
 			plan, err := toolchain.Resolve(deps, key, nil, map[string]any{},
 				toolchain.ResolveOptions{Host: &toolchain.HostProbe{}, DockerAvailable: &dockerYes})
 			if err != nil || plan == nil {

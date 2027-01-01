@@ -5,14 +5,6 @@ import (
 	"strings"
 )
 
-// IIS 状态读取（v0.56.149，P6 第二层）。
-//
-// 第一层（v0.56.148）只把「该敲哪条命令」交给用户；这一层再往前一步：能读就直接读出
-// **应用池与站点现在是什么状态**，别再让人照着单子敲一遍才知道。读的地方是
-// `%SystemRoot%\System32\inetsrv\config\applicationHost.config` —— 它是纯 XML，
-// 不需要 WebAdministration 模块；但默认 ACL 只给管理员，所以**读不到是常态**：
-// 这时照实说「读不到、多半要管理员」，绝不编造状态（同 D81「先写观察、再写原因」）。
-
 type iisSite struct {
 	Name         string
 	State        string
@@ -46,8 +38,6 @@ func iisConfigPath(getenv func(string) string) string {
 	return strings.TrimRight(root, "\\") + "\\System32\\inetsrv\\config\\applicationHost.config"
 }
 
-// parseApplicationHost 只抓四样东西：站点（名字/状态/绑定/物理路径/应用池）与
-// 应用池（名字/状态/CLR 版本/32 位开关）。其余配置一个字都不解释 —— 认不出就不说。
 func parseApplicationHost(text string) iisHost {
 	var host iisHost
 	var curSite *iisSite

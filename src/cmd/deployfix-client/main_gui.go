@@ -7,10 +7,6 @@ import (
 	"strings"
 )
 
-// The release build is a Windows GUI executable, but the same binary also
-// backs install verification, updates, and the stdio agent transport. Relaunch
-// command-style invocations under the console subsystem so their output is
-// observable and their exit status remains intact. A plain launch stays GUI.
 func main() {
 	if os.Getenv("DEPLOYFIX_CLIENT_GUI_RELAUNCH") == "" &&
 		len(os.Args) > 1 && needsConsole(os.Args[1:]) {

@@ -19,20 +19,11 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 一键诊断包（`diagnostics.py`）的金标（P1 第十一包）。
-//
-// **这一域的判据重心是"绝不打包密钥"**：脱敏两道防线（按值形态抹 + 按键名逐行兜底）、
-// 递归脱敏、`--anonymize` 抹用户名，以及 `collect()` 的**降级**
-// （任何一步失败 → 记 `missing`，绝不因为某个文件读不到就产不出包）。
 func TestGoldenDiag(t *testing.T) {
 	cases, expected, err := golden.Load("diag")
 	if err != nil {
 		t.Fatalf("装载金标失败：%v", err)
 	}
-	// 本域**有**一份 `allowed_differences.json`（1 条：本轨有意加固的 `token=<hex>` 脱敏）。
-	// 早期 diag 域没有这份清单，所以这里原来不装载它 —— 等于把登记的有意差异**当没登记**
-	// （清单形同虚设，且红的是"参考值 vs Go"这种没法收敛的比对）。现在照 `internal/llm` /
-	// `internal/protocol` 的既有做法装载并按登记**换算**参考值。
 	allowed, err := golden.LoadAllowed("diag")
 	if err != nil {
 		t.Fatalf("装载允许差异清单失败：%v", err)
@@ -159,13 +150,6 @@ func TestGoldenDiag(t *testing.T) {
 				"summary":     diag.Summary(bundle),
 				"store_limit": store.limitSeen,
 			}
-			// 参考值先按**登记在案的有意差异**换算一次（见 allowed_differences.json），
-			// 再逐字节比对 —— 换算之外的一切差异照样算 bug。
-			//
-			// ⚠ **换算对两侧是对称的**，于是它本身**对规则不敏感**：把加固规则摘掉，
-			// `got` 也退化成未脱敏，两侧照样相等 ⇒ 这一句不会红。所以规则是否真在干活，
-			// 靠下一句 `checkScrubRuleIsLive` 在**换算之前**的 `got` 上判（那是唯一能区分
-			// "规则在" 与 "规则不在" 的地方）。
 			checkScrubRuleIsLive(t, allowed, id, got)
 			want := applyAllowedSwaps(t, allowed, id, golden.Value(bucket, id))
 			got = swapRegisteredToken(t, id, got).(map[string]any)
@@ -257,28 +241,11 @@ func TestGoldenDiag(t *testing.T) {
 	})
 }
 
-// ── 登记在案的有意差异（`allowed_differences.json`）────────────────────────────
-//
-// 目前只有一条：**引擎回环 token 出现在 URL 查询串里**（`client.py:64` 的 `?token=<32hex>`，
-// 落进 uvicorn 的 access log ⇒ `engine.log`）。参考实现只按**值形态**（`sk-`/`ghp_`/…）抹，
-// 认不出纯 hex 的 token，于是它原样进包；Go 侧按本轨的有意加固多抹一层（`token=***`）。
-//
-// 换算必须**只动登记过的那一处**、并且**必须真的动**（否则规则被摘掉后判据会静默变绿 ——
-// 那正是"登记"变成"放宽"的方式）。所以两个方向都锁：① 换算后的参考值与 Go 逐字节相等；
-// ② `checkScrubRuleIsLive` 反过来断言 Go 结果里**那段值真的没了**。
 const (
-	// goldenRawToken 用例里**故意用的假值**（32 hex，形如 `secrets.token_hex(16)`）：
-	// 契约文件里只许出现它这种一眼假的形态（真 token 永不落盘，铁律 6）。
-	goldenRawToken = "deadbeefdeadbeefdeadbeefdeadbeef"
-	// goldenMaskedToken 加固后的**值**形态（规则保留键名，只换值 ⇒ 文本里是 `token=***`，
-	// 看得见"这里被抹过"）。换算时替的是**值**那一截，不是整段 `token=…`。
+	goldenRawToken    = "deadbeefdeadbeefdeadbeefdeadbeef"
 	goldenMaskedToken = "***"
 )
 
-// applyAllowedSwaps 把参考值里**登记过**的形态换算成 Go 侧该有的形态（未登记 → 原样返回）。
-//
-// 三步：① 换掉登记过的那段值形态；② 包一层"写进文件的那些格子"；③ 修正**由它派生**的
-// `summary` 里那个 KB 数字（见 regenerateSizeKB；两侧口径本来就不同，这一步是把它拉到可比）。
 func applyAllowedSwaps(t *testing.T, allowed golden.AllowedDifferences, id string, want any) any {
 	t.Helper()
 	if _, registered := allowed[id]; !registered {
@@ -324,18 +291,6 @@ func swapTokenValue(t *testing.T, value any) any {
 	return value
 }
 
-// regenerateSizeKB 修正 `summary` 里那个「约 N KB」。
-//
-// **为什么必须单独修**：那个数字是 `size/1024`，而两侧的"包内字节和"**本来就不同源** ——
-// 参考侧的 `summary` 是在 `regen.py` 的 `mask()` **之前**算的，算的是**未掩码**的内容
-// （`home` 还是真临时目录路径）；Go 侧算的是**掩码 + 脱敏之后**落进包里的内容。本轨的
-// 新用例恰好跨过了 2048 门限：参考侧 2051 字节 → `2 KB`，掩码 −17、脱敏 −87 之后 1947 字节
-// → `1 KB`。既有六条用例两侧都在同一个 1024–2047 区间里，所以这条派生差异**到本轨才第一次现形**
-// （不是新引入的行为差异，是既有口径差被 2048 门限放大）。
-//
-// 做法：按**换算后**的包内文件内容重算 `size/1024`（与 Go 的 `diag.Summary` 同一算法，
-// 包括"文件数 + 缺席项"那两段都直接照抄参考值），只把数字换掉；**换了就报出来**，
-// 免得它悄悄吞掉别的差异。
 func regenerateSizeKB(t *testing.T, value any) {
 	t.Helper()
 	record := golden.Obj(value)
@@ -412,7 +367,6 @@ func regenerateSizeKBInMap(t *testing.T, record map[string]any) {
 	record["summary"] = sizeKBRe.ReplaceAllString(text, "（约 "+fmt.Sprint(wantKB)+" KB）")
 }
 
-// filesOfRecord 取一条 collect 记录里**写进包的那些文件**的文本（`bundle.files`）。
 func filesOfRecord(record *pyjson.Object) map[string]string {
 	out := map[string]string{}
 	bundle, ok := record.Get("bundle")
@@ -434,28 +388,12 @@ func filesOfRecord(record *pyjson.Object) map[string]string {
 // sizeKBRe 认 `summary` 里那一段「（约 N KB）」。
 var sizeKBRe = regexp.MustCompile(`（约 (\d+) KB）`)
 
-// checkScrubRuleIsLive 反向断言：登记过的那条用例，**Go 自己产出的**结果里
-//
-//	① 不许再有"`token=` 后面跟着那串 hex"的原始形态；
-//	② 必须能看见 `token=***` 的替换痕迹。
-//
-// **为什么必须在"换算之前"的 `got` 上判**：`applyAllowedSwaps` 对参考值与 Go 值是**对称**的
-// （两边都把那段值换成 `***`），所以换算之后的比对**对规则不敏感** —— 规则被摘掉时两侧一起
-// 退化成未脱敏，照样逐字节相等。**这一条是唯一能区分"规则在"与"规则不在"的地方**
-// （老实说：这条断言本身只是"存在性"判据，真正端到端的判别性在 `acceptance/diag/probe`
-// 与 `acceptance/diag` 的 2.2/2.3 —— 摘掉规则那两处会红）。
-//
-// 反证：`_scratch/round_diaghard/probe_diag_hard.sh` 摘掉 `diag.go` 的 `tokenQueryValueRe`
-// 那一层 ⇒ 这里立刻红。
 func checkScrubRuleIsLive(t *testing.T, allowed golden.AllowedDifferences, id string, got any) {
 	t.Helper()
 	if _, registered := allowed[id]; !registered {
 		return
 	}
 	text := pyjson.CanonicalString(got)
-	// 只有"`token=` + 那段 hex"才归本轨这条规则管 —— 单看 hex 本身不行：
-	// 契约里那条**刻意不归它管**的 `?token=abc`（非 hex、短值）是"保守性"的判据，
-	// 用裸 hex 去判会把它误报成泄漏。
 	if strings.Contains(text, "token="+goldenRawToken) {
 		t.Errorf("%s 已登记有意差异（日志里的裸 token 应当被抹），但 Go 产出的结果里仍有 "+
 			"`token=%s` 的原始形态：脱敏规则没生效（见 internal/diag/diag.go 的 tokenQueryValueRe）",
@@ -489,8 +427,6 @@ func injectedDeps(c *pyjson.Object, configPath, logPath, caseDir string) diag.De
 	deps.AppDir = func() string { return filepath.Join(caseDir, "home") }
 	deps.ConfigPath = func() string { return configPath }
 	deps.EngineLogPath = func() string { return logPath }
-	// 下面这些值最终会变成**包里的 JSON 文本**，比较是逐字节的 —— 一律把金标里
-	// 的保序对象原样交出去（`*pyjson.Object`），别折成 map（map 会被按键排序）。
 	if spec := golden.Obj(golden.Value(c, "caps")); spec != nil {
 		deps.BuildCaps = func(map[string]any) (any, error) { return spec, nil }
 	} else {
@@ -500,7 +436,6 @@ func injectedDeps(c *pyjson.Object, configPath, logPath, caseDir string) diag.De
 	}
 	console := golden.Value(c, "console")
 	if console == nil {
-		// regen 的 `patched` 在 case 没给 console 时也会塞一份**冻结的**默认值。
 		console = pyjson.NewObjectFrom(
 			pyjson.F("platform", "posix"), pyjson.F("frozen", false),
 			pyjson.F("has_console", false), pyjson.F("window_visible", false))
@@ -524,7 +459,6 @@ func injectedDeps(c *pyjson.Object, configPath, logPath, caseDir string) diag.De
 	return deps
 }
 
-// fakeStore 会话库替身（`list(limit)`）；行是**保序**对象（摘要文件比字节）。
 type fakeStore struct {
 	rows      []any
 	limitSeen int
@@ -558,7 +492,6 @@ func compareJSON(t *testing.T, label string, got any, want any) {
 		label, firstDiff(wantText, gotText), excerpt(wantText, gotText), excerpt(gotText, wantText))
 }
 
-// firstDiff 指出第一处差异的位置与附近内容（金标是一行长 JSON，直接打全文没法看）。
 func firstDiff(want, got string) string {
 	limit := len(want)
 	if len(got) < limit {
@@ -632,7 +565,6 @@ func maskConn(value any, root string) any {
 	return value
 }
 
-// asAny 把金标值原样交出去（对象折成 `map[string]any`，数组保持 `[]any`）。
 func asAny(value any) any {
 	switch item := value.(type) {
 	case *pyjson.Object:

@@ -1,57 +1,3 @@
-r"""`backfill/*` 金标的参考侧生成器（P3 第十三块 · W3）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    bash /mnt/d/.new_project/_scratch/inner.sh regen backfill
-    bash /mnt/d/.new_project/_scratch/inner.sh regen backfill \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/backfill
-
-Go 侧对位的包是 `internal/web`（`BackfillDeployed`）：重放在 `golden_test.go`，
-真原语判据在 `backfill_test.go`（真写一次 `deployed.json`），装配守卫也在那儿。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| 交给 `register` 的那一份 **kwargs** | `_backfill_deployed` 620–630 | 七格事实的**取值与优先级**：`ports`（健康目标 + 真起过）、`port`（`facts.port or ports[0]`）、`start_cmds`（本次会话起的优先 + 还活着的、**全量去重**）、`start_cwd`、`entry`、`log_hint`、`env_patches`、`last_result`/`last_message`、`url`、`source`/`commit`/`session_id` |
-| `form` 的**唯一分支** | 579 / 621 | `deploy_method ∈ {compose,dockerfile,helm,k8s,deps,container}` → `compose`，其余 → `local` |
-| `entry` 的两档优先级 | 581–587 | 容器形态保 `facts.compose_file`；本地形态**优先项目自带的启动脚本**（`find_run_script`） |
-| 进程来源的**两趟** | 569–572 | `for_root(root)` 一趟 + `for_root(root, alive_only=True)` 一趟；"本次会话起的"与"还活着的历史服务"的**次序** |
-| 摘要截断 | 629 | `[:400]` 是**字符**不是字节 |
-| 老假登记的清理 | 631–638 | `root` 像 URL **且** `source in (location, row.root)` 才 `remove`（三条判据的与） |
-
-**注入面**（每一条都是"读机器 / 起子进程 / 写盘"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `deployed.register` | 假件（**kwargs 逐字进 `calls`**） |
-| `deployed.load` / `deployed.remove` | 假件（`calls` 记一次 `load` 与逐条 `remove`） |
-| `deployed.looks_like_url` | **真实现**（纯正则，是判据本身） |
-| `procs.for_root` | 假件（`calls` 记 `(root, alive_only)`）；返回的行是**真 `Proc` dataclass**（于是 `p not in mine` 的字段值比较语义是真的） |
-| `intake.discover.facts_of` | 假件（回用例的 `facts`；`calls` 记项目 root） |
-| `intake.deploy_detect.find_run_script` | 假件（回用例给的脚本路径；`calls` 记 root） |
-| `ctx.store.commands` | 假件（`calls` 记 session_id） |
-| `intake.reuse.env_patches_from_scripts` | **真实现**，且**真读盘**：用例声明的启动脚本由 regen 真写到临时工程目录里（真实 IO） |
-| `intake.reuse.env_patches_from_commands` / `merge_env_patches` | **真实现**（纯函数） |
-
-**为什么把 `reuse.pick-folder` 那三个函数留真**：环境补丁的**合并优先级**（脚本里的先、
-会话命令的后）就是这一段契约的一部分 —— 把它们也假掉，金标就只能冻"调用过"，冻不住顺序。
-真实现读的是**临时目录里的真脚本**（真实 IO），所以"`source` 是相对路径、不含本机路径"这条
-也顺带被钉住。
-
-**假件怎么顶**（`go-lessons` 第 216 条：`from deployfix import X` 走**包属性**）：
-本域**不换模块对象**，而是直接顶 `deployfix.deployed` / `deployfix.procs` /
-`deployfix.intake.discover` / `deployfix.intake.deploy_detect` 上**被引用到的那几个属性**
-（那正是第 216 条教训的正解：引用解析到的就是属性）；`_snapshot()` 逐个记下原值，
-`_assert_restored()` 按**身份**比对 —— 漏还原一项就是往后面的用例泄漏一个假件。
-
-**一次真子进程、一次真出网都没有；写盘只有两处，都在临时目录里**：regen 自己写用例声明的
-启动脚本、`tempfile.TemporaryDirectory` 的清理。**生产闸门不进本域契约**（本层一个原语都不新起）。
-
-**异常分支只冻类名**：本段在参考实现里整段被 `with contextlib.suppress(Exception)` 包着，
-所以"出错"在这条路上表现为**没有 `register` 调用**（而不是抛）—— 用例 `register_raises`
-冻的就是它：`register` 抛了之后**不再清假登记**（参考实现的 `register` 在清理之前）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -63,13 +9,12 @@ import sys
 import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# ── 参考实现（**逐文件 import**，不许 `import deployfix`）──────────────────────
 from deployfix import deployed as dp_mod  # noqa: E402
 from deployfix import procs as pr_mod  # noqa: E402
 from deployfix.intake import deploy_detect as detect_mod  # noqa: E402
@@ -94,7 +39,6 @@ def rec(op: str, *payload) -> None:
         CALLS.append({op: [jsonable(item) for item in payload]})
 
 
-# ── 通用小工具（照抄已有域，别改口径）────────────────────────────────────────
 def jsonable(value):
     if isinstance(value, pathlib.PurePath):
         return str(value)
@@ -129,7 +73,6 @@ def _mask(text, home: str) -> str:
         import platform as _pl
 
         pairs.append((str(_pl.node()), "<HOST>"))
-    # **按长度倒序**（`.../proj/back` 是 `.../proj` 的前缀：先替换短的会留下半截路径）。
     pairs.sort(key=lambda item: -len(item[0]))
     for needle, replacement in pairs:
         if needle:
@@ -148,14 +91,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, root: str, home: str = "/home/tester"):
-    """把用例里的三个占位符换成真值。
-
-    - `<TMP>` → **这一条用例的真临时工程目录**（regen 真把它建出来、真写 `files` 里的脚本；
-      掩码时换回 `<TMP>`）；
-    - `<LIVE_HOME>` → 固定 home（与其余域同口径）；
-    - `<REAL_HOME>` → **跑 regen 这台机器**的真 home（掩码必须被真值喂过：
-      掩码坏了 → `expected.json` 里出现真 home → `build()` 的敏感值自查当场抛）。
-    """
     if isinstance(value, str):
         return (value.replace("<TMP>", root).replace("<LIVE_HOME>", home)
                 .replace("<REAL_HOME>", PYHOME))
@@ -185,13 +120,11 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
 
 
-# ── 假件：被引用到的**属性**（包属性路径；第 216 条教训的正解）──────────────────
 class _FakeCtx:
     """`ToolContext` 里这一层用得到的两格：`project` 与 `store`。"""
 
@@ -237,11 +170,8 @@ class _Profile:
 
 
 def make_fakes(case: dict):
-    """造这一条用例的七个假件（每个都对应参考实现里的一个调用点）。"""
     root = str(case.get("root") or "")
     pids_alive = {int(pid) for pid in (case.get("alive_pids") or [])}
-    # ⚠ 用**真 `Proc` dataclass**：`p not in mine` 的语义就是它的 `__eq__`（字段值比较）。
-    # （纯风格：原来是 `for` + `append` 的循环 —— ruff `PERF401`，改成等价的推导式。）
     procs = [
         pr_mod.Proc(pid=int(row.get("pid") or 0), root=str(row.get("root") or ""),
                     cwd=str(row.get("cwd") or ""),
@@ -258,8 +188,6 @@ def make_fakes(case: dict):
         rows = [row for row in procs if pr_mod._norm(row.root) == key]
         if not alive_only:
             return rows
-        # `forget(...)`（把已退出的登记摘掉）那一笔**写盘**不进本域契约：
-        # 它在 `procs` 域自己的金标里冻着，这里只回"还活着的那几条"。
         return [row for row in rows if row.pid in pids_alive]
 
     def fake_register(**kwargs):
@@ -306,7 +234,6 @@ def make_fakes(case: dict):
 
 # ── 注入 / 还原 ──────────────────────────────────────────────────────────────
 def _snapshot() -> dict:
-    """开跑前把**这一域要顶掉的每一个属性**存下来（身份比对用）。"""
     saved: dict = {}
     for name, module in (("deployed_register", dp_mod), ("deployed_load", dp_mod),
                          ("deployed_remove", dp_mod), ("procs_for_root", pr_mod),
@@ -340,12 +267,9 @@ def injected(case: dict):
         pr_mod.for_root = saved["procs_for_root"]
         discover_mod.facts_of = saved["discover_facts_of"]
         detect_mod.find_run_script = saved["detect_find_run_script"]
-        # ⚠ **不要**在这里 `CALLS.clear()`：调用记录是这一域的主要产出，
-        # `run_case` 还要读它（第一版就是这么把 `calls` 弄空的 —— 金标全空、测试全绿）。
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**，同域全局也必须清空。"""
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -358,7 +282,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例（`fn` 分派）─────────────────────────────────────────────────────
 DISPATCH: dict = {}
 
 
@@ -376,12 +299,10 @@ def _c_backfill(case):
         worker = webapp.SessionWorker(str(case.get("location") or ""), {},
                                       str(case.get("session_id") or ""), mission="bringup")
         registered = False
-        # 参考实现在 `_run` 里整段 `with contextlib.suppress(Exception)`：
-        # **出错 = 没有 register 调用**（不是抛出去）—— 用例 `register_raises` 冻的就是它。
         try:
             worker._backfill_deployed(ctx, profile, str(case.get("state") or ""), report)
             registered = True
-        except Exception:  # noqa: BLE001 —— 与调用方那句 suppress 同口径
+        except Exception:
             registered = False
     return {"registered": registered}
 
@@ -390,10 +311,7 @@ def run_case(case: dict, home: str) -> dict:
     global CASE_ROOT
     CALLS.clear()
     CASE_ROOT = ""
-    # 每一条用例一个**真临时工程目录**：用例声明的启动脚本真写进去（`env_patches_from_scripts`
-    # 真读它 —— 那是这一域唯一的"真 IO"），场景里的 `<TMP>` 占位符也换成它。
     with tempfile.TemporaryDirectory(prefix="df-golden-backfill-") as tmp:
-        # 临时目录**本身就是**这一条用例的工程目录（用例里的 `<TMP>` 就是它）。
         root = pathlib.Path(tmp)
         CASE_ROOT = str(root)
         live = live_expand(copy.deepcopy(case), str(root), home)
@@ -401,8 +319,6 @@ def run_case(case: dict, home: str) -> dict:
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(str(text), encoding="utf-8")
-        # 用例自己的 root 与 facts.root 必须是**同一个**占位符族（否则就是把两条事实写矛盾了）：
-        # 不一致的用例在 regen 阶段就当场抛，而不是生成一份看着正常的金标。
         facts_root = (live.get("facts") or {}).get("root") or ""
         if facts_root and facts_root != live["root"]:
             raise AssertionError(f"facts.root 与用例 root 对不上：{facts_root!r} "
@@ -412,7 +328,7 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](live)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])
     CALLS.clear()

@@ -48,7 +48,6 @@ func TestAgentControlToolsAreRefusedBeforeRegistryExecution(t *testing.T) {
 	}
 }
 
-// 未知工具必须是**工具错误**（isError），不是协议错误，更不能崩。
 func TestCallUnknownToolIsToolError(t *testing.T) {
 	reg := tools.DefaultRegistry()
 	args := pyjson.NewObjectFrom()
@@ -61,7 +60,6 @@ func TestCallUnknownToolIsToolError(t *testing.T) {
 	}
 }
 
-// 默认档只放**只读**工具；写/执行类必须显式开闸（DEPLOYFIX_JIUWEN_MCP_WRITE）。
 func TestWriteToolsAreGatedOffByDefault(t *testing.T) {
 	for _, name := range []string{"exec_command", "fs_patch"} {
 		if mcp.AllowedByDefault(name) {
@@ -97,7 +95,6 @@ func TestCallReadFileSucceeds(t *testing.T) {
 	}
 }
 
-// 闸门关着时，写/执行类工具**不执行**，返回可读的拒绝理由（不是静默通过）。
 func TestGatedToolRefusesWithoutGate(t *testing.T) {
 	reg := tools.DefaultRegistry()
 	ctx := testCtx(t, t.TempDir())

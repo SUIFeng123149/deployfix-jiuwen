@@ -6,14 +6,6 @@ import (
 	"deployfix/src/internal/compose"
 )
 
-// P4（M0）：`BackendName` 是「本机 compose 后端是什么」的**唯一归一口径**。
-//
-// 判据分两半：
-//
-//	① 四个候选（`Candidates()`）逐个喂进去 ⇒ 名字必须与候选表一致；
-//	   **这条是反证的关键** —— 候选表加了新后端却忘了改这里，当场红。
-//	② 认不出来（空 argv / 未知 CLI）⇒ **空串**，不许猜成 docker —— 猜成 docker 会让
-//	   非 docker 机器上那条"如实降级"悄悄失效，恰是 P4 要治的病。
 func TestBackendNameCoversEveryCandidate(t *testing.T) {
 	// 期望值按 CLI 名归并：standalone `docker-compose` 也是 docker 家族（它背后仍是
 	// docker 守护进程与 docker CLI）。
@@ -62,7 +54,6 @@ func TestBackendNameReturnsEmptyWhenUnknown(t *testing.T) {
 	}
 }
 
-// `-f` / `-p` 这类选项**不是**后端：只认 argv[0]。
 func TestBackendNameReadsOnlyFirstElement(t *testing.T) {
 	if got := compose.BackendName([]string{"podman", "compose", "-f", "x.yml"}); got != "podman" {
 		t.Fatalf("应当是 podman，实得 %q", got)

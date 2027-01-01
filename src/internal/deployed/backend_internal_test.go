@@ -1,27 +1,5 @@
 package deployed
 
-// M3 · D1 判据：「我的项目」的 k8s / helm / systemd 三档 —— 状态 / 日志 / 启停各一条，
-// **全部用注入的假 runner**，断言「真的调了哪条命令（argv 逐字）」。
-//
-// 对应施工卡：docs/dev/deploy-coverage-plan.md §4.4 D1。
-//
-// # 判据为什么这么写
-//
-//   - 状态 / 日志 / 启停三条都用**同一个假 runner** 记 calls，于是「跑没跑命令、跑的是哪条」
-//     是逐字可数的事实（不是靠文案猜）。
-//   - **启停边界是硬边界**：k8s / helm 的 Stop **必须** `default_run=false` 且 calls 为空
-//     （只给命令、默认不代跑）；systemd 用户级单元**必须**真的调 `systemctl --user stop`。
-//   - **三态**：runner 回 -1（工具不在 PATH）时状态必须是 `unknown` 且文案含「确认不了」，
-//     **不许**出现「已停止」。
-//
-// # 反证（挖空后必红，自测见交付说明）
-//
-//   ① 把 `BackendKind` 挖空成恒返回 "" ⇒ 本文件全部用例红（三档又变回「不支持」）；
-//   ② 把 k8s 的 Stop 改成「代跑 kubectl delete」（即去掉 `default_run=false` 并真跑一次）
-//      ⇒ `TestK8sStopNeverRunsDestructiveCommand` 红；
-//   ③ 把 `backendToolMissing` 的 state 改成 "stopped" ⇒ `TestBackendMissingToolSaysUnknown` 红；
-//   ④ 把 k8s 状态里的 `--no-headers` 去掉（argv 变了）⇒ 状态用例红。
-
 import (
 	"os"
 	"path/filepath"
@@ -39,11 +17,6 @@ type backendCall struct {
 	timeout int
 }
 
-// backendEnv 造一个「只读后端」判据用的 Env：假 runner + 假工程目录。
-//
-// 假 runner 按 `responses` 里**argv 前缀**匹配回 `(code, output)`；没匹配上的
-// 回 `-1, ""`（= 找不到命令），并且**每次调用都记进 calls** —— 于是"跑没跑、跑的是哪条"
-// 两件事都能断言。
 func backendEnv(t *testing.T, responses []backendResponse) (Env, *[]backendCall) {
 	t.Helper()
 	calls := &[]backendCall{}
@@ -68,7 +41,6 @@ type backendResponse struct {
 	output string
 }
 
-// backendItem 造一条登记（form = 三档之一；root 指向一个**存在**的目录）。
 func backendItem(t *testing.T, form, root string) *registry.Item {
 	t.Helper()
 	item := registry.NewItem(registry.Deployed)
@@ -91,10 +63,6 @@ func writeBackendFile(t *testing.T, root, relative, content string) {
 	}
 }
 
-// ── ① 形态识别（这一层的唯一入口判据）────────────────────────────────────────
-
-// TestBackendKindRecognizesThreeForms 钉住「哪三档走只读后端」—— 别的形态必须回 ""，
-// 否则 dockerfile / compose 会被误吞进只读分支。
 func TestBackendKindRecognizesThreeForms(t *testing.T) {
 	cases := []struct{ form, want string }{
 		{"k8s", BackendK8s},
@@ -116,8 +84,6 @@ func TestBackendKindRecognizesThreeForms(t *testing.T) {
 		})
 	}
 }
-
-// ── ② k8s：状态 / 日志 / 启停 ────────────────────────────────────────────────
 
 // k8sProject 造一个带最小清单的 k8s 工程目录（`k8s/deploy.yaml`）。
 func k8sProject(t *testing.T) string {
@@ -154,7 +120,6 @@ func TestK8sStatusRunsKubectlGetPods(t *testing.T) {
 	}
 }
 
-// TestK8sLogsRunsKubectlLogs 日志 = `kubectl get pods -o name` → `kubectl logs --tail`。
 func TestK8sLogsRunsKubectlLogs(t *testing.T) {
 	root := k8sProject(t)
 	env, calls := backendEnv(t, []backendResponse{
@@ -177,10 +142,6 @@ func TestK8sLogsRunsKubectlLogs(t *testing.T) {
 	}
 }
 
-// TestK8sStopNeverRunsDestructiveCommand 是**本卡最硬的一条**：k8s 的「停止」只给命令，
-// 默认不代跑 —— 一次子进程都不许起，且必须机器可读地声明 destructive / default_run=false。
-//
-// 反证：把 backendStop 的 k8s 分支改成"真跑 kubectl delete"，本用例立刻红。
 func TestK8sStopNeverRunsDestructiveCommand(t *testing.T) {
 	root := k8sProject(t)
 	env, calls := backendEnv(t, nil)
@@ -216,8 +177,6 @@ func TestK8sStopNeverRunsDestructiveCommand(t *testing.T) {
 	}
 }
 
-// ── ③ helm：状态 / 日志 / 启停 ───────────────────────────────────────────────
-
 // helmProject 造一个带 chart 的 helm 工程目录（`Chart.yaml`）。
 func helmProject(t *testing.T) string {
 	t.Helper()
@@ -250,7 +209,6 @@ func TestHelmStatusRunsHelmListAndPodQuery(t *testing.T) {
 	}
 }
 
-// TestHelmLogsRunsKubectlLogsInReleaseNamespace 日志 = helm list 定位命名空间 → kubectl logs。
 func TestHelmLogsRunsKubectlLogsInReleaseNamespace(t *testing.T) {
 	root := helmProject(t)
 	env, calls := backendEnv(t, []backendResponse{
@@ -290,8 +248,6 @@ func TestHelmStopGivesCommandAndNeverRunsIt(t *testing.T) {
 	}
 }
 
-// ── ④ systemd：状态 / 日志 / 启停 ────────────────────────────────────────────
-
 // systemdProject 造一个带单元文件的工程目录（`systemd/demo.service`）。
 func systemdProject(t *testing.T) string {
 	t.Helper()
@@ -317,7 +273,6 @@ func TestSystemdStatusRunsIsActive(t *testing.T) {
 	if got := strings.Join((*calls)[0].argv, " "); got != "systemctl --user is-active demo" {
 		t.Fatalf("状态查询的 argv 不对：%q", got)
 	}
-	// 免提权：**不许**出现不带 --user 的 systemctl（那会走系统级、要 root）。
 	if !strings.Contains(strings.Join((*calls)[0].argv, " "), "--user") {
 		t.Fatalf("必须是用户级 systemctl（--user），实际 %v", (*calls)[0].argv)
 	}
@@ -346,8 +301,6 @@ func TestSystemdLogsRunsJournalctlUser(t *testing.T) {
 	}
 }
 
-// TestSystemdStopRunsUserStop 与 k8s/helm 相反：systemd **用户级单元真的 stop**
-// （免提权，与既有 `service uninstall` 的边界一致）。
 func TestSystemdStopRunsUserStop(t *testing.T) {
 	root := systemdProject(t)
 	env, calls := backendEnv(t, []backendResponse{
@@ -386,8 +339,6 @@ func TestSystemdStartRunsUserStart(t *testing.T) {
 	}
 }
 
-// TestSystemdStopFailureIsNotReportedAsStopped 三态：stop 没跑通**不许**报"已停止"，
-// 要如实说命令失败了。
 func TestSystemdStopFailureIsNotReportedAsStopped(t *testing.T) {
 	root := systemdProject(t)
 	env, _ := backendEnv(t, []backendResponse{
@@ -427,12 +378,6 @@ func TestK8sDownAndPurgeNeverClaimStopped(t *testing.T) {
 	}
 }
 
-// ── ⑤ 三态：工具不在 PATH ────────────────────────────────────────────────────
-
-// TestBackendMissingToolSaysUnknown 是卡里点名的风险：kubectl/helm/systemctl 不在 PATH 时
-// 必须如实说「确认不了」，**绝不**回「已停止 / 没在跑」。
-//
-// 反证：把 backendToolMissing 的 state 改成 "stopped" ⇒ 本用例红。
 func TestBackendMissingToolSaysUnknown(t *testing.T) {
 	cases := []struct {
 		form       string
@@ -447,7 +392,6 @@ func TestBackendMissingToolSaysUnknown(t *testing.T) {
 	for _, item := range cases {
 		item := item
 		t.Run(item.form, func(t *testing.T) {
-			// 假 runner 一条都不匹配 ⇒ 全部回 -1（= 找不到命令）。
 			env, _ := backendEnv(t, nil)
 			status := env.Status(backendItem(t, item.form, item.project(t)), nil, nil)
 			if got := strOf(status["state"]); got != "unknown" {
@@ -460,7 +404,6 @@ func TestBackendMissingToolSaysUnknown(t *testing.T) {
 			if !strings.Contains(detail, item.tool) {
 				t.Fatalf("文案必须点名缺哪个工具（%s），实际 %q", item.tool, detail)
 			}
-			// 三态纪律：**不许**把「看不见」折成「已停止 / 没在跑」。
 			for _, forbidden := range []string{"已停止", "没在跑", "没有在跑"} {
 				if strings.Contains(detail, forbidden) {
 					t.Fatalf("工具缺失时不许说 %q：%q", forbidden, detail)
@@ -487,11 +430,6 @@ func TestBackendConnectFailureSaysUnknown(t *testing.T) {
 
 // ── ⑥ 静态发现不到目标时也是「确认不了」（不是「没在跑」）────────────────────
 
-// TestBackendWithoutStaticTargetsSaysUnknown 工程目录里没有清单 / 单元时，
-// 我们**没有**事实可查 ⇒ 只能「确认不了」并给 CLI 出路（且不盲跑任何命令）。
-//
-// helm 不在此列：它的查询面是集群侧的 `helm list -A`，不需要工程目录里有 chart
-// （对不上的 release 名走下面那条「对不上 ⇒ 确认不了」）。
 func TestBackendWithoutStaticTargetsSaysUnknown(t *testing.T) {
 	for _, form := range []string{BackendK8s, BackendSystemd} {
 		form := form

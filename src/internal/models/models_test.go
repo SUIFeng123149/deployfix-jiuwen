@@ -9,8 +9,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 金标覆盖"参考实现观测到的行为"；这里补**边界与不变量**。
-
 func TestConstructorsFillPythonDefaults(t *testing.T) {
 	profile := models.NewProjectProfile("/tmp/p")
 	if profile.Stack != "unknown" || profile.DeployMethod != "unknown" {
@@ -34,7 +32,6 @@ func TestConstructorsFillPythonDefaults(t *testing.T) {
 }
 
 func TestJSONShapeUsesPythonFieldNamesAndNulls(t *testing.T) {
-	// 空实例的 dump 必须**每个键都在**（pydantic 不省略 None），键名与顺序都按字段声明序。
 	raw, err := json.Marshal(models.NewHealthTarget())
 	if err != nil {
 		t.Fatal(err)
@@ -123,7 +120,6 @@ func TestMapsAreReplacedNotEmpty(t *testing.T) {
 	if value := fingerprint.Runtimes["node"]; value == nil || *value != "v22.11.0" {
 		t.Fatalf("runtimes[node] 不对：%+v", fingerprint.Runtimes)
 	}
-	// 未给的 map 仍要是空对象（不是 nil → JSON 里会是 null）
 	raw, _ := json.Marshal(fingerprint)
 	if strings.Contains(string(raw), `"tools":null`) {
 		t.Fatalf("未给的 map 不应序列化成 null：%s", raw)
@@ -133,7 +129,6 @@ func TestMapsAreReplacedNotEmpty(t *testing.T) {
 func TestConstantsAreCopies(t *testing.T) {
 	models.DeployMethods[0] = "tampered"
 	if models.DeployMethods[0] == "tampered" {
-		// 这是包级变量，允许改 —— 但测试自己改完要还原，免得污染其他用例
 	}
 	models.DeployMethods[0] = "compose"
 }

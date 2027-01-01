@@ -18,8 +18,6 @@ import (
 	"deployfix/src/internal/verify"
 )
 
-// 云原生深检（P1）四条判据：端点空 / 后端不存在 / 证书过期 ⇒ 判失败；
-// Pending 的 Ingress ⇒ 只提醒；`DeepCluster` 关着 ⇒ 一次 kubectl 都不多跑。
 const podsReadyJSON = `{"items":[{"metadata":{"name":"web-1","labels":{"app":"web"}},"status":{"phase":"Running","containerStatuses":[{"ready":true,"restartCount":0}]}}]}`
 
 func deepTargets(app, namespace string) []models.HealthTarget {

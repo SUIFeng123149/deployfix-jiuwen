@@ -29,19 +29,12 @@ param(
   [switch]$Keep
 )
 
-# 注意（这次自己踩的两个 PowerShell 坑）：
-#  ① `$ErrorActionPreference='Stop'` + `2>&1` 在 PowerShell 5.1 下会把**原生命令的 stderr**
-#     变成终止错误 → 命令只是打印帮助/告警也会中断脚本。这里用 Continue，失败一律看退出码；
-#  ② `$arr[1..($arr.Count-1)]` 当数组只有 1 个元素时是 `1..0` → 会**多传 `1 0` 两个参数**
-#     （本脚本第一版就这么崩的：DeployFix.exe 收到 `1 0 version`）。基线参数要判空再加。
 $ErrorActionPreference = "Continue"
 $script:Failures = @()
 $script:Commands = @()
 $script:Log = New-Object System.Collections.Generic.List[string]
 
 function Get-BaseArgs {
-  # 用 `,` 逗号构造嵌套数组再展平：PowerShell 从函数返回**单元素数组**时会解包成字符串，
-  # 那样调用方 `$base[0]` 会取到首字符 'C'（本脚本第一版就这么崩的）。
   $parts = @($script:ExeParts)
   return , $parts
 }
@@ -125,7 +118,6 @@ with socketserver.TCPServer(("127.0.0.1", PORT), H) as httpd:
 "@
 Set-Content -Path (Join-Path $proj "app.py") -Value $serverPy -Encoding utf8
 Set-Content -Path (Join-Path $proj "requirements.txt") -Value "" -Encoding utf8
-# 脚本形态入口（Windows 原生）：.ps1 用包装形式（v0.28.0 的坑：-File 会吞掉退出码）
 Set-Content -Path (Join-Path $proj "deploy.ps1") -Value @"
 Write-Output "deploy.ps1 start"
 `$env:PORT = "$Port"
@@ -143,7 +135,6 @@ Say $scTail
 Check "自检提到了执行环境" ($sc.Out -match "执行环境") $true
 Check "自检没有把 Windows 判成需要 WSL 的 Linux 容器环境" ($sc.Out -notmatch "Docker 镜像里是 Linux 容器") $true
 
-# ── 4. 检查清单：init + 首次执行（服务还没起 → 端口应 CLOSED）─────────────
 Say ""
 Say "=== 4. 检查清单（check --init 生成 + 首次执行）==="
 $init = Invoke-DF @("check", "--init", $proj) -AllowFail
@@ -154,7 +145,6 @@ Check "生成清单成功" (Test-Path (Join-Path $proj "deployfix-check.yml")) $
 $closedBefore = -not (Test-Port $Port)
 Check "启动前端口是关的（基准）" $closedBefore $true
 
-# ── 5. 用**平台正确的方式**启动脚本形态 ───────────────────────────────────
 Say ""
 Say "=== 5. 按平台启动项目脚本（shellenv 分流：Windows 上 .ps1 走包装形式）==="
 $planPy = @"

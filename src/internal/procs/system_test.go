@@ -9,12 +9,6 @@ import (
 	"deployfix/src/internal/winhost"
 )
 
-// `System()` 是**生产装配点**：金标里四个平台原语全是注入的，所以"忘了接"这件事
-// 金标一点都看不出来 —— 真机验收（acceptance/winlocal）第一轮就撞上了它：
-// 零值 `Deps{}` 在 `Verdict` 里等价于"进程已退出"，于是**每一个**登记进程都被当成死人，
-// 「停止服务」报"0 个已停止 / N 个本就已退出"、`TrackedProcesses` 返回空表 →「端口归属」全变 unknown。
-// 这条测试就是钉住"生产装配必须把每个原语都接上"。
-
 func TestSystemWiresEveryPlatformPrimitive(t *testing.T) {
 	deps := procs.System()
 	if deps.Alive == nil {
@@ -35,7 +29,6 @@ func TestSystemWiresEveryPlatformPrimitive(t *testing.T) {
 }
 
 func TestZeroValueDepsLooksLikeGone(t *testing.T) {
-	// 反证：缺口长什么样（这条断言是"为什么必须有 System()"的可执行说明）。
 	row := registry.NewItem(registry.Procs)
 	row.Set("pid", os.Getpid())
 	if verdict, why := procs.Verdict(row, procs.Deps{}); verdict != "gone" {
@@ -64,9 +57,6 @@ func TestSystemRecognisesOwnProcessOnNativePlatforms(t *testing.T) {
 			t.Fatal("POSIX 上 System().Command 读不到自己的命令行（/proc/<pid>/cmdline 分支坏了？）")
 		}
 	default:
-		// WSL interop：`IsWindows` 为真 → 走 Windows 分支，而 pid 是 Linux 的 → 一律看不见。
-		// **这与参考实现完全一致**（实测 Python：`is_windows()=True`、`pid_alive(自己的子进程)=False`），
-		// 所以这里只记录，不断言 —— 本地启停那类判据必须在**原生 Windows** 上验收。
 		t.Logf("WSL interop：进程原语按 Windows 行事，看不到 Linux 子进程（与参考实现一致，#12）")
 	}
 }

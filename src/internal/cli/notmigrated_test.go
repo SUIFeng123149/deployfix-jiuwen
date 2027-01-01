@@ -32,14 +32,6 @@ import (
 	"deployfix/src/internal/winservice"
 )
 
-// 未迁移这一档的三条守卫。
-//
-// 判据（docs §10.4 第 75 / 78 条 + `handoff/CURRENT.md` ⑤）：
-//  ① **覆盖账本**：命令树的每一条要么"已实现"、要么"登记未迁移"（现算，不靠人记）；
-//  ② **响亮**：未迁移的命令必须非 0 退出 + 文案里点名模块（`internal/...`）+ 说清"这一步没做"；
-//  ③ **一个原语都不碰**：未迁移的命令**一次钩子调用都不许发生** —— 否则就是"半跑"，
-//    那比"完全没跑"更危险（用户会以为它做了半件事）。
-
 // TestEveryCommandIsImplementedOrRegistered 覆盖账本。
 func TestEveryCommandIsImplementedOrRegistered(t *testing.T) {
 	paths := cli.CommandPaths()
@@ -63,17 +55,11 @@ func TestEveryCommandIsImplementedOrRegistered(t *testing.T) {
 		if inImplemented && registered[path] {
 			t.Errorf("命令 `%s` 同时出现在「已实现」与「未迁移」表里（要么实现、要么登记）", path)
 		}
-		// ⚠ **精确登记**（第十一批 H 轨的反证发现的缺口，见 docs_section ⑦）：
-		// `ResolveNotMigrated` 是**含逐级回退**的（`kb search` → `kb`），于是"把某条命令从
-		// 已实现清单里删掉"可以**静默落进父组那条登记**（模块名还是父组的）—— 上面那两条
-		// 判据都拦不住（`inRegistered` 为真、`registered[path]` 为假但没人问）。
-		// 所以这里补一条：**有自己命令体的命令**必须**精确**登记，不许只靠父组回退。
 		if !inImplemented && cli.CommandHasOwnBody(path) && !registered[path] {
 			t.Errorf("命令 `%s` 只有**父组回退**的登记（`%s` 不在未迁移表里）—— 记账不精确："+
 				"它会被当成父组那条命令的未迁移，模块名也是错的", path, path)
 		}
 	}
-	// 反向：登记表里的路径必须真的存在（过期条目也要红）。
 	known := map[string]bool{}
 	for _, path := range paths {
 		known[path] = true
@@ -90,7 +76,6 @@ func TestEveryCommandIsImplementedOrRegistered(t *testing.T) {
 	}
 }
 
-// countingDeps 是一套**只计数**的注入点：任何一次调用都会把名字记进 touched。
 func countingDeps(touched *[]string) cli.Deps {
 	note := func(name string) { *touched = append(*touched, name) }
 	return cli.Deps{
@@ -128,29 +113,14 @@ func countingDeps(touched *[]string) cli.Deps {
 		},
 		EngineTokenPath: func(map[string]any) string { note("EngineTokenPath"); return "" },
 		EngineServe:     func(string, int) error { note("EngineServe"); return nil },
-		// `pick-folder`（P3 第十三块）：**只计数不弹框** —— 这一套假件是"未迁移命令
-		// 一个原语都不许碰"的哨兵（`TestNotMigratedCommandsTouchNoPrimitive`），
-		// 而 `pick-folder` 现在**不在**未迁移表里（已销账），它这条钩子存在只为让
-		// `Require()` 的 15 项都齐（缺一项会让别的命令当场 panic）。
-		PickFolder: func([]string, io.Writer) int { note("PickFolder"); return 0 },
-		// 开箱向导三条（P5：`setup` 已销账 ⇒ 也不在未迁移表里）：同样只为让
-		// `Require()` 的 19 项都齐；`SetupInteractive` 回 false（非 TTY = 只读那一档）。
+		PickFolder:      func([]string, io.Writer) int { note("PickFolder"); return 0 },
 		SetupRun: func(setupwizard.RunSetupOptions) (*setupwizard.SetupResult, error) {
 			note("SetupRun")
 			return &setupwizard.SetupResult{}, nil
 		},
 		SetupInteractive: func() bool { note("SetupInteractive"); return false },
 		SetupPrompt:      func(string, io.Writer) string { note("SetupPrompt"); return "" },
-		// 体检（第十批 · C 轨接线，18 → 19）：同样只为让 `Require()` 齐。
-		// 回一份**空结果**（`Render()` 无行、退出码 0）—— 假件**不许真出网**；
-		// 真出网那条路由 `internal/doctor` 自己的闸门守卫与 `acceptance/55` 钉。
-		// ── 第十一批 · H 轨（26 条里真接的 23 条 = 45 个新钩子）：**只计数、不碰机器**。
-		//
-		// `Require()` 现在要求 **64 项全齐**（缺一项 ⇒ 命令体一进去就 panic 点名），
-		// 所以**手拼 Deps 的这几处必须一起长** —— `internal/cli/notmigrated_test.go`、
-		// `acceptance/32/main.go` 与 `acceptance/60/main.go`（第十批就是靠这条判据抓到
-		// 漏填的：另一处停在上一个数；v0.56.156 加 DemoProject 时 `acceptance/60` 正是这么红的）。
-		InitConfig: func(bool) (string, error) { note("InitConfig"); return "", nil },
+		InitConfig:       func(bool) (string, error) { note("InitConfig"); return "", nil },
 		ConfigUserValues: func() (map[string]any, bool, error) {
 			note("ConfigUserValues")
 			return nil, false, nil
@@ -198,8 +168,6 @@ func countingDeps(touched *[]string) cli.Deps {
 			profile := models.NewProjectProfile("")
 			return &profile, nil
 		},
-		// v0.56.156（注入点 120）：`up demo` 的魔法值解析。假件回空串 = 「不是样例关键词」，
-		// 于是这些只计数的命令照旧把参数当路径 —— 一个文件都不会往磁盘上写。
 		DemoProject: func(string) (string, error) { note("DemoProject"); return "", nil },
 		CollectEnv: func() *envfingerprint.Fingerprint {
 			note("CollectEnv")
@@ -329,9 +297,6 @@ func countingDeps(touched *[]string) cli.Deps {
 			note("DoctorRun")
 			return doctor.CommandResult{}, nil
 		},
-		// ── 第十二批 · S 轨（`report` / `replay` / `rollback` 三条的 10 个钩子）─────────
-		// 同样**只计数、不碰机器**：这几条命令体都真跑（已销账），所以它们**不在**
-		// 未迁移表里；这些钩子存在只为让 `Require()` 的 82 项全齐。
 		SessionGet: func(string) (*pyjson.Object, error) {
 			note("SessionGet")
 			return nil, nil
@@ -393,14 +358,6 @@ func countingDeps(touched *[]string) cli.Deps {
 			note("RemoteDeploy")
 			return connections.RemoteDeployResult{}
 		},
-		// ── 第十二批 · S2 轨（会话三条 + C 组四条 = 18 个钩子）────────────────────────
-		// 同样**只计数、不碰机器**：这七条命令体都真跑（已销账），所以它们**不在**
-		// 未迁移表里；这些钩子存在只为让 `Require()` 的 110 项全齐。
-		//
-		// ⚠ 会话三条那两格（`AgentSessionStart` / `AgentSessionRun`）在本测试里回**零值**
-		// —— "未迁移的命令一个注入点都不许碰"（`TestNotMigratedCommandsTouchNoPrimitive`）
-		// 靠的就是这一套计数假件；真跑会话的判据在两平台 `acceptance/61` 与
-		// `internal/cli/run_diagnose_test.go` 的注入版里。
 		AgentSessionStart: func(string) (agent.SessionBoot, error) {
 			note("AgentSessionStart")
 			return agent.SessionBoot{}, nil
@@ -468,15 +425,6 @@ func countingDeps(touched *[]string) cli.Deps {
 			return release.UpdateApplyResult{}
 		},
 
-		// ── 第十三批 · S3 轨（`ask`：两块交互原语 + `internal/intake` 的七缝）──────────
-		//
-		// 同样**只计数、不碰机器**：`ask` 在本轨销账（`notMigrated` 清零）⇒ 这套计数假件
-		// 现在是"未迁移命令一个原语都不许碰"那条判据的**空转守卫**的一半
-		//（另一半在 `TestNotMigratedCommandsAreLoud` 的显式"空表"断言里）；
-		// 这些钩子存在只为让 `Require()` 的 **119** 项全齐。
-		//
-		// ⚠ 两块交互原语回 `LineEOF`（**不是** `LineInput{Text: ""}`）：回后者就等于
-		// 把"EOF 当空串"那条**死循环**的老路重新接上（本轨的全部意义就在这一格）。
 		ReadLineEOF: func(string) secrets.LineResult {
 			note("ReadLineEOF")
 			return secrets.LineResult{Kind: secrets.LineEOF}
@@ -514,16 +462,10 @@ func countingDeps(touched *[]string) cli.Deps {
 	}
 }
 
-// TestNotMigratedCommandsAreLoud 未迁移的命令：非 0 退出 + 点名模块 + 说清"这一步没做"。
-//
-// 必须**把位置参数补全**再跑：缺参数的命令在 click 那一层就 exit 2（用法错误），
-// 走不到命令体 —— 那是**正确**的（参考实现同样如此），不是未迁移的判据。
 func TestNotMigratedCommandsAreLoud(t *testing.T) {
 	checked := 0
 	for _, path := range cli.NotMigratedCommands() {
 		if !cli.CommandHasOwnBody(path) {
-			// 没有自己的命令体的组（`deployfix kb` 不带子命令 → click 给"缺命令"用法错误）：
-			// 那条路径由**解析器**忠实复刻，不走"未迁移"这一档。
 			continue
 		}
 		module, _, found := cli.ResolveNotMigrated(path)
@@ -563,17 +505,6 @@ func TestNotMigratedCommandsAreLoud(t *testing.T) {
 		}
 		checked++
 	}
-	// 下限跟着**账本**走（不是"放宽判据"）：第十一批 · H 轨把 23 条 + G 轨交付后的 5 条
-	// `kb*` 真接上之后，登记表从 43 条降到 **14 条**（**全部**有自己的命令体）；
-	// 第十二批 · S 轨又销掉 `report` / `replay` / `rollback` + `remote secret` /
-	// `remote doctor` / `remote deploy` 六条 ⇒ **8 条**；
-	// 第十二批 · S2 轨把 `diagnose` / `up` / `resume` / `client` / `update` /
-	// `install-client` / `uninstall-client` 七条接上 ⇒ **1 条**；
-	// **第十三批 · S3 轨**把最后一条 `ask` 接上（两块交互原语补出来之后）⇒ **0 条**。
-	//
-	// ⚠ **空表这一档必须显式断言「空」**（不是留一个"循环 0 次所以 PASS"的空转形状
-	// —— 教训 224 族）：上面那个 `for` 在表空时一次都不跑，于是这条守卫会**假绿**。
-	// 所以清空时改判三件事：表**真的**空 + `ask` 在"已实现"里 + 那条登记**不在**册。
 	if checked == 0 {
 		if len(cli.NotMigratedCommands()) != 0 {
 			t.Errorf("一条都没检查到，而未迁移表是非空的（%v）—— 守卫空转了",
@@ -596,16 +527,6 @@ func TestNotMigratedCommandsAreLoud(t *testing.T) {
 	}
 }
 
-// TestEngineCommandsWiredToInternalEngine 任务书点名的那一条（**P3 第三块 + P3 第八块已销账**）：
-//
-//   - `engine start` / `engine stop` / `engine status` / **`engine serve`** **接上了
-//     `internal/engine`** ⇒ 它们在"已实现"清单里、**不在**未迁移表里；
-//   - `engine serve` 的整条链在本轮（P3 第八块）才真的通：`internal/engine.Serve` 的流程
-//     早就迁完（隐藏控制台 → 对齐数据目录 → token 幂等 → 起 App），P3 第六块补上了
-//     `web.Build(...).Handler()`，**最后一块**是 UI 静态文件的落点
-//     （`internal/webstatic`：`go:embed` 的 `web/static/index.html` 副本）——
-//     没有它，接上就是"引擎起来了 `/` 却 404"（白屏），所以那之前一直**如实不接**。
-//     现在它**必须**在已实现清单里：还留在未迁移表里就说明接线被回退了。
 func TestEngineCommandsWiredToInternalEngine(t *testing.T) {
 	implemented := map[string]bool{}
 	for _, path := range cli.ImplementedCommands() {
@@ -621,8 +542,6 @@ func TestEngineCommandsWiredToInternalEngine(t *testing.T) {
 	}
 }
 
-// TestNotMigratedCommandsHelpStillWorks 未迁移**不影响 `--help`**：
-// 帮助是纯规格（命令名 / flag / 用法行），一条命令都不需要那一层实现。
 func TestNotMigratedCommandsHelpStillWorks(t *testing.T) {
 	touched := []string{}
 	deps := countingDeps(&touched)

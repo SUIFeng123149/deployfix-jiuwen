@@ -9,19 +9,6 @@ import (
 	"deployfix/src/internal/services"
 )
 
-// 顺序类契约（§10.4 第 49 / 107 / 128 条）。
-//
-// `pyjson.CanonicalString` 会**按 key 排序**，所以"保序对象里的键序"在金标比对里是隐形的
-// —— 必须单独钉。本域有三处进用户视野的顺序：
-//
-//  1. `ServiceBlock` 的键序（生成的 compose 文件里"image → container_name → restart →
-//     environment → ports → healthcheck"就是用户读到的顺序）；
-//  2. `healthcheck` 块的键序（`test → interval → timeout → retries`）；
-//  3. `Constants()` 的键序。
-//
-// 数组里的顺序（依赖列表 / `service_order` / `ready` 行 / `calls`）由金标自己冻住，
-// 这里只补"键序"这一维。
-
 func assertDepsFieldOrder(t *testing.T, label string, obj *pyjson.Object, want []string) {
 	t.Helper()
 	got := []string{}
@@ -43,7 +30,6 @@ func TestServiceBlockKeyOrder(t *testing.T) {
 	assertDepsFieldOrder(t, "ServiceBlock(mysql)", block,
 		[]string{"image", "container_name", "restart", "environment", "ports", "healthcheck"})
 
-	// 没有环境变量 / 没有健康检查的 kind（redis）少两个键，但**剩下的顺序不变**。
 	redis, err := deps.ServiceBlock("redis", deps.Dependency{Kind: "redis"}, "redis", nil)
 	if err != nil {
 		t.Fatalf("ServiceBlock 报错：%v", err)
@@ -58,7 +44,6 @@ func TestHealthcheckBlockKeyOrder(t *testing.T) {
 		pyjson.NewObjectFrom(pyjson.F("MSSQL_SA_PASSWORD", "pw")))
 	assertDepsFieldOrder(t, "HealthcheckBlock", block,
 		[]string{"test", "interval", "timeout", "retries"})
-	// `{MSSQL_SA_PASSWORD}` 必须被**渲染**（复用 `services.RenderPlaceholders` 的那一份）。
 	raw, _ := block.Get("test")
 	items, _ := raw.([]any)
 	found := false
@@ -96,7 +81,6 @@ func TestDatabaseKeyOrderSurvives(t *testing.T) {
 	assertDepsFieldOrder(t, "mysql environment", environment,
 		[]string{"MYSQL_ROOT_PASSWORD", "MYSQL_DATABASE", "MYSQL_USER", "MYSQL_PASSWORD"})
 
-	// root 用户那一档**没有** MYSQL_USER / MYSQL_PASSWORD（MySQL 8 入口脚本会拒绝）。
 	rootBlock, err := deps.ServiceBlock("mysql",
 		deps.Dependency{Kind: "mysql", User: "root", Password: "p"}, "mysql", nil)
 	if err != nil {
@@ -111,8 +95,6 @@ func TestDatabaseKeyOrderSurvives(t *testing.T) {
 		[]string{"MYSQL_ROOT_PASSWORD", "MYSQL_DATABASE"})
 }
 
-// TestServiceOrderFollowsInputOrder `services` 段的服务顺序 = **输入依赖的顺序**
-// （不是 `DEP_KINDS` 的顺序），多实例按出现次序追加 `1` / `2`…
 func TestServiceOrderFollowsInputOrder(t *testing.T) {
 	items := []deps.Dependency{
 		{Kind: "redis", Port: 6379},

@@ -30,7 +30,6 @@ func (s *stubChannel) SetOnApproval(func(map[string]any) bool)    {}
 func (s *stubChannel) Close() int                                 { return 0 }
 func (s *stubChannel) RespondApproval(map[string]any, bool) error { return nil }
 
-// ReadEvent：先把脚本里的事件发完，然后**永远阻塞**（模拟 EOF 不来）。
 func (s *stubChannel) ReadEvent() (map[string]any, bool, error) {
 	if len(s.events) > 0 {
 		event := s.events[0]
@@ -61,7 +60,6 @@ func pumpFor(t *testing.T, events []map[string]any) (string, *RemoteDeployResult
 	}
 }
 
-// TestPumpStopsOnATerminalEvent —— 见到 `session_done` 就得收手：真 agent 常驻，EOF 不会来。
 func TestPumpStopsOnATerminalEvent(t *testing.T) {
 	outcome, result, _ := pumpFor(t, []map[string]any{
 		{"type": "log", "seq": 1},
@@ -75,13 +73,11 @@ func TestPumpStopsOnATerminalEvent(t *testing.T) {
 	}
 }
 
-// TestPumpStillFollowsNonTerminalEvents —— 别把「每来一条事件就收手」写成了。
 func TestPumpStillFollowsNonTerminalEvents(t *testing.T) {
 	result := &RemoteDeployResult{SessionID: "s1"}
 	channel := &stubChannel{release: make(chan struct{})}
 	done := make(chan string, 1)
 	go func() {
-		// 只有一条非终态事件，之后 ReadEvent 阻塞 —— pump 必须继续等。
 		channel.events = append(channel.events, map[string]any{"type": "log", "seq": 1})
 		done <- pump(channel, result, nil, DeployOptions{}, func(float64) {},
 			func() float64 { return 0 }, func(string) {})
@@ -97,8 +93,6 @@ func TestPumpStillFollowsNonTerminalEvents(t *testing.T) {
 	}
 }
 
-// TestTerminalEventSetMatchesTheRemoteEngine —— 远端引擎发的是 `session_done`，
-// 参考实现那组里偏偏没有它，这一条把「认得出」钉住。
 func TestTerminalEventSetMatchesTheRemoteEngine(t *testing.T) {
 	for _, name := range []string{"done", "job_done", "job_error", "session_cancelled", "session_done"} {
 		if !isTerminalEvent(map[string]any{"type": name}) {
@@ -112,8 +106,6 @@ func TestTerminalEventSetMatchesTheRemoteEngine(t *testing.T) {
 	}
 }
 
-// TestTerminalPayloadCarriesTheReason —— `session_done` 的 payload 里就写着「为什么停」，
-// 而 `session.list` 那一行是 null：只问 list 会得到「ERROR，没有下文」。
 func TestTerminalPayloadCarriesTheReason(t *testing.T) {
 	event := map[string]any{"type": "session_done", "seq": 2, "payload": map[string]any{
 		"state":   "ERROR",

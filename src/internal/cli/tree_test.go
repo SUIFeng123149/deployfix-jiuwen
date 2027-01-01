@@ -16,19 +16,8 @@ import (
 //go:embed testdata/command_tree.json
 var commandTreeJSON []byte
 
-// 金标（渲染基准，**只读**，不许改）：internal/cli → 仓库根 testdata/golden/cli/expected.json
 const treeGoldenCLIPath = "../../testdata/golden/cli/expected.json"
 
-// JSON 键 ↔ Go 字段映射（snake_case → CamelCase）：
-//
-//	treeParam: name→Name, kind→Kind, long_opts→LongOpts, short_opts→ShortOpts,
-//	           neg_long_opts→NegLongOpts, neg_short_opts→NegShortOpts, types_text→TypesText,
-//	           help_items→HelpItems, required→Required, hidden→Hidden, panel→Panel,
-//	           nargs→Nargs, multiple→Multiple, is_flag→IsFlag, count→Count, arg_name→ArgName
-//	treeNode:  name→Name, help→Help, short_help→ShortHelp, epilog→Epilog,
-//	           deprecated→Deprecated, hidden→Hidden, no_args_is_help→NoArgsIsHelp,
-//	           invoke_without_command→InvokeWithoutCommand, usage_suffix→UsageSuffix,
-//	           params→Params, subs→Subs
 type treeParamJSON struct {
 	Name         string   `json:"name"`
 	Kind         string   `json:"kind"`
@@ -149,7 +138,6 @@ func treeLoadGolden(t *testing.T) *treeGoldenFile {
 	return &golden
 }
 
-// eq 系列：不一致就报出**完整路径**（如 kb/search.Params[1].HelpItems）。
 func treeEqString(t *testing.T, path, got, want string) {
 	t.Helper()
 	if got != want {
@@ -240,7 +228,6 @@ func treeDiffNode(t *testing.T, path string, got, want *treeNode) {
 	}
 }
 
-// TestTreeMatchesDump 核心断言：内嵌 dump 与 commandTree **逐节点、逐参数、逐字段**相等。
 func TestTreeMatchesDump(t *testing.T) {
 	dump := treeLoadDump(t)
 	treeDiffNode(t, "<root>", commandTree, dump.Root.toTree())
@@ -296,7 +283,6 @@ func TestTreeShape(t *testing.T) {
 	}
 }
 
-// TestTreeUsageSuffixes 三条 usage 后缀逐字（金标里 help_top / help_selfcheck / service plan 错误行）。
 func TestTreeUsageSuffixes(t *testing.T) {
 	cases := []struct {
 		path []string
@@ -318,7 +304,6 @@ func TestTreeUsageSuffixes(t *testing.T) {
 	}
 }
 
-// treeGoldenHelpCases 14 份 help 金标 → 命令路径（显式列表，顺序按金标里的名字）。
 var treeGoldenHelpCases = []struct {
 	key  string
 	path []string
@@ -339,7 +324,6 @@ var treeGoldenHelpCases = []struct {
 	{"config_help", []string{"config"}},
 }
 
-// TestTreeGoldenHelpPaths 14 份 help 的路径都能查出节点，且金标里的 Usage 行 == "Usage: root <path> <UsageSuffix>"。
 func TestTreeGoldenHelpPaths(t *testing.T) {
 	golden := treeLoadGolden(t)
 	if len(treeGoldenHelpCases) != 14 {
@@ -358,7 +342,6 @@ func TestTreeGoldenHelpPaths(t *testing.T) {
 			t.Errorf("金标里没有 invocation %q", tc.key)
 			continue
 		}
-		// 路径必须等于金标 argv 去掉结尾 --help 后的命令路径（从金标里抽，不手抄）。
 		if len(inv.Argv) == 0 || inv.Argv[len(inv.Argv)-1] != "--help" {
 			t.Errorf("%s: 金标 argv = %q, want 以 --help 结尾", tc.key, inv.Argv)
 			continue
@@ -384,7 +367,6 @@ func TestTreeGoldenHelpPaths(t *testing.T) {
 		}
 	}
 
-	// 金标里所有 help_* / config_help 都必须在上面的显式列表里（防新增 help 漏挂）。
 	for key := range golden.Invocations {
 		if !strings.HasPrefix(key, "help_") && key != "config_help" {
 			continue
@@ -395,12 +377,6 @@ func TestTreeGoldenHelpPaths(t *testing.T) {
 	}
 }
 
-// treeGoldenPanelNames 从金标 help_top 的 Commands 面板里抽命令名。
-// 几何规则（只依赖金标文本，不依赖我们自己的树）：
-//   - 面板行 = 以 '│' 开头、夹在 "╭─ ... Commands ..." 与 "╰" 之间的行；
-//   - 去掉 '│' 后的**最小**首个非空格偏移 = 命令名列起点；
-//   - 比它大的最小偏移 = 描述列起点（换行续行都从那儿开始）；
-//   - 首个非空格偏移 == 命令名列起点的行 = 命令名行。
 func treeGoldenPanelNames(t *testing.T, stdout, title string) []string {
 	t.Helper()
 	lines := strings.Split(stdout, "\n")
@@ -458,8 +434,6 @@ func treeGoldenPanelNames(t *testing.T, stdout, title string) []string {
 	return names
 }
 
-// TestTreeTopLevelNamesMatchGolden 顶层 32 个子命令（含 hidden）与金标 help_top 的 Commands 面板对齐：
-// 面板里出现的名字集合 == 非 hidden 的根子命令（顺序也一致）；hidden 的不在面板里。
 func TestTreeTopLevelNamesMatchGolden(t *testing.T) {
 	golden := treeLoadGolden(t)
 	inv, ok := golden.Invocations["help_top"]
@@ -562,17 +536,7 @@ func treeParamByName(t *testing.T, path []string, name string) treeParam {
 	return treeParam{}
 }
 
-// TestTreeParserFieldInvariants 钉住解析侧要用的字段（Nargs / Multiple / IsFlag / Count / ArgName）。
-// 这些取值都在生成 dump 时用**真 click 对象**核过（_scratch/round_p3_2/tree_probe_extra.py +
-// tree_check_newfields.py），这里把核过的事实钉成断言，防"抽取退化成恒 0 / 恒 false"：
-//   - 213 个参数里 nargs != 1 的只有 config set 的 pairs（list[str] → -1）；
-//   - multiple == true 只有两处：remote add 的 --tag、remote capabilities 的 --name；
-//   - count == true 一处也没有（本树没有计数开关）；
-//   - is_flag == true 的 121 个参数，类型格一律为空（bool 被 _print_options_panel 滤掉）；
-//   - 每个叫 help 的参数都是 flag；
-//   - ArgName 口径：argument 写 click 的 param.name，option 一律 ""。
 func TestTreeParserFieldInvariants(t *testing.T) {
-	// ① config set 的 pairs argument：list[str] ⇒ Nargs = -1、Required。
 	pairs := treeParamByName(t, []string{"config", "set"}, "pairs")
 	if pairs.Kind != "argument" {
 		t.Errorf("config/set.pairs.Kind = %q, want argument", pairs.Kind)
@@ -587,7 +551,6 @@ func TestTreeParserFieldInvariants(t *testing.T) {
 		t.Errorf("config/set.pairs.ArgName = %q, want %q", pairs.ArgName, "pairs")
 	}
 
-	// ② service plan 的 name argument。
 	plan := treeParamByName(t, []string{"service", "plan"}, "name")
 	if plan.Kind != "argument" {
 		t.Errorf("service/plan.name.Kind = %q, want argument", plan.Kind)
@@ -605,7 +568,6 @@ func TestTreeParserFieldInvariants(t *testing.T) {
 		t.Errorf("service/plan.UsageSuffix = %q, want %q", got, "[OPTIONS] {name}")
 	}
 
-	// ③ 全树：字段的取值面 + 口径一致性。
 	var (
 		nParams, nFlag int
 		oddNargs       []string
@@ -666,10 +628,6 @@ func TestTreeParserFieldInvariants(t *testing.T) {
 	walk(commandTree, "<root>")
 
 	if nParams != 214 {
-		// 213 是参考实现（Python / typer）树里的参数数；**214 = 213 + 1**：
-		// v0.56.65 加的那一个 `client --close-action`（用户第 3 条：关窗动作偏好）。
-		// 它是**隐藏开关**（`Hidden=true`）⇒ 不进 `--help`，`help_client` 金标因此逐字节不变；
-		// 隐藏的理由与"重生成之后必须加回来"的提醒写在 `testdata/command_tree.json` 的 `_go_extras`。
 		t.Errorf("参数总数 = %d, want 214（213 参考 + 1 个 Go 侧隐藏项 close_action）", nParams)
 	}
 	if nFlag != 121 {

@@ -18,10 +18,6 @@ func TestConcurrentCallsUseIsolatedContext(t *testing.T) {
 		models.EnvFingerprint{},
 		t.TempDir(),
 	)
-	// ExecCommand needs the subprocess gate, and reads its timeout and output
-	// limit from Config and context fields. A private pointer in Config lets
-	// both calls run that lookup concurrently and proves they have separate
-	// contexts without starting a host command.
 	t.Setenv("DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS", "1")
 	t.Setenv("DEPLOYFIX_AGENT_ALLOW_WRITE", "1")
 	ctx.Config = map[string]any{

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Freeze one Compose spec, confirm it, then issue a receipt for the separately
-# verified launcher. Possession of this receipt is not signing authority.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 export MSYS2_ARG_CONV_EXCL='*'

@@ -12,38 +12,9 @@ import (
 	"deployfix/src/internal/toolchain"
 )
 
-// 本文件是这一层的**主函数** `RunSelfCheck`（参考实现的 `run_selfcheck`）。
-//
-// 九段检查的顺序**就是契约**（用户看到的表格顺序）：
-//
-//	1) 执行环境（平台 / 容器形态 / `deploy_mode=local|auto|container` 的降级）
-//	2) docker CLI 与守护进程（不可达 → **自动拉起 Docker Desktop**，带等待窗口）+ compose 兼容层
-//	3) 端口占用（**自动改 compose 宿主端口 + 备份 + 同步 meta**）
-//	4) 资源（内存 / 磁盘 —— 只给手动步骤：改 .wslconfig 要重启 WSL、清镜像是破坏性操作）
-//	5) 镜像缺失（**自动拉取**，各候选源独立超时 + NO_PROXY 重试）
-//	5.5) 工具链环境对齐（用户级安装 / 容器 shim）
-//	6) 代理
-//	7) 文件卫生（CRLF → LF）
-//	8) 工程位置（`/mnt/` 挂载 = IO 慢）
-//	9) LLM 就绪
-//
-// ⚠ 四个"会改机器"的动作各自挂闸门（**关着时进门第一步就如实说明，不尝试**）：
-//
-//	起 Docker Desktop / 拉镜像 / docker info / compose 探测 → DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS
-//	本地 Ollama 探测                                        → DEPLOYFIX_SELFCHECK_ALLOW_NETWORK
-//	改 compose 端口 / 同步 meta / CRLF 改写 / 容器 shim      → DEPLOYFIX_SELFCHECK_ALLOW_WRITE
-//	用户级安装工具链 / JDK                                  → DEPLOYFIX_TOOLCHAIN_ALLOW_INSTALL（复用已迁层）
-
-// Options 是 `run_selfcheck` 的全部入参。
-//
-// **Go 没有关键字默认值**：调用方请从 `DefaultOptions()` 起步再覆盖需要的字段 ——
-// 本函数**不**把 `0` / `false` 解释成"用默认值"（那会制造第二个默认值来源，
-// 与 docs §10.4 第 22 条同族）。
 type Options struct {
-	// ProjectRoot `project_root`（空串 = 参考实现的 `None`）。
 	ProjectRoot string
-	// Env 调用方传进来的环境事实（**复用 `internal/envfingerprint` 的结论**）。
-	Env EnvFacts
+	Env         EnvFacts
 	// Config 应用配置（`llm` / `toolchain` 两段被读）。
 	Config map[string]any
 	// ComposePath `compose_path`（空串 = `None`）。
@@ -73,25 +44,13 @@ type Options struct {
 	// DeployMethod 项目形态（compose/dockerfile/script/local/systemd/k8s/helm）。
 	DeployMethod string
 	// DeployMode 用户在设置里选的部署方式（`local` / `container` / `auto`）。
-	DeployMode string
-	// LocalViable 项目里有没有**可本机直跑**的东西（探测到技术栈标记 / 形态本身是 local/脚本）。
+	DeployMode  string
 	LocalViable bool
-	// SkipLLM **跳过「LLM 就绪」那一段**（M6 · N5 确定性执行档）。
-	//
-	// 为什么需要它：确定性档（`[deploy].executor = "direct"`）的**整条卖点**是"没有 API key 的
-	// 机器也能部署"。而自检的第 9 段在没 key、没本地 Ollama 时是 **BLOCK + manual**，
-	// `block_on_error` 默认 true ⇒ 用户在**进入部署之前**就被拦下 —— 而那条路上一个 token
-	// 都不会花，拦它是在拦一件不需要的事（"缺 LLM"对确定性档不是缺口，是**已知前提**）。
-	//
-	// **零值 = 今天的行为**（不设它 ⇒ 第 9 段照跑、照判）。只在 executor=direct 时由
-	// `internal/cli` 置 true —— 默认路径一个字节都不变（金标 `selfcheck` 域不碰）。
-	SkipLLM bool
+	SkipLLM     bool
 	// Progress 进度回调（长操作的状态推给前端；可为 nil）。
 	Progress func(string)
 }
 
-// DefaultOptions 是参考实现的默认值（`auto_fix/auto_pull/auto_remap_ports/auto_start_docker/
-// auto_install_tools=True`、`pull_timeout_s=600`、`daemon_wait_s=120`、`deploy_mode="auto"`）。
 func DefaultOptions() Options {
 	return Options{
 		AutoFix:          true,
@@ -133,8 +92,6 @@ func RunSelfCheck(d Deps, opts Options) *Report {
 	}
 	cenv := &ContainerEnv{}
 	if needsContainers || !localOnly {
-		// 用**注入的 runner**（与其余检查同一个探测通道：测试可替身、结果确定），
-		// 而且**不读也不写缓存**（`use_cache=False`）。
 		cenv = d.ProbeContainers(simpleRunFunc(d))
 	}
 	if cenv == nil {
@@ -156,8 +113,6 @@ func RunSelfCheck(d Deps, opts Options) *Report {
 		}
 	}
 
-	// ──「自动」的语义（v0.56.42）──
-	// 能本机直跑就如实降级（并把原因写清楚），否则仍然拦下但说清两条出路。
 	downgradeReason := ""
 	if opts.DeployMode == "auto" && needsContainers && !cenv.Ready() && opts.LocalViable {
 		downgradeReason = cenv.Headline
@@ -228,7 +183,6 @@ func RunSelfCheck(d Deps, opts Options) *Report {
 		report.Add(Check{Key: "platform", Title: "执行环境", Status: OK, Detail: plat + "（" + kind + "）"})
 	}
 
-	// 2) docker CLI / 守护进程（不可达 → 尝试启动 Docker Desktop）
 	method := strings.ToLower(pyStrip(opts.DeployMethod))
 	skipDocker := localOnly || (opts.DeployMode == "auto" &&
 		(method == "local" || method == "script" || method == "systemd"))
@@ -283,8 +237,6 @@ func RunSelfCheck(d Deps, opts Options) *Report {
 		if !dockerOK {
 			detail := "不可达：" + out
 			if code != 0 && opts.AutoFix && opts.AutoStartDocker && subprocessGated {
-				// **闸门关着进门第一步就如实说明**：不是"试过了但修不好"，
-				// 而是"这一步没做"（docs §10.4 第 55/72 条）。
 				detail += GateNote(EnvAllowSubprocess)
 			}
 			report.Add(Check{Key: "docker_daemon", Title: "Docker 守护进程", Status: BLOCK,
@@ -323,7 +275,6 @@ func RunSelfCheck(d Deps, opts Options) *Report {
 		}
 	}
 
-	// 3) 端口占用 → 自动改 compose 宿主端口（备份原文件）
 	used := map[int]bool{}
 	for _, port := range opts.Env.PortsInUse {
 		used[port] = true
@@ -336,8 +287,6 @@ func RunSelfCheck(d Deps, opts Options) *Report {
 	}
 	sort.Ints(conflict)
 	if len(opts.Ports) > 0 && len(conflict) > 0 {
-		// 参考实现的条件是 `auto_fix and auto_remap_ports and compose_path and
-		// Path(compose_path).is_file()` —— 短路顺序也照抄（`is_file` 只在需要时问）。
 		remapAllowed := opts.AutoFix && opts.AutoRemapPorts && opts.ComposePath != "" &&
 			d.FS.IsFile(opts.ComposePath)
 		writeGated := GateClosedWrite(d.GateEnv)
@@ -388,7 +337,6 @@ func RunSelfCheck(d Deps, opts Options) *Report {
 			Detail: "空闲：" + pyStr(pyjson.AsList(opts.Ports))})
 	}
 
-	// 4) 资源（改 .wslconfig 需重启 WSL、清镜像是破坏性操作 → 只给手动步骤）
 	if opts.MemMB != 0 && opts.Env.FreeMemMB != nil {
 		free := *opts.Env.FreeMemMB
 		if free < opts.MemMB {
@@ -419,7 +367,6 @@ func RunSelfCheck(d Deps, opts Options) *Report {
 		}
 	}
 
-	// 5) 镜像缺失 → 自动拉取（失败且检测到代理时 NO_PROXY 重试）
 	if dockerOK && len(opts.Images) > 0 && !skipDocker {
 		missing := []string{}
 		for _, image := range opts.Images {
@@ -463,7 +410,6 @@ func RunSelfCheck(d Deps, opts Options) *Report {
 					pyStr(pyjson.AsList(names))
 				fix := "手动执行：" + joinStrings(pulls, "；") +
 					"（失败原因：" + failed[0][1] + "）"
-				// 2026-10-24 实测：加速源要登录时这一档只会说「超时/失败」，得单独点破。
 				if registry := AuthHint(failed); registry != "" {
 					detail += "（其中一条是**镜像源要求登录**）"
 					// M1 · E1：配了凭据的话术要明说"已经试过配置里的凭据"，否则用户会以为
@@ -503,7 +449,6 @@ func RunSelfCheck(d Deps, opts Options) *Report {
 		}
 	}
 
-	// 5.5) 工具链环境对齐（v0.12.0）：mvnw → 本机 → 用户级安装 → 容器兜底
 	autoInstall := opts.AutoFix && opts.AutoInstallTools
 	gates := ToolGates{
 		Install: autoInstall && !toolchain.GateClosedInstall(d.GateEnv),
@@ -548,10 +493,6 @@ func RunSelfCheck(d Deps, opts Options) *Report {
 		report.Add(Check{Key: "path_io", Title: "工程位置", Status: OK, Detail: root})
 	}
 
-	// 9) LLM（真实 key / 自动探测本地 Ollama；密钥无法代填）
-	//
-	// M6 · N5：确定性执行档**跳过这一段**（那是"不需要模型"的档 —— 拦它等于拦一件不必要的
-	// 事，见 `Options.SkipLLM`）。**空值 ⇒ 老行为**（这一段照跑、照判，金标不变）。
 	if !opts.SkipLLM {
 		report.Add(CheckLLM(d, opts.Config, ""))
 	}
@@ -577,7 +518,6 @@ func orFallback(value string, fallback string) string {
 	return value
 }
 
-// windowsPrefix 复刻 `'Windows 原生（' + plat + '）' if plat.startswith('win') else plat`。
 func windowsPrefix(plat string) string {
 	if strings.HasPrefix(plat, "win") {
 		return "Windows 原生（" + plat + "）"
@@ -585,7 +525,6 @@ func windowsPrefix(plat string) string {
 	return plat
 }
 
-// formatNumber 复刻 f-string 里的数字文本（`{12.5}` / `{20.0}`）。
 func formatNumber(value float64) string {
 	return pyjson.FormatFloat(value)
 }

@@ -5,23 +5,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// ── `install-client` / `uninstall-client`（第十二批 · S2 轨）─────────────────────
-//
-// 判据层整份在 `internal/install`（`client_installer` 的对位：`ClientPlanInstall` /
-// `ClientInstall` / `ClientUninstall`），本层只做"读 flag → 调包 → 打那几行 → 回码"。
-//
-// ⚠ **三条都会真写安装目录**（写盘闸门 `DEPLOYFIX_INSTALL_ALLOW_WRITE`、
-// 子进程闸门 `DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS`、快捷方式闸门
-// `DEPLOYFIX_INSTALL_ALLOW_SHORTCUT` 全部留在 `internal/install` 的生产原语上，
-// 本层**一个闸门都不新增**）。真机验收一律用**临时 `--root`**：
-// **绝不许碰用户的真安装目录**（DECISIONS D52：Python 版那份产物是保留备份）。
-
-// commandInstallClient `cli/main.py::install_client`（1739–1770）。
-//
-// 两条路：
-//
-//	--dry-run   只打计划（`ClientPlanInstall` 的 `steps`，逐行 `  · …`），**不动磁盘**、退出码 0；
-//	正常        装 + 自检，成功打六行（安装完成 / 程序 / 入口 / 快捷方式 / 数据目录 / 自检）。
 func commandInstallClient(deps Deps, values map[string][]string) int {
 	source := firstValue(values, "source")
 	root := stringValue(values, "root", "")
@@ -44,14 +27,11 @@ func commandInstallClient(deps Deps, values map[string][]string) int {
 		Force:    flagValue(values, "force"),
 		Shortcut: flagValue(values, "shortcut"),
 		// `verify=not no_verify`。
-		Verify: !flagValue(values, "no_verify"),
-		// `timeout: int = 300`（参考实现 `client_installer.install` 的默认值）。
+		Verify:  !flagValue(values, "no_verify"),
 		Timeout: clientInstallTimeoutS,
 		Say:     func(message string) { writeConsole(deps, message+"\n") },
 	})
 	if err != nil {
-		// `except ci.ClientInstallError` → 「✗ 安装失败：…」+ 退出码 1。
-		// **别样的错误也非 0**（闸门关着那一档点名的就是环境变量 —— 与"装到一半失败"分开）。
 		writeConsole(deps, "✗ 安装失败："+err.Error()+"\n")
 		return ExitBusiness
 	}
@@ -70,9 +50,6 @@ func commandInstallClient(deps Deps, values map[string][]string) int {
 	return ExitOK
 }
 
-// commandUninstallClient `cli/main.py::uninstall_client`（1773–1788）。
-//
-// **默认保留数据目录**（`--purge` 才删，危险动作显式给）。
 func commandUninstallClient(deps Deps, values map[string][]string) int {
 	result, err := deps.ClientUninstall(install.ClientUninstallOptions{
 		Root:  stringValue(values, "root", ""),
@@ -88,7 +65,6 @@ func commandUninstallClient(deps Deps, values map[string][]string) int {
 		return ExitBusiness
 	}
 	if !truthy(rowGet(result, "removed")) {
-		// `if not result.get("removed")` → 「未安装（检查位置：…）」+ **退出码 1**。
 		writeConsole(deps, "未安装（检查位置："+pyStr(rowGet(result, "root"))+"）\n")
 		return ExitBusiness
 	}
@@ -102,7 +78,6 @@ func commandUninstallClient(deps Deps, values map[string][]string) int {
 // clientInstallTimeoutS 是 `client_installer.install(timeout=300)` 的默认值。
 const clientInstallTimeoutS = 300
 
-// orVersionUnknown 复刻 `result.version or "版本未知"`。
 func orVersionUnknown(version string) string {
 	if version == "" {
 		return "版本未知"
@@ -110,7 +85,6 @@ func orVersionUnknown(version string) string {
 	return version
 }
 
-// verifyText 复刻 `'通过' if result.verified else result.verify_output`。
 func verifyText(result *install.ClientInstallResult) string {
 	if result.Verified {
 		return "通过"
@@ -118,7 +92,6 @@ func verifyText(result *install.ClientInstallResult) string {
 	return result.VerifyOutput
 }
 
-// joinStrings 是 `"、".join(items)` / `"；".join(items)` 的对位（空表 → 空串）。
 func joinStrings(items []string, separator string) string {
 	if len(items) == 0 {
 		return ""

@@ -10,9 +10,6 @@ import (
 	"deployfix/src/internal/registry"
 )
 
-// 不变量（金标之外的那一半）：金标钉"与参考实现一样"，这里钉**文件形状**与**容错纪律**
-// —— 手改坏的表必须能读、写出去的表必须是 Python 那套格式。
-
 func TestFormDefaultIsCompose(t *testing.T) {
 	// Go 的零值不是 Python 的默认值：`form` 的默认是 "compose"（不是 ""）
 	item := registry.NewItem(registry.Deployed)
@@ -59,7 +56,6 @@ func TestIndentMatchesPythonFormat(t *testing.T) {
 }
 
 func TestDedupeStartCommandsRealSite(t *testing.T) {
-	// 真机形态：同一条命令跑了两次，一条带重定向 → 只留干净的那条，且保持首次出现顺序
 	cmds := [][]string{
 		{"cmd", "/c", "run.bat", ">", "log.txt", "2>&1"},
 		{"cmd", "/c", "run.bat"},
@@ -82,8 +78,6 @@ func TestDedupeStartCommandsRealSite(t *testing.T) {
 }
 
 func TestDedupeStartCommandsIgnoresTheInjectedPortTail(t *testing.T) {
-	// 真机现场（se10b382021 / LabSystem 前端）：同一服务记成两条，只差末尾的端口注入尾巴。
-	// 两条一起起 → 第二个 vite 抢不到端口就一路退让（8081 → 8082 → 8083）。
 	cmds := [][]string{
 		{"cmd", "/c", "npm", "run", "dev"},
 		{"cmd", "/c", "npm", "run", "dev", "--", "--port", "8081"},
@@ -92,7 +86,6 @@ func TestDedupeStartCommandsIgnoresTheInjectedPortTail(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("同一服务只该留一条，得到 %d：%q", len(got), got)
 	}
-	// 留下的是**带端口尾巴**的那条：端口是用户指定端口这个硬要求，丢了它服务就起在别的端口上。
 	if strings.Join(got[0], " ") != "cmd /c npm run dev -- --port 8081" {
 		t.Fatalf("应留带端口尾巴的那条：%q", got[0])
 	}
@@ -167,12 +160,10 @@ func TestLoadToleratesGarbage(t *testing.T) {
 	home := t.TempDir()
 	path := registry.Deployed.Path(home)
 
-	// 文件不存在 → 空表、不报错
 	items, err := registry.Deployed.Load(home)
 	if err != nil || len(items) != 0 {
 		t.Fatalf("文件不存在应回空表：%v %v", items, err)
 	}
-	// 坏 JSON → 空表、不报错
 	writeFile(t, path, "{ 坏的")
 	if items, _ := registry.Deployed.Load(home); len(items) != 0 {
 		t.Fatal("坏 JSON 应回空表")

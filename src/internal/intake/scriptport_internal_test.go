@@ -8,12 +8,6 @@ import (
 	"deployfix/src/internal/models"
 )
 
-// v0.56.159（CURRENT.md 下一轮候选 ①）：`script` 形态的健康目标只许出现一次。
-//
-// 真机证据：`deployfix up demo` 的画像表打印成「script:18099, script:18099」，
-// 收尾体检清单 deployfix-check.yml 里也是两条一模一样的 port 探针。
-// 根因是两处都追加：与参考实现 `discover.py:191-198` 对位的那一段（DeriveScriptSteps），
-// 以及 FindRunScript 兜底那一段。
 func TestScriptHealthTargetIsAddedOnlyOnce(t *testing.T) {
 	root := t.TempDir()
 	script := filepath.Join(root, "start.sh")
@@ -40,13 +34,6 @@ func TestScriptHealthTargetIsAddedOnlyOnce(t *testing.T) {
 	}
 }
 
-// v0.56.171（CURRENT.md 下一轮候选 ②c）：兜底出来的那条端口目标，标签按**实际方法名**标。
-//
-// 症状：一个 systemd 项目从启动脚本推出端口之后，画像表印成「script:9100」——
-// 读画像的人会以为这是个启动脚本项目。方法名是 systemd，标签就该是 systemd。
-//
-// 布局要点：`run.sh` 放进 `systemd/` —— 那是 SystemdDirs 里的目录，不在 ScriptDirs
-// （根 / deploy / scripts）里，所以形态探测不会把它当成 script，而是先认出单元文件。
 func TestFallbackPortTargetCarriesTheRealMethod(t *testing.T) {
 	root := t.TempDir()
 	units := filepath.Join(root, "systemd")
@@ -85,11 +72,6 @@ func TestFallbackPortTargetCarriesTheRealMethod(t *testing.T) {
 	}
 }
 
-// hasTargetPort 只看端口：同端口不同标签也是同一个监听点，不重复记。
-//
-// v0.56.172（CURRENT.md 下一轮候选 ④）：这条判据从「端口 + 标签」收回成「端口」。
-// 端口是入口的唯一标识，标签只是说明「这个端口是谁的」；同端口再记一条不同标签，
-// 画像表会印成两个服务、`deployfix-check.yml` 会出两条一样的探针。
 func TestHasTargetPortMatchesThePortOnly(t *testing.T) {
 	port := func(number int) *int { return &number }
 	service := func(name string) *string { return &name }

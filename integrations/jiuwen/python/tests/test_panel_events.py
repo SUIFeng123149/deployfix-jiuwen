@@ -1,4 +1,3 @@
-"""The N6 source contains executed steps, never placeholder panel data."""
 from __future__ import annotations
 
 import importlib.util

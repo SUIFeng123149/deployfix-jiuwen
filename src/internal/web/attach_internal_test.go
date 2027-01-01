@@ -1,10 +1,5 @@
 package web
 
-// 第 2 条（前后端分离两仓）：`POST /api/sessions/{id}/attach` 与组件清单的判据。
-//
-// 这一层是**真 IO**（真临时 home、真写 `attachments.json`、真配根集合）—— 判据落在
-// "文件里有没有那一格"与"根集合有没有真的变宽"，不是"函数被调过"。
-
 import (
 	"os"
 	"path/filepath"
@@ -51,7 +46,6 @@ func newAttachFixture(t *testing.T) *attachFixture {
 
 func (f *attachFixture) sessionDir() string { return f.workers.SessionDir(f.session.ID) }
 
-// readAttachments 读盘上的组件清单（**判据看文件**，不看内存）。
 func (f *attachFixture) readAttachments(t *testing.T) []any {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(f.sessionDir(), ComponentsFile))
@@ -105,12 +99,10 @@ func TestAttachRepoURLClonesBesideTheProject(t *testing.T) {
 	if got, _ := component.Get("port"); got != 1024 {
 		t.Errorf("端口应当记成 1024，实际 %#v", got)
 	}
-	// ① 文件落点
 	items := f.readAttachments(t)
 	if len(items) != 1 {
 		t.Fatalf("组件清单应当有 1 条，实际 %d 条：%#v", len(items), items)
 	}
-	// ② 根集合（安全面）：新根真的进了 cwd 白名单，主根没丢
 	roots := f.session.rootSetHandle()
 	if roots == nil || !roots.Contains(wantRoot) {
 		t.Errorf("新组件的根没进根集合：%#v", roots)
@@ -121,7 +113,6 @@ func TestAttachRepoURLClonesBesideTheProject(t *testing.T) {
 	if roots.Contains(filepath.Join(f.home, "elsewhere")) {
 		t.Error("根集合里混进了没接入的目录")
 	}
-	// ③ 模型那条消息（会话进行中"继续输入项目地址"的落点）
 	pending := f.session.TakeUserMessages()
 	if len(pending) != 1 {
 		t.Fatalf("应当正好给模型排 1 条消息，实际 %d 条", len(pending))
@@ -136,11 +127,9 @@ func TestAttachRepoURLClonesBesideTheProject(t *testing.T) {
 			t.Errorf("那条消息里缺 %q：\n%s", anchor, pending[0])
 		}
 	}
-	// ④ 抽干语义：再取一次就没了
 	if again := f.session.TakeUserMessages(); len(again) != 0 {
 		t.Errorf("消息应当是抽干语义，第二次取到 %d 条", len(again))
 	}
-	// ⑤ 响应里也带着那条回显文案（界面据此画气泡）
 	if message, _ := payload.Get("message"); message != pending[0] {
 		t.Errorf("响应里的 message 与喂给模型的那条不一致：\n%#v\n%q", message, pending[0])
 	}
@@ -188,8 +177,6 @@ func TestAttachRejectsBadInputs(t *testing.T) {
 			t.Errorf("%s：应当报错，实际成功", item.name)
 			continue
 		}
-		// 两个来源都算数：`*HTTPError`（本层自己判的）与 `*intake.OptionsError`
-		// （部署要求那一套现成的判据，端口越界就是它）—— 它们都带 `HTTPStatus()`。
 		withStatus, ok := err.(interface{ HTTPStatus() int })
 		if !ok {
 			t.Errorf("%s：错误应当带 HTTPStatus()，实际 %T：%v", item.name, err, err)
@@ -200,7 +187,6 @@ func TestAttachRejectsBadInputs(t *testing.T) {
 				item.name, item.status, got, err)
 		}
 	}
-	// 反证：以上四次失败**都不许**留下半个组件。
 	if _, err := os.Stat(filepath.Join(f.sessionDir(), ComponentsFile)); !os.IsNotExist(err) {
 		t.Errorf("失败的接入不该写组件清单：err=%v", err)
 	}
@@ -269,7 +255,6 @@ func TestAttachDifferentReposWithSameNameGetDistinctRoots(t *testing.T) {
 
 func TestSessionComponentsReadsFromDiskForFinishedSessions(t *testing.T) {
 	f := newAttachFixture(t)
-	// 历史会话（不在活会话表里）：只有盘上那份清单。
 	finished := "sfinished01"
 	if err := f.workers.saveComponents(finished, []*pyjson.Object{pyjson.NewObjectFrom(
 		pyjson.F("role", RoleBackend),
@@ -297,7 +282,6 @@ func TestSessionComponentsReadsFromDiskForFinishedSessions(t *testing.T) {
 	} else if httpErr, ok := err.(*HTTPError); !ok || httpErr.Status != 404 {
 		t.Errorf("应当是 404 *HTTPError，实际 %T：%v", err, err)
 	}
-	// 空清单也是"合法的历史会话"（接入过、没加组件）。
 	if err := f.workers.saveComponents("sempty01", nil); err != nil {
 		t.Fatalf("写空清单失败：%v", err)
 	}
@@ -310,14 +294,6 @@ func TestSessionComponentsReadsFromDiskForFinishedSessions(t *testing.T) {
 	}
 }
 
-// ── v0.56.69（用户第 3 条）：**已结束的会话不许静默空转** + 续跑要继承组件 ──────────
-//
-// 缺陷 B1 的原状：`attach` 完全不看 `Done()` —— 部署完成后点它，接口回 200 + 乐观提示，
-// 但 agent 的 `for {}` 早已 break，那条"用户消息"永久留在 `extraMsgs` 里：**只有
-// `attachments.json` 落盘**，用户以为接上了，其实什么都没发生。
-// 现在的口径（方案 §5 Q9）：**续跑原会话**（新 session_id + `resume_of`），组件一起继承。
-
-// newFinishedFixture 造"一条已接入完项目、**已经结束**的活会话"（真目录 + 真根集合 + 真库行）。
 func newFinishedFixture(t *testing.T) *attachFixture {
 	t.Helper()
 	f := newAttachFixture(t)
@@ -336,7 +312,6 @@ func newFinishedFixture(t *testing.T) *attachFixture {
 	return f
 }
 
-// readAttachmentsAt 读**指定会话目录**里的组件清单（判据看盘，不看内存）。
 func readAttachmentsAt(t *testing.T, dir string) []any {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(dir, ComponentsFile))
@@ -364,7 +339,6 @@ func TestAttachToFinishedSessionResumesInsteadOfSilentNoop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("对已结束的会话 attach 出错：%v", err)
 	}
-	// ① 不再拿旧 id 回报：这是**续跑**出来的新会话
 	resumed, _ := payload.Get("resumed")
 	if resumed != true {
 		t.Errorf("已结束的会话必须走续跑（resumed=true），实际 %#v", payload.Fields())
@@ -378,7 +352,6 @@ func TestAttachToFinishedSessionResumesInsteadOfSilentNoop(t *testing.T) {
 	if newID == "" || newID == f.session.ID {
 		t.Fatalf("续跑必须给一个**新** session_id，实际 %#v", newIDValue)
 	}
-	// ② 新会话真的在活会话表里，而且带上了这个组件（不再是"消息永久留在 extraMsgs"）
 	session, present := f.workers.Get(newID)
 	if !present {
 		t.Fatal("续跑出来的会话不在活会话表里")
@@ -393,11 +366,9 @@ func TestAttachToFinishedSessionResumesInsteadOfSilentNoop(t *testing.T) {
 	if port, _ := items[0].Get("port"); port != 5173 {
 		t.Errorf("端口 5173 应当被记下来，实际 %#v", port)
 	}
-	// ③ 新会话目录里的 attachments.json 真落盘（引擎重启后「我的项目」还要读它）
 	if got := readAttachmentsAt(t, f.workers.SessionDir(newID)); len(got) != 1 {
 		t.Errorf("新会话目录应当落 1 条组件，实际 %d 条", len(got))
 	}
-	// ④ 根集合：新会话跑起来（`SetProjectRoot`）之后，**两个根**都在 cwd 白名单里
 	session.SetProjectRoot(f.root, tools.NewRootSet(f.root))
 	roots := session.rootSetHandle()
 	if roots == nil || !roots.Contains(front) {
@@ -406,12 +377,10 @@ func TestAttachToFinishedSessionResumesInsteadOfSilentNoop(t *testing.T) {
 	if !roots.Contains(f.root) {
 		t.Error("主项目的根被挤掉了")
 	}
-	// ⑤ 那条固定文案进了待喂队列（新会话第一轮就会看到"还有一个仓库要一起部署"）
 	taken := session.TakeUserMessages()
 	if len(taken) != 1 || !strings.Contains(taken[0], "又接入了一个仓库") {
 		t.Errorf("接入口那条文案应当进待喂队列，实际 %#v", taken)
 	}
-	// ⑥ 旧会话那边**不许**被改写（它已经结束了）
 	if _, err := os.Stat(filepath.Join(f.workers.SessionDir(f.session.ID), ComponentsFile)); err == nil {
 		t.Error("已结束的旧会话目录里不该被写出组件清单")
 	}
@@ -455,8 +424,6 @@ func TestResumeInheritsComponentsFromOldSession(t *testing.T) {
 	if got := readAttachmentsAt(t, f.workers.SessionDir(newID)); len(got) != 1 {
 		t.Errorf("新会话目录应当落 1 条组件，实际 %d 条", len(got))
 	}
-	// 反证：旧会话目录里那份清单删掉之后，续诊就**继承不到**任何组件
-	// （说明这一步真的在读盘，而不是凭空造了一条）。
 	if err := os.Remove(filepath.Join(f.workers.SessionDir(f.session.ID), ComponentsFile)); err != nil {
 		t.Fatalf("删旧清单失败：%v", err)
 	}

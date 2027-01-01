@@ -10,11 +10,7 @@ import (
 	"deployfix/src/internal/winhost"
 )
 
-// 不变量（金标之外那一半）：金标钉"与参考实现一样"，这里钉**安全边界**——
-// 尤其是"绝不用 Linux 的同名程序冒充 Windows 工具"（v0.22.0 真机教训）。
-
 func TestInteropOnlyAcceptsExeSuffix(t *testing.T) {
-	// WSL interop + 同时有 Linux 的 netstat：**只能用 .exe**，否则会解析 Linux 输出（状态词 LISTEN）
 	deps := winhost.Deps{
 		NativeWindows: boolPtr(false),
 		ReadFile:      func(string) ([]byte, error) { return []byte("microsoft wsl2"), nil },
@@ -54,14 +50,12 @@ func TestNativeWindowsPrefersBareName(t *testing.T) {
 	if got := winhost.WindowsExe(deps, "tasklist"); got != `C:\Windows\System32\tasklist.exe` {
 		t.Fatalf("原生 Windows 应优先裸名：%q", got)
 	}
-	// 没有 tasklist.exe 时兜底到 .exe（这里 which("tasklist.exe") 也返回空 → 空）
 	if got := winhost.WindowsExe(deps, "netstat"); got != "" {
 		t.Fatalf("找不到就该是空：%q", got)
 	}
 }
 
 func TestParseNetstatRejectsLinuxOutput(t *testing.T) {
-	// Linux netstat 的状态词是 LISTEN（不是 LISTENING）→ 一行都不该解析出来
 	linuxSample := "Proto Recv-Q Send-Q Local Address           State       PID/Program name\n" +
 		"tcp        0      0 127.0.0.1:631           0.0.0.0:*               LISTEN      -\n"
 	if rows := winhost.ParseNetstatAno(linuxSample); len(rows) != 0 {
@@ -76,7 +70,6 @@ func TestParseNetstatRejectsLinuxOutput(t *testing.T) {
 }
 
 func TestIntOrNoneGoesThroughString(t *testing.T) {
-	// Python 是 `int(str(value))`：先转字符串再解析 —— 3.0 会 ValueError，不该被"顺手兜底"
 	if _, ok := winhost.IntOrNone("3.0"); ok {
 		t.Fatal("int(str(3.0)) 在 Python 里是 ValueError → 这里必须 false")
 	}
@@ -107,8 +100,6 @@ func TestCrlfFixesOnlyScriptSuffixes(t *testing.T) {
 	}
 	messages := []string{}
 	fixed := winhost.EnableCRLFSafeScripts(winhost.System(), paths, func(m string) { messages = append(messages, m) })
-	// 该修的是**换行不一致**的那些：脚本后缀要 CRLF（run.cmd / boot.ps1）、其余要 LF
-	// （run.sh 与 notes.txt 都是 CRLF → 也修）；`deploy.bat` 本来就是 CRLF → 不动。
 	if len(fixed) != 4 {
 		t.Fatalf("该修 4 个文件，实际 %d：%v", len(fixed), fixed)
 	}

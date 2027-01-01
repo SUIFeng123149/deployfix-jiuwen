@@ -8,8 +8,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 金标覆盖行为；这里补**并发**与 id 退订（Go 侧补充接口，Python 没有）。
-
 func TestEmitIsConcurrencySafe(t *testing.T) {
 	bus := events.NewBus()
 	var mu chan struct{} = make(chan struct{}, 1)
@@ -66,11 +64,9 @@ func TestSubscribeIDAndUnsubscribeID(t *testing.T) {
 	if calls != 10 {
 		t.Fatalf("退订后不该再收到：calls=%d", calls)
 	}
-	bus.UnsubscribeID(99999) // 不存在 → 静默
+	bus.UnsubscribeID(99999)
 }
 
-// 混用两个接口时，id 与订阅者必须始终同下标 —— 否则按 id 退订会退掉**别人**
-// （这是初版实现的真错：`Unsubscribe`/`Subscribe` 只动了一条切片，`ids` 与 `subscribers` 错位）。
 func TestMixedSubscribeAndIDStaysAligned(t *testing.T) {
 	bus := events.NewBus()
 	var log []string
@@ -93,7 +89,6 @@ func TestMixedSubscribeAndIDStaysAligned(t *testing.T) {
 		t.Fatalf("退订后订阅数不对：%d（期望 2）", got)
 	}
 
-	// 反向也要同下标：先按 id 退订**中间**那个，再按代码指针退订后面那个。
 	bus2 := events.NewBus()
 	var log2 []string
 	first := func(events.Event) { log2 = append(log2, "fn") }

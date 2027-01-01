@@ -1,11 +1,5 @@
 package cli_test
 
-// `pick-folder` 命令体的判据（P3 第十三块）。
-//
-// 为什么它单开一个文件：这条命令**不在金标域里**（弹系统对话框 = 交互面，没法在进程内重放
-// —— 与 `engine serve` 同一档，见 `golden_test.go` 那段注释），但它在 `implementedCommands` 里。
-// 于是它的判据只能在这里：用**注入的** `PickFolder` 钉住"参数转发 / 退出码原样 / 输出流"三件事。
-
 import (
 	"bytes"
 	"io"
@@ -46,7 +40,6 @@ func TestPickFolderCommandForwardsArgvAndExitCode(t *testing.T) {
 			if len(seen) != 1 || seen[0] != row.wantArgs {
 				t.Errorf("参数应当原样转发（位置参数一个一个进 args）：%v", seen)
 			}
-			// 输出落在 **stdout**（JSON 协议通道）；stderr 一个字都不许有。
 			if stdout.String() != `{"cancelled": true}`+"\n" {
 				t.Errorf("输出应当落在 stdout：%q", stdout.String())
 			}
@@ -57,8 +50,6 @@ func TestPickFolderCommandForwardsArgvAndExitCode(t *testing.T) {
 	}
 }
 
-// TestPickFolderWithoutHookPanicsByName：没有 `PickFolder` 时必须**点名 panic**，
-// 不许静默回一个"看起来成功"的退出码（本层的装配纪律）。
 func TestPickFolderWithoutHookPanicsByName(t *testing.T) {
 	deps := systemForTest(t)
 	deps.PickFolder = nil

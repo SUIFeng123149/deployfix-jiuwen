@@ -1,60 +1,3 @@
-r"""`tools/{ctx,registry,builtin}.py`（1,273 行）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/tools/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/tools
-
-Go 侧对位的包是 `internal/tools`（`ctx.go` / `registry.go` / `builtin.go` / `exec.go` /
-`registry_default.go` / `system.go`）。
-
-**这一层是"Agent 真正干活的地方"**，它冻的是四类判据：
-
-1. **给 LLM 的契约**：13 个内置工具的名字、描述、参数 JSON Schema、注册顺序
-   （`prompt.md` §3.5 —— **工具名逐字不许改**）；注册表的未知工具回执、异常折成
-   `ok=false`（不打断循环）、工具名正则。
-2. **输出证据优先截断**（`_tail` / `_cap` / `MAX_OUTPUT` / `MAX_TOOL_OUTPUT` /
-   `_EVIDENCE_RE`）：命中报错标记时保留"标记处上下文 + 末尾"并**显式标注省略字符数**；
-   未命中时首 25% + 末 75%。
-3. **`log_index` 同源编号**（`RunIO.write` / `RunIO.index_of`，v0.56.48 用户报的
-   「很多工具点详情显示无输出」）：编号取**工具调用序号**（`tool_index`），
-   `_counter` 只作兜底 —— 两个号对不上就是"点开看到别人的输出 / 404"。
-4. **执行类工具的**全部前置判定：命令形态归一化、shell 操作符拒绝、畸形路径拒绝、
-   `cwd` 严格限定项目根内（**在审批之前**校验）、T0–T3 分级与审批、`sudo` 直接拒、
-   超时钳位、注入的环境、后台启动、审计落库、`suspect_success`（退出码 0 但输出像
-   PowerShell 报错）。**分级与审批走的是已迁的 `sandbox.analyzer` / `sandbox.policy`
-   真实现**（参考实现怎么串就怎么串，一个 T 级都没放宽）。
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程 / 出网"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `pathlib.Path.{expanduser,resolve,exists,is_file,is_dir,read_bytes,read_text,write_text,mkdir,unlink,rename,rglob}` | 假文件树（读**写**两面；枚举顺序 = 声明序，**不是契约**） |
-| `builtin.subprocess.Popen`（+ `PIPE`/`STDOUT`/`DEVNULL`） | 假 Popen（argv / cwd / env / timeout **逐字进 `calls`**） |
-| `builtin.run_text`（`logs_fetch`） | 假 run_text（argv + cwd + 秒超时逐字进 `calls`） |
-| `builtin.os`（`os.environ`） | 假 environ |
-| `builtin.resolve_compose` | 假 compose 命令 |
-| `builtin.toolchain_env` | 假工具链 PATH 注入 |
-| `builtin.hidden_kwargs` | 空字典（平台无关） |
-| `builtin.time` / `uuid.uuid4` | 假时钟 / 假 uuid（后台日志名是契约） |
-| `deployfix.procs.record` | 假登记（**绝不写 `~/.deployfix/procs.json`**） |
-| `urllib.request.build_opener` / `.Request` | 假 opener / 假 Request —— **一次真连接都不发** |
-| `shellenv.sys.platform` | 用例声明的平台（只影响切词） |
-| `deployfix.Ok`… `known_issues` | **真实现**（纯函数：本地正则库，无网络无 LLM） |
-| `sandbox.analyzer` / `sandbox.policy` | **真实现**（纯函数：分级与审批真值表） |
-
-**一次真子进程、一次真连接、一次真写盘、一次真读这台机器的盘都没有。**
-
-**生产闸门不进本域契约**：Go 侧生产原语（子进程 / 出网）各自挂闸门（默认关着），
-金标重放走的永远是**注入的假件**（= "闸门开着时走真原语（假件）"那一档）；
-"闸门关着时一个进程都不起 / 一个字节都不出网"由 `internal/tools` 的哨兵单测与真机验收
-单独钉（`ExternalCalls()==0` / `NetworkCalls()==0`）。
-
-**四条纪律**（与既有域一致）：① 成对 `finally` 还原 + `_assert_restored()` 自检；
-② 异常**类名**掩码成 `<EXC>`、正文逐字（§10.2）；③ 敏感值（home / 用户名 / 主机名 /
-临时目录）掩码成 `<HOME>` / `<USER>` / `<HOST>` / `<TMP>`，并**有一条用例真的把
-`<LIVE_HOME>` 喂进去**（否则"有掩码代码"等于"没测过"，§10.4 第 124 条）；
-④ 常量表（`MAX_OUTPUT` / 证据正则 / 工具名正则 / 工具链清单）也是契约。
-"""
 from __future__ import annotations
 
 import argparse
@@ -72,7 +15,7 @@ import uuid as _uuid_mod
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -111,7 +54,6 @@ CLUSTER_PLAN: dict = {}
 CLUSTER_RAISE: str = ""
 TOOL_PLANS: dict = {}
 RESOLVE_RAISE: str = ""
-# P2 第二十四块：`kb_search` 接上真实现之后的注入面（知识库入口 + 项目自身 Issue 检索）。
 KB_SPEC: dict = {}
 KB_RAISE: str = ""
 KB_ISSUES: list = []
@@ -119,18 +61,10 @@ KB_ISSUES_RAISE: str = ""
 
 
 def _py_exc(name: str, message: str = "") -> Exception:
-    """造一个**类名可控**的异常（`type(exc).__name__` 会进用户可见文本）。"""
     return type(str(name), (Exception,), {})(message)
 
 
 class _FakeKB:
-    """假知识库入口（`get_kb(config)` 的返回物）。
-
-    只实现 `_kb_search` 用到的 `search(query, top_k=5)`；返回体与
-    `KnowledgeBase.search` 同形（`signature` / `case` / `hits` / `mode`），
-    其中 `case` 用**真的** `FixCase`（pydantic）——`_kb_search` 读它的
-    `root_cause` / `steps` / `status` / `session_id` 字段，形状必须是真的。
-    """
 
     def __init__(self, spec: dict) -> None:
         self.spec = dict(spec or {})
@@ -538,11 +472,6 @@ def fake_procs_record(**kwargs):
     return True
 
 
-# ── 假 verify 引擎 / 假 k8s_env / 假 toolchain.resolve（P2 第二十一块）────────
-# `verify_probe` / `wait_service_ready` / `service_events` / `env_plan` 四个工具这一轮
-# 从"响亮登记"换成真实现 —— 它们的**策略分派**（用哪条策略、参数是什么）是这一域新冻的契约：
-# "用错策略"在真机上表现为"验证通过了但什么都没查"（假绿）。
-
 def _health_target_dict(target) -> dict:
     return {
         "compose_service": target.compose_service,
@@ -598,8 +527,6 @@ class FakePlan:
 
 
 def fake_resolve_tool(key, root=None, config=None):
-    """`toolchain.resolve` 的替身（**名字不能叫 `fake_resolve`** —— 那是
-    `pathlib.Path.resolve` 的假件，同名会把它覆盖掉）。"""
     CALLS.append({"resolve": {"key": str(key),
                               "root": None if root is None else str(root)}})
     if RESOLVE_RAISE:
@@ -668,7 +595,6 @@ class FakeRequest:
 
 def fake_build_opener(*handlers):
     names = [type(item).__name__ for item in handlers]
-    # 只记**语义**（忽略代理 / 不跟随重定向）—— Python 的类名不是契约。
     CALLS.append({"http_opener": {"ignore_proxy": "ProxyHandler" in names,
                                   "no_redirect": "_NoRedirect" in names}})
     return FakeOpener(HTTP_CURRENT["url"])
@@ -778,13 +704,6 @@ def _result(result) -> dict:
 
 # ── 注入 / 还原 ──────────────────────────────────────────────────────────────
 def _snapshot() -> dict:
-    """记下全部模块级名字的**原始身份**（还原与自检都以它为准）。
-
-    **键名必须唯一**：`pathlib.Path.resolve` 与 `BT.resolve` 是两个不同的模块级名字，
-    用同一个键名会被字典**静默去重**（只剩后一个）→ 还原时把假件装到另一个位置上，
-    而自检器比的是**同一张表**，所以它**看不见**（P2 第二十一块实测踩到，见 §10.4）。
-    这里用 `put()` 显式拒绝撞车。
-    """
     out: dict = {}
 
     def put(key: str, value) -> None:
@@ -817,8 +736,6 @@ def _snapshot() -> dict:
     put("shellenv_sys", SH.sys)
     put("build_opener", urllib.request.build_opener)
     put("request", urllib.request.Request)
-    # P2 第二十一块新增：verify 引擎的 8 条策略 + 两个等待 + 事件语义化；
-    # `k8s_env.cluster_plan`；`toolchain.resolve`。
     put("verify_compose", VE.verify_compose)
     put("verify_dockerfile", VE.verify_dockerfile)
     put("verify_script", VE.verify_script)
@@ -831,7 +748,6 @@ def _snapshot() -> dict:
     put("k8s_events", VE.k8s_events)
     put("cluster_plan", KE.cluster_plan)
     put("tool_resolve", BT.resolve)
-    # P2 第二十四块：`kb_search` 的知识库入口与项目自身 Issue 检索（**真出网**那一半）。
     put("kb_get_kb", KS.get_kb)
     put("kb_search_project_issues", KS.search_project_issues)
     return out
@@ -991,12 +907,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：**十九个模块级名字**必须都回到开跑前的身份（同域内的全局也要清空）。
-
-    pytest 自己也在用 `pathlib.Path.{exists,stat,mkdir,read_text}` —— 漏还原一个
-    轻则"后面的域迟到地红"、重则 `INTERNALERROR`（§10.4 第 115 条），
-    所以这一条是**同一次运行里唯一**能把矛头指向泄漏者的警报。
-    """
     now = _snapshot()
     leaked = [name for name, value in ORIGINALS.items() if now[name] is not value]
     if set(now) != set(ORIGINALS):
@@ -1013,7 +923,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ────────────────────────────────────────────────────────────────
 def _registry_case(case: dict) -> dict:
     registry = RG.ToolRegistry()
 
@@ -1124,20 +1033,12 @@ def _default_names(case: dict) -> dict:
 
 
 def _default_schemas(case: dict) -> dict:
-    """13 个 schema + **键序**。
-
-    为什么要单独给 `order`：`render()` 用 `json.dumps(..., sort_keys=True)` 写金标 ——
-    对象**键序在金标文件里已经丢了**（§10.4 第 107 条）。键序是 LLM 看到的契约的一部分，
-    所以把它编码成**数组里的字符串**（数组顺序不会被 sort_keys 动）。
-    """
     schemas = BT.build_default_registry(True).schemas()
     order = [[list(schema.keys()), list(schema["function"].keys())] for schema in schemas]
     return {"schemas": schemas, "order": order}
 
 
 def _run_tool(name: str, case: dict) -> tuple:
-    """按**真调用路径**跑一次工具（过 `registry.execute`）—— 于是"工具实现抛异常 →
-    `ok=false` + `工具 X 执行异常: <类名>: <正文>`"这一条也被冻住。"""
     ctx = _ctx(case)
     registry = RG.ToolRegistry()
     registry.register(RG.ToolSpec(name=name, description="x", parameters={"type": "object"},
@@ -1167,7 +1068,6 @@ def _env_plan_case(case: dict) -> dict:
 
 
 def _kb_search_case(case: dict) -> dict:
-    """`kb_search`（P2 第二十四块接真实现；**走真注册表调用路径**）。"""
     row, _ = _run_tool("kb_search", case)
     return row
 

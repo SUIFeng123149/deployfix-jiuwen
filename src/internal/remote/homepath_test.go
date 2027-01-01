@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// TestHomeExprTurnsTheTildeIntoHome —— `~` 进了引号就不会展开，所以命令里必须换成 `$HOME`。
 func TestHomeExprTurnsTheTildeIntoHome(t *testing.T) {
 	cases := map[string]string{
 		"~/.deployfix/agent": "$HOME/.deployfix/agent",
@@ -21,8 +20,6 @@ func TestHomeExprTurnsTheTildeIntoHome(t *testing.T) {
 	}
 }
 
-// TestRemoteWordKeepsPlainPathsByteIdentical —— 金标里那些 `/tmp/...` 的 argv 一个字节都不许动，
-// 只有带 `~` 或带空格的路径才会被包成双引号。
 func TestRemoteWordKeepsPlainPathsByteIdentical(t *testing.T) {
 	cases := map[string]string{
 		"/tmp/x":               "/tmp/x",
@@ -38,8 +35,6 @@ func TestRemoteWordKeepsPlainPathsByteIdentical(t *testing.T) {
 	}
 }
 
-// TestChannelFallsBackToBothEntryNames —— Go 包装的叫 DeployFix、Python 包装的叫 engine，
-// 写死其中一个就会有一半目标永远打不开通道（v0.56.150 用真 sshd 抓到的）。
 func TestChannelFallsBackToBothEntryNames(t *testing.T) {
 	script := shellFallbackScript
 	if !strings.Contains(script, "DeployFix") || !strings.Contains(script, "engine") {

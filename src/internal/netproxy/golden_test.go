@@ -15,19 +15,11 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// 代理探测与克隆回落（`netproxy.py`）的金标（P1 第十二包）。
-//
-// **三条纪律在这里**：**直连优先**（只有"看起来是网络问题"才去试代理）、**代理不进全局配置**
-// （只用 `-c` 临时参数）、**如实回报**（用了哪个代理、试过哪些、失败原因是什么）。
-//
-// 机器读全部注入：环境变量 / 平台 / 注册表 / TCP 探测 / `resolv.conf` / `which` / 子进程执行。
 func TestGoldenNetproxy(t *testing.T) {
 	cases, expected, err := golden.Load("netproxy")
 	if err != nil {
 		t.Fatalf("装载金标失败：%v", err)
 	}
-	// 登记在案的有意差异（D51 补的那条候选来源）：见 `allowed_differences.json` 与下面
-	// `differenceEntries` / `checkDifferenceIsLive` 的注释。
 	allowed, err := golden.LoadAllowed("netproxy")
 	if err != nil {
 		t.Fatalf("装载允许差异清单失败：%v", err)
@@ -98,19 +90,6 @@ func TestGoldenNetproxy(t *testing.T) {
 	})
 
 	t.Run("host_candidate_sources", func(t *testing.T) {
-		// **来源可观测**（D51）：地址列表之外再钉"每条是从哪来的"。
-		//
-		// 这一组**不进金标**（参考实现没有"来源"这个概念），判据是**逐用例从输入推导**的
-		// 不变式（不是手抄第二份期望值 —— §10.4 第 224 / 226 条）：
-		//
-		//	① 每个候选的 Host / Source 都非空，且 Source **只能是那三个常量之一**
-		//	   （凭空多出第四种来源 = 有一条候选没被点名出处）；
-		//	② `HostCandidateSources` 的地址序列与 `HostCandidates()` 逐字相同
-		//	   （两个公开面不许分叉）；
-		//	③ **标签必须与它的输入一致**：用例的 `default_route`（Linux）那一条必须挂
-		//	   `HostSourceDefaultRoute`；用例 `resolv_conf` 里的每个 nameserver（不是网关的）
-		//	   必须挂 `HostSourceResolvConf`；非 Linux 只许有回环那一条；
-		//	④ **顺序**：网关排在 nameserver 前面（NAT + DNS 隧道下这才是"先试最可能的"）。
 		knownSources := map[string]bool{netproxy.HostSourceLoopback: true,
 			netproxy.HostSourceResolvConf: true, netproxy.HostSourceDefaultRoute: true}
 		for _, raw := range golden.Arr(cases, "host_candidates_cases") {
@@ -156,8 +135,6 @@ func TestGoldenNetproxy(t *testing.T) {
 				}
 			}
 			for _, server := range nameservers {
-				// 网关与回环都**先到先得**：同一个地址只保留第一次出现的来源
-				// （`linux_dup_localhost` 就是"nameserver 写的正是 127.0.0.1"这一档）。
 				if hasGateway && server == expectGateway {
 					continue
 				}
@@ -247,8 +224,6 @@ func TestGoldenNetproxy(t *testing.T) {
 		}
 	})
 
-	// 登记表不许过期（§10.4 第 224 条同族）：写进去的每一条都必须在某个用例上**真的被用到**，
-	// 否则它就是一条"看门狗已经睡着的差异"（下一轮的人会以为那条差异还有人守）。
 	for id, diff := range allowed {
 		if !used[id] {
 			t.Errorf("allowed_differences.json 的 %q 没有任何用例用到它（清单过期：要么用例没了，"+
@@ -260,23 +235,6 @@ func TestGoldenNetproxy(t *testing.T) {
 	}
 }
 
-// ── 登记在案的有意差异（`allowed_differences.json`，D51 补的候选来源）──────────
-//
-// 参考实现（`netproxy.py::host_candidates`）只有 ① 回环 + ③ `/etc/resolv.conf` 的
-// nameserver；**② 默认路由的网关**是本轨按 `DECISIONS` D51 补的（NAT + DNS 隧道下
-// nameserver 只答 DNS）。`src/**` 冻结（D52）⇒ 这条差额只能走"登记 + 换算"，
-// 口径与 `internal/diag` 同一形状（两句话）：
-//
-//	① **换算**：把 Go 结果里"这条差异多出来的条目"摘掉之后，才与参考值逐字节比
-//	   ⇒ 参考值侧一个字都不用改，`regen.py --check` 照旧通过；
-//	② **活性判据**（§10.4 第 220 条）：摘之前先断言这些条目**确实在 Go 结果里**、
-//	   且**确实不在参考值里** —— 否则"换算"对两侧对称，把 Go 侧那半功能删掉会
-//	   两侧一起退化、照样逐字节相等（那条差异就白登记了）。
-
-// differenceEntries 按用例算出"本轨有意多出来的条目"（逐字；**没登记就返回 nil**）。
-//
-// 只认两种形状（这就是本域全部的有意差异）：宿主候选多一个地址、以及"因为多探了一个
-// 地址"而多出来的两条代理 URL。**登记表里没有的用例一律返回 nil** ⇒ 它们照旧逐字对账。
 func differenceEntries(group string, c *pyjson.Object, allowed golden.AllowedDifferences) []string {
 	id := golden.Str(c, "id")
 	if _, registered := allowed[id]; !registered {
@@ -311,9 +269,6 @@ func differenceEntries(group string, c *pyjson.Object, allowed golden.AllowedDif
 	return nil
 }
 
-// checkDifferenceIsLive 断言这条登记差异**对被测对象敏感**（§10.4 第 220 条）：
-// 每一条 extra 都必须在 Go 结果里、且**不在**参考值里。反过来（不在 Go 里 / 参考值里也有）
-// 说明"规则没生效"或"这条差异其实不存在"——两种都必须红，不能悄悄换算过去。
 func checkDifferenceIsLive(t *testing.T, id string, got any, reference any, extra []string) {
 	t.Helper()
 	gotList, wantList := toStrings(got), toStrings(reference)
@@ -327,7 +282,6 @@ func checkDifferenceIsLive(t *testing.T, id string, got any, reference any, extr
 	}
 }
 
-// removeStrings 从 Go 结果里摘掉登记的差异条目（摘完才与参考值比）。
 func removeStrings(value []any, extra []string) []any {
 	out := make([]any, 0, len(value))
 	for _, item := range value {
@@ -339,7 +293,6 @@ func removeStrings(value []any, extra []string) []any {
 	return out
 }
 
-// injectedDefaultRoute 用例注入的默认路由网关（没写 / 写了 null → false）。
 func injectedDefaultRoute(c *pyjson.Object) (string, bool) {
 	if !golden.Has(c, "default_route") || golden.Value(c, "default_route") == nil {
 		return "", false
@@ -351,7 +304,6 @@ func injectedDefaultRoute(c *pyjson.Object) (string, bool) {
 	return gateway, true
 }
 
-// injectedNameservers 用例 `resolv_conf` 文本里的 nameserver（与实现同一个解析口径）。
 func injectedNameservers(c *pyjson.Object) []string {
 	if !golden.Has(c, "resolv_conf") || golden.Value(c, "resolv_conf") == nil {
 		return nil
@@ -433,8 +385,6 @@ func caseDeps(c *pyjson.Object) netproxy.Deps {
 		ResolvConf: func() (string, bool) {
 			return resolvConf, hasResolv
 		},
-		// **默认路由也要注入**（§10.4 第 9 条：注入点漏一个，真机状态就进金标）——
-		// 用例没写 `default_route` 时**恒"读不到"**，绝不去读跑测试那台机器的 `/proc/net/route`。
 		DefaultRoute: func() (string, bool) { return gateway, hasGateway },
 		ProbeTCP: func(host string, port int, _ time.Duration) bool {
 			return listening[fmt.Sprintf("%s:%d", host, port)]
@@ -453,7 +403,6 @@ func caseDeps(c *pyjson.Object) netproxy.Deps {
 	}
 }
 
-// fakeRunner 按顺序消费罐头回复（**argv 与 env 都记下来**：那是契约）。
 func fakeRunner(c *pyjson.Object, calls *[]any) func([]string, time.Duration, map[string]string) (netproxy.RunResult, error) {
 	queue := golden.Arr(c, "replies")
 	index := 0
@@ -465,7 +414,7 @@ func fakeRunner(c *pyjson.Object, calls *[]any) func([]string, time.Duration, ma
 		})
 		if index >= len(queue) {
 			index++
-			return netproxy.RunResult{Code: 1}, nil // 罐头用完了（参考实现同款兜底）
+			return netproxy.RunResult{Code: 1}, nil
 		}
 		reply := golden.Obj(queue[index])
 		index++
@@ -505,7 +454,6 @@ func subst(text, root string) string {
 	return strings.ReplaceAll(text, "<TMP>", root)
 }
 
-// cloneDest 克隆目标目录：用例没给 `dest` 时按参考实现的默认（`<TMP>/clone`）。
 func cloneDest(c *pyjson.Object, root string) string {
 	dest := subst(golden.Str(c, "dest"), root)
 	if dest == "" {
@@ -514,7 +462,6 @@ func cloneDest(c *pyjson.Object, root string) string {
 	return dest
 }
 
-// maskConn 把临时目录 / 真实家目录 / 异常类名掩掉（与 regen 的 `mask` 同口径）。
 func maskConn(value any, root string) any {
 	switch item := value.(type) {
 	case string:

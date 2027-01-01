@@ -1,20 +1,3 @@
-// Package artifacts 是**产物命名与目录标准**的唯一实现（行为等价迁移自 src/deployfix/artifacts.py）。
-//
-// 命名即合同（用户 2026-09-16 报的「构建产物命名改标准」）：
-//
-//	文件名：deployfix-<kind>-<platform>-<arch>-<version>[.<ext>]
-//	        kind: client | setup | engine
-//	        platform: windows | linux | macos      （engine 与平台无关 → 省略）
-//	        arch: x86_64 | arm64                   （统一词表；各生态自己的元数据里仍是 amd64/aarch64）
-//
-//	目录：  dist/artifacts/  交付物（给人下载的 + release/apt/winget 清单目录）
-//	        dist/build/      中间产物（onedir / spec / work，不进发布）
-//
-// **与 Python 的两处有意差异**（写在这里免得被当成 bug）：
-//  1. `ArtifactName` **没有 arch 参数** —— Python 侧的 `arch=` 从来没用过（已知债 D5），
-//     保留只会让调用方以为"传了就会写进名字"。要保持兼容，所以名字里也**不加** arch；
-//  2. "当前平台"取自 `runtime.GOOS/GOARCH`（Python 用 `platform.system()/machine()`）——
-//     经归一表换算后两者同值（linux+amd64 → linux-x86_64）。
 package artifacts
 
 import (
@@ -38,7 +21,6 @@ const (
 // Kinds 是允许的产物类型。
 var Kinds = []string{"client", "setup", "engine"}
 
-// PlatformAliases 是"老键 → 新键"（老 install.json / 老 versions.json 里写过，读的时候要认）。
 var PlatformAliases = map[string]string{
 	"darwin-x86_64":   "macos-x86_64",
 	"darwin-arm64":    "macos-arm64",
@@ -69,8 +51,6 @@ func newArtifactError(format string, args ...any) *ArtifactError {
 	return &ArtifactError{Msg: fmt.Sprintf(format, args...)}
 }
 
-// ArchKey 架构归一：`amd64`/`x64` → `x86_64`，`aarch64` → `arm64`；未知则**原样返回**（不改写事实）。
-// 空入参 → 用当前进程的 `runtime.GOARCH`。
 func ArchKey(machine string) string {
 	text := strings.ToLower(strings.TrimSpace(machine))
 	if text == "" {
@@ -85,10 +65,6 @@ func ArchKey(machine string) string {
 	return text
 }
 
-// PlatformKey 返回 `<平台>-<架构>`（产物平台标识）。
-//
-// PyInstaller 不交叉编译，产物只属于构建机平台 —— 所以它必须由**构建时的真实平台**推出来，不能猜
-// （老实现返回 `darwin-*`，与本标准词表不一致）。空入参 → 用 `runtime.GOOS`/`GOARCH`。
 func PlatformKey(system, machine string) string {
 	text := strings.ToLower(strings.TrimSpace(system))
 	if text == "" {
@@ -104,10 +80,6 @@ func PlatformKey(system, machine string) string {
 	return systemKey + "-" + ArchKey(machine)
 }
 
-// NormalizePlatform 把老键归一到新键（读老清单/老 install.json 用；认不出就原样返回）。
-//
-// 注意与 Python 一致的**两个怪癖**：没有 `-` 的键（连 `darwin`）不做系统词表归一；
-// 空串返回空串。
 func NormalizePlatform(key string) string {
 	text := strings.ToLower(strings.TrimSpace(key))
 	if mapped, ok := PlatformAliases[text]; ok {
@@ -120,14 +92,12 @@ func NormalizePlatform(key string) string {
 	return text
 }
 
-// PlatformCandidates 查清单时该试哪些键：新键优先，再补上历史别名（老客户端仍能拿到包）。
 func PlatformCandidates(key string) []string {
 	canon := NormalizePlatform(key)
 	out := []string{}
 	if canon != "" {
 		out = append(out, canon)
 	}
-	// 保持 PLATFORM_ALIASES 的稳定顺序（Python 是 dict 插入序；Go 的 map 无序 → 按新键再按老键排序）
 	olds := []string{}
 	for old, newKey := range PlatformAliases {
 		if newKey == canon {
@@ -152,10 +122,6 @@ func dedupe(items []string) []string {
 	return out
 }
 
-// ArtifactName 返回标准产物名：`deployfix-<kind>[-<平台>-<架构>]-<版本>.<ext>`。
-//
-// `kind="engine"`（平台无关）会省略平台/架构；其它 kind 必须给平台（不给就报错，
-// 免得又出现"名字里没有平台"的模糊产物）。
 func ArtifactName(kind, version, platform, ext string) (string, error) {
 	kindKey := strings.ToLower(strings.TrimSpace(kind))
 	suffix, ok := defaultExt[kindKey]
@@ -182,10 +148,6 @@ func ArtifactName(kind, version, platform, ext string) (string, error) {
 	return strings.Join(parts, "-") + "." + extText, nil
 }
 
-// ArtifactPath 返回标准产物**落点**：`<root>/dist/artifacts/<标准名>`。
-//
-// `root` 给的是**仓库根**（缺省 = 当前工作目录）；`root` 本身已经是 `dist/artifacts`
-// 时退化成直接用该目录（幂等，不叠两层）。
 func ArtifactPath(kind, version, platform, ext, root string) (string, error) {
 	base := baseDir(root)
 	plat := ""
@@ -218,9 +180,6 @@ func ArtifactsDirPath(root string) string {
 	return filepath.Join(baseDir(root), "dist", "artifacts")
 }
 
-// FindArtifacts 在交付物目录里找某类产物（按名字倒序；找不到就回退到老的 `dist/` 位置）。
-//
-// 老位置回退是为了**不把老工作区一脚踢翻**：改名之前构建的 `dist/engine.zip` 仍要能找到。
 func FindArtifacts(kind, root, version string) ([]string, error) {
 	base := baseDir(root)
 	kindKey := strings.ToLower(strings.TrimSpace(kind))

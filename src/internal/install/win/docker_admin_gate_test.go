@@ -1,18 +1,5 @@
 package win_test
 
-// v0.56.63（用户第 1 条）：「安装时选择启动docker并不能成功拉起docker」—— 三条判据。
-//
-//	① **管理员门只拦"装"**：Docker 已装、只是没在跑 ⇒ 非管理员也要**真的去启动它**。
-//	   参考实现把 `if not is_admin(...): return blocked` 判在 `if state["installed"]` **之前**
-//	   ⇒ 这一档必然 blocked、一个进程都不起；而 `DeployFix-Setup.exe` 的清单是 **asInvoker**
-//	   （双击不弹 UAC，D4 又明令不代跑提权）⇒ 用户在向导里勾了也永远拉不起来。
-//	② **边界不许放宽**：未装 + 非管理员仍然 `blocked + needs_admin`（一个字都不多放）。
-//	③ **候选表**（`DesktopCandidates`）：装在 `%LOCALAPPDATA%\Docker`（per-user）的机器上
-//	   也找得到 exe；候选为空 ⇒ 逐字节等于参考实现（`dockersetup` 金标 29 例的前提）。
-//
-// 与金标的分工：金标那 29 例是"参考实现怎么答"的逐条对账，**盖不到**这一格
-// （`cases.json` 里 `installed=true` 的两例都是 `admin=true`）—— 所以这四条在这里钉。
-
 import (
 	"strings"
 	"testing"
@@ -31,7 +18,6 @@ func p1Keys(value *pyjson.Object) []string {
 	return out
 }
 
-// p1Get 取结果里的一格（缺了就当场红 —— 不静默当零值）。
 func p1Get(t *testing.T, value *pyjson.Object, key string) any {
 	t.Helper()
 	got, ok := value.Get(key)
@@ -103,7 +89,6 @@ func p1DockerDeps() win.Deps {
 	return win.Deps{ErrorType: func(error) string { return "OSError" }}
 }
 
-// ① 已装未跑 + 非管理员 ⇒ **不再 blocked**，而且真的去启动那个 exe。
 func TestInstallDockerLaunchesInstalledDesktopWithoutAdmin(t *testing.T) {
 	fake := &p1DockerFake{admin: false, docker: `C:\Docker\docker.exe`,
 		desktops: map[string]bool{win.DockerDesktopExe: true}}
@@ -120,15 +105,12 @@ func TestInstallDockerLaunchesInstalledDesktopWithoutAdmin(t *testing.T) {
 	if !strings.Contains(strings.Join(fake.said, "\n"), "已安装 Docker Desktop，直接启动并等就绪") {
 		t.Errorf("缺「已装、直接启动」那一句（用户要看得见的证据）：%v", fake.said)
 	}
-	// 新分支的**键序**（参考实现里这一格是 blocked ⇒ 没有这个形状）：`after` 与 `reason`
-	// 由 `dockerSet` 依次追加，`ok` 已在原位 ⇒ action, before, ok, steps, after, reason。
 	want := "action,before,ok,steps,after,reason"
 	if got := strings.Join(p1Keys(value), ","); got != want {
 		t.Errorf("新分支的键序不对\n  want %s\n  got  %s", want, got)
 	}
 }
 
-// ② 未装 + 非管理员 ⇒ 仍然 blocked（放宽的**边界**）。
 func TestInstallDockerStillBlocksWhenNothingInstalledWithoutAdmin(t *testing.T) {
 	fake := &p1DockerFake{admin: false, docker: "", desktops: map[string]bool{}}
 	value, err := win.InstallDocker(p1DockerDeps(), p1DockerOptions(fake, 0))
@@ -146,13 +128,12 @@ func TestInstallDockerStillBlocksWhenNothingInstalledWithoutAdmin(t *testing.T) 
 	}
 }
 
-// ③ 候选表：常量路径不存在、per-user 那条存在 ⇒ 用候选（不再"找不到 exe 却白等"）。
 func TestInstallDockerStartsADesktopFoundViaCandidate(t *testing.T) {
 	perUser := `C:\Users\probe\AppData\Local\Docker\Docker Desktop.exe`
 	fake := &p1DockerFake{admin: false, docker: `C:\Docker\docker.exe`,
 		desktops: map[string]bool{perUser: true}}
 	opts := p1DockerOptions(fake, 0)
-	opts.DesktopExe = "" // 生产装配里 `DesktopExe` 是空的 ⇒ 走候选表
+	opts.DesktopExe = ""
 	opts.DesktopCandidates = []string{perUser, win.DockerDesktopExe}
 	if _, err := win.InstallDocker(p1DockerDeps(), opts); err != nil {
 		t.Fatalf("InstallDocker 报错：%v", err)
@@ -162,7 +143,6 @@ func TestInstallDockerStartsADesktopFoundViaCandidate(t *testing.T) {
 	}
 }
 
-// ④ 候选**一个都不存在** ⇒ 仍回落到常量那条、如实说"没找到"（不假装找到了）。
 func TestInstallDockerFallsBackToConstantWhenNoCandidateExists(t *testing.T) {
 	fake := &p1DockerFake{admin: true, docker: `C:\Docker\docker.exe`, desktops: map[string]bool{}}
 	opts := p1DockerOptions(fake, 0)

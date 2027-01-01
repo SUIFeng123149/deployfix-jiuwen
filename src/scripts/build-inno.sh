@@ -1,31 +1,4 @@
 #!/usr/bin/env bash
-# build-inno.sh —— Windows Inno Setup 6 原生安装包（.exe）的构建入口。
-#
-# 设计（详见 docs/release/installer-inno.md）：Inno 只做**壳** —— 五页原生向导、语言选择、
-# 标准卸载项与 /VERYSILENT 企业入口；真正的铺文件/写清单/装后自检/回滚仍由载荷里的
-# DeployFix-Setup.exe /S 完成（internal/install，与双击那条路同一份实现，D29 / D34）。
-#
-# 两个变体（同一个壳，只换身份与启动器）：
-#   （缺省）普通版 —— 脚本 src/packaging/inno/deployfix.iss，产物 deployfix-inno-windows-x86_64-<ver>.exe
-#   jiuwen  参赛版 —— 脚本 src/packaging/inno/deployfix-jiuwen.iss，产物 deployfix-jiuwen-windows-x86_64-<ver>.exe
-#   参赛版多铺两件启动器（variant/DeployFix-Jiuwen.{vbs,cmd}），它们把 DEPLOYFIX_HOME 指到
-#   <安装盘>:\DeployFix-Jiuwen-data —— 与普通版共用 ~/.deployfix 会互相踩数据。
-#
-# 前提：① Inno Setup 6 已装（默认 C:\Program Files (x86)\Inno Setup 6\ISCC.exe，可用 INNO_ISCC 覆盖）；
-#       ② dist/gobuild/ 里已有 DeployFix-Setup.exe（内层载荷，先跑 build_setup_release 那条链）；
-#       ③ 参赛版还需先跑 build-jiuwen-runtime.sh，产出单个 jiuwen-runtime.zip。
-#
-# 产物：dist/gobuild/deployfix-inno-windows-x86_64-<版本>.exe（普通版）
-#       dist/gobuild/deployfix-jiuwen-windows-x86_64-<版本>.exe（参赛版）
-#
-# 用法（Windows 侧 Bash；jiuwen 变体默认 1.0.0）：
-#   bash src/scripts/build-inno.sh --variant jiuwen
-#   bash src/scripts/build-inno.sh --variant jiuwen 1.0.0
-#   DEPLOYFIX_SETUP_EXE=<Setup.exe> DEPLOYFIX_ENGINE_ZIP=<engine.zip> bash src/scripts/build-inno.sh
-#
-# Inno extracts support files before the script runs. When the system temp
-# volume is small, point TEMP/TMP at a drive with at least 2 GB free:
-#   powershell -NoProfile -Command '$env:TEMP="D:\df-temp";$env:TMP=$env:TEMP'
 set -u
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 to_win() {
@@ -140,10 +113,6 @@ else
 fi
 
 echo "── ③ ISCC 编译"
-# ⚠ **必须关掉 MSYS2 的路径转换**（`MSYS2_ARG_CONV_EXCL="*"`）：Git-Bash 会把
-#   `/DAppVersion=0.56.186` 这种「斜杠开头」的参数当成 MSYS 路径改写成 Windows 路径，
-#   ISCC 于是收到一个认不出的 /D 与一个被改坏的脚本名，报
-#   「You may not specify more than one script filename」——踩了两次（2026-12-08 复现）。
 if ! MSYS2_ARG_CONV_EXCL="*" "$ISCC" /Qp /O"$(to_win "$OUT")" /DAppVersion="$VER" \
      /DPayloadDir="$(to_win "$PAY")" "$(to_win "$ISS")"; then
   echo BUILD_FAILED; exit 1

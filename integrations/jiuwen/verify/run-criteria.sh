@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# run-criteria.sh —— 把 docs/jiuwen-demo/criteria.md 的判据跑一遍。
-#
-# 三条纪律（与仓库既有验收同口径）：
-#   1. 缺前置的项自报 **SKIP**（不是 PASS）——「没跑」不许被报成「通过」；
-#   2. 每条判据单独一行，机器可判（criteria=OK|FAIL|SKIP）；
-#   3. 退出码 = 有 FAIL 就非 0，只有 SKIP 不算失败（但结果里看得见）。
 set -uo pipefail
 cd "$(dirname "$0")/../../.." || exit 1
 

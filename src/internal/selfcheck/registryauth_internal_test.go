@@ -41,7 +41,6 @@ func TestRegistryOfPicksTheHostThatNeedsLogin(t *testing.T) {
 	}
 }
 
-// TestAuthHintStaysQuietWithoutEvidence —— 没有证据就不许说成登录问题（否则只是换一种误判）。
 func TestAuthHintStaysQuietWithoutEvidence(t *testing.T) {
 	failed := [][2]string{{"prom/prometheus", "命令超时（300s）"}}
 	if hint := AuthHint(failed); hint != "" {

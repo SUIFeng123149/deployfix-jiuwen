@@ -1,46 +1,3 @@
-// Package selfcheck 是**部署前环境自检**（参考实现 `preflight/selfcheck.py`，923 行）：
-// 把"环境没准备好"与"项目部署失败"这两件事在前置阶段分开，给出**三态结论**
-// （`ok` / `warn` / `block`），能自动修的当场修，修不了标成"必须人工处理"交给调用方中止。
-//
-// # 判据（`prompt.md` §3.6 与参考实现的模块 docstring，逐字照抄）
-//
-//	ok    通过（**或已被自动修复**，见 `Check.Fixed`）
-//	warn  能继续，但很可能影响体验（代理干扰、慢盘、内存偏紧…）
-//	block **必须人工处理**才能继续（`Check.Manual=true`，调用方列出手动步骤后中止）
-//
-// # 自动修复的边界（参考实现的原话）
-//
-//	**只自动做幂等或可回滚的事**（拉镜像、改端口前备份、改换行）；
-//	涉及重启宿主、删数据、代填密钥的一律中止并列为"需要你手动完成"。
-//
-// # ⚠ 闸门（默认全关，挂在**生产原语**上；docs §10.4 第 55 / 108 条）
-//
-// 这一层要做的三件事——**拉镜像 / 起 Docker Desktop / 改端口**——正是本机事故的原型：
-//
-//	子进程   DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS   docker info / docker pull / docker tag /
-//	         docker image inspect / compose 探测 / **拉起 Docker Desktop（powershell Start-Process）**
-//	出网     DEPLOYFIX_SELFCHECK_ALLOW_NETWORK   `_probe_ollama`（本地 Ollama 的 /v1/models）
-//	写盘     DEPLOYFIX_SELFCHECK_ALLOW_WRITE     改 compose 宿主端口（+ .bak）/ 同步 meta /
-//	         CRLF→LF 改写 / 容器 shim
-//
-// 关着时：**进门第一步**就如实回"闸门未开 + 点名环境变量"，不碰任何原语，
-// **也不返回**参考实现里"试过了、但修复失败"那个形状（那会让用户以为机器上真的试过了）。
-// 落痕哨兵 `ExternalCalls()` / `NetworkCalls()` / `WriteCalls()` 关着时恒 0。
-//
-// # 注入面
-//
-// `Deps` 的 20 个注入点（`Require()` 逐项点名，§10.4 第 69 条）把"读机器 / 写机器 /
-// 起子进程 / 出网"全部换成可替换件；**复用**已迁的层而不是重造判据：
-//
-//	internal/containerenv  容器环境探测（`Probe`）与 Docker Desktop 拉起（`LaunchDesktop`）
-//	internal/compose       compose 命令解析（`ProbeCompose` / `CachedReason`）
-//	internal/toolchain     工具链规划 / JDK 规划 / 用户级安装 / 容器 shim
-//	internal/intake        `DetectLocalKind`（`local` 子类判定）与 `META_NAME`
-//	internal/llm           `_PLACEHOLDER_KEYS`（占位 key 判定）
-//	internal/envfingerprint 调用方传进来的指纹（`EnvFacts`，端口/内存/磁盘/代理/环境类型）
-//	internal/proc          子进程唯一入口 + 容错解码
-//	internal/hostpath      宿主路径词法（`.bak` 落点、`str(Path(x))` 归一，唯一一份）
-//	internal/pyyaml        compose 文件解析（`safe_load`）
 package selfcheck
 
 import (
@@ -58,8 +15,6 @@ import (
 	"deployfix/src/internal/toolchain"
 )
 
-// ── 三态与图标（本身是契约，进金标 constants）───────────────────────────────
-
 const (
 	// OK 通过（或已被自动修复）。
 	OK = "ok"
@@ -69,13 +24,10 @@ const (
 	BLOCK = "block"
 )
 
-// Icon 是结论对应的图标（`_ICON`，逐字照抄 —— 它进 `Report.Summary()`，用户看得见）。
 var Icon = map[string]string{OK: "✔", WARN: "⚠", BLOCK: "✖"}
 
-// ContainerForms 是"真的需要 Linux 容器"的部署形态（`CONTAINER_FORMS`）。
 var ContainerForms = []string{"compose", "dockerfile", "k8s", "helm", "deps"}
 
-// Constants 把本层的常量表折成保序对象（进金标 `constants`）。
 func Constants() *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("ok", OK), pyjson.F("warn", WARN), pyjson.F("block", BLOCK),
@@ -87,7 +39,6 @@ func Constants() *pyjson.Object {
 
 // ── 结论与报告 ──────────────────────────────────────────────────────────────
 
-// Check 一条自检结论（字段名与声明序 = 参考实现的 `@dataclass Check`）。
 type Check struct {
 	Key    string
 	Title  string
@@ -101,7 +52,6 @@ type Check struct {
 	Manual bool
 }
 
-// ToObject 折成**保序**对象（CLI 表格 / HTTP 响应体 / LLM 消息都读它，§10.4 第 77 条）。
 func (c Check) ToObject() *pyjson.Object {
 	return pyjson.NewObjectFrom(
 		pyjson.F("key", c.Key), pyjson.F("title", c.Title), pyjson.F("status", c.Status),
@@ -110,7 +60,6 @@ func (c Check) ToObject() *pyjson.Object {
 	)
 }
 
-// Report 一次自检的完整结论（**checks 的顺序就是用户看到的顺序**，那是契约）。
 type Report struct {
 	Checks []Check
 }
@@ -147,8 +96,6 @@ func (r *Report) filter(keep func(Check) bool) []Check {
 	return out
 }
 
-// Counts 三态计数（`Report.counts()`：`{ok, warn, block}` 起步，遇到未知状态**追加**到末尾
-// —— 这个"追加"口径也照抄，免得将来多一档时两侧的键集不同）。
 func (r *Report) Counts() *pyjson.Object {
 	keys := []string{OK, WARN, BLOCK}
 	tally := map[string]int{OK: 0, WARN: 0, BLOCK: 0}
@@ -165,7 +112,6 @@ func (r *Report) Counts() *pyjson.Object {
 	return pyjson.NewObjectFrom(fields...)
 }
 
-// Summary 一句话总结（`Report.summary()`，**逐字照抄**）。
 func (r *Report) Summary() string {
 	counts := r.Counts()
 	number := func(key string) int {
@@ -187,7 +133,6 @@ func (r *Report) Summary() string {
 	return text
 }
 
-// ToObject 折成保序对象（`checks` 是数组 → **顺序在 JSON 里保得住**）。
 func (r *Report) ToObject() *pyjson.Object {
 	checks := make([]any, 0, len(r.Checks))
 	for _, check := range r.Checks {
@@ -214,15 +159,9 @@ func (r *Report) ToObject() *pyjson.Object {
 // ── 闸门（默认全关）────────────────────────────────────────────────────────
 
 const (
-	// EnvAllowSubprocess 闸门：真起子进程（与 intake / compose / reuse / envfingerprint /
-	// sandbox / tools / verify / k8senv **逐字节相同**；装配守卫里有相等断言）。
 	EnvAllowSubprocess = "DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS"
-	// EnvAllowNetwork 闸门：真发起 HTTP 请求（本层新增的同类闸门 —— 探测本地 Ollama）。
-	EnvAllowNetwork = "DEPLOYFIX_SELFCHECK_ALLOW_NETWORK"
-	// EnvAllowWrite 闸门：**写用户的工程目录**（改 compose 端口 + 备份 / 同步 meta /
-	// CRLF→LF / 容器 shim）。参考实现把这些叫"幂等或可回滚的自动修复"，
-	// 但它们确实改的是用户的文件 —— 默认关着，要改必须显式开门。
-	EnvAllowWrite = "DEPLOYFIX_SELFCHECK_ALLOW_WRITE"
+	EnvAllowNetwork    = "DEPLOYFIX_SELFCHECK_ALLOW_NETWORK"
+	EnvAllowWrite      = "DEPLOYFIX_SELFCHECK_ALLOW_WRITE"
 )
 
 // GateClosedSubprocess 如实回答"子进程闸门是不是关着"。
@@ -240,7 +179,6 @@ func GateClosedWrite(getenv func(string) string) bool {
 	return !gateenv.On(getenv, EnvAllowWrite)
 }
 
-// GateNote 是"这一步没做，因为闸门关着"的如实措辞（**点名环境变量**）。
 func GateNote(env string) string {
 	return "（自动修复未执行：闸门未开：" + env + "=1）"
 }
@@ -281,29 +219,14 @@ type ProcError struct {
 
 func (e *ProcError) Error() string { return e.Text }
 
-// ProcFunc 是**最底层的**子进程原语（`subprocess.run`）。生产实现挂子进程闸门。
-//
-// `stream=true` 在参考实现里是"继承终端 stdio"（用于 docker pull：用户必须看得见进度）。
-// Go 侧做不到继承（统一走 `proc.RunText`，见 system.go::gatedProc 的登记差异），
-// 所以 `Run` 会把捕获到的 stderr 末行当理由带出来（v0.56.138）—— 否则用户会看到
-// 一句「见上方输出」，而上方什么都没有。
 type ProcFunc func(argv []string, timeoutSeconds int, env map[string]string,
 	stream bool) (*ProcResult, error)
 
-// RunFunc 是"跑一条命令、拿到 (returncode, 首行)"的原语（= 参考实现的 `_run` 签名）。
 type RunFunc func(argv []string, timeoutSeconds int, env map[string]string,
 	stream bool) (int, string)
 
-// SimpleRunFunc 是两参形式（`(argv, timeout) → (rc, 首行)`）——
-// `container_env.probe` 的 `runner=`、`container_env.launch_desktop` 的 `run=`、
-// `services.compose.probe_compose` 的 `runner=` 三处接缝都是这个形状
-// （参考实现写的是 `lambda argv, timeout=20: run([...], timeout)`）。
 type SimpleRunFunc func(argv []string, timeoutSeconds int) (int, string)
 
-// Run 复刻 `_run`：异常一律转成非零码，绝不冒泡。
-//
-// 三条映射逐字照抄：`FileNotFoundError → (127, "command not found")`、
-// `TimeoutExpired → (124, "timeout > Ns")`、其它 `OSError → (1, str(exc))`。
 func Run(d Deps, argv []string, timeoutSeconds int, env map[string]string,
 	stream bool) (int, string) {
 	result, err := d.Proc(argv, timeoutSeconds, env, stream)
@@ -319,11 +242,6 @@ func Run(d Deps, argv []string, timeoutSeconds int, env map[string]string,
 		return 1, err.Error()
 	}
 	if stream {
-		// 参考实现里 `stream=True` 是「继承终端 stdio」，所以回「见上方输出」是真话。
-		// Go 侧统一走 `proc.RunText`（登记差异见 system.go::gatedProc），终端上什么都
-		// 不会出现 —— 再回这句话就是让人去看一片空白。把捕获到的 stderr 末行当理由
-		// 带出来（docker 的真因就在那儿：`Error response from daemon: ...`）；
-		// stderr 是空的时候才退回原文案（金标里的 stream 用例都没给 stderr）。
 		if reason := lastOutputLine(string(result.Stderr)); reason != "" {
 			return result.Code, reason
 		}
@@ -365,19 +283,9 @@ func SimpleRun(d Deps, argv []string, timeoutSeconds int) (int, string) {
 	return Run(d, argv, timeoutSeconds, nil, false)
 }
 
-// ── 文件系统原语（读**写**两面）───────────────────────────────────────────
-
-// FS 是这一层用到的"读机器 / 写机器"原语。
-//
-// 只读面：`IsFile` / `Exists` / `ReadText` / `ReadBytes`；写面：`WriteText` / `WriteBytes`
-// （生产实现的写面挂**写闸门**）；枚举面：`GlobSH`（对应 `sorted(Path(root).rglob("*.sh"))`）。
-//
-// **枚举顺序不是契约，但"排序"是**（§10.4 第 53 条）：参考实现自己 `sorted()` 了，
-// 所以生产实现也必须显式排序 —— 金标里假件按声明序返回，参考实现排完序才进契约。
 type FS interface {
 	// IsFile `Path(p).is_file()`。
 	IsFile(path string) bool
-	// Exists `Path(p).exists()`（**目录也算** —— `_needs_linux_containers` 靠这个区别）。
 	Exists(path string) bool
 	// ReadText `Path(p).read_text(encoding="utf-8", errors="ignore")`。
 	ReadText(path string) (string, error)
@@ -387,17 +295,11 @@ type FS interface {
 	WriteText(path string, text string) error
 	// WriteBytes `Path(p).write_bytes(data)`。
 	WriteBytes(path string, data []byte) error
-	// GlobSH `Path(root).rglob("*.sh")`（**生产实现必须排序**）。
 	GlobSH(root string) []string
 }
 
 // ── 调用方传进来的环境事实（复用 `internal/envfingerprint` 的结论）────────────
 
-// EnvFacts 是 `run_selfcheck(env=...)` 的那个 `env`。
-//
-// 它在参考实现里是一个带属性的对象（`EnvFingerprint`），自检只读五个字段：
-// 端口占用 / 可用内存 / 剩余磁盘 / shell 代理 / 环境类型。**这正是"复用指纹"的接缝**
-// （`internal/envfingerprint.Fingerprint` 直接可转，见 `FactsFromFingerprint`）。
 type EnvFacts struct {
 	EnvKind    string
 	PortsInUse []int
@@ -408,23 +310,18 @@ type EnvFacts struct {
 
 // ── 注入面 ──────────────────────────────────────────────────────────────────
 
-// Deps 是这一层的注入面（**20 个注入点**，对应参考实现里那些"读机器 / 写机器 /
-// 起子进程 / 出网"的模块级名字与函数参数）。
 type Deps struct {
-	// Proc 子进程原语（**生产实现挂子进程闸门**）。
 	Proc ProcFunc
 	// Which `shutil.which`。
 	Which func(name string) string
 	// Sleep `time.sleep`（假时钟要能把它变成"推进虚拟时间"）。
 	Sleep func(seconds float64)
 	// Now `time.time`（`_start_docker` 的等待窗口判据）。
-	Now func() float64
-	// ProbeLLM `_probe_ollama`（`httpx.get`；**生产实现挂出网闸门**）。
+	Now      func() float64
 	ProbeLLM func(url string, timeoutSeconds float64) (int, string)
 	// Prober 是 `_check_llm(prober=...)` 的那个接缝（生产 = `ProbeOllama`；固定 2 秒超时）。
 	Prober func(baseURL string) (int, string)
-	// FS 读/写这台机器（写面**生产实现挂写闸门**）。
-	FS FS
+	FS     FS
 	// Environ `os.environ`（`DEPLOYFIX_API_KEY` 与 NO_PROXY 重试的基底）。
 	Environ func() map[string]string
 	// Platform `sys.platform`。
@@ -441,58 +338,26 @@ type Deps struct {
 	LoadYAML func(text string) (any, error)
 	// DetectLocalKind `intake.deploy_detect.detect_local_kind(root)`（复用 `internal/intake`）。
 	DetectLocalKind func(root string) string
-	// GetSpec `toolchain.get_spec(key)`（复用 `internal/toolchain` 的**进程级缓存**那一份；
-	// `(nil, err)` = 表读不出来，`(nil, nil)` = 这个 key 不在表里）。
-	GetSpec func(key string) (*ToolSpec, error)
+	GetSpec         func(key string) (*ToolSpec, error)
 	// SupportedVersions `toolchain.supported_versions(spec)`（`[<key>.versions]` 的声明序）。
 	SupportedVersions func(spec *ToolSpec) []string
 	// JavaPlan `toolchain.java_plan(root, config)`。
 	JavaPlan func(root string, config map[string]any) (*pyjson.Object, error)
 	// ResolveTool `toolchain.resolve(key, root, config)`（`nil` = 未纳入工具链表）。
-	ResolveTool func(key string, root string, config map[string]any) (*ToolPlan, error)
-	// PrepareContainerShim `toolchain.prepare_container_shim(spec, config)`（**写盘**）。
+	ResolveTool          func(key string, root string, config map[string]any) (*ToolPlan, error)
 	PrepareContainerShim func(spec *ToolSpec, config map[string]any) error
 	// InstallTool `_default_tool_installer(spec, config, say)` / `install(..., version=...)`。
 	InstallTool func(spec *ToolSpec, config map[string]any, version string,
 		progress func(string)) (string, error)
-	// GateEnv 读闸门环境（生产 = `os.Getenv`；单测/验收传"全空"以**只跑闸门关着的那条路**）。
 	GateEnv func(string) string
 
-	// RegistryCreds 是 `[registry.credentials]` 的只读视图（M1 · E1 的**可空缝**）。
-	//
-	// **nil ⇒ 缝为空 = 老路**：`PullImage` 既不解析引用、也不建临时 DOCKER_CONFIG 目录，
-	// 子进程的 argv / env / 调用序列与今天**逐字节相同**（金标假件不设这一格）。
-	// 生产装配（`System`）永远接上它 —— 没配 `[registry.credentials]` 时它自己回 nil。
-	//
-	// **为什么它不算注入点**：与 `verify.Deps.Container` 同族 —— 空值就是既有行为，
-	// 没有「漏接会造出假结论」这一档（漏接 = 私有仓库凭据不生效，但失败文案里
-	// 会如实写「未配置凭据」那一档，不是假绿）。
 	RegistryCreds *RegistryCreds
 
-	// Container 是「跟哪个容器后端说话」的完整结论（M1 · P4′ 的**可空缝**）。
-	//
-	// **nil ⇒ 缝为空 = 老路**：`PullImage` / `StartDocker` 里那几条 `docker …` 字面量原样不动，
-	// 子进程 argv 与调用序列与今天**逐字节相同**（金标假件不设这一格）。
-	// 生产装配（`System`）接上真实后端 —— 纯 podman / nerdctl 机器上拉镜像才走得通。
-	//
-	// **为什么它不算注入点**：与 `RegistryCreds` / `verify.Deps.Container` 同族 ——
-	// 空值就是既有行为（只认 docker CLI），没有「漏接会造出假结论」那一档。
 	Container *containercli.Backend
 
-	// OfflineImageDir 是 `[mirror].offline_images_dir`（M1 · E2 的**可空缝**）。
-	//
-	// 空串 ⇒ 离线包整段不做：`PullImage` 一个 `docker load` 都不多起，调用序列逐字节同今天。
-	// 非空 ⇒ 拉取前先在该目录找 `<image-short>[-<tag>].tar`（也认 `docker save` 的默认名），
-	// 命中就 `docker load -i` + `docker tag` 回原引用；坏 tar **如实报错**，不静默回落联网。
-	//
-	// 与 RegistryCreds 同族：空值 = 老路径，不是注入点。
 	OfflineImageDir string
 }
 
-// Require 断言每一个注入点都接上了 —— 缺哪个就点哪个的名。
-//
-// **必须逐项写 `== nil`**，不能装进 `any` 再判空（docs §10.4 第 69 条：
-// 值类型装箱进 `any` 之后永远不等于 nil）。
 func (d Deps) Require() Deps {
 	missing := []string{}
 	add := func(absent bool, name string) {
@@ -536,11 +401,6 @@ func InjectionPointCount() int { return 22 }
 
 // ── 复用的外部类型别名（避免本层再抄一份）──────────────────────────────────
 
-// ContainerEnv 是 `internal/containerenv.Env` 的别名（容器环境探测结论）。
-//
-// 用别名而不是包装类型：自检只**读**它（`ostype` / `server_version` / `daemon_ok` /
-// `docker_cli` / `ready` / `headline` / `steps` / `detail` / `state`），
-// 判据本身仍长在 `internal/containerenv` 里（**不重造**）。
 type ContainerEnv = containerenv.Env
 
 // ComposeProbe 是 `internal/compose.Probe` 的别名（compose 命令 + 版本 + 说明）。
@@ -556,13 +416,8 @@ type ToolSpec = toolchain.Spec
 // ToolPlan 是 `internal/toolchain.Plan` 的别名（本层只读 `title` / `kind` / `detail`）。
 type ToolPlan = toolchain.Plan
 
-// decodeOutput 是"子进程原始输出 → 文本"的唯一口径（`proc.DecodeOutput`：
-// UTF-8 → GBK → CP936 → Big5 → locale 强制替换；纯函数，**不注入**）。
 func decodeOutput(raw []byte) string { return proc.DecodeOutput(raw) }
 
-// ── 小工具（Python 文本语义，逐条对齐）─────────────────────────────────────
-
-// pyStrip 复刻 `str.strip()`：去首尾空白 + `\x1c`–`\x1f` 四个信息分隔符。
 func pyStrip(text string) string {
 	cut := func(r rune) bool {
 		if r >= 0x1c && r <= 0x1f {
@@ -577,7 +432,6 @@ func pyStrip(text string) string {
 	return strings.TrimFunc(text, cut)
 }
 
-// pyStr 复刻 `str(x)`（**不是 JSON 表示**：`None` / `True` / 容器走 repr，§10.4 第 125 条）。
 func pyStr(value any) string {
 	switch typed := value.(type) {
 	case nil:
@@ -594,7 +448,6 @@ func pyStr(value any) string {
 	}
 }
 
-// pyRepr 复刻 `repr(x)`（只有容器与数字会走到这里）。
 func pyRepr(value any) string {
 	switch typed := value.(type) {
 	case nil:
@@ -640,7 +493,6 @@ func pyRepr(value any) string {
 	}
 }
 
-// pyOr 复刻 Python 的 `x or fallback`（**假值表**，不是"有没有这个键"；§10.4 第 127 条）。
 func pyOr(value any, fallback any) any {
 	if isFalsy(value) {
 		return fallback
@@ -648,7 +500,6 @@ func pyOr(value any, fallback any) any {
 	return value
 }
 
-// isFalsy 复刻 Python 的真值判定（`None` / `False` / `0` / `""` / 空容器都是假）。
 func isFalsy(value any) bool {
 	switch typed := value.(type) {
 	case nil:
@@ -676,11 +527,6 @@ func isFalsy(value any) bool {
 	}
 }
 
-// canonicalScalar 是 `repr()` 兜底（数字等标量）：走 JSON 的紧凑表示。
-//
-// **登记在案**：`repr(3.0)` 是 `"3.0"`、`repr(3)` 是 `"3"`，本函数与之一致；
-// 但 Python 的 float repr 是 `repr` 最短往返，本函数是 `pyjson.FormatFloat` ——
-// 本层会让数字进 `repr` 的位置只有 compose 端口项（整数）。
 func canonicalScalar(value any) string {
 	text, err := pyjson.Serialize(value)
 	if err != nil {

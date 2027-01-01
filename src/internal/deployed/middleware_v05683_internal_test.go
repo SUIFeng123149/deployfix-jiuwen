@@ -1,25 +1,5 @@
 package deployed
 
-// v0.56.83：**中间件的「发现」层**（不依赖会话收尾那次采集）—— 判据与反证。
-//
-// # 这一批判据要钉住的那句话
-//
-// "用户现在这条记录（建于采集机制之前、永远不会有 `middleware.json`）点**停止**要真的
-// 把中间件停掉、点**启动**要真的把它们起回来，而且**幂等**；同时同一个项目的容器要稳定地
-// 落在**同一个显式 compose 项目名**下。"
-//
-// 一手现场（`~/.deployfix`）：
-//
-//	登记 d9ad6b63e12 / de752afbaea  form=local  root=D:\yudao  name=yudao
-//	容器 yudao-mysql(mysql:8) / yudao-redis(redis:6-alpine)：`docker inspect .Config.Labels`
-//	     = `map[]`（**一个 compose 标签都没有**）—— 它们是两条 `docker run` 起的
-//	     （`sessions/s01f46761e7/transcript.jsonl` 第 7/9、8/10 条；`sessions.db` commands 544/545）。
-//	`D:\yudao\.deployfix\` 与 `~/.deployfix/sessions/*/middleware.json`：**都不存在**。
-//	项目自带的 `D:\yudao\script\docker\docker-compose.yml` 第 3 行：`name: yudao-system`
-//	     （历史分组名 —— **不是**目录名 `docker`）。
-//
-// ⚠ 全部用 `go test -count=1` 直跑（`inner.sh` 吃缓存 ⇒ 改红后会回上一次的 `ok (cached)`）。
-
 import (
 	"os"
 	"path/filepath"
@@ -27,13 +7,6 @@ import (
 	"testing"
 )
 
-// ── 判据 ①：**旧记录**（没有 middleware.json）照样停得掉、起得来 ─────────────────
-
-// TestOldRecordWithoutSidecarStopsAndStartsMiddleware 是这一批的**主判据**。
-//
-// 现场那条记录没有 sidecar，`middlewaresOf` 返回空 —— v0.56.82 在这一档上是**一步都不做**
-// （所以用户报"停止后中间件不会一起停掉"）。这一条要求：没有 sidecar 也照样按
-// **运行时发现**到的容器停 / 起。
 func TestOldRecordWithoutSidecarStopsAndStartsMiddleware(t *testing.T) {
 	c := newMiddlewareCase(t, "", nil) // ← 没有 middleware.json（现场旧记录）
 	yudaoComposeFile(t, c.root)        // ← 项目自带 compose（name: yudao-system）
@@ -73,8 +46,6 @@ func TestOldRecordWithoutSidecarStopsAndStartsMiddleware(t *testing.T) {
 	}
 }
 
-// TestMiddlewareStartIsIdempotent 是**判据 ②** 的"幂等"那半边：
-// 重复点「启动」不许报错、也不许换一条命令（用户报的"启动会失败"里有一半是重复点出来的）。
 func TestMiddlewareStartIsIdempotent(t *testing.T) {
 	c := newMiddlewareCase(t, yudaoSidecar(), nil)
 	first := c.env.Start(c.item)
@@ -90,7 +61,6 @@ func TestMiddlewareStartIsIdempotent(t *testing.T) {
 	if !strings.Contains(strings.Join(c.runCalls[0], " "), "up -d mysql redis") {
 		t.Errorf("幂等重放必须是同一条命令，实际 %v", c.runCalls[0])
 	}
-	// `docker start` 那一档同样幂等（真机实测：对已在跑的容器再 start ⇒ rc=0）。
 	c2 := newMiddlewareCase(t, "", nil)
 	yudaoComposeFile(t, c2.root)
 	c2.withScan(looseYudao(), nil)
@@ -102,15 +72,8 @@ func TestMiddlewareStartIsIdempotent(t *testing.T) {
 	}
 }
 
-// ── 判据 ③：compose 项目名**显式且稳定**（Stop 与 Start 用同一个）────────────────
-
-// TestMiddlewareProjectNameIsExplicitAndStable 钉住"分组"的唯一来源：
-// 每条 compose 命令里都必须出现 `-p <名>`，且 Stop 与 Start 用的是**同一个**名字；
-// 名字来自 compose 文件声明的 `name:`（历史那个 `yudao-system`），**不是目录名**。
 func TestMiddlewareProjectNameIsExplicitAndStable(t *testing.T) {
 	c := newMiddlewareCase(t, yudaoSidecar(), nil)
-	// sidecar 里的 `-f script/docker/docker-compose.yml` 是相对路径 ⇒ 在项目根下造出它，
-	// 于是"项目名"应当来自**这份文件声明的 `name:`**。
 	yudaoComposeFile(t, c.root)
 
 	if got := c.env.MiddlewareProjectForTest(c.item); got != "yudao-system" {
@@ -130,13 +93,11 @@ func TestMiddlewareProjectNameIsExplicitAndStable(t *testing.T) {
 				pair.what, pair.argv)
 		}
 	}
-	// Stop 与 Start **同一个名字** —— 换名字就是"静默另起一套"。
 	if strings.Contains(stopArgv, "-p ") && strings.Contains(startArgv, "-p ") &&
 		stopArgv[strings.Index(stopArgv, "-p "):strings.Index(stopArgv, "-p ")+20] !=
 			startArgv[strings.Index(startArgv, "-p "):strings.Index(startArgv, "-p ")+20] {
 		t.Errorf("停止与启动必须用同一个项目名：\n  停止 %q\n  启动 %q", stopArgv, startArgv)
 	}
-	// 兜底名必须**显式带前缀**、且从**登记行里的 root** 推（不是进程当前目录）。
 	if name := MiddlewareProjectName("yudao", `D:\yudao`, nil, nil); name != "deployfix-yudao" {
 		t.Errorf("认不出项目名时的兜底必须是稳定的 `deployfix-<项目目录名>`，实际 %q", name)
 	}
@@ -145,12 +106,9 @@ func TestMiddlewareProjectNameIsExplicitAndStable(t *testing.T) {
 	}
 }
 
-// TestMiddlewareProjectNameAdoptsExistingGroup 是"**不许静默另起一套**"那一条：
-// 既有容器已经落在某个 compose 项目名下 ⇒ **沿用那个名字**（换成新的就是在 Docker Desktop
-// 里凭空多出一个组、旧组还在）。
 func TestMiddlewareProjectNameAdoptsExistingGroup(t *testing.T) {
-	c := newMiddlewareCase(t, "", nil) // 没有 sidecar ⇒ 一定要走"发现"那条路
-	yudaoComposeFile(t, c.root)        // 声明 yudao-system
+	c := newMiddlewareCase(t, "", nil)
+	yudaoComposeFile(t, c.root) // 声明 yudao-system
 	c.withScan([]MiddlewareContainer{{
 		Name: "legacy-mysql-1", Project: "some-old-group", Service: "mysql",
 		ConfigFiles: []string{"D:/legacy/docker-compose.yml"}, Running: false,
@@ -159,7 +117,6 @@ func TestMiddlewareProjectNameAdoptsExistingGroup(t *testing.T) {
 	if got := c.env.MiddlewareProjectForTest(c.item); got != "some-old-group" {
 		t.Fatalf("既有分组必须沿用（不许静默另起一套），实际 %q", got)
 	}
-	// 发现到的 compose 项目整组 stop：`-p <既有名>` + 标签里的 **绝对** `-f` + 服务名。
 	c.env.Stop(c.item)
 	joined := strings.Join(c.runCalls[0], " ")
 	if !strings.Contains(joined, "-p some-old-group") ||
@@ -169,14 +126,12 @@ func TestMiddlewareProjectNameAdoptsExistingGroup(t *testing.T) {
 	}
 	assertNoDown(t, c.runCalls)
 
-	// 启动那侧用**同一个**名字 + `up -d`。
 	c.runCalls = nil
 	c.env.Start(c.item)
 	upJoined := strings.Join(c.runCalls[0], " ")
 	if !strings.Contains(upJoined, "-p some-old-group") || !strings.Contains(upJoined, "up -d mysql") {
 		t.Errorf("整组启动必须是同一个项目名 `-p some-old-group … up -d mysql`，实际 %q", upJoined)
 	}
-	// ⚠ 同一项目里的**应用**服务不许被中间件面带走（`server` 会去抢 48080）。
 	c.withScan([]MiddlewareContainer{
 		{Name: "legacy-mysql-1", Project: "some-old-group", Service: "mysql",
 			ConfigFiles: []string{"D:/legacy/docker-compose.yml"}},
@@ -190,10 +145,6 @@ func TestMiddlewareProjectNameAdoptsExistingGroup(t *testing.T) {
 	}
 }
 
-// ── 判据 ④：**如实说**（绝不假装停/起干净了）────────────────────────────────────
-
-// TestMiddlewareSaysSoWhenDockerUnreachable 是"发现不到就要说"那一条：
-// 问不到 Docker 时**必须**写出来，而不是静默当成"没有中间件"。
 func TestMiddlewareSaysSoWhenDockerUnreachable(t *testing.T) {
 	c := newMiddlewareCase(t, "", nil)
 	c.withScan(nil, errDockerUnreachable{})
@@ -212,15 +163,12 @@ func TestMiddlewareSaysSoWhenDockerUnreachable(t *testing.T) {
 	}
 }
 
-// errDockerUnreachable 是"docker 守护进程没起"那种错误（真机原文）。
 type errDockerUnreachable struct{}
 
 func (errDockerUnreachable) Error() string {
 	return "`docker ps -a` 退出码 1：Cannot connect to the Docker daemon at npipe:////./pipe/docker_engine"
 }
 
-// TestMiddlewareSaysSoWhenNothingFoundButComposeDeclaresInfra：项目里明明声明了中间件，
-// 却一个容器都没找到 ⇒ 必须说出来（这正是"停止看着像干净了、其实容器还在"的那种洞）。
 func TestMiddlewareSaysSoWhenNothingFoundButComposeDeclaresInfra(t *testing.T) {
 	c := newMiddlewareCase(t, "", nil)
 	yudaoComposeFile(t, c.root)
@@ -235,8 +183,6 @@ func TestMiddlewareSaysSoWhenNothingFoundButComposeDeclaresInfra(t *testing.T) {
 	}
 }
 
-// TestMiddlewareAbsentStaysSilent 是上面那条的**反面**（防止"到处刷屏"）：
-// 一个真没有中间件的部署（没有 compose 声明、也没有容器）⇒ 一个字都不多说。
 func TestMiddlewareAbsentStaysSilent(t *testing.T) {
 	c := newMiddlewareCase(t, "", nil)
 	c.withScan(nil, nil) // 缝接上了，但确实一个容器都没有、项目里也没有 compose 声明
@@ -251,24 +197,16 @@ func TestMiddlewareAbsentStaysSilent(t *testing.T) {
 	}
 }
 
-// ── 判据 ⑤：发现层的**纯函数**判据（归属、解析、项目名）────────────────────────
-
-// TestSelectMiddlewareContainersIsNarrow 是归属判据的**反证面**：
-// 真机上那些不相干的容器（Dify 的 12 个 `docker` 项目容器、kube-prometheus、别的
-// `yudao-test` 目录下的东西）**一个都不许**被选中 —— 误伤就是去停别人的容器。
 func TestSelectMiddlewareContainersIsNarrow(t *testing.T) {
 	rows := []MiddlewareContainer{
 		// 要选的：现场那两条松容器（名字前缀 + 基础设施镜像）。
 		{Name: "yudao-mysql", Image: "mysql:8", Running: true},
 		{Name: "yudao-redis", Image: "redis:6-alpine", Running: true},
-		// 不选的：Dify 那套（compose 项目 `docker`，工作目录在 E:\Dify —— 不在本部署根下）。
 		{Name: "docker-nginx-1", Project: "docker", WorkingDir: `E:\Dify\dify-main\docker`,
 			ConfigFiles: []string{`E:\Dify\dify-main\docker\docker-compose.yaml`}, Service: "nginx"},
 		// 不选的：kube-prometheus（没有 compose 项目，名字里带 prometheus 但前缀不对）。
 		{Name: "kube-prometheus-control-plane", Image: "kindest/node:v1.31.0"},
-		// 不选的：**别的目录**（`D:\yudao-test` ≠ `D:\yudao`）下的同类容器 —— 前缀陷阱。
 		{Name: "yudao-test-mysql", Image: "mysql:8"},
-		// 不选的：前缀对、但**不是基础设施**（别人的业务容器）。
 		{Name: "yudao-something-else", Image: "nginx:latest"},
 	}
 	root := `D:\yudao`
@@ -280,7 +218,6 @@ func TestSelectMiddlewareContainersIsNarrow(t *testing.T) {
 	if strings.Join(names, ",") != "yudao-mysql,yudao-redis" {
 		t.Fatalf("归属判据选错了：%v（只该选现场那两条松容器）", names)
 	}
-	// 挂载源在项目目录里 = 硬证据（名字前缀不对也认）。
 	byMount := SelectMiddlewareContainers([]MiddlewareContainer{{
 		Name: "db", Image: "postgres:15",
 		Mounts: []string{`D:\yudao\sql\tools\mysql\ruoyi-vue-pro.sql`},
@@ -290,8 +227,6 @@ func TestSelectMiddlewareContainersIsNarrow(t *testing.T) {
 	}
 }
 
-// TestMiddlewarePathUnderAvoidsPrefixTrap 钉住路径判据的边界：
-// `D:\yudao-test` **不是** `D:\yudao` 下的东西（真机上这两个目录同时存在）。
 func TestMiddlewarePathUnderAvoidsPrefixTrap(t *testing.T) {
 	cases := []struct {
 		path, root string
@@ -315,8 +250,6 @@ func TestMiddlewarePathUnderAvoidsPrefixTrap(t *testing.T) {
 	}
 }
 
-// TestParseMiddlewarePSKeepsDirtyLinesOut：`docker ps` 的解析必须**整行丢掉**脏数据，
-// 而不是把错位的字段当成"发现"（错位的后果是拿别人的容器名去 stop）。
 func TestParseMiddlewarePSKeepsDirtyLinesOut(t *testing.T) {
 	text := "yudao-mysql\t\t\t\t\tmysql:8\tUp About a minute\n" +
 		"flink-jobmanager-1\tflink\tC:\\ws\\flink\tC:\\ws\\flink\\docker-compose.yml\tjobmanager\tflink:1.20.5\tExited (143) 2 days ago\n" +
@@ -337,8 +270,6 @@ func TestParseMiddlewarePSKeepsDirtyLinesOut(t *testing.T) {
 	}
 }
 
-// TestReadComposeHeaderReadsNameAndContainerNames：项目名/服务名/`container_name:` 都要读出来
-// （`container_name` 是"这份 compose 文件就是这套容器的出处"的硬证据）。
 func TestReadComposeHeaderReadsNameAndContainerNames(t *testing.T) {
 	root := t.TempDir()
 	path := yudaoComposeFile(t, root)
@@ -355,14 +286,11 @@ func TestReadComposeHeaderReadsNameAndContainerNames(t *testing.T) {
 	if strings.Join(header.ContainerNames, ",") != "yudao-mysql,yudao-redis,yudao-server" {
 		t.Errorf("container_name 读错：%v", header.ContainerNames)
 	}
-	// 读不到 ⇒ `ok=false`（调用方走兜底，不许崩、也不许猜）。
 	if _, ok := ReadComposeHeader(filepath.Join(root, "nope.yml")); ok {
 		t.Error("读不到的文件必须回 ok=false")
 	}
 }
 
-// TestWithComposeProjectIsAdditiveOnly 钉住 `-p` 注入的三条边界：
-// 已有显式名字**一个字都不动**；没有就插在命令本体后面；空名字 ⇒ 原样。
 func TestWithComposeProjectIsAdditiveOnly(t *testing.T) {
 	argv := []string{"docker", "compose", "-f", "a.yml", "up", "-d", "mysql"}
 	got := WithComposeProject(argv, "yudao-system")
@@ -374,7 +302,6 @@ func TestWithComposeProjectIsAdditiveOnly(t *testing.T) {
 	if twice := WithComposeProject(got, "yudao-system"); strings.Join(twice, " ") != want {
 		t.Errorf("重复注入改变了命令：%q", strings.Join(twice, " "))
 	}
-	// 已有**别的**显式名字 ⇒ 一个字都不动（尊重现场那条命令）。
 	explicit := []string{"docker", "compose", "-p", "kept", "up", "-d", "mysql"}
 	if after := WithComposeProject(explicit, "yudao-system"); strings.Join(after, " ") !=
 		"docker compose -p kept up -d mysql" {
@@ -385,7 +312,6 @@ func TestWithComposeProjectIsAdditiveOnly(t *testing.T) {
 	if strings.Join(legacy, " ") != "docker-compose -p x -f a.yml down" {
 		t.Errorf("`docker-compose` 形态插错了：%v", legacy)
 	}
-	// 空名字 ⇒ 原样（"没有项目名"不许编一个出来）。
 	if same := WithComposeProject(argv, ""); strings.Join(same, " ") != strings.Join(argv, " ") {
 		t.Errorf("空项目名必须原样返回：%v", same)
 	}
@@ -410,19 +336,12 @@ func TestComposeProjectOptionReadsExplicitName(t *testing.T) {
 	}
 }
 
-// ── 判据 ⑥：启动命令的 cwd（B 的第二半）────────────────────────────────────────
-
-// TestStartUsesSessionCommandCwd 钉住"重放不能跑在错的目录里"：
-// 现场那条 `cmd /c pnpm dev` 记在 `D:\yudao`，真跑过的是
-// `D:\yudao\yudao-ui\yudao-ui-admin-vue3`（`transcript.jsonl` 里出现 10 次）——
-// 重放时必须用后者，否则就是 `ERR_PNPM_NO_IMPORTER_MANIFEST_FOUND`。
 func TestStartUsesSessionCommandCwd(t *testing.T) {
 	c := newMiddlewareCase(t, "", nil)
 	uiDir := filepath.Join(c.root, "yudao-ui", "yudao-ui-admin-vue3")
 	if err := os.MkdirAll(uiDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// 会话记录：同一条 argv 只在一个目录里跑过（唯一 ⇒ 敢用）。
 	sessionDir := filepath.Join(c.env.AppDir, "sessions", "s1")
 	if err := os.MkdirAll(sessionDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -448,7 +367,6 @@ func TestStartUsesSessionCommandCwd(t *testing.T) {
 		t.Errorf("重定位了就要说清楚（否则用户看到 cwd 变了会以为弄错了），实际：%s", message)
 	}
 
-	// **反面**：同一条 argv 在两个目录里都跑过 ⇒ 不猜（保持登记里的 start_cwd）。
 	c2 := newMiddlewareCase(t, "", nil)
 	other := filepath.Join(c2.root, "another")
 	if err := os.MkdirAll(other, 0o755); err != nil {
@@ -480,7 +398,6 @@ func quoteJSON(text string) string {
 	return `"` + replaced + `"`
 }
 
-// TestCommandCwdForIsConservative：目录不在、没记录、同值 ⇒ 都保持原样。
 func TestCommandCwdForIsConservative(t *testing.T) {
 	argv := []string{"cmd", "/c", "pnpm", "dev"}
 	key := CommandCwdKey(argv)
@@ -501,8 +418,6 @@ func TestCommandCwdForIsConservative(t *testing.T) {
 
 // ── 判据 ⑦：源码级接线守卫 ─────────────────────────────────────────────────────
 
-// TestMiddlewareStopNeverUsesDownInScanSource：发现层与计划层同样一个 `down` 字面量都不许有
-// （`down` 删容器/网络、`-v` 还删卷 ⇒ 现场那套 mysql 里是用户导入过的数据）。
 func TestMiddlewareStopNeverUsesDownInScanSource(t *testing.T) {
 	for _, name := range []string{"middleware_scan.go", "middleware.go"} {
 		raw, err := os.ReadFile(name)
@@ -521,9 +436,6 @@ func TestMiddlewareStopNeverUsesDownInScanSource(t *testing.T) {
 	}
 }
 
-// TestSystemWiresMiddlewareDiscovery 是**接线守卫**（判据 ③ 的"真机上到底接没接"）：
-// 生产装配 `System()` 必须把"发现"与"会话命令 cwd"两条缝接上 —— 少接一条，真机上就回到
-// "一步都不多做"（判据全绿、用户照旧报同一个问题）。
 func TestSystemWiresMiddlewareDiscovery(t *testing.T) {
 	raw, err := os.ReadFile("deployed.go")
 	if err != nil {
@@ -557,7 +469,6 @@ func TestSystemWiresMiddlewareDiscovery(t *testing.T) {
 	}
 }
 
-// assertNoDown 断言这批 argv 里没有 `down` 子命令（数据安全的硬红线）。
 func assertNoDown(t *testing.T, calls [][]string) {
 	t.Helper()
 	for _, argv := range calls {
@@ -569,11 +480,7 @@ func assertNoDown(t *testing.T, calls [][]string) {
 	}
 }
 
-// TestMiddlewareDiscoveryFeedsComposeProjectHint：发现那一步要拿到"项目名线索"
-// （sidecar 里显式写的，或它引用的 compose 文件声明的）—— 空串不影响归属判定，但有更准。
 func TestMiddlewareDiscoveryFeedsComposeProjectHint(t *testing.T) {
-	// sidecar 里的 `-f` 是**相对路径** ⇒ cwd 要指到判据机上的真目录，那条 compose 文件才读得到
-	// （真机上 cwd 就是 `D:\yudao`，文件也在）。
 	c := newMiddlewareCase(t, yudaoSidecarWithCwd(""), nil)
 	yudaoComposeFile(t, c.root)
 	c.withScan(nil, nil)

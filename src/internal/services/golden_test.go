@@ -10,11 +10,6 @@ import (
 	"deployfix/src/internal/services"
 )
 
-// 服务定义金标对账（阶段二）：把"同一批组件"逐字段钉在参考实现上。
-//
-// 比对方式（docs/dev/go-architecture.md §10.2）：构造方向按**规范化文本**比 —— 键序无关、
-// 数字按值比（`retries` 在 Python 是 int、在 Go 是 int，键序也可能不同）。
-// 三个资源表另按 **sha256 逐字节**比（它们会被 embed 进二进制，差一个字节就是差一个镜像）。
 func TestGoldenServices(t *testing.T) {
 	cases, expected, err := golden.Load("services")
 	if err != nil {
@@ -115,7 +110,6 @@ func TestGoldenServices(t *testing.T) {
 	})
 }
 
-// accessorResult 复刻 regen.py 的 run_accessor：结果折成同一套形状再比。
 func accessorResult(fn, key string) *pyjson.Object {
 	switch fn {
 	case "service_spec":

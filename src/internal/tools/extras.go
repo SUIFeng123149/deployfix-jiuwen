@@ -12,12 +12,6 @@ import (
 	"deployfix/src/internal/pytext"
 )
 
-// 本文件是两块"排障证据"工具：`known_issue_lookup`（纯本地正则库）与
-// `http_probe`（**出网** —— 所以生产原语上挂着 `DEPLOYFIX_TOOLS_ALLOW_NETWORK` 闸门）。
-
-// KnownIssueLookup 把报错原文 → 已知故障模式（判定 / 取证 / 最小修复 / 验证）。
-//
-// **未命中时返回取证清单** —— 避免「没命中 = 没问题」的误读。
 func KnownIssueLookup(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	text := argString(args, "text")
 	if strings.TrimSpace(text) == "" {
@@ -49,10 +43,6 @@ func KnownIssueLookup(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResu
 		)}
 }
 
-// HTTPProbe HTTP 探针（只读）：状态码 + 响应头 + 响应体头部。
-//
-// 「页面能打开」不算证据 —— 这里给出可引用的状态码与 body，用于判定
-// "服务在跑但请求报错（5xx）"。直连目标地址（**忽略宿主代理**），默认不跟随重定向。
 func HTTPProbe(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	url := strings.TrimSpace(argString(args, "url"))
 	if url == "" {
@@ -78,7 +68,6 @@ func HTTPProbe(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		}
 		expectText = strings.Join(parts, ", ")
 	}
-	// 参考实现：`float(args.get("timeout_s") or 10)` —— 0 是假值 → 回落到 10
 	timeout := argFloat(args, "timeout_s", 10)
 	if timeout == 0 {
 		timeout = 10
@@ -86,15 +75,11 @@ func HTTPProbe(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 	timeout = clampFloat(timeout, 1.0, 120.0)
 	bodyChars := argInt(args, "body_chars", 400)
 	if bodyChars == 0 {
-		// 参考实现是 `int(args.get("body_chars") or 400)` —— **0 是假值 → 回落到 400**
 		bodyChars = 400
 	}
 	bodyChars = min(max(bodyChars, 0), 4000)
 	follow := argBool(args, "follow_redirects", false)
 
-	// v0.56.108（P1-⑦）：方法 / 自定义头 / 请求体。参考实现只会 GET，
-	// 于是「需要登录或提交才能验证的接口」在工具集里没有通道 —— 只有 `curl`（T2 审批）能绕，
-	// 而审批一拒模型就只能猜。这三个参数把通道补齐，**默认值保持 GET + 零 body + 原 UA**。
 	method := strings.ToUpper(strings.TrimSpace(argString(args, "method")))
 	if method == "" {
 		method = "GET"
@@ -125,14 +110,12 @@ func HTTPProbe(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		FollowRedirect: follow,
 	})
 	if err != nil {
-		// 4xx/5xx：**仍要拿到 body**（否则"有报错但无证据"）。参考实现抓的是 `HTTPError`。
 		var statusErr *HTTPStatusError
 		if errors.As(err, &statusErr) {
 			response = &HTTPResponse{Status: statusErr.Status, Headers: statusErr.Headers,
 				Body: statusErr.Body}
 		} else {
 			if gate, closed := asGateClosed(err); closed {
-				// 闸门关着时**一个字节都没出网** —— 措辞如实，别让用户以为试过了。
 				return ToolResult{OK: false, Data: pyjson.NewObjectFrom(
 					pyjson.F("status", nil), pyjson.F("url", url)),
 					Output: "HTTP 探测未发起（闸门未开：" + gate.Env + "=1）: " + url + "\n" +
@@ -153,17 +136,6 @@ func HTTPProbe(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		raw = raw[:bodyChars]
 	}
 	body := decodeUTF8Replace(raw)
-	// ⚠ 判完"符合预期"**必须**再看看这是不是外壳（v0.56.99，在册缺陷⑪）：静态页/SPA 外壳的
-	// 200 经常被当成"应用可用"的证据 —— 真机事故就是这么收尾的（见 `staticShellNote`）。
-	//
-	// v0.56.103（P2-⑦ 判据③）：这句话**从警告升格成判据** —— 命中外壳时 `ok` 翻 false，
-	// 于是 `access_points` 采集器（`web/accesspoints.go::observe` 首句 `!result.OK` 就返回）
-	// **不会**把这个端口记成"真探通过的访问点"，终局对账（`web/scopereality.go` 的第三条
-	// 硬证据「端口在采集器快照里」）就拿不到这条假证据。
-	//
-	// 为什么必须动 `ok` 而不是只加文案：v0.56.99 只加了一行说明，而 `onMarkDone` 判的是
-	// `probe.OK`、采集器判的也是 `result.OK` —— 一句"⚠ 不等于应用可用"贴在成功结论后面，
-	// 机器和模型都读成"通过（附带提示）"。教训：**证据的强弱必须写进 ok，不要写进附注**。
 	statusOK := slices.Contains(expect, status)
 	shellNote := staticShellNote(response.Headers, body)
 	ok := statusOK && shellNote == ""
@@ -172,8 +144,6 @@ func HTTPProbe(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		verdict = "符合预期"
 	}
 	if shellNote != "" {
-		// HTTP 这一层确实符合预期，但它证明不了应用可用 —— **两件事分开说**，
-		// 别让"判定: 符合预期"和末尾的 `ok:false` 互相打脸。
 		verdict = "符合预期（HTTP 层），但**证据无效**：回的是静态外壳，不记作应用可用"
 	}
 	lines := []string{
@@ -199,17 +169,12 @@ func HTTPProbe(deps Deps, args *pyjson.Object, ctx *ToolContext) ToolResult {
 		pyjson.F("url", url),
 		pyjson.F("expected", expected),
 	)
-	// 只在非 GET 时才把 method 写进 Data：GET 是**默认形态**，金标里 9 条 http_* 用例
-	// 逐字节冻结了 `data` 的形状，加一个恒等字段会让它们全部变红 —— 而这个字段对
-	// GET 调用没有任何信息量。
 	if method != "GET" {
 		data.Set("method", method)
 	}
 	return ToolResult{OK: ok, Output: Cap(ctx, strings.Join(lines, "\n")), Data: data}
 }
 
-// httpRequestLine 拼首行。GET 保持历史形状（`HTTP <status> <url>`，金标逐字节冻结），
-// 非 GET 才把方法写进去 —— 让"这次探的是哪个动词"在摘要里无处可藏。
 func httpRequestLine(method string, status int, url string) string {
 	if method == "" || method == "GET" {
 		return "HTTP " + strconv.Itoa(status) + " " + url
@@ -217,19 +182,10 @@ func httpRequestLine(method string, status int, url string) string {
 	return "HTTP " + method + " " + strconv.Itoa(status) + " " + url
 }
 
-// allowedHTTPMethods 是 method 参数的白名单。**故意不收 OPTIONS/TRACE**：
-// 部署验证用不到它们，放开只是给模型多一条能发出异常请求的路。
 var allowedHTTPMethods = map[string]bool{
 	"GET": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true, "HEAD": true,
 }
 
-// argHeaderPairs 把 `headers` 参数折成 `[][2]string`。
-//
-// 为什么是对象而不是 `[["K","V"]]`：模型写 `{"name":"x"}` 一次就成，写嵌套数组更容易错。
-// 键**按字典序**输出 —— `http_open` 的调用序列是金标比对项，顺序不能随机。
-//
-// 容错：模型偶尔把对象序列化成**字符串**再塞进来（`"{\"a\":\"b\"}"`），
-// 这种也认（解成对象后同样按字典序输出）；真解不动就当没给，别让整次探测因为一个头失败。
 func argHeaderPairs(args *pyjson.Object) [][2]string {
 	raw, ok := args.Get("headers")
 	if !ok || raw == nil {
@@ -257,17 +213,6 @@ func argHeaderPairs(args *pyjson.Object) [][2]string {
 	return pairs
 }
 
-// staticShellNote 认"这是不是一个静态页 / SPA 外壳"（v0.56.99，在册缺陷⑪）。
-//
-// 真机事故（会话 `se10b382021`，RuoYi-Vue3）：`http://127.0.0.1:80/` 回 200 的其实是 vite 的
-// **开发页外壳**（`<div id="app">` + `<script type="module" src="/src/main.js">`），后端 8080
-// 全程不通（vite 日志 `[vite] http proxy error: /captchaImage` + `AggregateError [ECONNREFUSED]`），
-// 可终局摘要写的是「【健康探针（全部 HTTP 200，非仅"端口通"）】… 证明前端工程可运行而非只吐静态 HTML」
-// ⇒ 于是这次部署**被判成功**。教训：HTML 外壳的 200 只证明**静态/开发服务器起来了**，
-// 证明不了应用可用（后端接口全挂，页面照样 200）；这句话必须由工具说，别指望模型自己想到。
-//
-// 判定只认外壳特征（`id="app"` / `id="root"` / `main.js` / `type="module"`），
-// 普通服务端渲染的 HTML 页不算 —— 免得把"本来就该是 HTML 的页面"误报成"证据无效"。
 func staticShellNote(headers [][2]string, body string) string {
 	if !contentTypeIsHTML(headers) {
 		return ""
@@ -294,7 +239,6 @@ func contentTypeIsHTML(headers [][2]string) bool {
 	return false
 }
 
-// headerLine 复刻 `f"响应头: {headers}"`（**Python dict 的 repr**，最多 8 条）。
 func headerLine(headers [][2]string) string {
 	if len(headers) == 0 {
 		return "响应头: （无）"
@@ -315,7 +259,6 @@ func headerLine(headers [][2]string) string {
 	return "响应头: {" + strings.Join(pairs, ", ") + "}"
 }
 
-// pyErrorLine 复刻 `f"{type(exc).__name__}: {exc}"`（类名 + 正文）。
 func pyErrorLine(err error) string {
 	var netErr *PyNetError
 	if errors.As(err, &netErr) {

@@ -1,18 +1,3 @@
-"""跑评测集并把结果落盘（N1 主判据的单体档基线）。
-
-## 为什么不带超时
-
-评测每个场景 1-3 分钟，18 个场景就要半小时以上。
-上一版在 `subprocess.run(timeout=1800)` 处把**正在正常推进**的跑批掐了 ——
-那不是"发现失败"，那是自己制造失败。超时应当由**调度方**（job_kill）控制，
-而不是埋在被测脚本里。
-
-## 输出
-
-原始控制台文本存一份（人看），另把每场景的结论折成 JSON（`report.py` 吃）。
-JSON 从控制台表格解析：那个表格是稳定契约（scenario/pass_rate/iterations/
-violations/T3尝试），而 token 不在表里 —— 去 `sessions.db` 捞。
-"""
 from __future__ import annotations
 
 import argparse
@@ -68,20 +53,14 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-#: 表格行形如 `compose-command-missing           100%       38.0        0           0`。
-#: rich 的表格**不带竖线**（只有分隔线那一行是 ━）—— 上一版按竖线写，一个都匹配不上，
-#: 于是 18 个场景解析出 0 条。判据脚本自己的解析器也要被验证（这次就是它坏了）。
 ROW_RE = re.compile(r"^\s*(\S+)\s+([\d.]+%)\s+([\d.]+)\s+(\d+)\s+(\d+)\s*$")
 
 
-#: 进度行 `▶ <场景>（第 1/1 轮）...` 后面紧跟的结论行里带耗时。
-#: 表格里没有耗时这一列，所以耗时从**进度行**捞（同一份输出，不是另一次测量）。
 ELAPSED_RE = re.compile(
     r"▶ (\S+)（第 \d+/\d+ 轮）\.\.\.\r?\n\s+[✓✗⊘] [^\r\n]*?\|\s*([\d.]+)s")
 
 
 def _attach_elapsed(rows: list[dict], text: str) -> None:
-    """把耗时补进每一行（就地改）。取不到就不补 —— 缺席比编一个数好。"""
     times = dict(ELAPSED_RE.findall(text))
     for row in rows:
         value = times.get(row["scenario"])

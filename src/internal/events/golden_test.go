@@ -11,9 +11,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 事件总线金标对账（阶段二）：脚本化场景 → 同一份日志。
-// 钉住的是三条语义：**顺序 = 订阅顺序**（重复订阅收两次）、**派发用快照**（回调里退订/订阅不影响本轮）、
-// **订阅者错误向上传播**（后面的 handler 不再被调用）。
 func TestGoldenEvents(t *testing.T) {
 	cases, expected, err := golden.Load("events")
 	if err != nil {
@@ -61,7 +58,6 @@ func TestGoldenEvents(t *testing.T) {
 	}
 }
 
-// scenario 是金标场景的"剧本执行器"（与 regen.py 的 Scenario 一一对应）。
 type scenario struct {
 	bus      *events.Bus
 	log      []string
@@ -120,9 +116,6 @@ func (s *scenario) subscribe(name, onEvent, record string) {
 func (s *scenario) unsubscribe(name string) {
 	ids := s.ids[name]
 	if len(ids) == 0 {
-		// The reference removes by handler identity; Go funcs from the same
-		// closure body share a code pointer, so this harness uses the exact
-		// subscription ids to preserve the same unsubscribe semantics.
 		return
 	}
 	s.bus.UnsubscribeID(ids[0])

@@ -14,18 +14,11 @@ import (
 	"deployfix/src/internal/settings"
 )
 
-// 设置项目录（`settings.py`）的金标（P2 第二块）。
-//
-// 冻住的是**白名单 + 校验文案 + 归一化语义**：哪一项能被改、非法值回什么话（界面直接展示）、
-// provider 的"空 key 保持原值"与 v0.50.0 那条"空列表拒绝覆盖"的安全网。
-// 目录本体由 regen 导出成 `internal/settings/catalog.json`（`//go:embed`），这里比它的 sha256。
 func TestGoldenSettings(t *testing.T) {
 	cases, expected, err := golden.Load("settings")
 	if err != nil {
 		t.Fatalf("装载金标失败：%v", err)
 	}
-	// Go 侧 overlay（Go-only 设置项）：登记在 `allowed_differences.json` 的 `all_defaults` 那条上
-	// —— 有它 ⇒ 本域把这几组**剥离**后逐字节对平；没它 ⇒ 一律严格（等于"overlay 消失了"当场红）。
 	allowed, err := golden.LoadAllowed("settings")
 	if err != nil {
 		t.Fatalf("装载允许差异清单失败：%v", err)
@@ -43,10 +36,6 @@ func TestGoldenSettings(t *testing.T) {
 		if got, wantSum := hex.EncodeToString(sum[:]), golden.Str(want, "catalog_sha256"); got != wantSum {
 			t.Fatalf("catalog sha256 不一致：got %s want %s", got, wantSum)
 		}
-		// 目录内容：组数 + 每组的项数（逐项文案由 sha256 兜住）。
-		//
-		// ⚠ overlay 那一组**不在**参考实现里（见 `allowed_differences.json` 的理由）⇒ 这里按
-		// "参考 + Go-only" 校验，并且**参考那几组的 key 与项数一个都不许动**。
 		wantCatalog := golden.Obj(golden.Value(want, "catalog"))
 		wantGroups := golden.Arr(wantCatalog, "groups")
 		goOnly := settings.GoOnlyGroupKeys()
@@ -114,8 +103,6 @@ func TestGoldenSettings(t *testing.T) {
 			deps := caseDeps(t, c, root, nil)
 			got := settings.Snapshot(deps)
 			if overlay {
-				// 剥离 Go-only 组（`allowed_differences.json` 的 `all_defaults` 那条登记了这件事），
-				// 其余逐字节对平 —— 参考实现的每一组、每一项、每一个字段都还在判据里。
 				got = stripGoOnlyGroups(got)
 			}
 			compareJSON(t, id, maskConn(got, root), golden.Value(want, id))
@@ -143,10 +130,6 @@ func TestGoldenSettings(t *testing.T) {
 
 // ── 小工具 ───────────────────────────────────────────────────────────────────
 
-// overlayAllowed：本域是否登记了"Go 侧 overlay 多出来的设置组"这条允许差异。
-//
-// 判据是**清单里有没有登记**（而不是"代码里有没有 overlay"）：没登记 ⇒ 本域一律严格
-// ⇒ overlay 一旦出现就当场红，逼着改的人回来登记（口径与其它域一致）。
 func overlayAllowed(allowed golden.AllowedDifferences) bool {
 	diff, ok := allowed["all_defaults"]
 	if !ok {
@@ -262,8 +245,6 @@ func compareJSON(t *testing.T, label string, got any, want any) {
 		label, index, wantText[start:end], gotText[gotStart:gotEnd])
 }
 
-// goldenText 归一化旧金标里的跨平台临时路径占位符。
-// 旧快照由 Linux 参考实现生成，Windows 上 Go 会返回反斜杠；这跟设置逻辑无关。
 func goldenText(value any) string {
 	text := pyjson.CanonicalString(value)
 	text = strings.ReplaceAll(text, `<TMP>\\`, "<TMP>/")

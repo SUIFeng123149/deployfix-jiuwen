@@ -1,12 +1,5 @@
 package setupinstall_test
 
-// v0.56.63（用户第 1 条）的字段级判据 —— 2026-12-16 随安装动作从 `internal/setupgui`
-// 搬到 `internal/setupinstall`，**判据一条没删**。
-//
-// 口径（`internal/setupinstall/plan.go` 的文件头）：**只有 kind=install 才说需要管理员** ——
-// 启动一个已经装在机器上的 GUI 程序不需要提权（参考实现把 `start` 也算成"要"，
-// 而 Setup.exe 是 asInvoker ⇒ 双击走的向导里那一步必然 blocked，一个进程都不起）。
-
 import (
 	"testing"
 
@@ -50,7 +43,6 @@ func TestPlanNeedsAdminOnlyForInstallingDocker(t *testing.T) {
 	}
 }
 
-// TestPlanStartKeepsTheSameCopy 是"只该变一格"的反面：**文案与其余字段一个字没动**。
 func TestPlanStartKeepsTheSameCopy(t *testing.T) {
 	plan := planFor(setupinstall.DockerStart, false)
 	if plan.Docker.Kind != setupinstall.DockerStart {
@@ -74,11 +66,9 @@ func TestPlanStartKeepsTheSameCopy(t *testing.T) {
 	}
 }
 
-// TestBuildPlanRootOrder 钉住取安装位置的**三级次序**（照参考实现 `win_setup.main`）。
 func TestBuildPlanRootOrder(t *testing.T) {
 	installRoot := func(string) (string, string) { return `C:\Users\x\AppData\Local\DeployFix`, "default" }
 	caseRoot, caseEnv, caseDefault := "", "", ""
-	// ① `--root` / Inno 的 `{app}` 赢。
 	caseRoot = setupinstall.BuildPlan(setupinstall.PlanSource{Root: `D:\Apps\DeployFix`},
 		"windows", func(name string) string {
 			if name == "DEPLOYFIX_SETUP_ROOT" {
@@ -86,7 +76,6 @@ func TestBuildPlanRootOrder(t *testing.T) {
 			}
 			return ""
 		}, installRoot).RootSource
-	// ② `DEPLOYFIX_SETUP_ROOT` 次之。
 	caseEnv = setupinstall.BuildPlan(setupinstall.PlanSource{},
 		"windows", func(name string) string {
 			if name == "DEPLOYFIX_SETUP_ROOT" {
@@ -94,7 +83,6 @@ func TestBuildPlanRootOrder(t *testing.T) {
 			}
 			return ""
 		}, installRoot).RootSource
-	// ③ 都没给 ⇒ 平台默认位置。
 	caseDefault = setupinstall.BuildPlan(setupinstall.PlanSource{},
 		"windows", func(string) string { return "" }, installRoot).Root
 	if caseRoot != "request" || caseEnv != "env" ||

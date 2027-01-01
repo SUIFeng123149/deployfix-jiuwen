@@ -1,14 +1,3 @@
-"""协议金标的**参考侧生成器**：跑真实 `src/deployfix/protocol.py`，把行为写成 expected.json。
-
-用法（仓库根，**在 ext4 沙盒里跑**）：
-  python3 testdata/golden/protocol/regen.py --out /mnt/d/.new_project/deployfix/testdata/golden/protocol/expected.json
-  python3 testdata/golden/protocol/regen.py --check --out <同上>      # 只比对，不写（守卫用）
-
-> 沙盒是 D: 的副本（`_scratch/ext4.sh`），生成物必须显式写回 D: —— 所以有 `--out`。
-
-纪律：expected.json **不许手改** —— 它是参考实现的输出；参考实现改了它就跟着变，
-Go 侧要跟着对齐（差异会被 golden_test.go 抓出来）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -20,7 +9,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]                      # deployfix/
 sys.path.insert(0, str(HERE.parent))             # golden 根（`_canon` 在那儿）
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -48,12 +37,11 @@ def run_construct(case: dict) -> dict:
     kwargs = case.get("kwargs", {})
     try:
         if fn == "dumps_error":
-            message = P.dumps(*args)          # 名字叫 dumps_error，但参考实现不一定真报错
+            message = P.dumps(*args)
         else:
             message = P.dumps(getattr(P, fn)(*args, **kwargs))
-    except Exception as exc:                  # noqa: BLE001 — 参考实现的实际行为：ValueError/TypeError 都如实记录
+    except Exception as exc:
         return _err(exc)
-    # 构造成功：把**逐字节**的帧（含末尾换行）存下来 —— 这一路要求两侧一模一样
     return {"result": "ok", "frame": message,
             "single_line": "\n" not in message.rstrip("\n"),
             "canon": canon(P.loads(message))}
@@ -86,7 +74,6 @@ def run_read_message(case: dict) -> dict:
 
 
 def build_expected(cases: dict) -> dict:
-    """跑参考实现，产出 expected.json 的内容（供 CLI 与守卫测试共用）。"""
     expected: dict = {
         "note": "由 regen.py 从 src/deployfix/protocol.py 生成，**不要手改**",
         "protocol_version": cases["protocol_version"],

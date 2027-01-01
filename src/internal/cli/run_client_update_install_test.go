@@ -1,12 +1,5 @@
 package cli_test
 
-// 第十二批 · S2 轨（C 组四条）：`client` / `update` / `install-client` /
-// `uninstall-client` 的接线判据。
-//
-// 这一组三条会**真写安装目录**（闸门族在 `internal/install` / `internal/release` 的
-// 生产原语上）—— 单测里全部走注入的假件，**一次真写盘都不发生**；
-// 真机验收（`acceptance/61`）**一律用临时 `--root`**（D52：绝不许碰用户的真安装目录）。
-
 import (
 	"errors"
 	"strings"
@@ -19,8 +12,6 @@ import (
 	"deployfix/src/internal/release"
 	"deployfix/src/internal/setupwizard"
 )
-
-// ── `client` ────────────────────────────────────────────────────────────────
 
 func TestClientPrintsAddressHintsAndUpdate(t *testing.T) {
 	deps := systemForTest(t)
@@ -55,9 +46,6 @@ func TestClientPrintsAddressHintsAndUpdate(t *testing.T) {
 	if len(runs) != 1 {
 		t.Fatalf("Shell.Run 调用次数 %d", len(runs))
 	}
-	// `window=not (no_window or url_only)`、`block=True`（CLI 是前台命令）。
-	// v0.56.64（用户第 4 条）：`--stop-on-exit` **不再**走挂在 `Shell.Run` defer 上的老路
-	// （那条会在用户关窗之前就杀引擎）；生产改传 `StopEngineAfterWindow`（关窗之后再停 + 等它真死）。
 	if !runs[0].Window || !runs[0].Block || !runs[0].Tray || runs[0].StopOnExit ||
 		!runs[0].StopEngineAfterWindow || !runs[0].CheckUpdate || runs[0].URLOnly {
 		t.Errorf("RunOptions 不对：%+v", runs[0])
@@ -67,11 +55,6 @@ func TestClientPrintsAddressHintsAndUpdate(t *testing.T) {
 	}
 }
 
-// v0.56.65（用户第 3 条）：关窗动作的**取值链**（`--close-action` > `[client] close_action` > 默认
-// `tray`），以及"关窗那一刻现场重读"的那一格（设置改完不必重启客户端）。
-//
-// 为什么这条判据必需：这条链有三处来源，最容易出的错就是"三处各说各话"（设置页写了 exit、
-// 命令行没给，结果关窗还是收进托盘）。
 func TestClientCloseActionComesFromTheFlagThenTheConfig(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -270,7 +253,6 @@ func TestInstallClientPrintsSixLinesAndForwardsOptions(t *testing.T) {
 	if len(seen) != 1 {
 		t.Fatalf("ClientInstall 调用次数 %d", len(seen))
 	}
-	// `verify=not no_verify`（默认自检）+ 参考实现的 `timeout=300`。
 	if !seen[0].Force || !seen[0].Shortcut || !seen[0].Verify ||
 		seen[0].Timeout != 300 || seen[0].Root != "/tmp/root" || seen[0].Say == nil {
 		t.Errorf("安装入参不对：%+v", seen[0])
@@ -376,7 +358,6 @@ func TestUpdateUnknownFormIsUsageError(t *testing.T) {
 }
 
 func TestUpdateFromPackageDispatchesByForm(t *testing.T) {
-	// ① `--from x.deb` → 走 deb 那一支（**不联网**、不查更新）。
 	deps := updateDeps(t)
 	applied := []string{}
 	deps.UpdateApplyDeb = func(path string, expect string) release.UpdateApplyResult {
@@ -391,7 +372,6 @@ func TestUpdateFromPackageDispatchesByForm(t *testing.T) {
 	if code != cli.ExitOK || len(applied) != 1 || applied[0] != "deb:/tmp/x.deb:" {
 		t.Fatalf("deb 分派不对：code=%d applied=%v out=%q", code, applied, out)
 	}
-	// ② `--from x.zip` + `--apply` → 走 apply_update（带 `--root`）。
 	deps = updateDeps(t)
 	applied = nil
 	deps.UpdateApply = func(path string, root string, expect string) release.UpdateApplyResult {
@@ -407,7 +387,6 @@ func TestUpdateFromPackageDispatchesByForm(t *testing.T) {
 	if !strings.Contains(out, "  · 改名换位") {
 		t.Errorf("应用结果没打 steps：%q", out)
 	}
-	// ③ AppImage 包 + 当前**正是** AppImage 在跑 → 走 appimage 那一支（换掉那个文件）。
 	deps = updateDeps(t)
 	applied = nil
 	deps.EnvValue = func(name string) string {
@@ -431,8 +410,6 @@ func TestUpdateFromPackageDispatchesByForm(t *testing.T) {
 		t.Fatalf("appimage 分派不对：code=%d applied=%v out=%q", code, applied, out)
 	}
 
-	// ④ `--download --apply` + AppImage 形态但**当前不是 AppImage 在跑** → 不假装应用了，
-	//    给出代跑步骤，**退出码 1**（参考实现 `0 if result.ok else 1`，而 `applied=False`）。
 	deps = updateDeps(t)
 	applied = nil
 	deps.EnvValue = func(string) string { return "" }
@@ -448,8 +425,6 @@ func TestUpdateFromPackageDispatchesByForm(t *testing.T) {
 	}
 	if !strings.Contains(out, "但当前不是 AppImage") ||
 		!strings.Contains(out, "请执行：") || !strings.Contains(out, "df.AppImage") {
-		// ⚠ **标签与值分开断**：`console.print` 在 80 格处折行（rich 的 fold 口径），
-		// 那条长路径会被切成两行 —— 整串 `Contains` 会假红（教训 235 族）。
 		t.Errorf("AppImage 非自更新那一档的文案不对：%q", out)
 	}
 }
@@ -503,7 +478,6 @@ func TestUpdateBaselineUsesRootInstallAndCheckJSON(t *testing.T) {
 		t.Errorf("更新说明没打：%q", out)
 	}
 
-	// `--json`：`UpdateInfo.ToDict()` 的**键序**是契约。
 	deps = updateDeps(t)
 	deps.UpdateCheck = func(bool, string, string) (*release.UpdateInfo, error) {
 		return &release.UpdateInfo{Current: "1.0.0", Available: "1.1.0", Format: "zip"}, nil

@@ -1,8 +1,3 @@
-"""单独跑文档守卫（map + links）—— 不加载 tests/conftest.py。
-
-conftest 要 import deployfix 包（别的测试的依赖），在本机没装；
-文档守卫本身只需要 pathlib + re，所以这里直接加载两个模块跑。
-"""
 import importlib.util
 import pathlib
 import sys

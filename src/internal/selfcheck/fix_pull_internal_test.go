@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// 2026-10-25 真机复测里的两条原话（Docker Desktop 没配 HTTPS 代理）。
 const unreachableMirror = "Error response from daemon: failed to do request: Head \"https://m1.example.com/v2/library/nginx/manifests/1.25\": context deadline exceeded"
 const unreachableDirect = "dialing registry-1.docker.io:443 container via direct connection because Docker Desktop has no HTTPS proxy: ... dial tcp 108.160.166.9:443: connectex: A connection attempt failed"
 
@@ -82,8 +81,6 @@ func TestPullImageStillFailsWhenNoLocalCopyExists(t *testing.T) {
 	}
 }
 
-// 源是通的、只是没有这个标签（manifest unknown）—— 这不是「连不上」，
-// 不该去翻本地镜像库，更不该拿一份旧镜像顶上去。
 func TestPullImageDoesNotProbeTheLocalStoreOnADefinitiveFailure(t *testing.T) {
 	mirror := "m1.example.com/library/nginx:1.25"
 	calls := []string{}

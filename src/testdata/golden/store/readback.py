@@ -1,8 +1,3 @@
-"""让 **Python** 读一个会话库并打印可跨语言比对的包（给 Go 侧用）—— "Go 写 → Python 读"方向。
-
-用法：python3 readback.py <db 路径> <sequence id>
-输出：一行 JSON：{"bundle": "<canon>", "schema": {...}}
-"""
 from __future__ import annotations
 
 import json
@@ -13,7 +8,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))             # golden 根（`_canon` 在那儿）
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()

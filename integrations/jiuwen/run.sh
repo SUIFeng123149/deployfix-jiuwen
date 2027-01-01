@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# run.sh —— 本子系统的动作入口（Windows 上没有 make，所以判据一律走这里）。
-#
-# 纪律：缺前置的动作打印 SKIP 并**返回 0**，但绝不打印 PASS ——
-# 「没跑」与「通过」在输出里必须能区分开。
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 

@@ -1,16 +1,5 @@
 package nativewindow_test
 
-// `internal/nativewindow` 的**平台无关判据**（Linux CI 上必须全绿）。
-//
-// 这一层最容易写错的两件事，各有一条判据：
-//   ① **数据目录**：WebView2 的 profile 必须在**数据目录**下（安装根只读/会被更新覆盖）；
-//   ② **非 Windows 必须"这一档不存在"**（`ErrUnsupported`）—— 这条正是 Linux CI 能跑
-//      "试原生档失败 ⇒ 落回 Edge 档"那条判据的前提（`DECISIONS` D45 约束 4）。
-//
-// Windows 专有的部分（真起窗口、类图标、尺寸）在 `_scratch/round_shell/` 的真机探针里
-// （`SHELL_WV2=PASS` 10/10），也进 `acceptance` 的 Windows 那一趟 —— 单测里**绝不真弹窗**
-// （`go-lessons.md` 第 55 条那一族）。
-
 import (
 	"errors"
 	"path/filepath"
@@ -34,7 +23,6 @@ func TestDataPathLivesUnderTheDataHome(t *testing.T) {
 }
 
 func TestPhysicalSizeScalesWithDPI(t *testing.T) {
-	// 逻辑 1280×720（与 `clientshell.AppWindowWidth/Height` 同一份口径）在各档缩放下的物理像素。
 	for _, test := range []struct {
 		name  string
 		dpi   uint
@@ -79,7 +67,6 @@ func TestUnsupportedPlatformSaysSo(t *testing.T) {
 	if window != nil {
 		t.Error("失败时不许回一个半成品窗口")
 	}
-	// 日志文案要说清"是平台没有"（而不是"这台机器缺运行时"）—— 两者处置相同但话不同。
 	if text := nativewindow.Describe(err); !strings.Contains(text, "只有 Windows") {
 		t.Errorf("Describe(err) 没点名原因：%q", text)
 	}

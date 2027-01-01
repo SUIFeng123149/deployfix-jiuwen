@@ -13,17 +13,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 配置写入内核（v0.43.0：设置页 / `config set` 共用）。
-//
-// 设计取舍：**不做结构化重写整个文件**。config.toml 是用户可能手改过、带注释的文档，
-// 任何"解析→序列化"都会把注释与顺序抹掉（Python 侧 tomllib 只读、标准库没有保序写）。
-// 所以这里一律**行级改**：定位段与键，只替换那一行的值，其余字节原样保留；找不到键就插到
-// 段头（段不存在且允许建段时追加一个空段）。写前备份一次（`.bak` 只留最早那份原始配置）。
-
-// TOMLValue 把 Go 值渲染成 TOML 字面量（只覆盖我们支持的标量/字符串数组）。
-//
-// 与 Python `toml_value` 逐条对齐，**包括它的怪癖**：`nil` 会被 str() 成 `"None"`
-// （调用方不该传 nil；这里保持一致以免出现"看似更合理但不一致"的行为）。
 func TOMLValue(value any) string {
 	switch x := value.(type) {
 	case bool:
@@ -69,8 +58,6 @@ func TOMLValue(value any) string {
 	}
 }
 
-// splitTrailingComment 把一行拆成 (代码, 行尾注释)：注释必须保留（用户手写的说明不能被改掉）。
-// 与 Python 一致：只看**单个前置反斜杠**判断引号是否转义，且在字符串外才认 `#`。
 func splitTrailingComment(line string) (string, string) {
 	body := strings.TrimSuffix(line, "\n")
 	inString := false
@@ -202,8 +189,6 @@ func renderProviders(providers []map[string]any, section string) []string {
 	return out
 }
 
-// applyProviders 整段重写 `[[<section>.providers]]` 块列表；其余内容（含注释）原样保留。
-// 返回 (新行数组, 是否改动) —— 内容相同则原样返回、不写盘（幂等）。
 func applyProviders(lines []string, providers []map[string]any, section string) ([]string, bool) {
 	header := "[[" + section + ".providers]]"
 	starts := []int{}
@@ -256,10 +241,6 @@ func isBlankProviderValue(value any) bool {
 	return false
 }
 
-// WriteConfigValues 批量写配置（一次读、一次写、一次备份）；返回**真正改动**的人类可读项。
-//
-// scalars: [(段, 键, 值)]；providers: 整段重写 `[[<section>.providers]]`（nil = 不动）。
-// 幂等：值与现状一致时不算改动（也就不写、不备份）。
 func WriteConfigValues(path string, scalars [][3]any, providers []map[string]any, section string, createSections bool) ([]string, error) {
 	if path == "" {
 		path = ConfigPathOf(nil)
@@ -268,7 +249,6 @@ func WriteConfigValues(path string, scalars [][3]any, providers []map[string]any
 		if !os.IsNotExist(err) {
 			return nil, err
 		}
-		// v0.56.16：不再把「文件不存在」当错误 —— 缺就按默认模板先生成（幂等），然后照常行级改。
 		if _, err := EnsureUserConfig(path); err != nil {
 			return nil, err
 		}
@@ -333,7 +313,6 @@ func WriteConfigValues(path string, scalars [][3]any, providers []map[string]any
 	return changed, nil
 }
 
-// splitLinesKeepEnds 等价 Python 的 `str.splitlines(keepends=True)`（`\n` 结尾保留）。
 func splitLinesKeepEnds(text string) []string {
 	if text == "" {
 		return []string{}
@@ -352,8 +331,6 @@ func splitLinesKeepEnds(text string) []string {
 	return out
 }
 
-// withBackupSuffix 对应 Python 的 `path.with_suffix(path.suffix + ".bak")`：
-// `config.toml` → `config.toml.bak`。
 func withBackupSuffix(path string) string {
 	ext := filepath.Ext(path)
 	return strings.TrimSuffix(path, ext) + ext + ".bak"
@@ -393,7 +370,6 @@ func normalizeRows(rows []map[string]any) []map[string]any {
 	return out
 }
 
-// rowsEqual 按键值比较两组行（键序无关，数字按值 —— Python 的 dict == dict 语义）。
 func rowsEqual(a, b []map[string]any) bool {
 	if len(a) != len(b) {
 		return false
@@ -412,7 +388,6 @@ func rowsEqual(a, b []map[string]any) bool {
 	return true
 }
 
-// valueEqual 比较两个值是否"等价"，并归一数字类型（json.Number / int / int64 / float64）。
 func valueEqual(a, b any) bool {
 	na, aIsNum := numericValue(a)
 	nb, bIsNum := numericValue(b)
@@ -501,16 +476,9 @@ func SetConfigValue(section, key string, value any, path string) (bool, error) {
 	return len(changed) > 0, nil
 }
 
-// SetLLMAPIKey 把 API key 写进配置文件的 provider 块（**行级替换，保留注释与格式**）。
-//
-// 规则（与 Python 侧一致）：
-//   - 目标块：`providerName` 指定则用它，否则**第一个非 ollama 的** `[[llm.providers]]`；
-//   - 块内没有 `api_key` 行时，插到该块的 `name = ...` 之后；
-//   - 写前把原文件备份成 `<name>.bak`（幂等：同样的 key 不重复写、不重复备份）；
-//   - 找不到 provider 块 → `*ConfigError` 并提示 `deployfix init`。
 func SetLLMAPIKey(apiKey, path, providerName string) (string, error) {
 	if path == "" {
-		path = ConfigPathOf(nil) // **调用时**解析，别用导入期常量
+		path = ConfigPathOf(nil)
 	}
 	if _, err := os.Stat(path); err != nil {
 		return "", &ConfigError{Msg: fmt.Sprintf("%s 不存在：先运行 deployfix init 生成默认配置", path)}

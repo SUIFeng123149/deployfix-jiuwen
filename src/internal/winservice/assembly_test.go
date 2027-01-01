@@ -14,11 +14,6 @@ import (
 	"deployfix/src/internal/winservice"
 )
 
-// 装配守卫（每个新包两条，逐项点名）——
-// 一个注入点没接上就是**假判据**（缺一个原语 = 那一步悄悄不做，而调用方以为做了），
-// 所以这里既钉"全接上"，也钉"少一个必须点名 panic"。
-
-// TestSystemHasEveryInjectionPoint 生产装配逐项非 nil。
 func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	system := winservice.System(winservice.SystemOptions{GateEnv: func(string) string { return "" }})
 	checks := []struct {
@@ -47,10 +42,6 @@ func TestSystemHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestRequireNamesEveryMissingPoint 逐项 drop → 必须 panic 且**点名那一个**。
-//
-// **值类型装箱进 `any` 之后不等于 nil** —— 所以这里必须在 `Deps` 上直接置 nil 再判，
-// 不能走 `any` 中转（中转过的 nil 判不出来，这条守卫会退化成永远绿的摆设）。
 func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	base := winservice.System(winservice.SystemOptions{GateEnv: func(string) string { return "" }})
 	drops := []struct {
@@ -97,9 +88,6 @@ func TestRequireNamesEveryMissingPoint(t *testing.T) {
 	}
 }
 
-// ── 闸门守卫（这一层**新增一道**写盘闸门 + **复用**子进程闸门）────────────────
-
-// existingWriteGates 是**既有**的每一道写盘闸门（第 176 / 193 条：先数原语、再定闸门数）。
 var existingWriteGates = []string{
 	"DEPLOYFIX_AGENT_ALLOW_WRITE",
 	"DEPLOYFIX_DEPS_ALLOW_WRITE",
@@ -111,10 +99,6 @@ var existingWriteGates = []string{
 	"DEPLOYFIX_SELFCHECK_ALLOW_WRITE",
 }
 
-// TestGateNamesAreFamilyAndDistinct ① 名字属于家族；② 与**既有每一道**都不同名。
-//
-// 撞名 = 两道闸门联动，用户开一道连带开了另一道。子进程那道**刻意**逐字节同名
-// （共用的原语只有一套，重写一个名字就是判据分叉）—— 所以它单列一条断言。
 func TestGateNamesAreFamilyAndDistinct(t *testing.T) {
 	if winservice.EnvAllowWrite != "DEPLOYFIX_WINSERVICE_ALLOW_WRITE" {
 		t.Errorf("写盘闸门改名了：%s", winservice.EnvAllowWrite)
@@ -138,10 +122,6 @@ func TestGateNamesAreFamilyAndDistinct(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverTouchesPrimitives ③④ 关着时**零落痕**、文案是"未执行"且点名环境变量。
-//
-// 哨兵在真写盘 / 真起进程**之前** +1；关着闸门时它们恒 0 —— 这是"闸门挂在生产原语上、
-// 而不是挂在业务层"的机械证据（§10.4 第 108 条）。
 func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	deps := winservice.System(winservice.SystemOptions{GateEnv: func(string) string { return "" }})
 	target := filepath.Join(t.TempDir(), "deployfix-web.cmd")
@@ -171,14 +151,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 		t.Errorf("闸门关着时一个字节都不该落盘：%s", target)
 	}
 
-	// 写面的**另外两个原语**单独判（**第七批合并轮补的一条判据**，理由见下）：
-	//
-	// 上面那条 `Files` 路径会先在 `MkdirAll` 上失败 ⇒ `WriteText` 的"闸门关着"那一支
-	// **一次都走不到**；`Unlink` 只有 `Removals` 那条路才走得到。反证实测（第七批合并轮
-	// 的 `probe_batch7_negative.sh` ③）：**只把 `WriteText` 的哨兵次序改坏时没有红** ——
-	// 不是判据放宽，而是**那条分支根本没被走到**（`go-lessons.md` 第 208 条同族、
-	// 第 218 条记的就是这一处）。⇒ 三个写面原语**逐个直接调用**，各自判"如实回闸门错"
-	// 且**零落痕**（哨兵必须在闸门判定**之后**）。
 	winservice.ResetSentinels()
 	for name, err := range map[string]error{
 		"MkdirAll":  deps.FS.MkdirAll(filepath.Join(t.TempDir(), "d")),
@@ -208,9 +180,6 @@ func TestGateClosedNeverTouchesPrimitives(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesRealPrimitives ⑤ 闸门**开着**时走的是真原语（证明闸门不是写死的）。
-//
-// **只碰临时目录 + 一条无害命令**（安全铁律：绝不真装服务 / 真写启动文件夹 / 真改注册表）。
 func TestGateOpenUsesRealPrimitives(t *testing.T) {
 	open := func(string) string { return "1" }
 	deps := winservice.System(winservice.SystemOptions{GateEnv: open})
@@ -249,10 +218,6 @@ func TestGateOpenUsesRealPrimitives(t *testing.T) {
 	}
 }
 
-// TestElevatedStepsNeverReachTheRunner 是 D4 的**行为面**守卫
-// （结构面在 `guard_test.go` 的 `TestElevatedStepsAreNeverExecuted`）。
-//
-// 提权步骤只许出现在 `Blocked` 里：`Ran` 必须为空、runner 一次都不许被叫到。
 func TestElevatedStepsNeverReachTheRunner(t *testing.T) {
 	deps := winservice.System(winservice.SystemOptions{GateEnv: func(string) string { return "" }})
 	elevated := [][]string{

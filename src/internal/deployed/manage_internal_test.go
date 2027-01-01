@@ -1,16 +1,5 @@
 package deployed
 
-// M0 · P3（登记形态）的判据：**「界面管不了」的形态明说不支持，且一次 runner 都不调**。
-//
-// 对应的施工卡：docs/dev/deploy-coverage-plan.md 的 P3。
-// 变更前 backfill 把 k8s / helm / dockerfile 都登记成 form=compose ⇒「我的项目」一按状态就
-// 去 `docker compose ps`（工程里根本没有 compose 文件），用户看到的是「compose ps 失败」。
-//
-// 反证：把 manage.go 的 ManageFaces 挖空成恒返回 FaceLocal，本文件四条用例全红
-// （Start/Stop/Logs 会去跑 runner 或本地路径、Status 会走本地面）。
-//
-// 判据只喂登记的 form + 假 runner / 假 spawner，不读盘、不起子进程。
-
 import (
 	"strings"
 	"testing"
@@ -19,7 +8,6 @@ import (
 	"deployfix/src/internal/registry"
 )
 
-// manageItem 造一条登记（只填判据用得上的格）。
 func manageItem(form, root string, cmds ...[]string) *registry.Item {
 	item := registry.NewItem(registry.Deployed)
 	item.Set("id", "dmanage0001")
@@ -41,7 +29,6 @@ func manageItem(form, root string, cmds ...[]string) *registry.Item {
 	return item
 }
 
-// manageEnv 造一个「把所有执行面都换成本地假件」的 Env —— run/spawn 各自数调用次数。
 func manageEnv(t *testing.T) (Env, *int, *int) {
 	t.Helper()
 	runCalls := 0
@@ -61,7 +48,6 @@ func manageEnv(t *testing.T) (Env, *int, *int) {
 	return env, &runCalls, &spawnCalls
 }
 
-// TestManageFacesMapping 钉住 form → 界面面的映射（纯函数）。
 func TestManageFacesMapping(t *testing.T) {
 	cases := []struct {
 		form string
@@ -69,17 +55,10 @@ func TestManageFacesMapping(t *testing.T) {
 	}{
 		// 老数据的主体：容器面，行为必须与今天逐字节相同。
 		{"compose", FaceContainers},
-		// 本地面（外加老登记里那些认不出的取值 —— 今天也是按本地面管的）。
 		{"local", FaceLocal},
 		{"", FaceLocal},
 		{"script", FaceLocal},
 		{"unknown", FaceLocal},
-		// M0 起按 deploy_method 写真实值的那几档：界面不管，明说不支持。
-		//
-		// ⚠ M3 · D3 之后 dockerfile **仍然映射成 FaceNone**：ManageFaces 回答的是
-		// 「有没有 compose 那个面可跑」，而 dockerfile 的只读容器面是**另一条**分流
-		// （dockerfileFaceStatus，接在 unsupportedFace **之前**）。映射本身一个字节未改，
-		// 所以 web 侧 backfill_form_internal_test.go 的 「写入值 → 面」对账仍然成立。
 		{"dockerfile", FaceNone},
 		{"helm", FaceNone},
 		{"k8s", FaceNone},
@@ -94,20 +73,11 @@ func TestManageFacesMapping(t *testing.T) {
 	}
 }
 
-// TestUnsupportedFormsNeverRunCompose 是这张卡的主判据：
-// k8s / helm / systemd 登记 ⇒ Start / Stop / Logs / Status **四个动作**
-// 都回「不支持在界面管理，请用 CLI」，而且 **runner 与 spawner 的调用次数都是 0**。
-//
-// ⚠ M3 · D3 起 **dockerfile 不在这一条里**：它有了自己的只读容器面
-// （`docker ps --filter label=com.docker.compose.project=…`），判据搬到
-// `dockerfileface_internal_test.go`（那条用例同时钉住「一次 compose 都不跑」）。
 func TestUnsupportedFormsNeverRunCompose(t *testing.T) {
 	for _, form := range []string{"k8s", "helm", "systemd"} {
 		form := form
 		t.Run(form, func(t *testing.T) {
 			env, runCalls, spawnCalls := manageEnv(t)
-			// root 指向一个**存在**的目录：否则「工程目录不在了」会掩盖判据
-			// （容器面那条分支要求 isDir(root)）。用 t.TempDir() 保证存在。
 			item := manageItem(form, t.TempDir(), [][]string{{"npm", "run", "dev"}}...)
 
 			start := env.Start(item)
@@ -134,7 +104,6 @@ func TestUnsupportedFormsNeverRunCompose(t *testing.T) {
 			if detail := strOf(status["detail"]); !strings.Contains(detail, "请用 CLI") {
 				t.Fatalf("Status 的 detail 要说清请用 CLI，实际 %q", detail)
 			}
-			// **最硬的一条**：一次 runner / spawner 都不许调 —— 这正是「折叠成 compose」的病灶。
 			if *runCalls != 0 {
 				t.Fatalf("这一档不许跑任何命令（runner 被调了 %d 次）", *runCalls)
 			}
@@ -180,7 +149,6 @@ func TestLocalFormStillGoesLocal(t *testing.T) {
 	if *runCalls != 0 {
 		t.Fatalf("本地面不许跑 compose 命令（runner 被调了 %d 次）", *runCalls)
 	}
-	// 认不出的老取值（例如空串）也按本地面管 —— 不许突然变成「不支持」。
 	legacy := manageItem("", t.TempDir(), []string{"npm", "run", "dev"})
 	if message, unsupported := unsupportedFace(legacy, "启动"); unsupported {
 		t.Fatalf("空 form 的老登记不该被当成不支持，实际 %q", message)

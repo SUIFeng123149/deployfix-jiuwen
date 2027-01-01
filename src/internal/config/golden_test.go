@@ -25,14 +25,6 @@ func TestDefaultTemplateHasNoRemovedLimits(t *testing.T) {
 	}
 }
 
-// 配置金标对账（阶段二）：同一批输入 → Python 参考实现的输出 vs Go 实现。
-//
-// 判定口径（与协议层一致，见 docs/dev/go-architecture.md §10.2）：
-//   - **写操作**：输出文件文本**逐字节**一致（注释/缩进/空行都必须原样）+ 改动清单一致 +
-//     备份内容一致（`.bak` 只在第一次写时生成，内容是**原始**文本）；
-//   - **默认模板**：`default_config.toml` 与 Python 的 `DEFAULT_CONFIG_TOML` 逐字节相同，
-//     且解析后的结构规范化文本一致（TOML 解析语义）；
-//   - **目录解析**：`DEPLOYFIX_HOME` > 指针文件 > 默认，三种来源与"坏指针回默认"都要一致。
 func TestGoldenConfig(t *testing.T) {
 	cases, expected, err := golden.Load("config")
 	if err != nil {
@@ -245,7 +237,6 @@ func truncate(s string) string {
 	return s
 }
 
-// firstDiff 定位两段文本的第一处差异（含上下文），比"两坨 8KB 文本"好读。
 func firstDiff(want, got string) string {
 	limit := len(want)
 	if len(got) < limit {

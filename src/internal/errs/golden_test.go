@@ -9,11 +9,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 错误归一化/签名金标对账（阶段二）：
-//   - normalize：归一化文本**逐字相同**；
-//   - error_lines：行列表逐字相同（含按**字符**截断）；
-//   - signature：sig_hash / kind / normalized_text / structured / raw_text 全同
-//     —— sig_hash 是 KB `error_sigs` 的主键，差一个字符就等于把老案例丢了。
 func TestGoldenErrs(t *testing.T) {
 	cases, expected, err := golden.Load("errs")
 	if err != nil {
@@ -77,7 +72,6 @@ func TestGoldenErrs(t *testing.T) {
 	})
 }
 
-// caseText 复刻 regen.py 的 case_text（支持 text_prefix + repeat_char×repeat_times）。
 func caseText(c *pyjson.Object) string {
 	if text := golden.Str(c, "text"); text != "" || golden.Has(c, "text") {
 		return text

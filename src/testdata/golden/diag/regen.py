@@ -1,15 +1,3 @@
-"""一键诊断包（`diagnostics.py`）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/diag/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/diag
-
-**这一域的判据重心是"绝不打包密钥"**（模块 docstring 里那条纪律）：脱敏两道防线
-（按**值形态**抹 + 按**键名**逐行兜底）、递归脱敏、`--anonymize` 抹用户名、
-以及 `collect()` 的**降级**（任何一步失败 → 记 `missing`，绝不因为某个文件读不到就产不出包）。
-
-注入点（`finally` 逐项还原 —— §11.1 的规矩）：配置/版本/时间/平台/解释器/控制台状态/
-引擎信息/工具链/会话库/自检 —— 全是"读这台机器"的东西，不冻就不可复现。
-"""
 from __future__ import annotations
 
 import argparse
@@ -24,7 +12,7 @@ import zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -35,7 +23,6 @@ from deployfix import diagnostics as D  # noqa: E402
 TMP_TOKEN = "<TMP>"
 FIXED_STAMP = "20260919-000000"
 FIXED_ISO = "2026-09-19T00:00:00Z"
-# 异常类名不进契约（§10.2）：`missing[].reason` 里那个注入异常的类名两侧不同 → 只掩前缀
 EXC_PREFIX_RE = __import__("re").compile(r"(^|[：:])[A-Za-z_*][A-Za-z0-9_.*]*: ")
 
 
@@ -100,7 +87,6 @@ class FakeStore:
 
 @contextlib.contextmanager
 def patched(case: dict, tmp: str):
-    """把"读这台机器"的那些输入全换成 case 给的（**全部还原**）。"""
     from deployfix import engine as engine_mod
     from deployfix import toolchain as toolchain_mod
     from deployfix import winhost as winhost_mod
@@ -176,8 +162,6 @@ def call_collect(case: dict, tmp: str) -> dict:
             return dict(case["caps"])
     else:
         def caps_builder(cfg):
-            # **永远注入**：真 `capabilities.build_capabilities` 会读这台机器的真实状态
-            # （版本/pid/home…），不冻就把机器信息写进金标了。缺 `caps` = 让"取不到"那条路现形。
             raise RuntimeError("本机能力表在金标里被冻结成「取不到」")
 
     with patched(case, tmp):
@@ -247,7 +231,6 @@ def build(cases: dict) -> dict:
             case.setdefault("config_file", str(root / "home" / "config.toml"))
             case.setdefault("engine_log", str(root / "home" / "engine.log"))
             payload = mask(call_collect(case, tmp), tmp)
-            # 异常类名不进契约（§10.2）：`missing[].reason` 里的 `RuntimeError: …` 只掩前缀
             for item in payload["bundle"]["missing"]:
                 item["reason"] = EXC_PREFIX_RE.sub(r"\1<ERR>: ", item["reason"])
             out["collect"][case["id"]] = payload

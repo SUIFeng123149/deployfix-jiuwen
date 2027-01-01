@@ -10,11 +10,6 @@ import (
 	"deployfix/src/internal/release"
 )
 
-// release/main.go（`release.main` / `release_repo.main` 的**包内命令体**）的守卫单测。
-//
-// 只钉"接线时最容易接错"的那几档：子命令分派、位置参数与旗标、退出码、
-// **文案逐字**、以及"闸门真的还在生效"（命令体不是绕过闸门的后门）。
-
 func closedReleaseDeps() release.Deps {
 	return release.System(release.SystemOptions{GateEnv: func(string) string { return "" }})
 }
@@ -45,7 +40,6 @@ func TestRunMainDispatchAndExitCodes(t *testing.T) {
 	}
 }
 
-// `verify` 这条**不带闸门**（它只读文件 + 算哈希）：文案与退出码照着参考实现。
 func TestRunMainVerifyWording(t *testing.T) {
 	engine := closedReleaseDeps()
 	home := t.TempDir()
@@ -53,7 +47,6 @@ func TestRunMainVerifyWording(t *testing.T) {
 	if err := os.WriteFile(sample, []byte("deployfix"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// 期望值为空 = **拒绝**（宁失败不放行），文案逐字。
 	buffer := &bytes.Buffer{}
 	code := release.RunMain(engine, []string{"verify", sample, "--sha256", ""}, buffer,
 		release.MainOptions{})
@@ -63,7 +56,6 @@ func TestRunMainVerifyWording(t *testing.T) {
 	if !strings.Contains(buffer.String(), "✗ 清单里没有 sha256：拒绝安装未校验的包") {
 		t.Errorf("文案不对：%q", buffer.String())
 	}
-	// 正确哈希 → ✓ + 0。
 	want, err := release.SHA256File(sample)
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +70,6 @@ func TestRunMainVerifyWording(t *testing.T) {
 	}
 }
 
-// `check` 走的是**真闸门**（不是后门）：网络闸门关着时必须响亮回"未执行"。
 func TestRunMainCheckRespectsNetworkGate(t *testing.T) {
 	engine := closedReleaseDeps()
 	buffer := &bytes.Buffer{}
@@ -109,7 +100,6 @@ func TestRunMainRepoDispatchAndInspect(t *testing.T) {
 	if code := release.RunMainRepo(engine, []string{"build"}, buffer); code != 2 {
 		t.Errorf("build 没给 .deb 应当回 2，实得 %d", code)
 	}
-	// `inspect` 一个不存在的仓库：`x 找不到 …` + 退出码 1（参考实现的口径）。
 	buffer.Reset()
 	code := release.RunMainRepo(engine, []string{"inspect", filepath.Join(t.TempDir(), "nope")},
 		buffer)

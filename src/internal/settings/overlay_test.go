@@ -1,12 +1,5 @@
 package settings_test
 
-// Go 侧 overlay 的**正面判据**（v0.56.66）。
-//
-// 为什么必须有这个文件：金标域里那两条"允许差异"是"**剥离** Go-only 组之后再逐字节对平"
-// —— 剥离是**减法**，光有它挡不住"overlay 整个丢了"（那时金标全绿、设置页却少一项）。
-// 所以这里从正面把 overlay 自己钉住：目录里有它、默认值是 `tray`、取值/来源对、
-// **写盘路径真的是 `[client] close_action`**、非法值按标签报错、快照里也带上了它。
-
 import (
 	"os"
 	"path/filepath"
@@ -16,12 +9,6 @@ import (
 	"deployfix/src/internal/settings"
 )
 
-// v0.56.184（用户第 3 条）：「完整对话保留期」是**可选周期**（3/7/14/30），默认 7。
-//
-// 用户原话：「会话不要完成后马上变成那种回放状态，设置一个可供自行选择的周期比如说3天，
-// 7天之类的再变为那种压缩后的回放状态」。这一条钉住四件事：
-// ① 目录里有它、默认值 7、四个选项齐；② 非法值按标签报错（界面直接展示那句话）；
-// ③ 写盘路径是 `[history] detail_days`；④ `DetailDaysFor` 读得出来（返回非法/缺失都回默认）。
 func TestHistoryDetailDaysIsConfigurable(t *testing.T) {
 	item, found := settings.Items["history.detail_days"]
 	if !found {
@@ -91,7 +78,6 @@ func TestHistoryDetailDaysIsConfigurable(t *testing.T) {
 			t.Errorf("DetailDaysFor(%q) = %d，期望 %d", raw, got, want)
 		}
 	}
-	// 配置层是 TOML 解出来的 ⇒ 值可能是 int 而不是字符串。
 	if got := settings.DetailDaysFor(map[string]any{
 		"history": map[string]any{"detail_days": int64(14)},
 	}); got != 14 {
@@ -117,7 +103,6 @@ func TestOverlayGroupIsInTheCatalog(t *testing.T) {
 			t.Errorf("Go-only 组 %s 一个项都没有", key)
 		}
 	}
-	// overlay 必须排在**参考实现那几组之后**（不然会挪动它们的顺序，金标对不齐）。
 	last := groups[len(groups)-1].Key
 	if !settings.IsGoOnlyGroup(last) {
 		t.Errorf("Go-only 组必须在目录末尾（最后一组是 %s）", last)
@@ -152,7 +137,6 @@ func TestOverlayItemDefaultsToTray(t *testing.T) {
 	}
 }
 
-// 默认值来自 overlay（**不是** `config.DEFAULTS`）：读不到用户配置时，快照要回 `tray`。
 func TestOverlaySnapshotShowsTheRealDefault(t *testing.T) {
 	deps := settings.Deps{
 		LoadConfig: func() map[string]any { return map[string]any{} },
@@ -174,7 +158,6 @@ func TestOverlaySnapshotShowsTheRealDefault(t *testing.T) {
 	}
 }
 
-// 用户真改过 ⇒ 来源变 `user`、值跟着变（这条是"设置页改完真的生效"的前半段）。
 func TestOverlaySnapshotFollowsTheUserConfig(t *testing.T) {
 	root := t.TempDir()
 	configPath := filepath.Join(root, "config.toml")
@@ -197,7 +180,6 @@ func TestOverlaySnapshotFollowsTheUserConfig(t *testing.T) {
 	}
 }
 
-// **写盘路径**：改它必须落成标量 `[client] close_action`（界面的保存按钮走这一条）。
 func TestOverlayApplyWritesTheClientSection(t *testing.T) {
 	deps := settings.Deps{
 		LoadConfig: func() map[string]any { return map[string]any{} },
@@ -332,7 +314,6 @@ func TestEmptySecretKeepsExistingValue(t *testing.T) {
 	}
 }
 
-// findGroupItem 在快照里找某一组某一项（找不到直接 Fatal —— 这条判据自身不许假绿）。
 func findGroupItem(t *testing.T, snapshot map[string]any, groupKey, path string) map[string]any {
 	t.Helper()
 	groups, _ := snapshot["groups"].([]any)

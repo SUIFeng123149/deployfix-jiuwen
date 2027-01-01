@@ -8,7 +8,6 @@ import (
 	"deployfix/src/internal/netproxy"
 )
 
-// helmRenderFS 只实现 Exists —— 渲染预检只问"Chart.yaml 在不在"。
 type helmRenderFS map[string]bool
 
 func (f helmRenderFS) Exists(path string) bool          { return f[path] }
@@ -146,8 +145,6 @@ func TestRenderHelmChartSkipsWhenHelmIsMissing(t *testing.T) {
 	}
 }
 
-// TestRenderHelmChartStaysOffByDefault 钉住开关的默认值：金标假件不设 HelmRender
-// ⇒ 连 `Exists` 都不该多问（否则 intake 金标的 calls 序列会当场变）。
 func TestRenderHelmChartStaysOffByDefault(t *testing.T) {
 	var calls [][]string
 	deps := Deps{

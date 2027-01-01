@@ -6,26 +6,18 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// PlanInstallOptions 是 `plan_install` 的**关键字参数**（参考实现里全是 `*` 关键字）。
 type PlanInstallOptions struct {
 	// Workdir `workdir=""`。
 	Workdir string
 	// PlatformName `platform_name=None`（空串 = 走 `sys.platform`）。
 	PlatformName string
-	// Elevated `elevated=None`（`nil` = 不知道 → 按未提权处置）。
-	Elevated *bool
+	Elevated     *bool
 	// Prefer `prefer=""`（显式指定机制）。
 	Prefer string
 	// Description `description=""`（SCM 的 description / unit 的 Description）。
 	Description string
 }
 
-// PlanInstall 复刻 `plan_install(name, command, *, …)` —— 生成"把项目装成服务/自启项"的
-// 计划（**不执行任何东西**）。
-//
-// **不回 error**（与参考实现一致）：服务名/常驻命令为空时回一个
-// `Mechanism == ""` 且 `Reason` 说明原因的计划（`OK()` 为假）。
-// 调用方（如 `internal/verify` 那条接缝）要 error 就按 `Mechanism == ""` 自己映射。
 func PlanInstall(deps Deps, name string, command string, opts PlanInstallOptions) ServicePlan {
 	clean := strings.TrimSpace(name)
 	if clean == "" {
@@ -65,7 +57,6 @@ func PlanInstall(deps Deps, name string, command string, opts PlanInstallOptions
 			"所以要管理员。免提权请用启动文件夹（默认）"
 
 	case MechanismSCM:
-		// sc.exe 的选项等号后要有空格 → argv 里拆成两个 token。
 		plan.ElevatedSteps = [][]string{
 			{"sc", "create", clean, "binPath=", plan.Command, "start=", "auto"},
 			{"sc", "description", clean, orDefault(opts.Description, "DeployFix: "+clean)},
@@ -104,15 +95,9 @@ func PlanInstall(deps Deps, name string, command string, opts PlanInstallOptions
 type PlanUninstallOptions struct {
 	// PlatformName `platform_name=None`。
 	PlatformName string
-	// Mechanism `mechanism=""`（空串 → `startup-folder`）。
-	Mechanism string
+	Mechanism    string
 }
 
-// PlanUninstall 复刻 `plan_uninstall(...)`：生成卸载计划 ——
-// **用户级那条能自动清**（删文件/删计划任务），系统级那条**只列命令**。
-//
-// 默认把"三种可能装法"都覆盖：启动文件夹/autostart（删文件）、计划任务（用户级可删）、
-// 系统级服务（要管理员，只给命令）。
 func PlanUninstall(deps Deps, name string, opts PlanUninstallOptions) ServicePlan {
 	clean := strings.TrimSpace(name)
 	mechanism := opts.Mechanism

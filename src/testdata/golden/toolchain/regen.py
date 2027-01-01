@@ -1,91 +1,3 @@
-"""工具链模块（`src/deployfix/toolchain.py`）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-  python3 testdata/golden/toolchain/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/toolchain
-
-**本域冻 `toolchain.py` 的两半**（一个域，不新建域）：
-
-| 组（`fn`） | 对应的参考实现 | 钉住的判据 |
-|---|---|---|
-| `load_specs` | `load_specs()` | 整张工具链表（字段名与顺序、`bin = ""` 的"显式空"语义、`version_urls` 的**声明顺序**） |
-| `specs` | `specs()` / `get_spec()` / 模块级 `_SPECS` | 懒加载 + **缓存**（读了几次表 = 契约）+ 预置 `_SPECS` 的短路 |
-| `tools_dir` | `tools_dir` / `shim_dir` / `install_dir` | `~` 展开（**注入**：HOME 属于跑测试那台机器）、`or` 兜底、自定义目录贯通 |
-| `version` | `parse_version` / `version_ok` | 只取前三个数字段、空/认不出 → 按"满足"处理（宁可放行也不误判） |
-| `platform` | `_platform_tokens` | `{os}`/`{arch}` 的取值（含 node 的 `win`/`darwin` 特例、`aarch64`/`x86`/`x64` 三档） |
-| `urls` | `urls_for` | 多版本 URL 表 → `{os}`/`{arch}` 替换 → **过滤别的平台的包**（成组 keep token + 非字母边界 + 全滤空退回） |
-| `probe` | `_probe_version` / `host_tool` | `which` 找不到就不起子进程、`argv[0]` 被解析出的 exe 覆盖、ANSI 颜色码、`utf-8/replace` 解码、OSError/超时 → None |
-| `installed` | `installed_tool` | 用户级安装目录的判据是 **`bin/executable` 存在**（`bin=""` 时就是安装根） |
-| `resolve` | `resolve()` | 四级策略 T0 wrapper → T1 本机 → T2 用户级 → 安装/容器/none；每条分支的**文案**（用户可见）+ 调用顺序 |
-| `project` | `resolve_for_project` | `NEED_MAP` 的 needs/工具表、按 key 取 host、非 dict 的 host 原样忽略 |
-| `plan` | `Plan.ok` / `Plan.label` | 六个 kind 的"可用"判定与中文标签（用户可见） |
-| `archive_name` | `_archive_name` | 离线目录里按官方归档名找同名文件（`rstrip("/")` + `rsplit` + 空串兜底 `archive`） |
-| `sha512` | `_sha512` | 校验和就是整份文件的 sha512（小写十六进制；"打开了哪个文件"进 calls） |
-| `extract` | `_safe_extract_tar` / `_safe_extract_zip` | 归档项的**路径裁决**：绝对路径 / `..` → 报错；`strip_components` 的"剥几层、剥空了就跳过" |
-| `install` | `install()`（含 `_sha512` / `_archive_name` / 离线目录） | 下载 → 校验 → 解包 → 原子改名；**每一步的用户可见文案**（进度 + 报错）+ 调用顺序 + 逐个源重试的短路 |
-| `shim` | `container_command*` / `shim_script*` / `shim_path` | 两种平台形态的**逐字文本**（POSIX 的 `-u $(id -u)` 与 Windows 的 `%CD%`）/ 平台分流 / wrapper 名 |
-| `shim_write` | `write_shim` / `prepare_user_tool` / `prepare_container_shim` | 写盘 + `chmod 0755`（POSIX）/ `.cmd` + CRLF 修正（Windows）、`~/.m2` 存在与否决定挂不挂缓存卷 |
-| `project_version` | `normalize_java_version` / `java_version_for` / `node_version_for` / `go_version_for` / `python_version_for` | 项目文件里的**声明式**读取（四种工具各自的文件与正则、`${...}` 一律不猜） |
-| `plans` | `installed_java_dirs` / `java_plan` / `node_plan` / `tool_plan`（`go_plan`/`python_plan`） | `{needed, host, installed, action, version, message}` 六种 action 的**判定顺序**与中文文案 |
-| `env` | `toolchain_env` | 注入子进程的 `PATH` 拼装顺序、`JAVA_HOME`、版本化 JDK 的**挑选规则**（显式 > 项目声明 > 最高） |
-| `listing` | `list_installed` / `remove` | 每行六个字段的来源（`shim` 两种名字的短路口径）+ 删安装/删 shim 的判据 |
-
-**注入面（本域读/写的"机器"）**：`shutil.which`、`subprocess.run`（探版本）、**假文件系统**
-（`read_text` / `is_file` / `exists` / `is_dir` / `iterdir` / `glob` / `open(rb)` / `mkdir` /
-`write_text` / `chmod` / `stat` / `unlink` / `rename` —— 两种问法都显式实现）、
-`shutil.rmtree` / `shutil.copyfile`、`os.path.expanduser`、**`os.environ`**（`toolchain_env` 读
-`PATH`；§10.4 第 67 条：它本身也是"读机器"）、`os.pathsep`、`platform.system` / `machine`、
-**假下载器**（`install(fetcher=…)` 的真入参 + `urllib.request.urlopen` 供 `<url>.sha512` 侧车）、
-**假解包器**（`tarfile.open` / `zipfile.ZipFile`：只给"归档里有哪些条目"，绝不真解包）、
-`winhost.host_os` / `winhost.enable_crlf_safe_scripts`、以及参考实现里那个**模块级缓存 `_SPECS`**。
-**每一次读取都进 `calls`**（`which` / `argv`+`timeout` / `read` / `file` / `exists` / `is_dir` /
-`iterdir` / `glob` / `open` / `mkdir` / `write` / `chmod` / `stat` / `unlink` / `rename` /
-`rmtree` / `copyfile` / `expanduser` / `environ` / `platform` / `urlopen` / `tar_open` /
-`tar_extract` / `zip_open` / `zip_extract` / `host_os` / `crlf` / `fetch` / `say`），
-于是"该短路的地方短路了没有"也是契约（T1 命中就一次子进程都不起、`which` 找不到就不探版本、
-`install` 命中就**不下载**、shim 第一种名字命中就**不问**第二种、`list_installed` 的 `which`
-失败就**不探版本**、`verify=false` 就**不问** `.sha512` 侧车）。
-
-**一个刻意的"不进 calls"**：`Path.as_uri()`（离线包折成 `file://` URI）**不注入**——
-它是**纯计算**，不是"读机器"；而它的结果（含 `%20` 转义）已经逐字出现在
-`say "下载 …：<uri>"` 与 `fetch [<uri>, …]` 里，进 calls 只是噪音。
-
-**四条纪律**：
-
-1. **仓库里的数据文件不许被假文件系统吃掉**（docs §10.4 第 68 条）：`SPECS_FILE`
-   （`services/toolchains.toml`）是**单一事实来源**、Go 侧读它的 embed 副本 —— 所以假
-   `read_text` 对它是**例外放行**（真读、且不进 `calls`，只有"读了几次"这个计数进结果）。
-   假掉它 = 整张表变空 = 一切结论都塌。
-2. **注入成对 `finally` 还原**（docs §11.1 / §10.4 第 47 条）：本域动了 **29 个模块级名字**
-   （含参考实现自己的 `_SPECS` 与自己新引入的 `TREE`）—— 漏一个，**同一次 pytest 进程里排在
-   后面的域**就跟着红。收尾另有 `_assert_restored()` 自检（它自己就是"漏还原"的第一道警报）。
-3. **放行的仓库数据文件要单独计数**（docs §10.4 第 84 条）：`reads` / `reads_total` 进结果。
-4. **报错只冻"给用户看的怎么办"那一半**（docs §10.2）：异常**类名前缀**一律掩码成 `<EXC>`
-   （`OSError: boom` → `<EXC>: boom`），消息正文逐字保留。
-
-**五条记录在案的"参考实现怪癖"（照抄，不进金标或已在用例里点名）**：
-
-- `_probe_version` 只吞 `(OSError, subprocess.TimeoutExpired)`：其它异常（例如 `RuntimeError`）
-  **会冒泡**出去 —— 这条是**用一次失败确认的**（regen 里写过一版 `raise: "RuntimeError: boom"`
-  的用例，异常当场冲进 `main()` 炸掉）。换个说法：`ToolchainSpec.version_re` 若**没有捕获组**，
-  `match.group(1)` 抛 `IndexError` 也会冒泡（真表里每个 `version_re` 都有第 1 组）。
-- `parse_version` 的 `tuple(...) or ()`：`"0.0.0"` 给的是 `(0, 0, 0)`（**非空**，真值判定为真）。
-- `urls_for` 的"全被过滤掉就退回原列表"（`kept or resolved`）**不是**死路：`[node.versions.*]`
-  只登记了 Windows 包，在 Linux 上过滤后为空 → 原样退回（宁可试错也别空手）。
-- `install` 的**进度文案用的是 `spec.version` 而不是 `version` 入参**
-  （`say(f"下载 {spec.title} {spec.version}：{url}")`）—— 装 Node 18 时它照样念 "Node.js 20"。
-  这是用户看得见的一句话，**照抄**（金标 `install_versioned_says_spec_version` 点名）。
-- `install` 的离线目录分支给出的是 **`candidate.as_uri()`**（`file:///…`），而同一个函数里
-  "本地路径就直接拷"的判据是 `Path(url).is_file()` —— `file://` 形式的 URI **不**满足它，
-  于是离线包走的是 `fetch()`（Python 的 urlopen 认识 `file://`，能work）。照抄：金标
-  `install_offline_dir_prefers_official_name` 的 `calls` 里那条是 `fetch`，不是 `copyfile`。
-- `remove` 遍历的是一个 **set 字面量**（`{shim_path(...), shim_dir()/exe, shim_dir()/exe.cmd}`）
-  → 迭代顺序**由哈希决定、进程间不确定**。所以这一组的 `calls` 由用例声明
-  `"sort_calls": true` **排序后冻结**：这里"集合"是契约，**顺序不是**。
-
-**Go 侧对位的包**：`internal/toolchain`（`toolchain.go` / `specs.go` / `value.go` / `version.go` /
-`urls.go` / `resolve.go` / `extract.go` / `install.go` / `shim.go` / `plans.go` / `env.go` /
-`listing.go` / `system.go`）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -105,7 +17,7 @@ import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -124,7 +36,6 @@ CALLS: list = []
 READS = {"specs": 0}                      # 真读 `SPECS_FILE` 的次数（例外放行的那条路）
 TREE = None                               # 当前用例的假文件系统（`tools_injected` 里装上）
 
-# 例外放行的那份真表（在**任何注入之前**读一次；所有"合成 spec"都以它为底）。
 REAL = T.load_specs()
 
 _EXC_TYPES = {
@@ -141,7 +52,6 @@ _EXC_TYPES = {
     "IndexError": IndexError,
 }
 
-# 异常**类名前缀**掩码表（docs §10.2：两侧异常体系不同，类名属实现细节；消息正文保留）。
 _EXC_NAMES = tuple(_EXC_TYPES) + ("TimeoutExpired", "TOMLDecodeError")
 _MASK_EXC_RE = re.compile(r"\b(" + "|".join(_EXC_NAMES) + r"): ")
 
@@ -164,7 +74,6 @@ def jsonable(value):
 
 
 def _raise_from(text: str) -> BaseException:
-    """`"OSError: boom"` → `OSError("boom")`；`"TimeoutExpired: …"` → 真的 `TimeoutExpired`。"""
     name, _, message = str(text).partition(": ")
     if name == "TimeoutExpired":
         return subprocess.TimeoutExpired("probe", PROBE_TIMEOUT_S)
@@ -172,7 +81,6 @@ def _raise_from(text: str) -> BaseException:
 
 
 def _blob(item: dict, text_key: str, bytes_key: str) -> bytes:
-    """`stdout`（文本，按 utf-8 编码）或 `stdout_b`（**字节**列表：用来冻 `errors="replace"`）。"""
     if bytes_key in item:
         return bytes(int(byte) for byte in item[bytes_key])
     if text_key in item:
@@ -182,16 +90,6 @@ def _blob(item: dict, text_key: str, bytes_key: str) -> bytes:
 
 # ── 假文件系统 ────────────────────────────────────────────────────────────────
 class Tree:
-    """一棵**可变**的假文件系统树（install 会 mkdir / rename / rmtree，后续问法必须看得见）。
-
-    用例里的 `fs` 段：`dirs`（目录）/ `files`（文件）/ `read`（文件 + 文本内容）/
-    `exists`（"存在但不知道是文件还是目录"：`exists()` 真、`is_file()`/`is_dir()` 假）/
-    `modes`（`stat().st_mode`）。
-
-    **`iterdir` 的顺序 = 声明（或创建）顺序** —— 真机上那是文件系统顺序、本来就不确定；
-    参考实现在每条会把结果拿去 `sorted()` 的口径上都排过序，所以这里取一个确定的顺序即可
-    （Go 侧的假件用同一条规则，两侧才对得上）。
-    """
 
     def __init__(self, case: dict) -> None:
         spec = case.get("fs") or {}
@@ -319,7 +217,6 @@ def _read_content(path: str) -> bytes:
 
 # ── 假"读一台机器"的原语 ──────────────────────────────────────────────────────
 def make_runner(case: dict):
-    """假 `subprocess.run`：按 argv 命中罐头输出，并**记录每次调用（argv + timeout）**。"""
     table = {tuple(str(a) for a in item["argv"]): item for item in (case.get("probes") or [])}
     default = case.get("probe_default") or DEFAULT_PROBE
 
@@ -339,11 +236,6 @@ def make_runner(case: dict):
 
 
 def make_fetcher(case: dict):
-    """假下载器（`install(fetcher=…)` 的**真入参**）：把 `body` 写进假文件系统。
-
-    记录 `{"fetch": [url, dest, timeout]}` —— **下载的 URL、写到哪个路径、超时**全进契约。
-    用例没登记的 URL 一律按 `download_default`（默认 `OSError`）—— 于是"金标里不可能有真出网"。
-    """
     table = {str(item["url"]): item for item in (case.get("downloads") or [])}
     default = case.get("download_default") or {"raise": "OSError: no such source"}
 
@@ -394,7 +286,6 @@ class _FakeMember:
 
 
 class _FakeArchive:
-    """假归档：只给"里面有哪些条目"，`extract` 把条目**写进假文件系统**（绝不真解包）。"""
 
     def __init__(self, names: list, key: str, kind: str) -> None:
         self.names = [str(name) for name in names]
@@ -454,7 +345,6 @@ def fake_expanduser(raw) -> str:
 
 
 class FakeEnviron(dict):
-    """`os.environ` 的替身：`.get` 也记进 calls（它同样是"读机器"，§10.4 第 67 条）。"""
 
     def get(self, key, default=None):
         CALLS.append({"environ": str(key)})
@@ -484,10 +374,6 @@ def spec_for(case: dict, base_key: str | None = None) -> T.ToolchainSpec:
 
 
 def seed_specs(case: dict) -> dict | None:
-    """给 `_SPECS` 的准备值：`spec`（单条合成 spec，按 `key` 落位）或 `seed`（整张表）。
-
-    两者都没有 → `None`（= 参考实现的"还没加载过"）。
-    """
     if "spec" in case:
         key = str(case.get("key") or case.get("spec_key") or "maven")
         return {key: make_spec(case["spec"], str(case.get("spec_key") or "maven"))}
@@ -535,13 +421,8 @@ ORIGINALS = _snapshot()
 
 
 def _fake_read_text(self, encoding=None, errors=None):
-    # 例外：工具链表（`SPECS_FILE`）**不是"这台机器"的状态**，而是仓库里的一份数据文件
-    # （Go 侧读它的 embed 副本）→ 真读、不进 calls，只把"读了几次"记进结果
-    # （docs §10.4 第 68 / 84 条；假掉它 = 整张表变空 = 一切结论都塌）。
     if pathlib.Path(str(self)) == T.SPECS_FILE:
         READS["specs"] += 1
-        # 走**导入期**的 `Path.open`：`pathlib.Path.open` 本身也被换掉了，
-        # 直接用 `ORIGINALS["read_text"]` 会绕回假 `open`（第一版就这么炸的）。
         with ORIGINALS["open"](self, mode="r", encoding=encoding, errors=errors) as handle:
             return handle.read()
     key = str(self)
@@ -650,7 +531,6 @@ HOST_OS = DEFAULT_HOST_OS
 
 @contextlib.contextmanager
 def tools_injected(case: dict):
-    """把"读/写这台机器"的输入全换掉，**finally 里逐项还原**（docs §11.1 / §10.4 第 47 条）。"""
     global TREE, HOST_OS
     saved = _snapshot()
     TREE = Tree(case)
@@ -738,12 +618,6 @@ def tools_injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：29 个模块级名字（含 `_SPECS` 与本文件自己的 `TREE`）必须都回到开跑前的身份。
-
-    这条是"漏还原"的第一道警报 —— 漏了的话，同一次 pytest 进程里**排在后面的域**
-    （字母序里 `toolchain` 之后是 `winhost`）会拿到假的文件系统 / 假的 PATH 而变红，
-    而那种红看起来像"那个域自己坏了"（docs §10.4 第 47 / 84 条）。
-    """
     now = _snapshot()
     leaked = [name for name, value in ORIGINALS.items() if now[name] is not value]
     if TREE is not None:
@@ -754,7 +628,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ─────────────────────────────────────────────────────────────────
 def spec_dict(spec) -> dict | None:
     if spec is None:
         return None
@@ -770,14 +643,12 @@ def plan_dict(plan) -> dict | None:
 
 
 def _paths(mapping) -> dict | None:
-    """`{"17": "/tools/java-17"}` → `{"17": Path(…)}`（参考实现吃 Path）。"""
     if mapping is None:
         return None
     return {str(key): pathlib.Path(str(value)) for key, value in mapping.items()}
 
 
 def _opt(case: dict, *names) -> dict:
-    """只把用例里**真的写了**的关键字入参传下去（"没写" ≠ "写了 null"，§10.4 第 12/22 条）。"""
     return {name: case[name] for name in names if name in case}
 
 
@@ -848,13 +719,10 @@ def dispatch(case: dict):
     if fn == "plan_label":
         return T.Plan(key="k", title="t", kind=case["kind"], detail="").label
 
-    # ── 安装面（P2 第十三块）────────────────────────────────────────────────
-    # 这一半的每一组都统一成 `{"value": …, "error": …}`：成功给值、失败给**掩码过类名**的
-    # 用户可见文案（参考实现这里是抛异常；两侧异常体系不同，见 docs §10.2）。
     if fn in INSTALL_FACE_FNS:
         try:
             return {"value": jsonable(_install_face(case)), "error": None}
-        except Exception as exc:                 # noqa: BLE001 — 用户看到的就是这句话
+        except Exception as exc:
             return {"value": None, "error": mask_exc(str(exc))}
     raise SystemExit(f"未知 fn：{fn}")           # pragma: no cover - 用例写错就当场炸，别静默
 
@@ -871,7 +739,6 @@ INSTALL_FACE_FNS = frozenset({
 
 
 def _install_face(case: dict):
-    """安装面的逐条分发（返回**值**；抛出去的异常由 `dispatch` 折成 `error`）。"""
     fn = case["fn"]
     say = lambda msg: CALLS.append({"say": mask_exc(str(msg))})   # noqa: E731 — 进度文案也掩码
     if fn == "archive_name":
@@ -950,12 +817,6 @@ def _install_face(case: dict):
 
 
 def _extract_names(func, case: dict) -> list:
-    """`_safe_extract_tar` / `_safe_extract_zip`：把"哪些条目真的落了盘"记下来。
-
-    归档访问原语（`tarfile.open` / `zipfile.ZipFile`）是第三方库的细节、**不是"读机器"**；
-    这里冻的是**路径裁决**（绝对路径 / `..` → 报错；`strip_components` 剥几层）。
-    "归档从哪来"由 `install` 组的假解包器承载（那一组的 `calls` 里有 `tar_open`/`tar_extract`）。
-    """
     CALLS.clear()
     try:
         func(pathlib.Path(str(case["archive"])), pathlib.Path(str(case["dest"])),
@@ -970,15 +831,12 @@ def _extract_names(func, case: dict) -> list:
 
 
 def run_case(case: dict) -> dict:
-    """跑一条用例 → `{"result": ..., "calls": [...]}`（与其余域同形）。"""
     CALLS.clear()
     with tools_injected(case):
         result = dispatch(case)
         calls = jsonable([dict(item) for item in CALLS])
     CALLS.clear()
     if case.get("sort_calls"):
-        # 参考实现这里遍历的是 set 字面量 → 顺序由哈希决定、进程间不确定。
-        # 于是这一组冻的是**集合**、不是顺序（用例自己声明 `sort_calls`）。
         calls = sorted(calls, key=lambda item: json.dumps(item, sort_keys=True,
                                                           separators=(",", ":"),
                                                           ensure_ascii=False))

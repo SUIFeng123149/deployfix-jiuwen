@@ -9,16 +9,6 @@ import (
 	"deployfix/src/internal/reuse"
 )
 
-// 生产装配的守卫 + **闸门哨兵**（金标冻不住装配）。
-//
-// 这一层会真起 git 子进程（`git -C <root> rev-parse …`），所以生产的 `Runner` 挂显式闸门
-// （用户明令 + docs §10.4 第 55 条）：
-//
-//	DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS=1   真起 git 子进程
-//
-// 闸门挂在**生产原语**上（`System` 装配出来的 `Runner`），不是挂在业务分支上（§10.4 第 108 条）。
-
-// TestProductionDepsHasEveryInjectionPoint 生产装配逐项非 nil（含"值类型装箱进 any 后 ≠ nil"的坑）。
 func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 	deps := reuse.System(reuse.SystemOptions{})
 	checks := []struct {
@@ -37,7 +27,6 @@ func TestProductionDepsHasEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestSystemRequiresEveryInjectionPoint 逐项 drop：缺哪个必须 panic 并且**点名**哪个。
 func TestSystemRequiresEveryInjectionPoint(t *testing.T) {
 	drops := []struct {
 		name string
@@ -66,8 +55,6 @@ func TestSystemRequiresEveryInjectionPoint(t *testing.T) {
 	}
 }
 
-// TestGateClosedNeverStartsGit 闸门关着时：**一个 git 子进程都不起**（落痕哨兵恒 0），
-// 而且结论落在参考实现那条**既有**分支上（"不是 git 仓库（或 git 不可用）" → 复用结论为空）。
 func TestGateClosedNeverStartsGit(t *testing.T) {
 	deps := reuse.System(reuse.SystemOptions{GateEnv: func(string) string { return "" }})
 	reuse.ResetExternalCalls()
@@ -105,8 +92,6 @@ func TestGateClosedNeverStartsGit(t *testing.T) {
 	}
 }
 
-// TestGateOpenUsesInjectedPrimitives 闸门**开着**时走注入的原语（假件，零真子进程）——
-// 证明那道闸门不是"写死关着"，而且生产原语**真的会**去调它们。
 func TestGateOpenUsesInjectedPrimitives(t *testing.T) {
 	openGate := func(name string) string {
 		if name == reuse.EnvAllowSubprocess {
@@ -123,7 +108,6 @@ func TestGateOpenUsesInjectedPrimitives(t *testing.T) {
 		},
 	})
 	reuse.ResetExternalCalls()
-	// 用**真文件系统上存在的**临时目录（`git_facts` 第一条问法就是 `is_dir`）。
 	root := t.TempDir()
 	facts := deps.GitFacts(root)
 	if present, _ := facts.Get("present"); present != true {

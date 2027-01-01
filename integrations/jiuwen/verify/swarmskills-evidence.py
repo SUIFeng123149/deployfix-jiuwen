@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Generate release evidence only from successful, reproducible checks."""
 from __future__ import annotations
 
 import argparse

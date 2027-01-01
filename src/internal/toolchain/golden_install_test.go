@@ -12,30 +12,8 @@ import (
 	"deployfix/src/internal/toolchain"
 )
 
-// 工具链模块**安装面**的金标（P2 第十三块）：`extract` / `install` / `shim` / `shim_write` /
-// `project_version` / `plans` / `env` / `listing`。
-//
-// 与 `testdata/golden/toolchain/regen.py` **同形**（每条 `{"result": …, "calls": […]}`），
-// 而这一半的注入面比探侧面宽得多 —— 因为参考实现这一半会**出网、解包、写盘**：
-//
-//	Downloader  ← `install(fetcher=…)` 的真入参（下载的 URL / 落到哪个路径 / 超时全进 calls）
-//	FetchText   ← `urllib.request.urlopen`（`<url>.sha512` 侧车）
-//	Extractor   ← `tarfile.open` / `zipfile.ZipFile`（**假件也必须走 `SafePlan`**，
-//	              于是"非法路径 / strip 剥几层"在 install 链路上也是真的在跑）
-//	WriteFS     ← `Path.mkdir/write_text/chmod/stat/unlink/rename/glob/iterdir` + `shutil.rmtree/copyfile`
-//	ReadBytes   ← `Path.open("rb")`（`_sha512`）
-//	ReadText    ← `Path.read_text`（项目文件里的版本声明）
-//	HostOS/CRLF ← `winhost.host_os` / `winhost.enable_crlf_safe_scripts`
-//	Environ     ← `os.environ.get`（`toolchain_env` 读 PATH，§10.4 第 67 条）
-//	PathSep     ← `os.pathsep`（平台常量，同样注入）
-//
-// 闸门：金标冻的是**闸门开着**时的行为（= 参考实现的行为）。生产默认关着，那条路由
-// `install_test.go` 的落痕哨兵 + 真机验收钉住。
-
-// ── 假文件系统（**可变**：install 会 mkdir / rename / rmtree，后续问法必须看得见）──────
-
 type fakeTree struct {
-	kind    map[string]string // path → "file" | "dir"
+	kind    map[string]string
 	order   []string
 	content map[string]string
 	extra   map[string]bool // `fs.exists`："存在但不知道是文件还是目录"
@@ -89,11 +67,6 @@ func newFakeTree(c *pyjson.Object, calls *[]any) *fakeTree {
 	}
 	return tree
 }
-
-// ── 静默的树操作（**不进 calls**）──
-//
-// 为什么需要：参考实现里"写进假文件系统"这件事发生在**假 tar/zip 的 extract 里**，
-// 它只记 `tar_extract`，不记 `write`。Go 的假解包器必须照做，否则 calls 对不上。
 
 func (f *fakeTree) put(path, kind string) {
 	if _, ok := f.kind[path]; !ok {
@@ -149,7 +122,6 @@ func (f *fakeTree) rename(source, target string) {
 	}
 }
 
-// mkdirRecursive 复刻 `mkdir(parents=True, exist_ok=True)` 的最终形态（静默）。
 func (f *fakeTree) mkdirRecursive(path string) {
 	for _, part := range prefixes(path) {
 		f.put(part, "dir")
@@ -312,8 +284,6 @@ func fetchTextFor(c *pyjson.Object, calls *[]any) toolchain.FetchText {
 	}
 }
 
-// fakeExtractor 复刻 regen 的假 `tarfile.open` / `zipfile.ZipFile`：
-// 只给"归档里有哪些条目"，**裁决仍然走真 `SafePlan`**，落盘写进假树（且只记 `*_extract`）。
 type fakeExtractor struct {
 	c     *pyjson.Object
 	tree  *fakeTree
@@ -345,7 +315,6 @@ func (f fakeExtractor) extract(kind, archive, dest string, strip int) error {
 		record(f.calls, pyjson.NewObjectFrom(
 			pyjson.F(kind+"_extract", []any{entry.Name, dest})))
 		target := toolchain.PosixJoin(dest, entry.Name)
-		// 与 regen 的假 `extract` 一样：**只把这一条记进树**（不补父目录、不记 write）。
 		if entry.Dir || strings.HasSuffix(entry.Name, "/") {
 			f.tree.put(strings.TrimRight(target, "/"), "dir")
 			continue
@@ -369,8 +338,6 @@ func installFaceDeps(t *testing.T, c *pyjson.Object, calls *[]any) (toolchain.De
 	tree := newFakeTree(c, calls)
 	return depsWithTree(t, c, calls, tree), tree
 }
-
-// ── 逐组的金标测试 ───────────────────────────────────────────────────────────
 
 func TestGoldenToolchainInstallFace(t *testing.T) {
 	cases, expected, err := golden.Load("toolchain")
@@ -486,12 +453,6 @@ func TestGoldenToolchainInstallFace(t *testing.T) {
 	})
 }
 
-// ── 逐条用例 ─────────────────────────────────────────────────────────────────
-
-// caseSupport 造一条用例的"公共件"：假树 + 完整 deps。
-//
-// `calls` 是**指针**：`record` 会 `append` 到它指向的那个切片上，只存一份副本会在扩容后
-// 拿到过期的头（老数组 + 老长度）—— 结果就是 calls 看起来"少了几条"。
 type caseSupport struct {
 	tree  *fakeTree
 	calls *[]any
@@ -505,8 +466,6 @@ func newCaseSupport(t *testing.T, c *pyjson.Object) *caseSupport {
 	return &caseSupport{tree: tree, calls: calls, deps: depsForBase(t, c, calls, tree)}
 }
 
-// installFace 折成 `{"value": …, "error": …}` —— 与 regen 的安装面同形
-// （成功给值、失败给**掩码过类名**的用户可见文案）。
 func (s *caseSupport) result(value any, err error) *pyjson.Object {
 	if err != nil {
 		return resultOf(pyjson.NewObjectFrom(
@@ -558,8 +517,7 @@ func installCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 			Downloader: downloaderFor(c, support.tree, support.calls),
 			Timeout:    int(golden.Int(c, "timeout")),
 			Version:    golden.Str(c, "version"),
-			// 金标冻的是**闸门开着**时的行为（= 参考实现的行为）。
-			GateEnv: func(string) string { return "1" },
+			GateEnv:    func(string) string { return "1" },
 		})
 	return support.result(destOrNil(dest, err), err)
 }
@@ -697,7 +655,6 @@ func listingCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 		t.Fatalf("未知 listing fn：%q", fn)
 	}
 	if golden.Bool(c, "sort_calls") {
-		// 参考实现遍历的是 set 字面量 → 顺序不确定；这一组冻的是**集合**（用例自己声明）。
 		sortCalls(*support.calls)
 	}
 	return support.result(value, err)
@@ -744,7 +701,6 @@ func destOrNil(dest string, err error) any {
 	return dest
 }
 
-// sortCalls 按**紧凑规范串**排序（与 regen 的 `sort_keys=True, separators=(",", ":")` 同一口径）。
 func sortCalls(calls []any) {
 	sort.SliceStable(calls, func(i, j int) bool {
 		left, _ := pyjson.SerializeCompact(canonicalize(calls[i]))
@@ -753,7 +709,6 @@ func sortCalls(calls []any) {
 	})
 }
 
-// canonicalize 把保序对象折成 map（`sort_keys=True` 的等价物），其余原样。
 func canonicalize(value any) any {
 	switch item := value.(type) {
 	case *pyjson.Object:
@@ -800,7 +755,6 @@ func prefixes(path string) []string {
 	return out
 }
 
-// matchGlob 复刻 `Path.glob` 在本题里的用法（`*` 不跨分隔符由 fnmatch 决定 → 这里同口径）。
 func matchGlob(name, pattern string) bool {
 	return globMatch(pattern, name)
 }

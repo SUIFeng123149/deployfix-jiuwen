@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Exercise the live MCP binary through a clean-room packaged launcher."""
 from __future__ import annotations
 
 import argparse

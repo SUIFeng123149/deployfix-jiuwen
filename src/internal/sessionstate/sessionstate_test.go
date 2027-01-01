@@ -7,9 +7,6 @@ import (
 	"deployfix/src/internal/sessionstate"
 )
 
-// 本地会话状态词表必须**覆盖状态机的 11 态**（顺序也一致）：
-// 少一个的后果是那个状态既不在词表里、也判不出终态 —— 守卫测试比任何注释都可靠，
-// 因为状态机加一格时这里会当场红。
 func TestStatesStartWithTheAgentMachine(t *testing.T) {
 	states := sessionstate.States()
 	machine := agent.States()
@@ -29,7 +26,6 @@ func TestStatesStartWithTheAgentMachine(t *testing.T) {
 	}
 }
 
-// worker 结局必须在词表里，且都算终态（否则那类会话永远不被回收 —— v0.42.0 漏过 BLOCKED）。
 func TestWorkerOutcomesAreTerminal(t *testing.T) {
 	for _, state := range []string{"CANCELLED", "BLOCKED", "ERROR"} {
 		if !sessionstate.Valid(state) {
@@ -41,8 +37,6 @@ func TestWorkerOutcomesAreTerminal(t *testing.T) {
 	}
 }
 
-// 终态集合**逐格**钉住：多一格 = 会把还在跑的会话回收（更危险的一侧），
-// 少一格 = 那类会话永远堆在盘上。
 func TestTerminalSetIsExactlyTheSixOutcomes(t *testing.T) {
 	want := map[string]bool{
 		"SUCCESS": true, "HARVEST": true, "ESCALATE": true,

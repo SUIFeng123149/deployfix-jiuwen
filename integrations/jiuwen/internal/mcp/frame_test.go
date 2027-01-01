@@ -9,7 +9,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// 帧的单行不变量：与引擎协议同口径（NDJSON，一条一行，禁止裸换行）。
 func TestReadFrameRejectsHalfFrame(t *testing.T) {
 	r := strings.NewReader("{\"jsonrpc\":\"2.0\",\"id\":1}")
 	_, err := mcp.ReadFrame(r)

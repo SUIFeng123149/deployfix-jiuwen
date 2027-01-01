@@ -9,16 +9,6 @@ import (
 	"deployfix/src/internal/pyyaml"
 )
 
-// M2 · A5 / A6 的判据（一）：**纯函数层**。
-//
-// 这一组钉的是「compose 命令 + 文件清单 + profile 选择 → argv / env」这条链本身，
-// 不碰任何包外的装配（`verify` / `deployed` 的判据各在自己包里，见 `composeprofile` 相关测试）。
-//
-// 反证（卡里点名的那一次）：把 `WithProfiles` 挖空成恒返回 `base` ⇒ 下面所有
-// "选了 profile ⇒ 带 --profile" 的断言当场红；把 `Invocation.Env` 的
-// `HasMultipleFiles` 判据删掉（无条件设 COMPOSE_FILE）⇒ 单文件那几条红。
-
-// argv 逐字节比较（**不用 reflect.DeepEqual 打差异噪音**：这里要的就是"一个字不差"）。
 func sameArgv(got []string, want []string) bool {
 	if len(got) != len(want) {
 		return false
@@ -33,8 +23,6 @@ func sameArgv(got []string, want []string) bool {
 
 func renderArgv(argv []string) string { return strings.Join(argv, "\x00") }
 
-// TestWithProfilesKeepsOldArgvByteIdentical 是 A5 的**第一条判据**：
-// 没有 profile ⇒ argv 与 `WithFile` 逐字节不变。
 func TestWithProfilesKeepsOldArgvByteIdentical(t *testing.T) {
 	bases := [][]string{
 		{"docker", "compose"},
@@ -108,8 +96,6 @@ func TestInvocationArgvDefaultsToWithFile(t *testing.T) {
 	}
 }
 
-// TestInvocationExtrasNeverEnterArgv 是 A6 的核心判据：
-// **多文件只经环境变量生效，argv 一个字节都不动**。
 func TestInvocationExtrasNeverEnterArgv(t *testing.T) {
 	base := []string{"docker", "compose"}
 	single := compose.Invocation{File: "/proj/compose.yaml"}
@@ -129,14 +115,11 @@ func TestInvocationExtrasNeverEnterArgv(t *testing.T) {
 	}
 }
 
-// TestInvocationEnvSingleFileSetsNothing 是 A6 的第二条判据：
-// **单文件 ⇒ 不设 COMPOSE_FILE**（连一个键都不加）。
 func TestInvocationEnvSingleFileSetsNothing(t *testing.T) {
 	base := map[string]string{"PATH": "/usr/bin", "HOME": "/home/tester"}
 	for _, inv := range []compose.Invocation{
 		{},
 		{File: "/proj/compose.yaml"},
-		// 只有主文件 + 一份与主文件相同的 "extra" ⇒ 仍然算单文件。
 		{File: "/proj/compose.yaml", Extras: []string{"/proj/compose.yaml"}},
 	} {
 		got := inv.Env(base)
@@ -157,8 +140,6 @@ func TestInvocationEnvSingleFileSetsNothing(t *testing.T) {
 	}
 }
 
-// TestInvocationEnvMultiFileSetsComposeFile 是 A6 的第三条判据：
-// **多文件 ⇒ 只加 COMPOSE_FILE，且值按平台分隔符拼、保序**。
 func TestInvocationEnvMultiFileSetsComposeFile(t *testing.T) {
 	base := map[string]string{"PATH": "/usr/bin"}
 	inv := compose.Invocation{File: "/proj/compose.yaml",
@@ -181,9 +162,6 @@ func TestInvocationEnvMultiFileSetsComposeFile(t *testing.T) {
 	}
 }
 
-// TestComposeFileSeparatorFollowsPlatform 钉分隔符"按运行平台"这条规矩。
-//
-// Windows 是 `;`、其余是 `:` —— 这条不是猜的：它是 compose 自己的规矩。
 func TestComposeFileSeparatorFollowsPlatform(t *testing.T) {
 	got := compose.ComposeFileSeparator()
 	want := ":"
@@ -223,10 +201,6 @@ type errNotExist struct{ path string }
 
 func (e errNotExist) Error() string { return "not exist: " + e.path }
 
-// TestDiscoverReadsServiceLevelProfiles 钉 A5 的核心事实：
-// profile 的归属来自 **`services.<svc>.profiles`**（compose spec 的正式位置）。
-//
-// 反证：把 `Project.parse` 里服务级那段删掉（只留顶层）⇒ 这条红。
 func TestDiscoverReadsServiceLevelProfiles(t *testing.T) {
 	text := `services:
   db:
@@ -257,7 +231,6 @@ func TestDiscoverReadsServiceLevelProfiles(t *testing.T) {
 		strings.Join(project.Profiles[1].Services, ",") != "worker" {
 		t.Fatalf("backend 组不对：%+v", project.Profiles[1])
 	}
-	// **不猜**：没写 profiles 的 db 不许被归到任何 profile。
 	for _, group := range project.Profiles {
 		for _, service := range group.Services {
 			if service == "db" {
@@ -287,16 +260,13 @@ services:
 
 // TestDiscoverFindsOverrideFiles 钉 A6 的发现面：主文件 + 同目录下确实存在的覆盖文件。
 func TestDiscoverFindsOverrideFiles(t *testing.T) {
-	// 覆盖文件的路径是**宿主语义**（`filepath.Join`）：Windows 上是反斜杠。断言按同一口径拼，
-	// 否则这条判据在 Windows 上会假红（与一批既有金标同族的那个坑）。
 	main := filepath.Join("/proj", "compose.yaml")
 	override := filepath.Join("/proj", "compose.override.yaml")
 	local := filepath.Join("/proj", "compose.local.yaml")
 	fs := &fakeFS{files: map[string]string{
 		main:     "services:\n  web:\n    image: nginx\n",
 		override: "services: {}\n",
-		// 这一份存在但**不是** compose 自动加载的名字 ⇒ 不许收。
-		local: "services: {}\n",
+		local:    "services: {}\n",
 	}}
 	project := compose.Discover(fs, pyyaml.SafeLoad, main)
 	want := []string{main, override}
@@ -320,7 +290,6 @@ func TestDiscoverSingleFileHasNoExtras(t *testing.T) {
 	}
 }
 
-// TestDiscoverNeverGuessesOnBrokenInput 钉"读不到 / YAML 坏 ⇒ 表是空的，不编"。
 func TestDiscoverNeverGuessesOnBrokenInput(t *testing.T) {
 	cases := []struct {
 		name string
@@ -346,7 +315,6 @@ func TestDiscoverNeverGuessesOnBrokenInput(t *testing.T) {
 	}
 }
 
-// TestDiscoverNilInputsAreZeroValue 钉"没有 fs / 没有 loader / 没有主文件 ⇒ 零值"。
 func TestDiscoverNilInputsAreZeroValue(t *testing.T) {
 	for _, project := range []compose.Project{
 		compose.Discover(nil, pyyaml.SafeLoad, "/proj/compose.yaml"),

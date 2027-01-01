@@ -1,29 +1,3 @@
-r"""`k8s_env.py`（135 行）金标的参考侧生成器。
-
-用法（ext4 沙盒里跑，输出写回 D:）：
-
-    python3 testdata/golden/k8s_env/regen.py --out-dir /mnt/d/.new_project/deployfix/testdata/golden/k8s_env
-
-Go 侧对位的包是 `internal/k8senv`。
-
-**这一层冻的是什么**：`env_plan` 工具在 k8s/helm 形态下给用户的**完整建议命令序列**
-（kind 二进制安装 / 写 kind 配置 / `kind create cluster` / 等待节点 Ready）以及
-`kind_config_yaml` 的**逐字节文本**（containerd registry mirrors 的缩进与引号写法）——
-用户会把它复制出去执行，所以差一个空格都算契约。
-
-**注入面**（每一条都是"读机器 / 起子进程"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `k8s_env.shutil.which` | 假 which（用例声明的路径表） |
-| `k8s_env.subprocess.run`（`_capture`） | 假 run（argv + 整数秒超时**逐字进 `calls`**；可声明超时/ENOENT） |
-| `re`（正则） | **真实现**（纯函数） |
-
-**一次真子进程、一次真读这台机器的盘都没有。**
-
-**生产闸门不进本域契约**：Go 侧生产原语（子进程）挂闸门（默认关着），金标重放走的永远是
-**注入的假件**；"闸门关着时一个进程都不起"由 `internal/k8senv` 的哨兵单测与真机验收单独钉。
-"""
 from __future__ import annotations
 
 import argparse
@@ -37,7 +11,7 @@ import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
@@ -63,12 +37,6 @@ def jsonable(value):
 
 
 def _mask(text, home: str) -> str:
-    """按既有词表掩码 home / 用户名 / 主机名 / **机器相关**临时目录。
-
-    **不掩 `/tmp` / `/var/tmp`**：参考实现里 `cfg_path = "/tmp/deployfix-kind-config.yaml"`
-    是**源码字面量**（不是"这台机器的临时目录"），两平台都写 `/tmp` —— 把它掩成 `<TMP>`
-    会让契约里多出一个占位符（那是假差异，§10.4 第 123 条的同族）。
-    """
     out = str(text)
     pairs = [(home, "<HOME>"), (str(pathlib.Path.home()), "<HOME>")]
     with contextlib.suppress(Exception):
@@ -185,11 +153,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：两个模块级名字必须回到原模块身份。
-
-    pytest 自己也在用 `subprocess`（`INTERNALERROR` 的先例见 §10.4 第 115 条），
-    所以这一条是**同一次运行里唯一**能把矛头指向泄漏者的警报。
-    """
     leaked = []
     if KE.shutil is not _shutil_mod:
         leaked.append("shutil")
@@ -202,7 +165,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例 ────────────────────────────────────────────────────────────────
 def _node_tag(case: dict) -> dict:
     return {"tag": KE.node_tag_for(case.get("kind"))}
 

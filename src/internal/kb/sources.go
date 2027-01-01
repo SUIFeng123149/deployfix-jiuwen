@@ -260,10 +260,6 @@ func EnabledCorpusRepos(sources []CorpusSource) []string {
 	return repos
 }
 
-// FilterCorpusSourcesByRepo keeps enabled, configured sources selected by the
-// supplied repository set, preserving manifest order and layer metadata.
-// Unknown or disabled repositories are rejected instead of being promoted to
-// legacy product sources.
 func FilterCorpusSourcesByRepo(sources []CorpusSource, repos []string) ([]CorpusSource, error) {
 	if len(repos) == 0 {
 		return nil, fmt.Errorf("no corpus sources selected")

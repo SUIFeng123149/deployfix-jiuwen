@@ -11,17 +11,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// compose 命令解析面（`services/compose.py`）金标重放（P2 第十八块）。
-//
-// 这一层冻的是"该用哪条 compose 命令"的**全部可观察语义**：候选顺序（docker compose 插件 →
-// standalone → podman → nerdctl）、`which` 落空就不跑命令、每条候选的两条探测写法
-// （`version --short` → `version`，nerdctl 只有 `--help`）、版本串正则、TTL 缓存
-// （命中 / 过期重探 / `invalidate_cache` / 注入替身不写缓存）、`to_dict()` 的键序与
-// `ok` 属性、`with_file`。
-//
-// **注入面**（与 regen 侧一一对应）：假 `Which`、假 `Run`（argv + 整数秒超时逐字进 `calls`）、
-// 假 `Now`（TTL 判据）。**一次真子进程都没有** —— 生产的 `Run` 原语自己挂
-// `DEPLOYFIX_INTAKE_ALLOW_SUBPROCESS` 闸门，那一条由 `assembly_test.go` 的哨兵单测单独钉。
 func TestGoldenCompose(t *testing.T) {
 	cases, expected, err := golden.Load("compose")
 	if err != nil {
@@ -62,7 +51,6 @@ func TestGoldenCompose(t *testing.T) {
 	}
 }
 
-// TestComposeConstants 常量表也是契约：默认命令 / TTL / 候选表（说明 + 命令前缀，**保序**）。
 func TestComposeConstants(t *testing.T) {
 	_, expected, err := golden.Load("compose")
 	if err != nil {
@@ -84,8 +72,6 @@ func TestComposeConstants(t *testing.T) {
 		t.Errorf("常量表的键数不一致：got %d want %d", len(got.Fields()), len(want.Fields()))
 	}
 }
-
-// ── 逐条用例分发（与 regen 的 `dispatch` 一一对应）──────────────────────────
 
 func runComposeCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
@@ -125,8 +111,6 @@ func dispatchCompose(t *testing.T, deps compose.Deps, fake *composeFake, c *pyjs
 	return nil
 }
 
-// cacheScenario 复刻 regen 的 `_cache_scenario`：一串操作（resolve / probe / reason /
-// advance / invalidate）→ 每步的结果（`advance` 与 `invalidate` 给 `null`）。
 func cacheScenario(t *testing.T, deps compose.Deps, fake *composeFake, c *pyjson.Object) any {
 	t.Helper()
 	out := []any{}
@@ -156,7 +140,6 @@ func cacheScenario(t *testing.T, deps compose.Deps, fake *composeFake, c *pyjson
 	return out
 }
 
-// probeOptions 复刻 regen 的 `_probe_kwargs`。
 func probeOptions(t *testing.T, c *pyjson.Object, fake *composeFake) compose.ProbeOptions {
 	t.Helper()
 	timeout := golden.Int(c, "timeout")
@@ -233,14 +216,11 @@ func (f *composeFake) record(fields ...pyjson.Field) {
 	f.calls = append(f.calls, pyjson.NewObjectFrom(fields...))
 }
 
-// which 与 regen 的假 `shutil.which` 一样：**每问一次记一笔**。
 func (f *composeFake) which(name string) string {
 	f.record(pyjson.F("which", name))
 	return f.whichTable[name]
 }
 
-// run 与 regen 的假 `proc.run_text` / 假 `runner` 同形：argv 与**整数秒**超时进 calls，
-// 声明的异常分支回 error（参考侧那边 `_run` 会把它折成 `(-1, "")`）。
 func (f *composeFake) run(argv []string, timeout time.Duration) (int, string, error) {
 	key := strings.Join(argv, " ")
 	f.record(pyjson.F("run", anyStrings(argv)), pyjson.F("timeout", compose.FormatTimeout(timeout)))

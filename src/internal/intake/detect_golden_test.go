@@ -15,26 +15,6 @@ import (
 	"deployfix/src/internal/reuse"
 )
 
-// 形态识别面（`intake/locations.py` + `stack_detect.py` + `deploy_detect.py`）金标重放
-// （P2 第十六块）。
-//
-// 这一层冻的是**入口归一化 → 技术栈 → 部署形态 + 健康目标**这条链的**全部纯逻辑**：
-// URL/路径归一化的四种问法、8 种技术栈标记、七级部署形态优先级、local 子类与多组件、
-// 四类查找（compose/dockerfile/script/systemd/helm/k8s）、启动脚本端口、Maven/Python 配置端口、
-// Node 四级证据链、compose 端口写法、健康目标推导（YAML 是注入的）。
-//
-// 注入面与 regen 侧一一对应：**假只读文件系统**（exists/is_file/is_dir/iterdir/glob/rglob/
-// read_text/open/**resolve**）/ 假 `shutil.which`（`shellenv` 挑解释器）/ 假平台
-// （`platform_name` 显式）/ 假 `yaml.safe_load`。**一次真子进程、一次真网络、一次真读盘都没有。**
-//
-// **P2 第十七块扩进来的那一半**（`discover` 本机面 + `k8s_parse`）多了一套注入面：
-// 假 `Path.expanduser` / 假 `Path.mkdir` / 假 `shutil.rmtree`（= `FS.RemoveAll`）/
-// 假 `subprocess.run`（`git rev-parse`：argv 与 timeout 逐字进 `calls`）/ 假 `netproxy.clone`
-// （URL + 落点 + 该次直连尝试的 argv）/ 假 `k8s_parse.yaml` / 假 `config.APP_DIR`。
-//
-// **两道生产闸门在本域是"开着"的**（`GateEnv` 恒 `"1"`）：金标重放走的是
-// "开着时走真原语（**假件**）"那一档 —— 闸门关着时的行为（一个原语都不碰）由
-// `discover_test.go` 的单测与真机验收单独钉（`TestDiscoverGatesRefuseWithoutTouchingPrimitives`）。
 func TestGoldenDetect(t *testing.T) {
 	cases, expected, err := golden.Load("detect")
 	if err != nil {
@@ -59,8 +39,6 @@ func TestGoldenDetect(t *testing.T) {
 		seen++
 		got := runDetectCase(t, c)
 		if diff, overridden := allowed[id]; overridden {
-			// 被批准的差异：只要求 Go 的结果是"批准的那个形状"（不再比规范化文本）。
-			// `go_result: error` 是**断言**（"Go 必须失败"），不是免死金牌（§10.4 第 99 条）。
 			if diff.GoResult == "error" && errorMessage(got) == "" {
 				t.Errorf("%s 已批准差异（%s），但 Go 没有报错：%s", id,
 					firstN(diff.Reason, 40), pyjson.CanonicalString(got))
@@ -101,10 +79,6 @@ func firstN(text string, limit int) string {
 	return string([]rune(text)[:limit]) + "…"
 }
 
-// TestDetectConstants 常量表也是契约（`constants` 段逐条对账）。
-//
-// 为什么单独一条：这些表决定了"哪个文件算 compose""哪些目录要翻""哪几个 kind 算工作负载"，
-// 改一个字母就会让形态判定静默换答案，而用例未必覆盖到那一个组合。
 func TestDetectConstants(t *testing.T) {
 	_, expected, err := golden.Load("detect")
 	if err != nil {
@@ -159,7 +133,6 @@ func TestDetectConstants(t *testing.T) {
 		pyjson.F("NODE_ENTRY_FILES", anyStrings(intake.NodeEntryFiles)),
 		pyjson.F("NODE_FRONTEND_DEFAULTS", pairs(intake.NodeFrontendDefaults)),
 		pyjson.F("NODE_FRONTEND_CONFIGS", pairs(intake.NodeFrontendConfigs)),
-		// P2 第十七块：`k8s_parse` 的工作负载 kind 表。
 		pyjson.F("WORKLOAD_KINDS", anyStrings(intake.WorkloadKinds)),
 	)
 	if pyjson.CanonicalString(got) != pyjson.CanonicalString(want) {
@@ -177,9 +150,6 @@ func TestDetectConstants(t *testing.T) {
 	}
 }
 
-// TestDetectStacksKeepTableOrder 顺序类契约：`detect_stacks` 的返回顺序 = 标记表声明序
-// （不是字母序、不是"哪个先命中"）。切片天然保序，但这条判据值得单独钉住
-// （§10.4 第 49 条的同族：顺序一旦落到通用序列化器上就看不见了）。
 func TestDetectStacksKeepTableOrder(t *testing.T) {
 	tree := detectTreeFromCase(golden.Obj(mustJSON(t, `{"fs":{"dirs":["/proj"],"files":[
 		"/proj/Cargo.toml","/proj/composer.json","/proj/pom.xml","/proj/go.mod",
@@ -192,7 +162,6 @@ func TestDetectStacksKeepTableOrder(t *testing.T) {
 	}
 }
 
-// TestDeriveHealthTargetsKeepServiceOrder 健康目标按 compose 里的**声明顺序**（保序对象才看得见）。
 func TestDeriveHealthTargetsKeepServiceOrder(t *testing.T) {
 	yaml := pyjson.NewObjectFrom(pyjson.F("services", pyjson.NewObjectFrom(
 		pyjson.F("zeta", pyjson.NewObjectFrom(pyjson.F("ports", []any{"7001:7001"}))),
@@ -222,8 +191,6 @@ func TestDeriveHealthTargetsKeepServiceOrder(t *testing.T) {
 	}
 }
 
-// ── 逐条用例分发（与 regen 的 `dispatch` 一一对应）──────────────────────────
-
 func runDetectCase(t *testing.T, c *pyjson.Object) any {
 	t.Helper()
 	tree := detectTreeFromCase(c)
@@ -235,9 +202,6 @@ func runDetectCase(t *testing.T, c *pyjson.Object) any {
 	)
 }
 
-// discoverDeps 是**本域的统一装配**：形态识别面 + `discover` 本机面（P2 第十七块）+
-// 复用判定（P2 第十八块：`Reuse` 走**真的** `internal/reuse`，原语是本域的假件）共用一份假件。
-// `GateEnv` 恒 `"1"` = 三道闸门**开着**（金标重放走"开着时走真原语（假件）"那一档）。
 func discoverDeps(tree *detectTree) intake.Deps {
 	return intake.Deps{
 		FS:         discoverFS{tree: tree},
@@ -253,10 +217,6 @@ func discoverDeps(tree *detectTree) intake.Deps {
 	}
 }
 
-// reuseKit 把 `internal/reuse`（**真实现**）接到本域的假原语上：`Reuse` 注入点要的是
-// `RemoteOf` / `SameOrigin` 两个动作，而 `internal/reuse` 的那两个动作各自要
-// `ExpandUser` / `IsDir` / `Runner` —— 全部从本域的 `detectTree` 走（于是 `calls` 的记法
-// 与 regen 侧逐条一致：`expanduser` / `is_dir` / `run`）。
 type reuseKit struct{ tree *detectTree }
 
 func (k reuseKit) deps() reuse.Deps {
@@ -264,8 +224,6 @@ func (k reuseKit) deps() reuse.Deps {
 		GateEnv: func(string) string { return "1" }}
 }
 
-// runner 把本域的 `intake.Runner` 假件折成 `reuse.RunFunc`（**记的还是那一笔 `run`**：
-// 参考实现的 `_run` 就在这一层做 `(returncode, stdout.strip())`）。
 func (k reuseKit) runner(argv []string, cwd string, timeout time.Duration) (int, string, error) {
 	result, err := k.tree.run(argv, timeout)
 	if err != nil {
@@ -280,8 +238,6 @@ func (k reuseKit) SameOrigin(root string, url *string) bool {
 	return k.deps().SameOrigin(root, url)
 }
 
-// reuseTree 是 `reuse.FS` 的假件（只覆盖金标走到的那几个问法；其余两个方法**响亮报错**
-// —— 本域不覆盖 `reuse.inspect` 那条重链，那是 `reuse` 域自己的事）。
 type reuseTree struct{ tree *detectTree }
 
 func (t reuseTree) ExpandUser(path string) string { return t.tree.expandUser(path) }
@@ -390,7 +346,6 @@ func dispatchDetectCase(t *testing.T, deps intake.Deps, tree *detectTree, c *pyj
 			out = append(out, healthTargetObject(target))
 		}
 		return out
-	// ── P2 第十七块：`discover` 本机面 + `k8s_parse`（与 regen 的 `dispatch` 一一对应）──
 	case "looks_like_project":
 		return deps.LooksLikeProject(golden.Str(c, "location"))
 	case "repo_name":
@@ -449,8 +404,6 @@ func dispatchDetectCase(t *testing.T, deps intake.Deps, tree *detectTree, c *pyj
 	case "access_points":
 		return intake.AccessPoints(profileFromCase(t, c))
 	case "refresh_facts":
-		// P2 第十九块：刷新面。返回**前后两份**画像（"原样返回"与"只改几个字段"两种结果
-		// 都能逐字冻住）。
 		profile := profileFromCase(t, c)
 		refreshed, err := deps.RefreshFacts(profile)
 		if err != nil {
@@ -471,8 +424,6 @@ func errorShape(err error) *pyjson.Object {
 		pyjson.F("message", err.Error()))
 }
 
-// profileFromCase 把用例声明的画像 JSON 还原成 `models.ProjectProfile`
-// （参考侧是 `ProjectProfile(**case["profile"])`）。
 func profileFromCase(t *testing.T, c *pyjson.Object) *models.ProjectProfile {
 	t.Helper()
 	raw, err := pyjson.Serialize(golden.Value(c, "profile"))
@@ -486,7 +437,6 @@ func profileFromCase(t *testing.T, c *pyjson.Object) *models.ProjectProfile {
 	return &profile
 }
 
-// profileObject 把画像折成 `model_dump()` 的十二格（**字段顺序 = pydantic 声明序**）。
 func profileObject(profile *models.ProjectProfile) *pyjson.Object {
 	targets := []any{}
 	for _, target := range profile.HealthTargets {
@@ -529,10 +479,6 @@ func intOrNil(value *int) any {
 	return *value
 }
 
-// healthTargetObject 把健康目标折成 `model_dump()` 的八格（**键集**是契约，顺序由 CanonicalString 抹平）。
-//
-// 指针字段要**解引用**再交给序列化器：`**string` / `**int` 不是 pyjson 认识的 JSON 形状
-// （第一版直接塞指针 → 整段 `<uncanonical>`）。
 func healthTargetObject(target models.HealthTarget) *pyjson.Object {
 	service, port, httpPath, unit, app, namespace := any(nil), any(nil), any(nil), any(nil), any(nil), any(nil)
 	if target.ComposeService != nil {
@@ -568,14 +514,13 @@ func healthTargetObject(target models.HealthTarget) *pyjson.Object {
 // ── 假只读文件系统（记录每一次"读机器"）─────────────────────────────────────
 
 type detectTree struct {
-	kind        map[string]string
-	order       []string
-	content     map[string]string
-	extraExists map[string]bool
-	whichTable  map[string]string
-	yamlValue   any
-	yamlRaise   bool
-	// P2 第十八块：`discover` 本机面 + `k8s_parse` 的新输入。
+	kind           map[string]string
+	order          []string
+	content        map[string]string
+	extraExists    map[string]bool
+	whichTable     map[string]string
+	yamlValue      any
+	yamlRaise      bool
 	yamlByText     map[string]any
 	yamlRaiseTexts map[string]bool
 	home           string
@@ -735,14 +680,11 @@ func (d *detectTree) OpenText(p string) (string, error) {
 	return "", fmt.Errorf("No such file or directory: %s", p)
 }
 
-// which 对应 regen 里的假 `shutil.which`（**每次问都记一笔**）。
 func (d *detectTree) which(name string) string {
 	d.record(pyjson.F("which", name))
 	return d.whichTable[name]
 }
 
-// yamlLoader 对应 regen 里的假 `deploy_detect.yaml` / `k8s_parse.yaml`
-// （`safe_load` 收到的是文件正文；`yaml_by_text` / `yaml_raise_texts` 支持**按文本**回答）。
 func (d *detectTree) yamlLoader(text string) (any, error) {
 	d.record(pyjson.F("yaml", text))
 	if d.yamlRaiseTexts[text] {

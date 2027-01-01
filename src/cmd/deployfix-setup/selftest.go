@@ -1,29 +1,5 @@
 package main
 
-// `--selftest`：**只验装配与载荷、一个动作都不做**的那条自动化通路。
-//
-// # 为什么内层安装器还要有这条路
-//
-// 构建脚本（`src/scripts/build-setup.sh` / `build-inno.sh`）与 `acceptance/66` 都要在
-// **不真装东西**的前提下问一句"这个 exe 肚子里到底有没有载荷、装配齐不齐"。
-// 这条路上的三条纪律（都写死在代码里）：
-//
-//	① **不起任何子进程、不写任何文件**（`win` 的四个落痕哨兵最后逐个数过必须是 0）；
-//	② **一个载荷字节都不摊**（`--selftest` 与 `--dry-run` 同档：`ExtractEmbeddedFile` 不调）；
-//	③ **跳过的动作响亮说 WARN**（真安装 / 提权各自一条），绝不静默当成通过。
-//
-// # 它判什么
-//
-//	装配：`win.System()` 的 29 个注入点逐个非 nil + `setupinstall.RealActions` 四条缝齐全
-//	      （缺 `Win` 必须响亮 panic —— 缺它只能给假结论）
-//	提权：`relaunch_as_admin` 在 Windows 上仍响亮回未迁移（D4：提权**永不代跑**）
-//	载荷：内嵌目录里有没有客户端产物（没有 ⇒ **WARN**，不是 FAIL —— 见 `payload.go`）
-//	落痕：四个哨兵 == 0
-//
-// 2026-12-16：自研 Setup 向导删除时，这里一并删掉了契约/页面/鉴权/HTTP/宿主那五组判据
-// —— 它们判的东西（六条路由、向导页、一次性令牌、SSE、宿主三档的起进程）**已经不存在**。
-// 宿主三档链本身还在（搬到了 `internal/clientshell`），判据也跟过去了（`clientshell/host_test.go`）。
-
 import (
 	"fmt"
 	"io"
@@ -79,7 +55,6 @@ func (r selftestReport) Counts() (int, int, int) {
 	return ok, warn, fail
 }
 
-// Result 是总判：有 FAIL 就是 FAIL（WARN 不算失败，但**必须被看见**）。
 func (r selftestReport) Result() string {
 	if _, _, fail := r.Counts(); fail > 0 {
 		return "FAIL"
@@ -135,7 +110,6 @@ func (r selftestReport) Human() []string {
 	return lines
 }
 
-// selftestOptions 是自检的输入（入口给真值；单测/验收给确定性的假件）。
 type selftestOptions struct {
 	Version string
 	Exe     string
@@ -177,8 +151,6 @@ func runSelftest(opts selftestOptions) (selftestReport, int) {
 	_, _ = io.WriteString(out, "SETUP_SELFTEST="+report.Result()+"\n")
 	return report, report.ExitCode()
 }
-
-// ── ① 装配 ──────────────────────────────────────────────────────────────────
 
 func selftestAssembly(report *selftestReport, opts selftestOptions) {
 	system := win.System(win.SystemOptions{GateEnv: opts.Environ})
@@ -222,7 +194,6 @@ func selftestAssembly(report *selftestReport, opts selftestOptions) {
 		}
 	}
 
-	// 安装动作那四条缝（缺一个就 panic —— 早 panic 比装到一半才发现好）。
 	actions := setupinstall.RealActions(setupinstall.RealOptions{
 		Win: &system, Logf: func(string, ...any) {}})
 	if actions.Plan == nil || actions.Install == nil || actions.Cancel == nil || actions.Result == nil {
@@ -243,16 +214,12 @@ func selftestAssembly(report *selftestReport, opts selftestOptions) {
 		report.add("assembly.actions_require_win", stateFail,
 			"`RealActions` 缺 `Win` 却没 panic —— 它会静默给出一份假动作")
 	}
-	// 真安装**不在**自检里跑（那会真改机器）：如实报 WARN。
 	report.add("install.skipped", stateWarn,
 		"真安装没在自检里跑（那会真的改机器）—— 这条通路只验装配与载荷；"+
 			"真装的判据在 `acceptance/66`（真跑 `/S`）与 `internal/install/win` 自己的测试上")
 }
 
-// ── ② 提权 ──────────────────────────────────────────────────────────────────
-
 func selftestElevate(report *selftestReport) {
-	// D4：**提权步骤永不代跑** —— `relaunch_as_admin` 的 Windows 那一支仍在册。
 	if _, err := win.RelaunchAsAdmin(win.Deps{}, win.DockerOptions{
 		OSName: func() string { return "nt" }}, nil); !win.IsNotMigrated(err) {
 		report.add("elevate.never_auto", stateFail,
@@ -262,8 +229,6 @@ func selftestElevate(report *selftestReport) {
 	report.add("elevate.never_auto", stateOK,
 		"`relaunch_as_admin` 仍在册（D4：本入口只如实说要管理员，绝不自己拉 UAC）")
 }
-
-// ── ③ 内嵌载荷 ──────────────────────────────────────────────────────────────
 
 func selftestPayload(report *selftestReport) {
 	files := EmbeddedPayloadFiles()
@@ -286,8 +251,6 @@ func selftestPayload(report *selftestReport) {
 			len(files), strings.Join(files, "、"))
 	}
 }
-
-// ── ④ 零落痕 ────────────────────────────────────────────────────────────────
 
 func selftestSentinels(report *selftestReport) {
 	external, write, registry, network := win.ExternalCalls(), win.WriteCalls(),

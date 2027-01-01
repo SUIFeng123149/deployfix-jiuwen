@@ -5,16 +5,6 @@ import (
 	"strings"
 )
 
-// 内联程序（v0.56.165 / `CURRENT.md` 下一轮候选 ⑧）
-//
-// `node -e "…"`、`python -c "…"`、`pwsh -Command "…"` 与「跑一个已经躺在磁盘上的东西」是两回事：
-// 这段代码是在**这一刻**由模型写出来的，事前没有人看过它。`node -e "while(true){}"` 那次能跑满
-// 16 分 55 秒，一半原因就是它落在「未知命令 ⇒ 默认 T2」，而 `approval.tier2=auto` 把 T2 直接放行了 ——
-// **档位没错，是「谁都没看过」这件事没有被表达出来**。
-//
-// 所以这里不打分、不改档：只把「这是内联程序」这个事实标出来（`CommandAnalysis.InlineForm`），
-// 由 policy 层决定「即使 tier2=auto 也要问一次」。打分仍然只在 `RuleSources` 一处。
-
 type inlineFamily int
 
 const (
@@ -106,10 +96,6 @@ func inlinePayload(value string, hasValue bool, argv []string, index int) string
 	return ""
 }
 
-// hasStatementSeparator 判「不止一条语句」。
-//
-// 只认 `;` 与换行：`|` 不算 —— 管道仍是一条语句（`Get-Process | Select-Object` 是常见的只读用法，
-// 把它也算进来只会变成噪音），而多条语句才是「一段小程序」的判据。
 func hasStatementSeparator(code string) bool {
 	return strings.ContainsAny(code, ";\n\r")
 }

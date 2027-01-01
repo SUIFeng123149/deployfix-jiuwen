@@ -7,9 +7,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// flinkTemplateCompose 是 Flink 模板的 compose 正文（`{image}` / `{port}` 两个占位）。
-//
-// **逐字照抄** `scaffold.py::_build_flink` 的 f-string（缩进、空行、`|` 块标量都不能动）。
 const flinkTemplateCompose = `# Apache Flink Session 集群（由 deployfix 生成）
 services:
   jobmanager:
@@ -68,7 +65,6 @@ docker compose up -d
 docker compose exec -T jobmanager ./bin/flink run /opt/flink/usrlib/"${JOB_JAR:-}"
 `
 
-// flinkImage 复刻 `_flink_image`：2.x 只出 Java 17 镜像；1.x 用默认（java11）镜像。
 func flinkImage(version string) string {
 	suffix := ""
 	if strings.HasPrefix(version, "2") {
@@ -77,16 +73,10 @@ func flinkImage(version string) string {
 	return "flink:" + version + "-scala_2.12" + suffix
 }
 
-// buildFlink 复刻 `_build_flink`（`HOOKS["flink"]`）。
-//
-// 为什么它必须是 Python 钩子而不是声明式模板：镜像 tag 随版本变（2.x 要 `-java17`），
-// 而且 README 里那句"版本说明"也是按版本二选一的**用户可见文案**。
 func buildFlink(params *Params) (*RenderedProject, error) {
 	version := orStr(params.Get("version"), "1.20.5")
 	port := 8081
 	if raw := params.Get("ui_port"); raw != "" {
-		// 参考实现是 `int(p.get("ui_port") or 8081)`：**非法值会抛**（ValueError 冒泡），
-		// 不做兜底 —— 照抄，给出同一条 Python 报错文案。
 		number, err := strconv.Atoi(strings.TrimSpace(raw))
 		if err != nil {
 			return nil, intLiteralError(raw)

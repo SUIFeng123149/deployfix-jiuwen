@@ -1,73 +1,3 @@
-r"""`install` 金标的参考侧生成器（P4 第三块）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    # 一致性检查（内循环最常用 —— 走 inner.sh；别手敲 uv run：那会去校验/同步依赖）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen install
-
-    # 重新生成（改完 cases.json 或参考实现之后）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen install \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/install
-
-Go 侧对位的包是 `internal/install`：守卫在 `assembly_test.go`，重放在 `golden_test.go`。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| 路径与护栏 | `installer.default_root/data_root/_check_root_allowed`、`client_installer` 同名三个 | 安装到哪（平台分支 / 环境变量覆盖）、数据目录、**拒装系统目录**与"根过浅"（两份名单的差异 + 归一差异） |
-| 源定位与解包 | `find_payload` / `_locate_exe` / `extract_zip` | 三种源形态（zip / 产物根 / 外层 `dist/`）、**非法路径拒收**、`external_attr` 权限位还原 |
-| 安装与回滚 | `installer.install` / `client_installer.install` | `install.json` 的**键序与字节**、启动器/README/卸载脚本文本、`say` 进度文案、**装后自检失败必须回滚** |
-| 让位替换 | `client_installer.install(keep_root=…)` + `_install_files` | 默认"整根清掉"会连 `app.old-*` 一起删（更新器的备份活不过 install）；`keep_root` 前置条件与清单**跳过** `app.old-*`/`.update/` |
-| 清单与状态 | `_hash_files` / `_sha256` / `_iter_files` / `read_manifest` / `status` | 逐文件 sha256、**记账次序**（engine 交错、client 先物化）、清单容错（client 容忍 BOM / engine 不容忍） |
-| 校验 | `verify_install`（两份）/ `_run_clean` / `_looks_like_templates` / `_installed_version` / `find_runtime` | **干净环境**（env 白名单逐字）、两条自检命令、模板自检的 JSON 形状、版本号正则取最后一段 |
-| 卸载 | `uninstall`（两份） | `--purge` 删什么留什么、被改过的文件默认拒删、**正被本进程占用时"先让位"**、engine 有 `_check_root_allowed` 而 client 没有 |
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `installer.Path` / `client_installer.Path` | 假 `Path`（读**写**两面：`is_file`/`is_dir`/`exists`/`stat`/`read_text`/`read_bytes`/`write_text`/`open`/`mkdir`/`chmod`/`rglob`/`resolve`/`iterdir`/`unlink`/`relative_to`/`expanduser`/`parts`/`suffix`） |
-| 两个模块的 `shutil` | 假 `which` / `copy2` / `rmtree` / `copyfileobj` |
-| 两个模块的 `subprocess` | 假 `run`（argv + timeout + **env** 逐字进 `calls`；`TimeoutExpired` 照真类留着） |
-| `deployfix.proc.run_text` | 假 `run_text`（**第十二批 V 轨新增的缝**）：`provision_runtime_with_uv` → `installer._run` 是**函数内 import** 的 `from deployfix.proc import run_text`，顶 `subprocess` 对它无效；记账形状与假 `run` 相同（`env` 恒 `None`） |
-| 两个模块的 `zipfile` | 假 `ZipFile` / `infolist()` / `open(info)`（**只记条目名与 `external_attr`，不真解包**） |
-| `installer.os` / `client_installer.os` | 假 `environ` / `name` / `access`（其余属性转发真 `os`） |
-| `installer.sys` / `client_installer.sys` | 假 `platform` / `executable` / `frozen`（其余转发真 `sys`） |
-| `installer.time` / `client_installer.time` | 假时钟（冻结 `time.gmtime`/`time.strftime`） |
-| `client_installer.tempfile` | 假 `mkdtemp`（返回用例给的固定路径）/ `gettempdir` |
-| `sys.modules["deployfix.win_setup"]` | 假模块（`unregister_arp` 只记账）—— **替换 sys.modules 而不是导入真模块**（真模块会碰 Windows 注册表） |
-| `client_installer._make_shortcut` 那一族 | **不注入**：不在用例里调 `shortcut=True`（POSIX 上参考实现只 say 一句就回空表）；Windows 那一半本域**不覆盖** —— 它要 Windows 已知文件夹 API + PowerShell COM，判据在真机验收 `acceptance/64`（`internal/install` 的哨兵单测钉"闸门关着时零落点"） |
-
-**一次真子进程、一次真连接、一次真写盘、一次真解包都没有。**
-生产闸门（默认关着的那两道）**不进本域契约**：重放走的永远是**注入的假件**；
-"闸门关着时一次都不碰机器 + 措辞是'这一步没做'而不是'试过了但失败'"
-由 `internal/install` 的哨兵单测（`assembly_test.go`）与真机验收 `acceptance/43` 单独钉。
-
-**四条记账口径（写在这里，Go 侧假件逐条对齐）**：
-
-1. **取值原语不进 `calls`**：`Environ` / `HomeDir` / `Platform` / `OSName` / `Executable` /
-   `Frozen` / `TempDir` / `PlatformKey` / `GateEnv` 是**输入**（由 `cases.json` 的
-   `env` / `machine` 字段喂），契约由**结果**证明；进 `calls` 的只有"动作"：
-   文件系统读写、zip 开包与取条目、子进程、`which`、`mkdtemp`、时钟。
-2. **`_sha256` 的最后一次空读不进契约**：`while block := fh.read(chunk)` 的终止那次
-   `read()` 返回空串，它只是循环条件；假 `Path.open("rb")` 的 `read()` **只在返回非空时记账**。
-   所以 Go 侧 `SHA256Stream` 记 `open` + **一次** `read`。
-3. **`write_text` 记的是换行翻译之后**的文本（`newline="\r\n"` 那一档在 Windows 启动器上
-   真的会翻）；`encoding` / `newline` 参数本身不进契约（Go 没有它们）。
-4. **`rglob` 返回用例声明的顺序**（真 `Path.rglob` 是 OS 顺序）：参考实现**自己带 `sorted`**
-   的那几处由业务层排序（`_iter_files` / `_copy_payload` / `_extract_bundle` / `_find_installed_exe`），
-   **没带 `sorted`** 的那两处（`_locate_exe` 的 rglob、`_bundle_version`）按声明顺序。
-
-**异常分支**分两档（都写在这份文件里）：
-
-- `_captured(...)`：**我们自己的**异常类型（`InstallError` / `ClientInstallError`）——
-  文案会原样展示给用户，所以**连 message 一起冻**（`{"ok": false, "error": …, "message": …}`）；
-- 其余：只冻类名（掩码成 `<EXC>`，不带正文）—— Go 的 `error` 文本本来就不该逐字对齐
-  CPython 的异常形状。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查（掩码必须被真值喂过）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -82,13 +12,12 @@ import time as real_time
 import zipfile as real_zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# ── 参考实现（**逐文件 import**，不许 `import deployfix`）──────────────────────
 from deployfix import client_installer as CI  # noqa: E402
 from deployfix import installer as EI  # noqa: E402
 from deployfix import proc as PR  # noqa: E402
@@ -130,7 +59,6 @@ def rec(op: str, *payload) -> None:
         CALLS.append({op: [jsonable(item) for item in payload]})
 
 
-# ── 通用小工具（照抄已有域，别改口径）────────────────────────────────────────
 def jsonable(value):
     if isinstance(value, FakePath):
         return str(value)
@@ -188,7 +116,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, home: str):
-    """`<LIVE_HOME>` → 固定 home；`<REAL_HOME>` → 跑 regen 这台机器的真 home（掩码被真值喂过）。"""
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", PYHOME)
     if isinstance(value, dict):
@@ -216,7 +143,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -224,7 +150,6 @@ def _put(table: dict, key: str, value) -> None:
 
 # ── 假路径（`pathlib.Path` 的读写两面）──────────────────────────────────────
 def _norm(value: str) -> str:
-    """构造期归一（照 pathlib：去掉重复分隔符与 `.`，**保留 `..`**）。"""
     text = str(value)
     if not text:
         return "."
@@ -277,7 +202,6 @@ def _parent(value: str) -> str:
 
 
 def _dir_chain(path: str) -> list:
-    """`mkdir(parents=True)` 会建出整条父链 —— 假件的 `dirs` 声明按同一条口径展开。"""
     out: list = []
     current = _norm(path)
     while True:
@@ -292,7 +216,6 @@ def _dir_chain(path: str) -> list:
 
 
 class _ReadHandle:
-    """`Path.open("rb")` 的句柄：`read(chunk)` **只在返回非空时记账**（见文件头口径 ②）。"""
 
     def __init__(self, path: str):
         self._path = path
@@ -305,8 +228,6 @@ class _ReadHandle:
         return False
 
     def read(self, chunk=None):
-        # **读的是"这一个文件现在的内容"**：`copy2` / `write_text` 落进文本表，
-        # zip 解包落进二进制表 —— 两面都要能读回（与假件字段 `files` / `bin` 对应）。
         if self._path in FS_BIN:
             data = FS_BIN[self._path]
         else:
@@ -323,7 +244,6 @@ class _ReadHandle:
 
 
 class _WriteHandle:
-    """`Path.open("wb")` 的句柄：**不记账**（记的是 `open` 与 `copyfileobj`）。"""
 
     def __init__(self, path: str):
         self._path = path
@@ -408,8 +328,6 @@ class FakePath:
         return name[index:]
 
     def is_absolute(self):
-        # **按 posix 语义判**：金标在 Linux 上生成（真 `Path` 在那边是 `PosixPath`）。
-        # `/x` 是绝对、`c:/x` 不是 —— 与 `internal/install` 的 `zipPathIllegal` 同一条口径。
         return self._value.startswith("/")
 
     def expanduser(self):
@@ -450,7 +368,6 @@ class FakePath:
         if self._value in FS_FILES:
             text = FS_FILES[self._value]
         elif self._value in FS_BIN:
-            # zip 解包写进的是**二进制表** —— read_text 也要能读回它（Go 侧假件同形）。
             text = FS_BIN[self._value].decode("utf-8", "replace")
         else:
             raise FileNotFoundError(2, "No such file or directory")
@@ -608,13 +525,6 @@ class _FakeSubprocess:
 
 
 def fake_run_text(argv, timeout=None, **_kwargs):
-    """`deployfix.proc.run_text` 的替身（`installer._run` 走的就是它）。
-
-    **记账形状与 `fake_run` 逐字相同**（`{run, timeout, env}`）—— 参考实现的 `_run`
-    不传 `env`（子进程继承环境）⇒ 这里恒记 `None`，Go 侧那份假件也一样。
-    返回 `subprocess.CompletedProcess` 的最小形状（`_run` 只取
-    `returncode` / `stdout` / `stderr`）。
-    """
     argv = [str(item) for item in argv]
     key = " ".join(argv)
     CALLS.append({"run": jsonable(argv), "timeout": timeout, "env": None})
@@ -748,13 +658,6 @@ class _Captured(Exception):
 
 
 def _captured(fn):
-    """我们**自己的**异常（`InstallError` / `ClientInstallError`）：连文案一起冻。
-
-    为什么这一类要冻文案：它会**原样展示给用户**（"拒绝安装到系统目录 …" /
-    "已有安装且不是本安装器的目录 …"），改一个字就是一次静默的用户可见漂移。
-    与之相对，CPython 自己的异常（OSError / TimeoutExpired）只冻类名 ——
-    Go 的 `error` 文本本来就不该逐字对齐那个形状。
-    """
     try:
         return {"ok": True, "value": jsonable(fn())}
     except (EI.InstallError, CI.ClientInstallError) as exc:
@@ -763,7 +666,6 @@ def _captured(fn):
 
 # ── 注入 / 还原 ──────────────────────────────────────────────────────────────
 def _snapshot() -> dict:
-    """开跑前把**这一域要顶掉的每一个模块级名字**存下来（身份比对用）。"""
     saved: dict = {}
     _put(saved, "EI_Path", EI.Path)
     _put(saved, "EI_shutil", EI.shutil)
@@ -772,12 +674,6 @@ def _snapshot() -> dict:
     _put(saved, "EI_os", EI.os)
     _put(saved, "EI_sys", EI.sys)
     _put(saved, "EI_time", EI.time)
-    # **`which` 是"函数默认参数"那条缝，不是模块属性**：参考实现写的是
-    # `def find_runtime(explicit="", *, which=shutil.which)` —— 默认值在**定义时**就绑定了
-    # 真的 `shutil.which`，所以只顶掉 `EI.shutil` 对它**没有效果**（实测：第一版金标里
-    # `find_runtime` 一条 `which` 都没有，而真 `which` 去查了**跑 regen 那台机器**的
-    # Python ⇒ 金标跟着机器变、在 Windows 上重放必红）。§10.4 第 138 条：
-    # 参考实现把什么当参数传进来，那就是一条缝 —— 这里把它的**默认值**也一起顶掉。
     _put(saved, "EI_find_runtime_kwdefaults", EI.find_runtime.__kwdefaults__)
     _put(saved, "CI_Path", CI.Path)
     _put(saved, "CI_shutil", CI.shutil)
@@ -788,13 +684,6 @@ def _snapshot() -> dict:
     _put(saved, "CI_sys", CI.sys)
     _put(saved, "CI_time", CI.time)
     _put(saved, "SYS_MODULES_win_setup", sys.modules.get("deployfix.win_setup", _Captured))
-    # **`_run` 那条缝**（第十二批 V 轨新增）：`provision_runtime_with_uv` 起子进程走的是
-    # `installer._run`，而 `_run` 里是**函数内 import** 的 `from deployfix.proc import run_text`
-    # ⇒ 顶掉 `EI.subprocess` 对它**完全无效**（`_run` 根本不看那个模块属性）。
-    # 这是 §10.4 第 138 / 177 条那一族的又一形态："参考实现把什么当参数传进来 /
-    # 模块级原语是哪些，那就是几条缝" —— 默认参数 `runner=None` 意味着**真正的原语**
-    # 是 `deployfix.proc.run_text`。不顶它，regen 会去真起 `uv`（本机没有 uv 就
-    # `FileNotFoundError` ⇒ 金标里那几条全是 `<EXC>`，等于没覆盖）。
     _put(saved, "PROC_run_text", PR.run_text)
     return saved
 
@@ -897,7 +786,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**，同域全局也必须清空。"""
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -914,7 +802,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例（`fn` 分派）────────────────────────────────────────────────────
 DISPATCH: dict = {}
 
 
@@ -959,12 +846,6 @@ def _c_eng_runtime_ok(case):
 
 @_register("eng_provision_uv")
 def _c_eng_provision_uv(case):
-    """`provision_runtime_with_uv`（第十二批 V 轨新增：它以前是"未迁移"，现在落地了）。
-
-    判据：① `which("uv")` 找不到时的**逐字文案**；② `uv python install` 非 0 时的
-    "退出码 + 前 300 字输出"；③ `uv python find` 回的路径**不可用**（不存在 / 版本太低）
-    时的 `repr` 文案；④ 顺路那两句 `say`（"用 uv 自举…" / "运行时就绪：…"）。
-    """
     said, say = _say_capture()
 
     def run():
@@ -1194,7 +1075,6 @@ def _c_cli_uninstall(case):
 
 @_register("constants")
 def _c_constants(case):
-    """常量表：把这一层所有会被用户看见的口径常量逐个列出来（缺一个就是一个漂移入口）。"""
     return {
         "INSTALL_SCHEMA": EI.INSTALL_SCHEMA,
         "MANIFEST_NAME": EI.MANIFEST_NAME,
@@ -1234,7 +1114,7 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])
     CALLS.clear()
@@ -1288,7 +1168,6 @@ def artifacts(cases: dict, *, out_dir: pathlib.Path | None = None) -> dict:
 
 
 def _require_reference() -> None:
-    """**默认红的闸门**：参考实现还没 import 就退出。"""
     if EI is None or CI is None:
         raise SystemExit("【必须填】参考实现尚未 import：见 regen.py 文件头与 import 段")
 

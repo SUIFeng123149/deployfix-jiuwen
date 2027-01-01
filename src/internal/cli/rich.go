@@ -6,29 +6,6 @@ import (
 	"unicode"
 )
 
-// ── rich 15.0.0 的最小复刻（纯文本、无颜色）──────────────────────────────────
-//
-// 为什么自己写：CLI 的 `--help` 与 `templates` / `tools list` / `config list` 的输出是
-// **用户可见的契约**（金标逐字节冻住），而它们由 rich 的 Panel / Table 排出来。
-// Go 侧没有 rich，所以这一层把用到的形状逐段照抄（源码 = 沙箱里 rich 15.0.0 的真源码，
-// 见 `_scratch/round_p3_2/vendor_ref/`）。
-//
-// 只实现**用到的**形状，用不到的输入**当场 panic**（不许静默给一个"看起来对"的结果）：
-//
-//	Table      `expand+ratio`（弹性列） → 由 `help.go` 自己排（它需要"最后一列吃剩余宽度"那条）
-//	           title / caption / HEAVY_HEAD 框 / box=None 的 grid / 顶对齐 / fold / ellipsis
-//	Panel      box=ROUNDED、title 左对齐、padding=(0,1)
-//	Columns    一行多项（`[help] [default: x]`），pad_edge=False + collapse_padding
-//
-// 帧口径（与 rich 逐条对齐，都是实测/源码得来的）：
-//
-//	cell 宽度        由 `cellwidth_table.go`（rich 的 `cell_len` 逐码位实测）决定
-//	换行              `divide_line(fold)` + 每行 rstrip + `truncate(overflow)`
-//	overflow 默认     **ellipsis**（不是 fold）：没有空格的长串**不折行、直接省略**
-//	_extra_width      rich 15 只算**边框**（`box` 非空时 2 + 列数-1），**不含 padding**
-//	列宽的 min/max    cell 的 max = 最长行的格数 + 左右 padding；min = 最长"词"的格数 + padding
-
-// CellWidth 单字符的显示宽度（rich 口径：CJK 宽字符 2、零宽 0、其余 1）。
 func CellWidth(r rune) int {
 	lo, hi := 0, len(cellWidthRanges)-1
 	for lo <= hi {
@@ -46,10 +23,6 @@ func CellWidth(r rune) int {
 	return 1
 }
 
-// CellLen 文本的显示宽度。
-//
-// ⚠ 已知边界：rich 按**字素簇**算（ZWJ 表情、变体选择符），这里按码位累加。
-// CLI 的输出里没有这类字符（金标也没有），一旦有就会差 1–2 格 —— 见 docs_section 的限制。
 func CellLen(text string) int {
 	total := 0
 	for _, r := range text {
@@ -58,8 +31,6 @@ func CellLen(text string) int {
 	return total
 }
 
-// setCellSize 复刻 `rich.cells.set_cell_size`：把文本**补/裁到恰好 size 格**
-// （双宽字符跨边界时补空格，不把字符切一半）。
 func setCellSize(text string, size int) string {
 	if size <= 0 {
 		return ""
@@ -91,14 +62,6 @@ func setCellSize(text string, size int) string {
 	return builder.String()
 }
 
-// TruncateCells 复刻 `rich.text.Text.truncate`（**已用真 rich 逐例实测**）：
-//
-//	"ellipsis"          → 保留 width-1 格 + `…`
-//	"crop" / "fold" / "" → **硬裁到 width**（`Text.truncate` 的默认 overflow 是 `fold`）
-//	"ignore"            → 不动
-//
-// ⚠ 注意"列"的默认 overflow 是 **ellipsis**（`rich.table.Column.overflow`），而**裸 Text**
-// 的默认是 **fold**（`DEFAULT_OVERFLOW`）—— 两者的默认值**不同**，调用方必须显式传。
 func TruncateCells(text string, width int, overflow string) string {
 	if overflow == "ignore" {
 		return text
@@ -112,13 +75,6 @@ func TruncateCells(text string, width int, overflow string) string {
 	return setCellSize(text, width)
 }
 
-// rstripEnd 复刻 `rich.text.Text.rstrip_end`：**只在"字符个数"超过 width 时**把行尾空白削掉。
-//
-// ⚠ 这是 rich 的一处与 CJK 有关的真实行为：它比的是 `len(plain)`（**字符数**）而不是格数
-// （`_re_whitespace = re.compile(r"\s+$")`）—— 所以一条"字符数没超、格数超了"的中文行
-// **不会被削**，随后 `truncate` 会因为格数超了而加 `…`。金标里 `replay` 那一行
-// （`…（与 We…`）就是这条：它先被切成 41 个字符（59 格，行尾还带一个空格），
-// rstrip_end 因为 41 ≤ 58 什么也没做，最后 truncate 裁成 57 格 + `…`。
 func rstripEnd(text string, width int) string {
 	chars := []rune(text)
 	if len(chars) <= width {
@@ -138,12 +94,6 @@ func rstripEnd(text string, width int) string {
 	return string(chars[:len(chars)-cut])
 }
 
-// cellLines 复刻 rich 渲染"一个格子里的一段文本"的完整链路（顺序是契约）：
-//
-//	按 "\n" 分段 → `divide_line(width, fold=(overflow=="fold"))` → 切开 →
-//	`rstrip_end(width)` → `pad_right(width)` → `truncate(width, overflow)`
-//
-// 返回的每行**可能短于 width**（由调用方补空格；行尾空白与 padding 视觉上等价）。
 func cellLines(text string, width int, overflow string) []string {
 	if width < 0 {
 		width = 0
@@ -173,17 +123,8 @@ func cellLines(text string, width int, overflow string) []string {
 	return out
 }
 
-// markupTagRe 复刻 rich 的 `RE_TAGS = re.compile(r"((\\*)\[([a-z#/@][^[]*?)])")`。
-// 首字符必须是 `[a-z#/@]` 之一 —— 所以 `[OPTIONS]` / `[TMP]` / `[{` 都是**字面文本**。
 var markupTagRe = regexp.MustCompile(`(\\*)\[([a-z#/@][^[]*?)]`)
 
-// stripMarkup 复刻 `rich.markup._parse` + `Text.from_markup` 的**纯文本**结果。
-//
-// 三条语义（逐字来自 `_parse` 的源码，实测也验过）：
-//
-//	无转义   `[bold]`        → 标签被吃掉（样式不带颜色时等于没写）
-//	奇数反斜杠 `\[OPTIONS]`   → **转义**：整个方括号文本原样留下（`[OPTIONS]`），反斜杠丢掉
-//	偶数反斜杠 `\\[bold]`     → 先写 `len/2` 个字面反斜杠，再照常吃标签
 func stripMarkup(text string) string {
 	if !strings.Contains(text, "[") {
 		return text
@@ -207,7 +148,6 @@ func stripMarkup(text string) string {
 				builder.WriteString(strings.Repeat("\\", backslashes))
 			}
 			if escaped == 1 {
-				// `yield start, full_text[len(escapes):]` —— 转义后的整个方括号文本。
 				builder.WriteString(text[start+len(escapes) : end])
 				position = end
 				continue
@@ -227,13 +167,12 @@ func StripMarkup(text string) string { return stripMarkup(text) }
 // ── 折行（rich._wrap.divide_line）────────────────────────────────────────────
 
 type wrapWord struct {
-	start int // **rune 下标**（rich 的 break position 也是字符下标）
+	start int
 	text  []rune
 }
 
 func isSpaceRune(r rune) bool { return unicode.IsSpace(r) }
 
-// splitWords 复刻 `re.compile(r"\s*\S+\s*")` 的迭代（至少一个非空白字符才算一个词）。
 func splitWords(runes []rune) []wrapWord {
 	out := []wrapWord{}
 	index := 0
@@ -258,7 +197,6 @@ func splitWords(runes []rune) []wrapWord {
 
 func rstrip(text string) string { return strings.TrimRightFunc(text, unicode.IsSpace) }
 
-// chopCells 复刻 `rich.cells.chop_cells`：按格把一串切成等宽片段（fold 用）。
 func chopCells(text string, width int) []string {
 	if width <= 0 {
 		return []string{text}
@@ -285,7 +223,6 @@ func chopCells(text string, width int) []string {
 	return lines
 }
 
-// divideLine 复刻 `rich._wrap.divide_line`，返回**runes 下标**的断点。
 func divideLine(runes []rune, width int, fold bool) []int {
 	breaks := []int{}
 	cellOffset := 0
@@ -314,7 +251,6 @@ func divideLine(runes []rune, width int, fold bool) []int {
 				if word.start != 0 {
 					breaks = append(breaks, word.start)
 				}
-				// rich 这里是 `_cell_len(word)`（**含行尾空白**），不是 rstrip 后的长度。
 				cellOffset = CellLen(string(word.text))
 			}
 			continue
@@ -328,7 +264,6 @@ func divideLine(runes []rune, width int, fold bool) []int {
 	return breaks
 }
 
-// DivideLines 把整段文本按格折行（先按 `\n` 分段），每行 **rstrip**（rich 的 `rstrip_end`）。
 func DivideLines(text string, width int, fold bool) []string {
 	out := []string{}
 	for _, logical := range strings.Split(text, "\n") {
@@ -361,7 +296,6 @@ func divideLogical(text string, width int, fold bool) []string {
 
 // ── 面板（rich.panel.Panel，box=ROUNDED、title 左对齐、padding=(0,1)）──────────
 
-// RichPanel 一个面板。`Body` 由调用方保证**已经是内宽**（本函数只加边框与左右 padding）。
 type RichPanel struct {
 	Title      string
 	TitleAlign string
@@ -380,7 +314,6 @@ func RenderPanel(panel RichPanel, maxWidth int) []string {
 		title := StripMarkup(panel.Title)
 		dashes := maxWidth - 5 - CellLen(title)
 		if dashes < 1 {
-			// rich 的 annotation overflow 落到 `DEFAULT_OVERFLOW="fold"` → **硬裁**（不是 `…`）。
 			dashes = 1
 			title = TruncateCells(title, maxWidth-7, "fold")
 		}
@@ -396,10 +329,6 @@ func RenderPanel(panel RichPanel, maxWidth int) []string {
 
 // ── Columns（rich.columns.Columns；一行多项）────────────────────────────────
 
-// RenderColumns 复刻 `Columns(items)` 的形状：`Table.grid(padding=(0,1), collapse_padding=True,
-// pad_edge=False)` → 列与列之间**恰好一个空格**，最后一项没有尾随 padding。
-//
-// 放不下时按 rich 的做法**减少列数**（列优先填充）；`maxWidth` 太小则一项一行。
 func RenderColumns(items []string, maxWidth int) []string {
 	if len(items) == 0 {
 		return []string{""}
@@ -410,8 +339,6 @@ func RenderColumns(items []string, maxWidth int) []string {
 		}
 		widths := make([]int, count)
 		slots := make([][]string, count)
-		// rich 是**行优先**填充（`column_no = (column_no + 1) % column_count`）：
-		// 第 i 项落在第 `i % count` 列。
 		for index, item := range items {
 			column := index % count
 			slots[column] = append(slots[column], item)
@@ -434,12 +361,6 @@ func RenderColumns(items []string, maxWidth int) []string {
 			continue
 		}
 		out := []string{}
-		// 每格里的 Text 按**该列宽度**折行（grid 的列 overflow 是 rich 默认的 ellipsis：
-		// 有空格就断词，没有空格的长串**省略**而不是折 —— `setup --yes` 的
-		// "不装任何东…" 与 `--show-completion` 的英文换行都是这一条）。
-		//
-		// rich 的 grid 会把每格**补到列宽**（pad_edge=False：最后一列没有右 padding），
-		// 所以行尾**可能真的有空格**（列里最宽的那项决定的）——**不许 rstrip**。
 		rows := (len(items) + count - 1) / count
 		for row := 0; row < rows; row++ {
 			perColumn := make([][]string, count)
@@ -451,8 +372,6 @@ func RenderColumns(items []string, maxWidth int) []string {
 				}
 				width := widths[column]
 				if width > maxWidth {
-					// 装不下时按 rich 的 `Table._measure_column(..., options.update_width(width))`
-					// 口径把这一列夹到可用宽度 —— 否则文本会被量成"不折行"，输出直接溢出。
 					width = maxWidth
 				}
 				if width < 1 {

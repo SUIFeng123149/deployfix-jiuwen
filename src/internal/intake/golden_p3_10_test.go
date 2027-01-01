@@ -14,26 +14,6 @@ import (
 	"deployfix/src/internal/pyjson"
 )
 
-// P3 第十块：三个补盲模块的金标重放（`intent` / `deploy_options` / `env_requirements`）。
-//
-// 三个域的注入面各只有一到三处（全部是"读这台机器"的输入），重放时一律喂假件：
-//
-//	intent       假 `gateway_for_config` + 假 `gateway.chat`（**不出网、不调模型**）
-//	deployopts   假 `Path`（只读文件系统）+ 假 `socket`（bind 试探）+ 假 `Path.mkdir`
-//	envreq       假 `Path`（只读文件系统）
-//
-// **一次真读盘/真写盘/真 bind/真出网/真子进程都没有。**
-//
-// 两条与本轮特有的口径有关的事：
-//
-//  1. `calls` 逐条比对（"读了哪些机器"的清单）—— `detect_port` 那条证据链
-//     （meta → compose 四个名字 → Dockerfile 两个名字）与 `extract_requirements` 的
-//     需求源顺序都靠它钉住；
-//  2. **异常正文掩码**：`degrade_reason`（intent）与 `ensure_dir` 的失败文案
-//     （deployopts）里嵌着 CPython 的异常类名 + 正文，Go 侧不可能逐字节复现 ⇒
-//     实现侧按 `MaskDegradeReason` / 同一个正则折成 `<EXC>`（两边一起掩）；
-//     envreq 唯一那条错误分支按仓库口径**只冻类名**（`{"error": "<EXC>"}`），
-//     正文由 `TestEnvReqPackageJSONErrorNamesTheCase` 单独钉。
 func TestGoldenIntent(t *testing.T) {
 	runGoldenP310(t, "intent", 58, runIntentCase)
 }
@@ -48,7 +28,6 @@ func TestGoldenEnvReq(t *testing.T) {
 	runGoldenP310(t, "envreq", 67, runEnvReqCase)
 }
 
-// runGoldenP310 是三个域共用的重放骨架：逐条比 `result` 与 `calls`（规范化后逐字节）。
 func runGoldenP310(t *testing.T, domain string, wantCases int,
 	run func(*testing.T, *pyjson.Object) *pyjson.Object) {
 	t.Helper()
@@ -77,14 +56,11 @@ func runGoldenP310(t *testing.T, domain string, wantCases int,
 	}
 }
 
-// compareGoldenP310 比两份信封（`{result, calls}`）：先比 `result`，再比 `calls`。
 func compareGoldenP310(t *testing.T, domain, id string, want, got *pyjson.Object) {
 	t.Helper()
 	wantResult := golden.Value(want, "result")
 	gotResult := golden.Value(got, "result")
 	if domain == "envreq" {
-		// envreq 只有一条错误分支（`package.json` 顶层不是对象）—— 参考实现抛的是
-		// **未捕获的 AttributeError**，按仓库口径只冻类名（见文件头）。
 		wantResult = dropExcMessage(wantResult)
 		gotResult = dropExcMessage(gotResult)
 	}
@@ -122,9 +98,6 @@ func dropExcMessage(value any) any {
 	return out
 }
 
-// ── ① intent ────────────────────────────────────────────────────────────────
-
-// fakeGatewayP310 是 `LLMGateway.chat` 的替身（记录 messages + temperature）。
 type fakeGatewayP310 struct {
 	calls   *[]any
 	content any
@@ -156,7 +129,6 @@ var intentKeyTables = map[string][]string{
 	"deploy":    intake.DeployKeys,
 }
 
-// intentDecisionP310 把判定折成金标里的七个字段（**键序即契约**）。
 func intentDecisionP310(decision intake.IntentDecision) *pyjson.Object {
 	var location any
 	if decision.Location != nil {
@@ -196,12 +168,7 @@ func runIntentCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	if spec != nil {
 		buildRaise = golden.Str(spec, "build_raise")
 	}
-	// `ClassifyGateway` 的替身：把 `retries_per_provider=1` 记进 calls ——
-	// 那是**生产构造器**的写死参数（参考实现的 `gateway_for_config(config,
-	// retries_per_provider=1)`），Go 侧由 `systemClassifyGateway` 持有。
 	builder := func(cfg map[string]any) (intake.Gateway, error) {
-		// `nil` map 与"空 dict"在规范化文本里必须分得开（参考实现传 None 时是 `null`）——
-		// `any(nilMap)` 会被折成 `{}`，所以这里显式降回 nil。
 		var recorded any
 		if cfg != nil {
 			recorded = cfg
@@ -243,9 +210,6 @@ func runIntentCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	return pyjson.NewObjectFrom(pyjson.F("result", result), pyjson.F("calls", calls))
 }
 
-// ── ② deploy_options ────────────────────────────────────────────────────────
-
-// treeP310 是用例声明的那棵只读假树（`fs.dirs` / `fs.files`）。
 type treeP310 struct {
 	kind      map[string]string
 	order     []string
@@ -339,7 +303,6 @@ func (t *treeP310) expandUser(p string) string {
 	return p
 }
 
-// statP310 复刻 `path.exists() and not path.is_dir()` 的**短路记账**（与 webapi 域同口径）。
 func (t *treeP310) stat(p string) (bool, bool) {
 	t.add("exists", p)
 	kind, present := t.kind[p]
@@ -350,7 +313,6 @@ func (t *treeP310) stat(p string) (bool, bool) {
 	return true, kind == "dir"
 }
 
-// fsP310 是 `Deps.FS` 的替身（只有 `MkdirAll` / `ReadText` 会被这一层用到）。
 type fsP310 struct{ tree *treeP310 }
 
 func (f fsP310) Exists(p string) bool { f.tree.add("unexpected_exists", p); return false }
@@ -371,7 +333,6 @@ func (f fsP310) WriteText(p, content string) error { f.tree.add("unexpected_writ
 func (f fsP310) ReadText(p string) (string, error) { return f.tree.readText(p) }
 func (f fsP310) RemoveAll(p string) error          { f.tree.add("unexpected_remove", p); return nil }
 
-// detectFSP310 是 `Deps.DetectFS` 的替身（只有 `IsDir` / `IsFile` / `ReadText` / `Glob` 会被用到）。
 type detectFSP310 struct{ tree *treeP310 }
 
 func (f detectFSP310) Exists(p string) bool { f.tree.add("unexpected_exists", p); return false }
@@ -406,7 +367,6 @@ func (f detectFSP310) Resolve(p string) string {
 	return p
 }
 
-// optsErrorP310 把 `OptionsError` 折成金标里的错误形状；`mask` 时掩掉异常细节。
 func optsErrorP310(err error, mask bool) *pyjson.Object {
 	if err == nil {
 		return pyjson.NewObjectFrom(pyjson.F("error", nil), pyjson.F("message", nil))
@@ -416,7 +376,8 @@ func optsErrorP310(err error, mask bool) *pyjson.Object {
 		message = maskExcParenTailP310(message)
 	}
 	return pyjson.NewObjectFrom(pyjson.F("error", "<EXC>"), pyjson.F("message", message))
-} // maskExcParenTailP310 把文案末尾 `（…）` 里的异常细节掩成 `（<EXC>）`
+}
+
 // （与 `testdata/golden/deployopts/regen.py` 的 `_mask_exc` 同形）。
 func maskExcParenTailP310(text string) string {
 	open := strings.LastIndex(text, "（")
@@ -456,8 +417,6 @@ func runDeployOptsCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 		}
 		message := err.Error()
 		if fn == "ensure_dir" {
-			// `ensure_dir` 的失败文案里嵌着 CPython 的异常类名 + 正文 ⇒ 两边一起掩
-			// （见 `testdata/golden/deployopts/regen.py` 的 `_mask_exc`）。
 			message = maskExcParenTailP310(message)
 		}
 		return pyjson.NewObjectFrom(pyjson.F("result", nil), pyjson.F("error", "<EXC>"),
@@ -538,7 +497,6 @@ func runDeployOptsCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	return pyjson.NewObjectFrom(pyjson.F("result", result), pyjson.F("calls", *tree.calls))
 }
 
-// paramsFromCaseP310 把用例声明的 `params` 折成保序参数表（nil → nil）。
 func paramsFromCaseP310(c *pyjson.Object) *intake.Params {
 	raw := golden.Obj(golden.Value(c, "params"))
 	if raw == nil {
@@ -576,7 +534,6 @@ func optionalIntP310(value any) *int {
 	return &number
 }
 
-// intOfP310 把金标里解出来的数字折成 int（`json.Number` / int / int64 / float64 都认）。
 func intOfP310(value any) int {
 	switch item := value.(type) {
 	case json.Number:
@@ -600,7 +557,6 @@ func pyTextOrEmptyP310(value any) string {
 	return pyTextP310(value)
 }
 
-// pyTextP310 复刻 `str(value)` 的"够用档"（用例里只出现字符串 / 整数 / null）。
 func pyTextP310(value any) string {
 	switch item := value.(type) {
 	case string:
@@ -622,8 +578,6 @@ func orDefaultP310(value, fallback string) string {
 	}
 	return value
 }
-
-// ── ③ env_requirements ──────────────────────────────────────────────────────
 
 func runEnvReqCase(t *testing.T, c *pyjson.Object) *pyjson.Object {
 	t.Helper()
@@ -757,12 +711,6 @@ func TestIntentConstants(t *testing.T) {
 	}
 }
 
-// TestDeployOptsConstants 端口范围 / compose 名字序对账。
-//
-// **三条正则不进这张表**：参考实现写的是 Python str 正则（`\s` / `\w` 是 Unicode 语义），
-// Go 侧显式展开成 `pySpaceClass` / `[\p{L}\p{N}\p{M}\p{Pc}]` ⇒ 模式串**必然不同字面**。
-// 它们的**行为**由用例钉住（`compose_host_port_ports_key_ideographic_space` 那条就是
-// "全角空格也算 `\s`"的判据）。
 func TestDeployOptsConstants(t *testing.T) {
 	_, expected, err := golden.Load("deployopts")
 	if err != nil {
@@ -785,8 +733,6 @@ func TestDeployOptsConstants(t *testing.T) {
 	}
 }
 
-// TestEnvReqConstants 镜像表（`_IMAGE_KIND`）逐条对账；`_RT_KIND` 是参考实现里的死常量
-// （全模块没人用）⇒ 按 `_SafeDict` 的先例不搬，只在金标的 note 里记一句。
 func TestEnvReqConstants(t *testing.T) {
 	_, expected, err := golden.Load("envreq")
 	if err != nil {
@@ -826,7 +772,6 @@ func sortedCopy(items []string) []string {
 	return out
 }
 
-// mapOfP310 把金标里的 JSON 对象折成 `map[string]any`（`ClassifyOptions.Config` 的形状）。
 func mapOfP310(obj *pyjson.Object) map[string]any {
 	if obj == nil {
 		return nil

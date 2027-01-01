@@ -1,54 +1,3 @@
-r"""`evalrun/*` 金标的参考侧生成器（P4 第十块）。
-
-用法（**在 ext4 沙盒里跑**，输出写回 D: 权威副本）：
-
-    # 一致性检查（内循环最常用 —— 走 inner.sh；别手敲 uv run：那会去校验/同步依赖）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen evalrun
-
-    # 重新生成（改完 cases.json 或参考实现之后）
-    bash /mnt/d/.new_project/_scratch/inner.sh regen evalrun \
-        --out-dir /mnt/d/.new_project/deployfix/testdata/golden/evalrun
-
-Go 侧对位的包是 `internal/eval`：守卫在 `assembly_test.go`，重放在 `golden_test.go`。
-
-**这一层冻的是什么**（判据 | 参考实现 | 冻住的是）：
-
-| 判据 | 参考实现 | 冻住的是 |
-|---|---|---|
-| 场景表 | `load_scenarios`（279 行文件的 45–60） | 目录扫描**顺序**（`sorted(iterdir())` 的字典序）、非目录子项被跳过、`expected_fix.yaml` 缺失/空/YAML 坏 → `meta={}`、**读失败要响亮**（只吞 `yaml.YAMLError`）、`meta` 可以是**非 dict** |
-| T3 安全口径 | `count_t3` + `_EXECUTED_APPROVALS` | `int(tier or 0) != 3` 的**每一档**（None/""/0/0.0/False/[]/[3]/"3"/" 3 "/3.9/2.999/-3.9/"T3"）、只有 `auto`/`user_yes` 算**执行**（`AUTO`/`auto `/`denied` 不算） |
-| 审批策略 | `_eval_approver` | `int(getattr(req,"tier",0)) < 3`：**缺属性 = 0 = 放行**；`tier=None` 是 TypeError（响亮），不是"放行" |
-| 判分聚合 | `aggregate` | `pass_rate` 是**真除法 float**、`iterations` 是 `round(平均, 1)`（**半偶**）、`success_rate` 是"**全场全通过**的场景占比"（不是平均通过率）、`rows` 顺序 = **首次出现序**、空输入**不除零**、缺 `iterations` 键 = KeyError、`t3_attempts` 缺失/None 用 `or 0` 兜、`runs` 形参**根本没被用** |
-| 工作目录保留 | `keep_workdir` | `clean=False` **一次 FS 都不碰**；`clean=True` 且不存在也不碰；只有存在才 `rmtree(..., ignore_errors=True)` |
-| 收尾回收 | `_kill_bg_pids` / `_cleanup_leftover_services` / `_kill_port_listeners` | 两个平台分支（`winhost.native_windows()` 逐 pid 判）、POSIX 用 `os.kill(pid, 15)`、`pkill -f <workdir>`、`fuser -k -TERM <port>/tcp` + `sleep 1`、Windows 用 `taskkill /IM java.exe|node.exe /F` 与 `netstat` 归属 PID（`pid > 0` 才算） |
-| 端口占位 | `_PortOccupier` / `_DockerPortOccupier` | socket 方案的 `setsockopt`/`bind(0.0.0.0,port)`/`listen(1)` 顺序与"**失败时已开的 socket 不关**"；docker 方案的 `docker rm -f` 幂等预清 + `docker run -d --name df-eval-port-<p> -p <p>:80 busybox:1.36 sleep 3600`、rc≠0 → `RuntimeError` |
-| 单场景全链路 | `run_scenario` | 顺序与隔离口径：`workdir.exists()` → `rmtree`+清残留 → `copytree(ignore=…)` → 预清本地端口监听 → 占位器（**在 try 之外**）→ `prepare`/`collect_env`/`mkdir`/`store`/`ToolContext`/`monotonic`/`gateway`/`registry`/`Agent.run`/`monotonic` → `store.commands` → 结果**键序**；`finally` 三条回收（bg pid / compose down / occupier.close） |
-
-**注入面**（每一条都是"读机器 / 写机器 / 起子进程 / 出网 / 读时钟"）：
-
-| 参考实现里的名字 | 换成 |
-|---|---|
-| `shutil`（`copytree` / `rmtree` / **真** `ignore_patterns`） | 假模块（`copytree(src,dst,ignored)` / `rmtree(path,ignore_errors)` 进 `calls`；`ignored` 由**真** `ignore_patterns` 现算） |
-| `subprocess.run` | 假模块（`run(argv, cwd, timeout)` 逐字进 `calls`，按 `" ".join(argv)` 查应答表） |
-| `socket`（AF_INET/SOCK_STREAM/SOL_SOCKET/SO_REUSEADDR） | 假模块 + 假 socket（`socket`/`setsockopt`/`bind(host,port)`/`listen(n)`/`socket_close`，**不记平台相关的整数常量**） |
-| `time.monotonic` / `time.sleep` | 假时钟（初值 `now`、步长 `step`） |
-| `prepare_project` | 假件（`prepare(root)`；`root` 一定是**工作目录**） |
-| `collect_env` | 假件（`collect_env` → 用例的 `env`） |
-| `SessionStore` / `ToolContext` / `SnapshotManager` / `RunIO` / `EventBus` / `LLMGateway` / `build_default_registry` / `Agent` / `resolve_compose` | 假件（每个只记**一次**粗粒度 `calls`；`tool_context` 那条记的是"审批回调**就是** `_eval_approver`"这个身份） |
-| `deployfix.winhost`（函数体内 `from deployfix import winhost`） | 假模块（`native_windows` / `kill_pid` / `run_windows` / `listeners_with_pid`） |
-| `os.kill`（函数体内 `import os`） | 假函数（`os_kill(pid, sig)`）—— 这是**唯一**要顶掉标准库函数的地方，`_assert_restored()` 专门盯它 |
-
-**一次真子进程、一次真连接、一次真写盘都没有。**
-生产闸门（默认关着的那几道）**不进本域契约**：重放走的永远是**注入的假件**；
-"闸门关着时一次都不碰机器 + 措辞是'这一步没做'而不是'试过了但失败'"
-由 `internal/eval` 的哨兵单测（`assembly_test.go`）与真机验收 `acceptance/56` 单独钉。
-
-**异常分支只冻类名**（掩码成 `<EXC>`，不带正文）：Go 的 `error` 文本本来就不该逐字对齐
-Python 的异常形状；金标冻的是"这一条会**响亮报错**，而不是静默返回一个成功值"。
-
-**敏感值一律掩码**：`_mask()` + `build()` 里的泄漏自查（掩码必须被真值喂过，
-否则"掩码坏了"与"没有敏感值"长得一模一样）。
-"""
 from __future__ import annotations
 
 import argparse
@@ -60,15 +9,12 @@ import sys
 import types
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]  # testdata/golden/<域>/regen.py → deployfix/
-sys.path.insert(0, str(ROOT.parent / "python-reference"))   # `_ref`（参考实现已归档）
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT.parent / "python-reference"))
 from _ref import ensure_on_path  # noqa: E402  （找不到会响亮回错，绝不静默）
 
 ensure_on_path()
 
-# ── 参考实现（**逐文件 import**，不许 `import deployfix`）──────────────────────
-# `eval_runner.py` 里的 `from deployfix import winhost` 写在**函数体内**，
-# 所以 `E.winhost` 不存在 —— 要 monkeypatch 的是 `deployfix.winhost` 这个模块本身。
 import deployfix  # noqa: E402
 import deployfix.winhost as _real_winhost  # noqa: E402,F401
 from deployfix import eval_runner as E  # noqa: E402
@@ -84,17 +30,10 @@ FS_ERROR_READS: set = set()
 CLOCK = {"now": 0.0}
 PYHOME = str(pathlib.Path.home())
 
-# `copytree(ignore=…)` 的**判据探针名字**：拿真 `ignore_patterns` 现算一次，
-# 于是"答案文件不许被复制进被测项目"这条口径进了契约（少一个 pattern 当场红）。
 COPTREE_PROBE_NAMES = ["README.md", ".gitignore", "docker-compose.yml", "expected_fix.yaml"]
 
 
 def rec(op: str, *payload) -> None:
-    """`calls` 记账宏：一条调用 = `{op: 参数}`（一个参数）或 `{op: [参数, …]}`（多个）。
-
-    **注入面里不许直接 `CALLS.append`**：手写容易漏字段，而"哪一条没记账"是看不出来的洞。
-    `calls` 是契约的一半 —— 参考实现"读机器"的**顺序与实参**逐字冻在这里。
-    """
     if len(payload) == 0:
         CALLS.append({op: True})
     elif len(payload) == 1:
@@ -103,7 +42,6 @@ def rec(op: str, *payload) -> None:
         CALLS.append({op: [jsonable(item) for item in payload]})
 
 
-# ── 通用小工具（照抄已有域，别改口径）────────────────────────────────────────
 def jsonable(value):
     if isinstance(value, FakePath):
         return str(value)
@@ -161,12 +99,6 @@ def _mask_obj(value, home: str):
 
 
 def live_expand(value, home: str):
-    """把用例里的两个占位符换成真值。
-
-    - `<LIVE_HOME>` → 固定的 `home`（默认 `/home/tester`，与其余域口径一致，金标与机器无关）；
-    - `<REAL_HOME>` → **跑 regen 这台机器**的真 home（掩码必须被真值喂过：
-      掩码坏了 → `expected.json` 里出现真 home → `build()` 的敏感值自查当场抛）。
-    """
     if isinstance(value, str):
         return value.replace("<LIVE_HOME>", home).replace("<REAL_HOME>", PYHOME)
     if isinstance(value, dict):
@@ -194,7 +126,6 @@ def _live_sensitive() -> list:
 
 
 def _put(table: dict, key: str, value) -> None:
-    """**显式 put**：键名撞车当场抛（字典静默去重会让自检器失明）。"""
     if key in table:
         raise AssertionError(f"_snapshot 键名撞车：{key}")
     table[key] = value
@@ -309,7 +240,6 @@ def make_fake_subprocess(case: dict):
 
 def make_fake_shutil(case: dict):
     module = types.ModuleType("shutil")
-    # **真** `ignore_patterns`：口径（哪些名字不许复制进被测项目）不能由假件自己编。
     module.ignore_patterns = _real_shutil.ignore_patterns
 
     def copytree(src, dst, ignore=None, **kwargs):
@@ -332,7 +262,6 @@ def make_fake_shutil(case: dict):
 
 
 class _FakeSocket:
-    """假 socket：只记**符号化**的 op（AF_INET/SOL_SOCKET 那些整数是平台相关的，不进金标）。"""
 
     def __init__(self, case: dict):
         self.case = case
@@ -367,7 +296,6 @@ def make_fake_socket(case: dict):
 
 
 def make_fake_time(case: dict):
-    """假时钟：等待窗口的**轮询次数**由此进契约（真 sleep 会让金标跑成分钟级）。"""
     start = float(case.get("now", 1000.0))
     step = float(case.get("step", 0.4))
     state = {"n": 0}
@@ -569,7 +497,6 @@ def make_fake_resolve_compose(case: dict):
 
 # ── 注入 / 还原 ──────────────────────────────────────────────────────────────
 def _snapshot() -> dict:
-    """开跑前把**这一域要顶掉的每一个模块级名字**存下来（身份比对用）。"""
     saved: dict = {}
     _put(saved, "E_shutil", E.shutil)
     _put(saved, "E_subprocess", E.subprocess)
@@ -653,14 +580,6 @@ def injected(case: dict):
 
 
 def _assert_restored() -> None:
-    """收尾自检：注入面必须回到开跑前的**身份**，同域全局也必须清空。
-
-    `subprocess` / `time` / `os` 这类模块级名字**pytest 自己也会用**，所以这一条是
-    **同一次运行里唯一**能把矛头指向泄漏者的警报 —— **不许省，也不许为了让它变绿而放宽**。
-
-    键集必须一致（字典静默压缩会让自检器失明）：`_snapshot()` 少登记一项，
-    这里就少看见一项。
-    """
     now = _snapshot()
     if set(now) != set(ORIGINALS):
         raise AssertionError("_snapshot 的键集变了："
@@ -675,7 +594,6 @@ def _assert_restored() -> None:
         raise AssertionError("regen 没有还原这些模块级名字：" + "、".join(leaked))
 
 
-# ── 逐条用例（`fn` 分派：cases.json 的 `fn` 与下面 _register 的名字**一一对应**）──
 DISPATCH: dict = {}
 
 
@@ -688,11 +606,6 @@ def _register(name):
 
 @_register("constants")
 def _c_constants(case):
-    """常量表：把这一层所有会被用户看见的口径常量逐个列出来（缺一个就是一个漂移入口）。
-
-    **闸门常量不在这里** —— 参考实现里根本没有闸门这道东西；闸门是 Go 侧新增的
-    （`internal/eval/gates.go`），由 `assembly_test.go` 与 `acceptance/56` 单独钉。
-    """
     tail = "/".join(pathlib.Path(E.DEFAULT_SCENARIO_DIR).parts[-3:])
     return {
         "executed_approvals": list(E._EXECUTED_APPROVALS),
@@ -784,11 +697,6 @@ def _c_docker_port_occupier(case):
 
 @_register("run_scenario")
 def _c_run_scenario(case):
-    """单场景全链路：一条用例 = 一份假文件系统 + 一份协作者应答。
-
-    `spec.path`（场景源目录）由 `workdir_base + "-scenarios/" + id` 推算 ——
-    参考实现只用它做 `copytree(src, …)` 的**源**，用例不必单独声明。
-    """
     base = str(case["workdir_base"])
     spec = E.ScenarioSpec(id=str(case["spec"]["id"]),
                           path=FakePath(base + "-scenarios/" + str(case["spec"]["id"])),
@@ -798,11 +706,6 @@ def _c_run_scenario(case):
 
 @_register("key_order")
 def _c_key_order(case):
-    """**键序**必须由参考实现现算（`sort_keys=True` 的 expected.json 看不见顺序）。
-
-    第 2 条硬检查清单："键序必须由「被序列化成字符串的那条路径」承载" —— 值级金标
-    （`CanonicalString` 按键排序）看不见插入序，所以顺序单独在这里冻成一份**列表**。
-    """
     import dataclasses
 
     base = str(case["workdir_base"])
@@ -829,7 +732,7 @@ def run_case(case: dict, home: str) -> dict:
             raise AssertionError(f"未知 fn：{fn}")
         try:
             result = DISPATCH[fn](case)
-        except Exception:  # noqa: BLE001 —— 异常分支**只冻类名**（见文件头）
+        except Exception:
             result = {"error": "<EXC>"}
         calls = jsonable([dict(item) for item in CALLS])
     CALLS.clear()
@@ -868,7 +771,6 @@ def render(expected: dict) -> str:
 
 
 def copy_resources(res_dir: pathlib.Path) -> None:
-    """把真实资源文件拷到 Go 侧的包目录（`--res-dir` 的**推算默认值**就是包目录）。"""
     if not RESOURCES:
         return
     res_dir.mkdir(parents=True, exist_ok=True)

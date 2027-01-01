@@ -7,12 +7,6 @@ import (
 	"deployfix/src/internal/shellenv"
 )
 
-// 「PATH 里没有 PowerShell 时按固定落点再找」的判据（用户 2026-10-21 真机现场）。
-//
-// 这里钉三件事：① 系统自带那份排第一；② 环境变量缺省时的兜底是 `C:\Windows`；
-// ③ 两个 Program Files 指同一个目录时**不许**出现重复项（去重是给调用方的契约：
-// 它按顺序 `IsFile` 试探，重复项只是白跑）。
-
 func TestPowerShellWellKnownPrefersSystemPowerShell(t *testing.T) {
 	paths := shellenv.PowerShellWellKnown(mapEnv(map[string]string{
 		"SystemRoot":        `D:\WINNT`,
@@ -43,7 +37,6 @@ func TestPowerShellWellKnownFallsBackToCWindows(t *testing.T) {
 	if len(paths) < 2 || !strings.HasPrefix(paths[0], `E:\Other\`) {
 		t.Errorf("`windir` 应当能当 `SystemRoot` 用：%v", paths)
 	}
-	// 两个环境变量都缺 ⇒ `C:\Windows` 兜底（与 `taskkill` 那一档同一份口径）。
 	empty := shellenv.PowerShellWellKnown(mapEnv(nil))
 	if len(empty) == 0 || empty[0] != `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe` {
 		t.Errorf("空环境下的兜底不对：%v", empty)
