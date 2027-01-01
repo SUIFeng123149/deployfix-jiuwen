@@ -1,6 +1,6 @@
 # openJiuwen 集成说明
 
-> 状态：**内容核对到 v1.0.2**（首次落地 v0.56.176）
+> 状态：**内容核对到 v1.0.3**（首次落地 v0.56.176）
 >
 > 本文说明 DeployFix openJiuwen 集成的组件、配置、运行和验证方式。
 
@@ -108,12 +108,12 @@ export DEPLOYFIX_JIUWEN_EMBED_MODEL="<embedding-model>"
 | 环境变量 | 默认值 | 行为 |
 |---|---|---|
 | `DEPLOYFIX_JIUWEN_AGENTS` | 启用 | 设为 `0`、`false`、`no` 或 `off` 时关闭 |
-| `DEPLOYFIX_JIUWEN_MCP` | 关闭 | 启用 MCP Server |
-| `DEPLOYFIX_JIUWEN_MCP_WRITE` | 关闭 | 开放写文件和命令执行工具 |
+| `DEPLOYFIX_JIUWEN_MCP` | 启用 | 启用 MCP Server；显式设为 `0/false/no/off` 可关闭 |
+| `DEPLOYFIX_JIUWEN_MCP_WRITE` | 关闭（独立连接器）；桌面完整版由启动器启用 | 允许写文件和命令执行工具进入审批链，不等于自动批准 |
 | `DEPLOYFIX_JIUWEN_SANDBOX` | 关闭 | 启用 AIO 沙箱 |
 | `DEPLOYFIX_JIUWEN_MEMORY` | 关闭 | 启用长期记忆 |
 
-各项开关相互独立。多 Agent 默认启用不会自动开放写操作、沙箱或记忆。
+各项开关相互独立。桌面完整版启动器默认启用四 Agent、MCP Server、AIO 沙箱与长期记忆；独立 MCP 连接器仍保持只读，写操作需显式设置 `DEPLOYFIX_JIUWEN_MCP_WRITE=1` 并逐次审批。
 
 ## 5. 操作
 

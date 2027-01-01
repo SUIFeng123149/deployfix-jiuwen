@@ -108,7 +108,7 @@ export DEPLOYFIX_JIUWEN_MODEL="<model-name>"
 export DEPLOYFIX_API_KEY="<api-key>"
 ```
 
-MCP 写操作、AIO 沙箱和长期记忆使用独立开关，默认关闭。完整配置、运行方式和安全
+MCP Server 与四 Agent 默认启用；MCP 写操作、AIO 沙箱和长期记忆使用独立开关，默认关闭。完整配置、运行方式和安全
 边界见 [openJiuwen 集成说明](integrations/jiuwen/README.md)。
 
 ## 打包
@@ -117,13 +117,13 @@ MCP 写操作、AIO 沙箱和长期记忆使用独立开关，默认关闭。完
 
 ```bash
 # 1. 客户端载荷（仅 Windows 目标示例；省略参数会编全部 5 个平台）
-DEPLOYFIX_VERSION=1.0.2 bash src/scripts/build-client.sh windows-x86_64
+DEPLOYFIX_VERSION=1.0.3 bash src/scripts/build-client.sh windows-x86_64
 # 2. 引擎载荷（真实启动 version 自检并回填 bundle.json verified）
-bash src/scripts/build-engine.sh 1.0.2
+bash src/scripts/build-engine.sh 1.0.3
 # 3. 内层安装器（DeployFix-Setup.exe，含 payload.embedded 自检）
-DEPLOYFIX_VERSION=1.0.2 bash src/scripts/build-setup.sh
+DEPLOYFIX_VERSION=1.0.3 bash src/scripts/build-setup.sh
 # 4. 标准版 Inno 安装包
-bash src/scripts/build-inno.sh --variant normal 1.0.2
+bash src/scripts/build-inno.sh --variant normal 1.0.3
 ```
 
 完整版（内置 openJiuwen 运行时）还需先准备运行时归档，再打 `jiuwen` 变体：
@@ -131,7 +131,7 @@ bash src/scripts/build-inno.sh --variant normal 1.0.2
 ```bash
 # 从 integrations/jiuwen/python/.venv 暂存 Python 3.11 + openJiuwen 0.1.21 + ojw
 powershell -NoProfile -ExecutionPolicy Bypass -File src/scripts/build-jiuwen-runtime.ps1
-bash src/scripts/build-inno.sh --variant jiuwen 1.0.2
+bash src/scripts/build-inno.sh --variant jiuwen 1.0.3
 ```
 
 产物输出到 `dist/gobuild/`，该目录被 `.gitignore` 忽略。需要 Inno Setup 6（`ISCC.exe`）。
@@ -176,15 +176,15 @@ python -m pytest -q
 
 ## 发布版本
 
-当前版本 **v1.0.2**，安装包和发行说明见
-[GitHub Releases](https://github.com/SUIFeng123149/deployfix-jiuwen/releases/tag/v1.0.2)。
+当前版本 **v1.0.3**，安装包和发行说明见
+[GitHub Releases](https://github.com/SUIFeng123149/deployfix-jiuwen/releases/tag/v1.0.3)。
 
 | 资产 | 说明 |
 |---|---|
-| `deployfix-jiuwen-windows-x86_64-1.0.2.exe` | 完整版 Windows 安装包，内置 openJiuwen 运行时（Python 3.11 + openJiuwen 0.1.21）与 `deployfix-mcp` |
-| `deployfix-inno-windows-x86_64-1.0.2.exe` | 标准版 Windows 安装包 |
-| `deployfix-engine-1.0.2.zip` | 引擎载荷（`DeployFix.exe` + `DeployFix` + `bundle.json`） |
-| `deployfix-client-windows-x86_64-1.0.2.zip` | 桌面客户端载荷（`DeployFix/DeployFix.exe`） |
+| `deployfix-jiuwen-windows-x86_64-1.0.3.exe` | 完整版 Windows 安装包，内置 openJiuwen 运行时（Python 3.11 + openJiuwen 0.1.21）与 `deployfix-mcp` |
+| `deployfix-inno-windows-x86_64-1.0.3.exe` | 标准版 Windows 安装包 |
+| `deployfix-engine-1.0.3.zip` | 引擎载荷（`DeployFix.exe` + `DeployFix` + `bundle.json`） |
+| `deployfix-client-windows-x86_64-1.0.3.zip` | 桌面客户端载荷（`DeployFix/DeployFix.exe`） |
 
 安装包为 Windows x64 构建。Linux/macOS 可从源码按[构建与验证](#构建与验证)自行编译。
 

@@ -74,7 +74,7 @@ panel frontend -> internal/panel -> JSONL / execution Steps -> SSE
 
 | 文件 | 具体职责 |
 |---|---|
-| `gate.go` | 读取 `DEPLOYFIX_JIUWEN_MCP`、`AGENTS`、`SANDBOX`、`MEMORY` 四个开关并生成 `Gates`。是纯函数，方便测试和传给 Python。 |
+| `gate.go` | 读取 `DEPLOYFIX_JIUWEN_MCP`、`AGENTS`、`SANDBOX`、`MEMORY` 四个开关并生成 `Gates`；MCP/Agents 默认开，显式假值关闭。是纯函数，方便测试和传给 Python。 |
 | `gate_test.go` | 测试真值词、默认值和非法值。 |
 
 该包用于工具快照与环境开关，**不提供**非只读工具实现。

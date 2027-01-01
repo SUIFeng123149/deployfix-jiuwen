@@ -1,5 +1,7 @@
 package export
 
+import "strings"
+
 type Gates struct {
 	MCP     bool // DEPLOYFIX_JIUWEN_MCP：起 stdio MCP Server
 	Agents  bool // DEPLOYFIX_JIUWEN_AGENTS：四专职 Agent + WorkflowAgent
@@ -9,13 +11,23 @@ type Gates struct {
 
 func GatesFrom(getenv func(string) string) Gates {
 	if getenv == nil {
-		return Gates{}
+		getenv = func(string) string { return "" }
 	}
 	return Gates{
-		MCP:     truthy(getenv("DEPLOYFIX_JIUWEN_MCP")),
-		Agents:  truthy(getenv("DEPLOYFIX_JIUWEN_AGENTS")),
+		MCP:     enabledByDefault(getenv("DEPLOYFIX_JIUWEN_MCP")),
+		Agents:  enabledByDefault(getenv("DEPLOYFIX_JIUWEN_AGENTS")),
 		Sandbox: truthy(getenv("DEPLOYFIX_JIUWEN_SANDBOX")),
 		Memory:  truthy(getenv("DEPLOYFIX_JIUWEN_MEMORY")),
+	}
+}
+
+func enabledByDefault(raw string) bool {
+	raw = lower(strings.TrimSpace(raw))
+	switch raw {
+	case "0", "false", "no", "off":
+		return false
+	default:
+		return true
 	}
 }
 
