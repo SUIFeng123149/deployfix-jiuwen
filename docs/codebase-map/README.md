@@ -2,9 +2,7 @@
 
 本文是 `D:\deployfix-jiuwen\integrations` 与 `D:\deployfix-jiuwen\src` 的代码阅读索引，说明源码、测试、打包、判断样本和运行产物的职责与相互关系。
 
-阅读基线为当前工作区源码树，并纳入了尚未提交的新增文件。版本号来自
-`integrations/jiuwen/README.md` 的内容核对状态；未提交修改可能让具体行为与
-git 历史版本不同，本说明按当前工作区解释。
+阅读基线为 `main` 分支（v1.0.1，提交 `fee06ab`）的源码树；文档描述的行为与该版本一致。
 
 ## 阅读顺序
 

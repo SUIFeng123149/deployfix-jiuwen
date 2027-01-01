@@ -181,7 +181,7 @@ T3 路径和越出项目根的原因都要在分析或策略层显式拒绝。
 - `ctx.go`、`roots.go`：工具上下文、项目根和越界校验。
 - `system.go`：把真实文件、HTTP、进程、时钟注入到工具依赖。
 - `builtin.go`、`kbsearch.go`、`envplan.go`、`extras.go`：文件/目录/搜索、案例搜索、环境计划、HTTP 和问题查询工具。
-- `verifytools.go`：部署后探针的桥接；`verify.go` 才是验证引擎。
+- `verifytools.go`：部署后探针的桥接；`verify.go` 才是验证引擎。`RequireOwnedProbe` 路径返回结构化结论 `{verified, execution_plane, port}`。
 - `runlog.go`、`justification.go`：运行日志、审批理由与脚本证据。
 - `diff.go`、`codec.go`：输出差异与 UTF-8/行处理。
 
@@ -195,7 +195,7 @@ T2+ 命令交给 Python 沙箱桥；源码包不负责批准。细节见 [openJi
 ### verify
 
 - `verify.go`、`degraded.go`、`containerbackend.go`：按部署方式选择策略并识别降级结论与容器后端。
-- `probe.go`：端口、HTTP、等待和空闲端口探测。
+- `probe.go`：端口、HTTP、原始协议应答（`ProbeProtocol`，非 HTTP 服务如 Redis RESP）和空闲端口探测。
 - `compose.go`、`k8s.go`、`k8sdeep.go`：Compose/Kubernetes 健康证据。
 - `composeprofile.go`、`dockerfile.go`、`winservice.go`：Compose profile、Dockerfile 暴露端口、Windows 服务计划转发。
 - `services.go`：systemd、Windows SCM 状态。

@@ -212,6 +212,8 @@ ReadFrame
 **真实长期记忆后端**：懒加载 openJiuwen LongTermMemory，配置 embedding，
 执行召回/写入，维持一个进程级事件循环；不可用抛
 `MemoryBackendUnavailable`，不能把“没接上”伪装成“查询但没命中”。
+写入兜底超时 120s（多轮 LLM 抽取 + embedding 冷启动约 40s，短于调用方 90s 写预算）；
+召回命中在事件循环线程内折叠，不跨线程读取 SDK 返回对象。
 
 ### sandbox_bridge.py
 
