@@ -42,6 +42,7 @@ type Deps struct {
 	Parents   map[int]int
 	Cmdline   func(pid int) string
 	PortOpen  func(port int) bool
+	URLProbe  func(url string) bool
 	// Norm 路径归一（默认与 `procs.Norm` 一致）。
 	Norm           func(path string) string
 	MiddlewareScan func(root, name, project string) ([]MiddlewareContainer, error)
@@ -53,6 +54,7 @@ func System(home string) Deps {
 	deps.Listeners = func() []Listener { return ListenRows(deps) }
 	deps.Cmdline = func(pid int) string { return ProcessCmdline(pid) }
 	deps.PortOpen = PortOpen
+	deps.URLProbe = sandboxPreviewReachable
 	deps.MiddlewareScan = func(root, name, project string) ([]MiddlewareContainer, error) {
 		return ScanMiddlewareContainers(defaultRunner, root, name, project)
 	}

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -612,17 +613,31 @@ func cloneStatusMap(source map[string]any) map[string]any {
 	return out
 }
 
+const runtimeErrorLimit = 2400
+const runtimeErrorHeadLines = 8
+const runtimeErrorLineLimit = 500
+const runtimeSchemaLineLimit = 800
+
 func runtimeErrorDetail(stderr string, waitErr error) string {
-	candidates := make([]string, 0, 8)
+	// Keep the real failure, not the tail of a dumped MCP tool schema. The
+	// bridge spawns the runtime with stderr captured, and some SDK failures
+	// append the full JSON schema of the tool that rejected the call.
+	type candidate struct {
+		text  string
+		head  bool
+		score int
+	}
+	lines := strings.Split(strings.ReplaceAll(stderr, "\r\n", "\n"), "\n")
+	candidates := make([]candidate, 0, 12)
 	capturingTraceback := false
-	for _, raw := range strings.Split(stderr, "\n") {
+	for _, raw := range lines {
 		line := strings.TrimSpace(raw)
 		if line == "" {
 			continue
 		}
 		if strings.HasPrefix(line, "Traceback (most recent call last)") {
 			capturingTraceback = true
-			candidates = append(candidates, line)
+			candidates = append(candidates, candidate{text: line, score: 90})
 			continue
 		}
 		if capturingTraceback {
@@ -630,18 +645,19 @@ func runtimeErrorDetail(stderr string, waitErr error) string {
 				capturingTraceback = false
 				continue
 			}
-			candidates = append(candidates, line)
+			candidates = append(candidates, candidate{text: line, score: 70})
 			continue
 		}
 		lower := strings.ToLower(line)
 		if isRuntimeLogLine(line) {
 			continue
 		}
-		if strings.Contains(lower, "error") ||
-			strings.Contains(lower, "exception") ||
-			strings.Contains(lower, "failed") ||
-			strings.Contains(lower, "traceback") {
-			candidates = append(candidates, line)
+		if isMCPSchemaNoise(line, lower) {
+			continue
+		}
+		score := errorLineScore(lower)
+		if score > 0 {
+			candidates = append(candidates, candidate{text: line, score: score, head: true})
 		}
 	}
 	if len(candidates) == 0 {
@@ -650,14 +666,95 @@ func runtimeErrorDetail(stderr string, waitErr error) string {
 		}
 		return ""
 	}
-	detail := strings.Join(candidates, "\n")
-	const limit = 2400
-	if len(detail) > limit {
-		detail = detail[len(detail)-limit:]
+	// Stable sort: structured error summaries first, then traceback and
+	// generic "error" mentions. Within the same score keep stderr order.
+	sort.SliceStable(candidates, func(i, j int) bool {
+		return candidates[i].score > candidates[j].score
+	})
+	seen := map[string]bool{}
+	head := []string{}
+	for _, item := range candidates {
+		text := clipRuntimeErrorLine(item.text, runtimeErrorLineLimit)
+		if seen[text] {
+			continue
+		}
+		seen[text] = true
+		head = append(head, text)
+		if len(head) >= runtimeErrorHeadLines {
+			break
+		}
+	}
+	last := ""
+	for _, raw := range lines {
+		line := strings.TrimSpace(raw)
+		if line == "" || isRuntimeLogLine(line) || isMCPSchemaNoise(line, strings.ToLower(line)) {
+			continue
+		}
+		lower := strings.ToLower(line)
+		if errorLineScore(lower) > 0 {
+			last = clipRuntimeErrorLine(line, runtimeErrorLineLimit)
+		}
+	}
+	out := append([]string{}, head...)
+	if last != "" && !seen[last] {
+		out = append(out, last)
+	}
+	detail := strings.Join(out, "\n")
+	if runes := []rune(detail); len(runes) > runtimeErrorLimit {
+		detail = string(runes[:runtimeErrorLimit])
+		if !strings.HasSuffix(detail, "…") {
+			detail = strings.TrimRight(detail, "\n ") + "…"
+		}
 	}
 	return detail
 }
 
+func isMCPSchemaNoise(line, lower string) bool {
+	// A single-line JSON dump of a whole tool schema is never a useful error
+	// summary; it is the MCP server describing its accepted arguments.
+	if len(line) <= runtimeSchemaLineLimit {
+		return false
+	}
+	for _, key := range []string{
+		`"properties"`, `"required"`, `"additionalproperties"`,
+		`"jsonschema"`, `"inputschema"`, `"parameters"`, `"description"`,
+	} {
+		if strings.Contains(lower, strings.ToLower(key)) {
+			return true
+		}
+	}
+	return false
+}
+
+func errorLineScore(lower string) int {
+	for _, key := range []string{
+		`"error":`, `"detail":`, `"message":`,
+		"runtimeerror", "modulenotfounderror", "importerror", "filenotfounderror",
+		"permissionerror", "valueerror", "typeerror", "keyerror",
+		"validationerror", "sandboxrefused",
+		"user rejected", "user denied", "rejected by user", "denied by user",
+		"用户拒绝", "已拒绝", "审批拒绝",
+		"traceback (most recent call last)",
+	} {
+		if strings.Contains(lower, key) {
+			return 100
+		}
+	}
+	for _, key := range []string{"error", "exception", "failed", "failure", "fatal", "panic"} {
+		if strings.Contains(lower, key) {
+			return 60
+		}
+	}
+	return 0
+}
+
+func clipRuntimeErrorLine(line string, limit int) string {
+	runes := []rune(line)
+	if len(runes) <= limit {
+		return line
+	}
+	return string(runes[:limit]) + "…"
+}
 func isRuntimeLogLine(line string) bool {
 	if _, rest, ok := strings.Cut(line, " | "); ok {
 		for _, level := range []string{"DEBUG", "INFO", "WARNING", "WARN"} {

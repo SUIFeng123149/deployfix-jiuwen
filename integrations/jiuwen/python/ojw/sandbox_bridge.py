@@ -4,6 +4,7 @@ import asyncio
 import os
 import shlex
 import threading
+import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -299,71 +300,264 @@ def _sandbox_project_target(cwd: str) -> tuple[str, str]:
     return os.path.abspath(str(root).replace("\\", "/")), target
 
 
-def sync_project_to_sandbox(sysop, host_root: str, target: str = DEFAULT_WORKDIR,
-                            timeout: float = 120.0) -> dict:
-    del timeout  # the caller applies the hard wall-clock bound
+def _sync_skip_dirs() -> set[str]:
+    return {
+        ".git", ".hg", ".svn", ".venv", ".venv-ojw", "node_modules",
+        "__pycache__", ".deployfix", ".mypy_cache", ".pytest_cache",
+        ".ruff_cache", ".tox", ".nox", ".idea", ".vscode", ".next",
+        ".nuxt", ".parcel-cache", ".turbo", "dist", "build", "coverage",
+        "docs", "doc", "docs_src", "site-packages",
+    }
+
+
+def _sync_skip_files() -> set[str]:
+    return {
+        "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock",
+        "uv.lock", "Pipfile.lock", "composer.lock", "Cargo.lock",
+        "go.sum", "go.work.sum",
+    }
+
+
+def _sync_skip_suffixes() -> tuple[str, ...]:
+    return (
+        ".pyc", ".pyo", ".pyd", ".so", ".dll", ".dylib", ".exe",
+        ".mp3", ".mp4", ".mov", ".avi", ".wav", ".webm",
+        ".zip", ".tar", ".gz", ".bz2", ".xz", ".7z", ".rar",
+        ".jar", ".class", ".o", ".a", ".lib", ".pdf", ".doc", ".docx",
+        ".xls", ".xlsx", ".ppt", ".pptx", ".psd", ".sqlite", ".db",
+    )
+
+
+def _sync_priority(rel: str) -> tuple[int, str]:
+    name = rel.rsplit("/", 1)[-1].lower()
+    lower = rel.lower()
+    if name in {
+        "deploy.sh", "dockerfile", "docker-compose.yml", "docker-compose.yaml",
+        "compose.yml", "compose.yaml", "makefile", "procfile",
+        "pyproject.toml", "requirements.txt", "setup.py", "setup.cfg",
+        "package.json", "pom.xml", "build.gradle", "go.mod", "cargo.toml",
+        "uv.lock", "requirements-dev.txt", "environment.yml",
+    }:
+        return (0, rel)
+    if name in {"pyproject.toml", "requirements.txt", "package.json", "pom.xml"}:
+        return (0, rel)
+    if lower.startswith(("src/", "app/", "lib/", "cmd/", "api/", "backend/", "frontend/", "server/")):
+        return (1, rel)
+    return (2, rel)
+
+
+def _select_sync_files(root, max_files: int = 1200, max_bytes: int = 64 * 1024 * 1024):
+    """Pick a deterministic, deploy-relevant subset without flooding the gateway.
+
+    The previous uploader sent up to 1200 files one by one, with a separate
+    HTTP round trip for every file. Big repositories (for example FastAPI with
+    its translated documentation and test fixtures) would spend minutes there
+    and fail with WinError 10060 halfway through. Here we instead prefer entry
+    points, manifests and source code, cap the archive size, and send it in a
+    handful of batch requests.
+    """
     from pathlib import Path as _Path
-    import base64 as _base64
-    root = _Path(os.path.abspath(host_root))
-    if not root.is_dir():
-        raise RuntimeError("项目目录不存在，无法同步到沙箱：" + str(root))
-    files = []
+
+    root = _Path(root)
+    candidates = []
     total = 0
-    max_files, max_bytes = 1200, 64 * 1024 * 1024
-    skip_dirs = {".git", ".venv", ".venv-ojw", "node_modules", "__pycache__",
-                 ".deployfix", ".mypy_cache", ".pytest_cache", ".idea", ".vscode"}
+    skipped = {"dir": 0, "file": 0, "size": 0, "limit": 0}
+    skip_dirs = _sync_skip_dirs()
+    skip_files = _sync_skip_files()
+    skip_suffixes = _sync_skip_suffixes()
     for base, dirs, names in os.walk(root):
-        dirs[:] = [d for d in dirs if d not in skip_dirs]
+        kept_dirs = []
+        for name in dirs:
+            if name in skip_dirs or name.startswith("."):
+                skipped["dir"] += 1
+            else:
+                kept_dirs.append(name)
+        dirs[:] = kept_dirs
         for name in names:
             source = _Path(base) / name
+            rel = source.relative_to(root).as_posix()
+            lower = rel.lower()
+            if lower.startswith((".github/", ".gitlab/", ".circleci/", ".devcontainer/")):
+                skipped["dir"] += 1
+                continue
             try:
                 if source.is_symlink() or not source.is_file():
+                    skipped["file"] += 1
                     continue
                 size = source.stat().st_size
             except OSError:
+                skipped["file"] += 1
                 continue
-            if size > 16 * 1024 * 1024 or total + size > max_bytes or len(files) >= max_files:
+            if name.lower() in skip_files or name.lower().endswith(skip_suffixes):
+                skipped["size"] += 1
                 continue
-            files.append(source)
+            if size > 4 * 1024 * 1024 or total + size > max_bytes:
+                skipped["limit"] += 1
+                continue
+            candidates.append((_sync_priority(rel), rel, source, size))
             total += size
+    candidates.sort()
+    chosen = candidates[:max_files]
+    skipped["limit"] += max(0, len(candidates) - len(chosen))
+    files = [row[2] for row in chosen]
+    return files, skipped
+
+
+def _make_sync_archive(files, root) -> bytes:
+    """Build a deterministic tar.gz in memory from the selected files."""
+    import gzip
+    import io
+    import tarfile
+
+    buffer = io.BytesIO()
+    with gzip.GzipFile(fileobj=buffer, mode="wb", mtime=0) as gz:
+        with tarfile.open(fileobj=gz, mode="w") as archive:
+            for source in files:
+                rel = source.relative_to(root).as_posix()
+                info = tarfile.TarInfo("project/" + rel)
+                raw = source.read_bytes()
+                info.size = len(raw)
+                info.mode = 0o755 if rel.endswith(".sh") else 0o644
+                info.mtime = 0
+                archive.addfile(info, io.BytesIO(raw))
+    return buffer.getvalue()
+
+
+def _sync_with_archive(sysop, root, target: str, files, timeout: float) -> dict:
+    """Upload the project as one archive and unpack it inside the sandbox.
+
+    A single shell call avoids hundreds of JSON file writes through the AIO
+    gateway (each write a separate HTTP request with a 30s timeout). The
+    archive is chunked into base64 literals below the HTTP body size limit and
+    reassembled by the Python one-liner before extraction.
+    """
+    import base64
+
+    archive = _make_sync_archive(files, root)
+    encoded = base64.b64encode(archive).decode("ascii")
+    chunk_size = 512 * 1024
+    chunks = [encoded[i:i + chunk_size] for i in range(0, len(encoded), chunk_size)]
+    destination = target.rstrip("/")
+    script = (
+        "import base64, io, os, tarfile, sys\n"
+        "target = " + repr(destination) + "\n"
+        "os.makedirs(target, exist_ok=True)\n"
+        "parts = []\n"
+        "for value in " + repr(chunks) + ":\n"
+        "    parts.append(base64.b64decode(value))\n"
+        "payload = b''.join(parts)\n"
+        "with tarfile.open(fileobj=io.BytesIO(payload), mode='r:gz') as archive:\n"
+        "    for member in archive.getmembers():\n"
+        "        name = member.name\n"
+        "        if not name.startswith('project/'):\n"
+        "            continue\n"
+        "        name = name[len('project/'):]\n"
+        "        if not name or name.startswith('/') or '..' in name.split('/'):\n"
+        "            continue\n"
+        "        member.name = name\n"
+        "        archive.extract(member, target)\n"
+        "print('DEPLOYFIX_SYNC_FILES=' + str(" + str(len(files)) + "))\n"
+    )
+    if len(script) > 3 * 1024 * 1024:
+        # Keep individual shell requests bounded; large archives are rare and
+        # the write_file path can still carry them safely.
+        raise RuntimeError("同步归档过大（" + str(len(script)) + " 字节）")
+    outcome = _execute_via(sysop, ["python3", "-c", script], timeout)
+    if outcome.exit_code != 0:
+        detail = (outcome.stderr or outcome.stdout or "").strip()
+        raise RuntimeError("批量同步到沙箱失败（exit=" + str(outcome.exit_code) + "）：" + detail[-800:])
+    if "DEPLOYFIX_SYNC_FILES=" not in (outcome.stdout or ""):
+        raise RuntimeError("批量同步没有返回确认标记：" + (outcome.stdout or "")[-400:])
+    return {"target": destination, "files": len(files), "bytes": len(archive)}
+
+def _sync_by_write_file(sysop, root, target: str, files, timeout: float) -> dict:
+    """Compatibility fallback when only the file API is available."""
+    del timeout
+    from pathlib import Path as _Path
+    import base64 as _base64
+
     fs = sysop.fs()
     if fs is None:
         raise RuntimeError("SysOperation 没有 fs 操作，无法同步项目")
     errors = []
     binary_markers = 0
+    total = 0
     for source in files:
         rel = source.relative_to(root).as_posix()
         dest = target + "/" + rel
-        raw = source.read_bytes()
         try:
-            content = raw.decode("utf-8")
-            if "\r\n" in content:
-                content = content.replace("\r\n", "\n")
-            mode = "text"
-        except UnicodeDecodeError:
-            content = "__DEPLOYFIX_B64__" + _base64.b64encode(raw).decode("ascii")
-            mode = "text"
-            binary_markers += 1
-        try:
-            awaitable = fs.write_file(path=dest, content=content, mode=mode,
-                                      prepend_newline=False, append_newline=False,
-                                      append=False, create_if_not_exist=True)
-            result = _run_async(awaitable)
-            code = getattr(result, "code", 0)
-            if code not in (0, None):
-                errors.append(rel + ": " + str(getattr(result, "message", "") or code))
+            raw = source.read_bytes()
+            total += len(raw)
+            try:
+                content = raw.decode("utf-8")
+                if "\r\n" in content:
+                    content = content.replace("\r\n", "\n")
+                mode = "text"
+            except UnicodeDecodeError:
+                content = "__DEPLOYFIX_B64__" + _base64.b64encode(raw).decode("ascii")
+                mode = "text"
+                binary_markers += 1
+            try:
+                awaitable = fs.write_file(path=dest, content=content, mode=mode,
+                                           prepend_newline=False, append_newline=False,
+                                           append=False, create_if_not_exist=True)
+                result = _run_async(awaitable)
+                code = getattr(result, "code", 0)
+                if code not in (0, None):
+                    errors.append(rel + ": " + str(getattr(result, "message", "") or code))
+                    if len(errors) >= 3:
+                        break
+            except BaseException as exc:  # noqa: BLE001
+                errors.append(rel + ": " + str(exc))
                 if len(errors) >= 3:
                     break
-        except BaseException as exc:  # noqa: BLE001
+        except OSError as exc:
             errors.append(rel + ": " + str(exc))
             if len(errors) >= 3:
                 break
     if errors:
         raise RuntimeError("项目同步到沙箱失败：" + "; ".join(errors))
-    _clear_marker_cache(target)
     return {"target": target, "files": len(files), "bytes": total,
             "binary_markers": binary_markers}
 
+
+def sync_project_to_sandbox(sysop, host_root: str, target: str = DEFAULT_WORKDIR,
+                            timeout: float = 120.0) -> dict:
+    from pathlib import Path as _Path
+
+    root = _Path(os.path.abspath(host_root))
+    if not root.is_dir():
+        raise RuntimeError("项目目录不存在，无法同步到沙箱：" + str(root))
+    files, skipped = _select_sync_files(root)
+    if not files:
+        raise RuntimeError("项目里没有可同步的文件：" + str(root))
+
+    last_error: BaseException | None = None
+    shell_error: BaseException | None = None
+    if getattr(sysop, "shell", None) is not None:
+        for attempt in range(2):
+            try:
+                data = _sync_with_archive(sysop, root, target, files, timeout)
+                data.update({"binary_markers": 0, "skipped": skipped,
+                             "mode": "archive"})
+                _clear_marker_cache(target)
+                return data
+            except BaseException as exc:  # noqa: BLE001
+                shell_error = exc
+                if attempt == 0:
+                    time.sleep(0.6)
+    if getattr(sysop, "fs", None) is not None:
+        try:
+            data = _sync_by_write_file(sysop, root, target, files, timeout)
+            data.update({"skipped": skipped, "mode": "write_file"})
+            _clear_marker_cache(target)
+            return data
+        except BaseException as exc:  # noqa: BLE001
+            last_error = exc
+    detail = last_error or shell_error or RuntimeError("SysOperation 没有可用的同步接口")
+    if shell_error is not None and last_error is not None:
+        detail = RuntimeError(str(last_error) + " / " + str(shell_error))
+    raise RuntimeError("项目同步到沙箱失败：" + str(detail)) from detail
 
 _BINARY_MARKER_PREFIX = "__DEPLOYFIX_B64__"
 _SYNCED_TARGETS: dict[str, int] = {}

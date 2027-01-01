@@ -375,9 +375,9 @@ def test_host_path_is_recognized_for_sandbox_mapping(monkeypatch):
 def test_sync_uploads_once_and_preserves_binary_as_text_envelope(monkeypatch, tmp_path):
     import base64
     root = tmp_path / "project"
-    (root / "docs").mkdir(parents=True)
+    (root / "assets").mkdir(parents=True)
     (root / "deploy.sh").write_bytes(b"#!/bin/sh\r\necho hi\r\n")
-    (root / "docs" / "logo.png").write_bytes(b"\x89PNG\x0d\x0a\x1a\x0a")
+    (root / "assets" / "logo.png").write_bytes(b"\x89PNG\x0d\x0a\x1a\x0a")
     writes = []
 
     class FakeFs:
@@ -401,6 +401,56 @@ def test_sync_uploads_once_and_preserves_binary_as_text_envelope(monkeypatch, tm
     assert by_leaf["logo.png"].startswith(sandbox_bridge._BINARY_MARKER_PREFIX)
     assert base64.b64decode(by_leaf["logo.png"][len(sandbox_bridge._BINARY_MARKER_PREFIX):]) == b"\x89PNG\x0d\x0a\x1a\x0a"
     assert seen["cleared"] == "/home/gem/deployfix/project"
+
+
+def test_sync_prefers_deploy_files_and_skips_docs(monkeypatch, tmp_path):
+    root = tmp_path / "project"
+    (root / "src").mkdir(parents=True)
+    (root / "docs" / "zh").mkdir(parents=True)
+    (root / ".git").mkdir(parents=True)
+    (root / "deploy.sh").write_text("#!/bin/sh\necho hi\n", encoding="utf-8")
+    (root / "requirements.txt").write_text("fastapi==0.1\n", encoding="utf-8")
+    (root / "src" / "main.py").write_text("print('ok')\n", encoding="utf-8")
+    (root / "docs" / "zh" / "guide.md").write_text("noise", encoding="utf-8")
+    (root / ".git" / "config").write_text("noise", encoding="utf-8")
+    files, skipped = sandbox_bridge._select_sync_files(root)
+    rels = [f.relative_to(root).as_posix() for f in files]
+    assert rels[:2] == ["deploy.sh", "requirements.txt"]
+    assert "src/main.py" in rels
+    assert all(not r.startswith(("docs/", ".git/")) for r in rels)
+    assert skipped["dir"] >= 1
+
+
+def test_sync_uses_one_archive_shell_call_and_retries_once(monkeypatch, tmp_path):
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "deploy.sh").write_text("#!/bin/sh\necho hi\n", encoding="utf-8")
+    (root / "main.py").write_text("print('ok')\n", encoding="utf-8")
+    calls = []
+
+    class FakeShell:
+        async def execute_cmd(self, **kwargs):
+            calls.append(kwargs["command"])
+            if len(calls) == 1:
+                return type("R", (), {"data": type("D", (), {
+                    "exit_code": 1, "stdout": "", "stderr": "transient 503"})()})()
+            return type("R", (), {"data": type("D", (), {
+                "exit_code": 0, "stdout": "DEPLOYFIX_SYNC_FILES=2", "stderr": ""})()})()
+
+    class FakeSysOp:
+        def shell(self):
+            return FakeShell()
+
+        def fs(self):
+            raise AssertionError("archive path must not call fs.write_file")
+
+    result = sandbox_bridge.sync_project_to_sandbox(
+        FakeSysOp(), str(root), "/home/gem/deployfix/project", timeout=30)
+    assert result["mode"] == "archive"
+    assert result["files"] == 2
+    assert result["target"] == "/home/gem/deployfix/project"
+    assert len(calls) == 2, "first transient failure should be retried once"
+    assert all("base64.b64decode" in command for command in calls)
 
 
 def test_windows_project_is_synced_and_cwd_mapped(monkeypatch):

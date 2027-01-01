@@ -459,6 +459,18 @@ func (e Env) statusFace(item *registry.Item, listeners []Listener, parents map[i
 			"detail": "没有可用的容器面（工程目录或在 compose 文件不在了？）"}
 	}
 	if want == "local" || (want == "" && form == "local") {
+		if preview, ok := sandboxPreviewURL(item.Str("url")); ok {
+			probe := e.URLProbe
+			if probe == nil {
+				probe = sandboxPreviewReachable
+			}
+			if probe(preview) {
+				return map[string]any{"state": "running",
+					"detail": fmt.Sprintf("沙箱预览地址可达：%s", preview)}
+			}
+			return map[string]any{"state": "unknown",
+				"detail": fmt.Sprintf("沙箱预览地址暂不可达：%s（沙箱服务，不能用宿主机 127.0.0.1 判断）", preview)}
+		}
 		tracked := e.forRoot(root, true)
 		note := ""
 		if len(tracked) > 0 {

@@ -348,13 +348,17 @@ WORKFLOW_PROMPTS = {
                "Windows 上遇到项目根 deploy.sh 时必须使用 sh deploy.sh，"
                "DeployFix 会解析 Git for Windows 的本机 sh.exe；"
                "不要尝试 bash、WSL 或 Python 启动器。"),
-    "PLAN": ("你是依赖和环境规划。安装必要依赖，确定启动方式，"
-             "并用 exec_command 实际执行项目部署，拿到真实退出码与证据。"
-             "常驻服务（Flask/uvicorn/gunicorn/node/java 等）必须用 "
+    "PLAN": ("你是依赖和环境规划。先看仓库根和清单文件（pyproject.toml/requirements.txt/"
+             "package.json/pom.xml 等），一轮内决定要装的依赖和启动命令；不要逐个阅读文档或"
+             "遍历全部测试文件。安装必要依赖，确定启动方式，并用 exec_command 实际执行项目部署，"
+             "拿到真实退出码与证据。常驻服务（Flask/uvicorn/gunicorn/node/java 等）必须用 "
              "exec_command 的 background=true 单独启动，并传 port=<服务端口>，"
              "不要用前台 exec/重定向/nohup/& 把它包在会结束的命令里；"
              "后台启动后必须用 wait_service_ready(port=...) 或 http_probe 确认服务实际可用。"
-             "只交计划不算完成；不要找借口跳过实际部署。"),
+             "评测环境是 Linux：exec_command 在 Linux 沙箱里运行，禁止 cmd /c、PowerShell "
+             "或 Windows 路径写法（用 sh、bash、/bin/sh、正斜杠路径）。"
+             "同一信息不要反复探测：依赖/启动命令确定后立刻执行，失败就记录真实证据并结束本轮，"
+             "交给 Diagnoser；只交计划不算完成，不要找借口跳过实际部署。"),
     "DIAGNOSE": ("你是故障诊断。只有前置阶段失败时才处理，先复现关键失败，"
                  "取得证据后做最小修复并结束。修复目标已通过时不要制造无依据的补丁。"),
     "DIAGNOSE_RETRY": ("验证未通过。优先读取已有探针证据，做一次不同的最小修复后"
