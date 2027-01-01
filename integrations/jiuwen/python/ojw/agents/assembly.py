@@ -2348,14 +2348,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
     for state, node in nodes.items():
         if state == "VERIFY":
             node._deployfix_runtime_prompt = verifier_prompt
-        if os.environ.get("DEPLOYFIX_FLOW_DEBUG") == "1":
-            import logging
-            logging.getLogger("deployfix-flow").warning(
-                "PLAN evaluation deploy_ok=%s raw=%d ok=%d receipt=%s ledger=%s",
-                self.deploy_ok, len(raw_deploy_rows), len(deploy_rows),
-                bool(self.deploy_ok and not readiness_rows),
-                _json_safe(phase_ledger),
-            )
     return (
         workflow, workflow_agent, nodes,
         {"INTAKE": "intake", "PLAN": "plan", "DIAGNOSE": "diagnose",
@@ -2839,6 +2831,19 @@ def _verify_evidence(server, probe_port=None, probe_url=""):
     if project_root:
         env["DEPLOYFIX_MCP_CONFIRM_CONTEXT"] = project_root
     env.pop("DEPLOYFIX_JIUWEN_PROBE_ONLY", None)
+    # A repaired script is executed by a separate MCP process. Carry the
+    # workflow-bound receipt coordinates into the independent verify process
+    # so it can see the exact deploy.sh outcome instead of misreading "no port".
+    for key in (
+        "DEPLOYFIX_JIUWEN_SCRIPT_RECEIPT_ROOT",
+        "DEPLOYFIX_JIUWEN_SCRIPT_RECEIPT_NONCE",
+        "DEPLOYFIX_JIUWEN_MCP_SESSION",
+        "DEPLOYFIX_JIUWEN_MCP_SESSION_DIR",
+        "DEPLOYFIX_HOME",
+    ):
+        value = str(os.environ.get(key) or env.get(key) or "").strip()
+        if value:
+            env[key] = value
     raw_args = list(server.params.get("args") or [])
     for flag in ("--probe-only-port", "--probe-only-url"):
         while flag in raw_args:

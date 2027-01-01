@@ -128,6 +128,12 @@ func callTool(reg *tools.ToolRegistry, writeGateOpen bool, ctx *tools.ToolContex
 		originalContext.ExecutionRecords = append(originalContext.ExecutionRecords,
 			ctx.ExecutionRecords...)
 	}
+	if ctx != nil && ctx != originalContext && ctx.ScriptEvidence != nil {
+		// Sandboxed deploy.sh runs through a copied context. The independent
+		// verify_probe reads this exact receipt, so forward it explicitly.
+		evidence := *ctx.ScriptEvidence
+		originalContext.ScriptEvidence = &evidence
+	}
 	return result
 }
 

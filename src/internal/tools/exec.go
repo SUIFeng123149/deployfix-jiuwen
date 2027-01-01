@@ -406,9 +406,21 @@ func execSandboxed(deps Deps, ctx *ToolContext, argv []string, cwd string,
 	code := sandboxed.ExitCode
 	if !ctx.RedactScriptEvidence && ctx.Project.DeployMethod == "script" &&
 		len(argv) == 2 && isProjectDeployScript(argv[1], ctx.Project.Root) {
+		// Sandbox execution returns its own result envelope; the independent
+		// verifier still needs the same non-zero per-call sequence as the host
+		// path so the receipt is durable and cannot be replayed from an older run.
+		var sequence uint64
+		if deps.UUID != nil {
+			raw := deps.UUID()
+			for len(raw) < 16 {
+				raw += raw
+			}
+			sequence, _ = strconv.ParseUint(raw[:16], 16, 64)
+		}
 		ctx.ScriptEvidence = &ScriptEvidence{Path: hostpath.Resolve(hostpath.Concat(ctx.Project.Root, argv[1])),
 			Stdout:   Tail(strings.TrimSpace(sandboxed.Stdout+"\n"+sandboxed.Stderr), 2000),
-			ExitCode: code, NotFound: code != 0, RecordedAt: deps.Now()}
+			ExitCode: code, NotFound: code != 0, RecordedAt: deps.Now(),
+			Sequence: sequence}
 	}
 	audit.finish(approvalLabel, &code, "")
 	logIndex := writeRunLog(deps, ctx, argv, code,

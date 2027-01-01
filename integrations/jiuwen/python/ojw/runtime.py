@@ -531,6 +531,28 @@ def _probe_payload(result: Any) -> dict[str, Any]:
     }
 
 
+def _probe_authority(finalized_probe_state: Any, verify_result: Any,
+                     assembled: Any, runtime_state: Any) -> dict[str, Any]:
+    """Select a real structured probe authority for final aggregation."""
+    authority = _probe_payload(
+        finalized_probe_state if finalized_probe_state is not None
+        else verify_result)
+    if authority["passed"]:
+        return authority
+    runtime_authority = _probe_payload(
+        getattr(assembled, "verification_authority", {}))
+    if runtime_authority["passed"]:
+        return runtime_authority
+    for candidate in (
+        getattr(runtime_state, "verification", None),
+        getattr(runtime_state, "_verified_probe", None),
+    ):
+        candidate_authority = _probe_payload(candidate)
+        if candidate_authority["passed"]:
+            return candidate_authority
+    return authority
+
+
 def _runtime_states(mission: str) -> tuple[str, ...]:
     if str(mission or "").strip().lower() in {
             "bringup", "deploy", "deployment", "up"}:
@@ -639,7 +661,9 @@ def _deploy_mcp_call(server: Any, project: str, *, timeout_s: float) -> dict[str
         env.get("DEPLOYFIX_MCP_CONFIRM_CONTEXT") or project).strip()
     env["DEPLOYFIX_JIUWEN_MCP_SESSION"] = (
         os.environ.get("DEPLOYFIX_JIUWEN_MCP_SESSION") or "").strip()
-    env["DEPLOYFIX_JIUWEN_REDACT_SCRIPT_EVIDENCE"] = "1"
+    # The post-repair deploy must publish its fresh success/failure receipt
+    # for the independent Verifier; an older failed receipt must not win.
+    env["DEPLOYFIX_JIUWEN_REDACT_SCRIPT_EVIDENCE"] = "0"
     client = MCPClient([command, *call_args], env=env)
     try:
         client.open()
@@ -1509,13 +1533,9 @@ async def run(options: RuntimeOptions,
     result_by_state = {
         str(row.get("state") or ""): row for row in results
     }
-    authority = _probe_payload(
-        finalized_probe_state if finalized_probe_state is not None
-        else verify_result)
-    runtime_authority = _probe_payload(
-        getattr(assembled, "verification_authority", {}))
-    if runtime_authority["passed"]:
-        authority = runtime_authority
+    authority = _probe_authority(
+        finalized_probe_state, verify_result, assembled,
+        runtime_state_for_run)
     verify_step = None
     for step in steps:
         row = result_by_state.get(str(step.get("state") or ""))
@@ -1540,6 +1560,18 @@ async def run(options: RuntimeOptions,
         verification = _ensure_verification(results, authority)
         if isinstance(verification, dict):
             verification.setdefault("native_ok", authority["native_ok"])
+            # Script projects have no listening port. Surface the executed
+            # deploy.sh receipt as structured evidence so the Web layer can
+            # distinguish a real script success from a model-only claim.
+            evidence_text = "\n".join(
+                str(item) for item in verification.get("evidence") or [])
+            if ("无服务端口" in evidence_text or
+                    "脚本部署已实际执行" in evidence_text):
+                verification["executed_script"] = True
+                verification["script_evidence"] = {
+                    "path": "deploy.sh",
+                    "evidence": evidence_text[:1000],
+                }
         if verification is None:
             workflow_completed = False
             final = results[-1]

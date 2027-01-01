@@ -2404,7 +2404,7 @@ def test_project_deploy_uses_fresh_mcp_client_and_propagates_refusal(monkeypatch
     init = calls[0]
     assert init[0] == "init"
     assert init[1][0] == "deployfix-mcp.exe"
-    assert init[2]["DEPLOYFIX_JIUWEN_REDACT_SCRIPT_EVIDENCE"] == "1"
+    assert init[2]["DEPLOYFIX_JIUWEN_REDACT_SCRIPT_EVIDENCE"] == "0"
     assert init[2]["DEPLOYFIX_JIUWEN_MCP_WRITE"] == "1"
     called = [row for row in calls if row[0] == "call"]
     assert len(called) == 1 and called[0][1] == "exec_command"
