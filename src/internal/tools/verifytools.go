@@ -417,9 +417,6 @@ func verifyProbeVerdictData(ok bool, method string, ctx *ToolContext) *pyjson.Ob
 			port = *target.Port
 		}
 	}
-	if port == 0 {
-		return nil
-	}
 	plane := "host"
 	switch method {
 	case "compose", "dockerfile":
@@ -428,6 +425,12 @@ func verifyProbeVerdictData(ok bool, method string, ctx *ToolContext) *pyjson.Ob
 		plane = "host"
 	default:
 		return nil
+	}
+	if port == 0 {
+		return pyjson.NewObjectFrom(
+			pyjson.F("verified", ok),
+			pyjson.F("execution_plane", plane),
+		)
 	}
 	return pyjson.NewObjectFrom(
 		pyjson.F("verified", ok),

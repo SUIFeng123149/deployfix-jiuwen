@@ -7,7 +7,7 @@ This directory contains three independently publishable assets:
 - `deployfix-mcp-connector`: the self-contained Windows x64 stdio MCP
   connector, including its runtime and setup preflight.
 
-The connector is a separate marketplace package. Version 1.1.0 contains the
+The connector is a separate marketplace package. Version 1.1.1 contains the
 Windows DeployFix MCP executable, so read-only tools work directly after
 installation; no Go build or separate binary download is needed.
 
@@ -24,9 +24,9 @@ python competition/swarmskills/deployfix-guard/scripts/validate.py --stage relea
 The generated files are in `deployfix-guard/release/`:
 
 ```text
-deployfix-check-1.0.0.zip
-deployfix-guard-1.1.0.zip
-deployfix-mcp-1.1.0.zip
+deployfix-check-1.0.1.zip
+deployfix-guard-1.1.1.zip
+deployfix-mcp-1.1.1.zip
 submission.json
 ```
 
@@ -56,7 +56,7 @@ official package loader and stdio client:
 ```text
 integrations/jiuwen/python/.venv/Scripts/python.exe `
   integrations/jiuwen/verify/connector-live.py `
-  --connector competition/swarmskills/deployfix-guard/release/deployfix-mcp-1.1.0.zip `
+  --connector competition/swarmskills/deployfix-guard/release/deployfix-mcp-1.1.1.zip `
   --plugin-source competition/swarmskills/deployfix-guard `
   --out release-result-tmp/connector-live.json
 ```

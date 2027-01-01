@@ -15,7 +15,7 @@ SWARMS = HERE.parent
 SKILL_SOURCE = SWARMS / "deployfix-check"
 OUTPUT = HERE / "release"
 CONNECTOR = SWARMS / "deployfix-mcp-connector"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 
 
 def _copy_skill(target: pathlib.Path) -> None:
@@ -59,7 +59,7 @@ def _zip_connection(target: pathlib.Path) -> None:
 
 
 def build() -> dict[str, pathlib.Path]:
-    generated = OUTPUT / "deployfix-guard-1.1.0-plugin"
+    generated = OUTPUT / "deployfix-guard-1.1.1-plugin"
     if generated.is_dir():
         shutil.rmtree(generated)
     nested = HERE / "skills" / "deployfix-check"
@@ -69,15 +69,15 @@ def build() -> dict[str, pathlib.Path]:
         if not (assets / name).is_file():
             raise SystemExit(f"missing asset: {assets / name}")
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    skill_zip = OUTPUT / "deployfix-check-1.0.0.zip"
+    skill_zip = OUTPUT / "deployfix-check-1.0.1.zip"
     _zip_skill(skill_zip)
     plugin_files = [path for path in HERE.rglob("*")
                     if path.is_file() and
                     not {"release", "__pycache__"}.intersection(
                         path.relative_to(HERE).parts)]
-    plugin_zip = OUTPUT / "deployfix-guard-1.1.0.zip"
+    plugin_zip = OUTPUT / "deployfix-guard-1.1.1.zip"
     _zip_root(plugin_zip, plugin_files)
-    connection_zip = OUTPUT / "deployfix-mcp-1.1.0.zip"
+    connection_zip = OUTPUT / "deployfix-mcp-1.1.1.zip"
     _zip_connection(connection_zip)
     artifacts = [skill_zip, plugin_zip, connection_zip]
     metadata = {
@@ -86,9 +86,9 @@ def build() -> dict[str, pathlib.Path]:
         "connection": "deployfix-mcp",
         "version": VERSION,
         "versions": {
-            "skill": "1.0.0",
-            "plugin": "1.1.0",
-            "connection": "1.1.0",
+            "skill": "1.0.1",
+            "plugin": "1.1.1",
+            "connection": "1.1.1",
         },
         "source_commit": _source_commit(),
         "artifacts": [
@@ -97,8 +97,9 @@ def build() -> dict[str, pathlib.Path]:
             for path in artifacts
         ],
     }
-    (OUTPUT / "submission.json").write_text(
-        json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (OUTPUT / "submission.json").write_bytes(
+        (json.dumps(metadata, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    )
     return dict(zip(("skill", "plugin", "connection"), artifacts))
 
 

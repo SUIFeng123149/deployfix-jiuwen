@@ -108,7 +108,7 @@ deployfix-guard/
 
 ```json
 {
-  "version": "1.1.0",
+  "version": "1.1.1",
   "package_type": "plugin",
   "id": "deployfix-guard",
   "name": "deployfix-guard",
@@ -158,7 +158,7 @@ deployfix-guard/
 当前仓库没有找到可用的 `agentichub` CLI，因此本地校验由
 `competition/swarmskills/deployfix-guard/scripts/validate.py` 完成。它检查官方结构
 约束、引用资源、14 工具面、启动器、素材、ZIP 根目录和 SHA-256，但不能代替官网
-审核。包内版本与上传填写的 `plugin_version` 必须一致，使用 `1.1.0` 形式，不加 `v`。
+审核。包内版本与上传填写的 `plugin_version` 必须一致，使用 `1.1.1` 形式，不加 `v`。
 
 ## 3. `deployfix-check` 应保留的能力
 
@@ -249,7 +249,7 @@ description: 面向开源项目部署的检查、验证与证据驱动排障闭�
 | 长期记忆、AIO 沙箱、SSE 面板 | 支撑功能 | 否，按可选依赖说明 |
 
 普通插件和 MCP 连接器是两类独立包：插件根 `package_type` 为 `plugin`，连接器根
-`package_type` 为 `mcp`。连接器 1.1.0 已内置 Windows x64 运行时，可从包目录直接
+`package_type` 为 `mcp`。连接器 1.1.1 已内置 Windows x64 运行时，可从包目录直接
 启动。连接到具体项目时，运行 `scripts/install.py --project-root <项目目录>` 生成带
 目标项目绝对路径的宿主配置。当前没有随包提供 Linux 或 macOS 运行时。
 
@@ -258,10 +258,10 @@ description: 面向开源项目部署的检查、验证与证据驱动排障闭�
 | 项目 | 当前状态 | 后续动作 |
 |---|---|---|
 | 独立 Skill | `deployfix-check` 目录、frontmatter、引用资料和预检已完成 | 在市场发布页选择该目录 |
-| Agent 插件 | `deployfix-guard` 清单、内置 Skill、中英文元数据、PNG 素材已完成 | 上传 `release/deployfix-guard-1.1.0.zip` |
+| Agent 插件 | `deployfix-guard` 清单、内置 Skill、中英文元数据、PNG 素材已完成 | 上传 `release/deployfix-guard-1.1.1.zip` |
 | 发布构建 | Skill ZIP、插件 ZIP、SHA-256 和来源提交记录已生成 | 运行构建；发布前重新校验 |
 | 市场包结构校验 | `validate.py` 检查目录、资源、工具面、素材和 ZIP | 提交记录中保留 `VALIDATE=PASS` 输出 |
-| MCP 连接器 | 连接器 1.1.0 内置 Windows x64 MCP 运行时、项目配置生成和包内预检；可直接做只读诊断 | 上传 `release/deployfix-mcp-1.1.0.zip`；写明 Windows x64 与签名写审批边界 |
+| MCP 连接器 | 连接器 1.1.1 内置 Windows x64 MCP 运行时、项目配置生成和包内预检；可直接做只读诊断 | 上传 `release/deployfix-mcp-1.1.1.zip`；写明 Windows x64 与签名写审批边界 |
 | 最小演示项目 | 尚无提交用的独立故障样例 | 最好补一个可复现夹带故障的 Compose 示例 |
 | 当前源码构建 | **通过**：新构建 MCP 的 cmd/internal 测试通过，SHA-256 为 `51038b82…19c41` | 从当前工作区重新构建，细节见发布证据 JSON |
 | 实时 MCP 行为 | **通过**：14 工具发现、只读调用、默认写拒绝、显式审批均通过 | 不把“写闸门打开”等同于“用户已批准” |

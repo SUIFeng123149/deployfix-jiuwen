@@ -47,9 +47,9 @@ def _load(path: pathlib.Path) -> dict:
 
 def _artifact_hashes() -> dict[str, str]:
     names = (
-        "deployfix-check-1.0.0.zip",
-        "deployfix-guard-1.1.0.zip",
-        "deployfix-mcp-1.1.0.zip",
+        "deployfix-check-1.0.1.zip",
+        "deployfix-guard-1.1.1.zip",
+        "deployfix-mcp-1.1.1.zip",
     )
     return {name: _sha(RELEASE / name) for name in names}
 
@@ -60,7 +60,7 @@ def generate(output: pathlib.Path, artifacts: dict[str, pathlib.Path]) -> dict:
     go_output = go.stdout + go.stderr
     fresh_build = _run([
         "go", "build", "-trimpath", "-buildvcs=false",
-        "-ldflags", "-s -w -X main.version=1.1.0",
+        "-ldflags", "-s -w -X main.version=1.1.1",
         "-o", str(BINARY), "./cmd/deployfix-mcp",
     ], JIUWEN)
     build_output = fresh_build.stdout + fresh_build.stderr
@@ -97,8 +97,8 @@ def generate(output: pathlib.Path, artifacts: dict[str, pathlib.Path]) -> dict:
     connector_json = artifacts.parent / "connector-live.json"
     connector_live = _run([
         str(PYTHON), str(JIUWEN / "verify" / "connector-live.py"),
-        "--connector", str(RELEASE / "deployfix-mcp-1.1.0.zip"),
-        "--plugin-source", str(RELEASE / "deployfix-guard-1.1.0.zip"),
+        "--connector", str(RELEASE / "deployfix-mcp-1.1.1.zip"),
+        "--plugin-source", str(RELEASE / "deployfix-guard-1.1.1.zip"),
         "--out", str(connector_json),
     ], ROOT)
     connector_output = connector_live.stdout + connector_live.stderr
@@ -111,7 +111,7 @@ def generate(output: pathlib.Path, artifacts: dict[str, pathlib.Path]) -> dict:
     connector_e2e_json = artifacts.parent / "connector-e2e.json"
     connector_e2e = _run([
         str(PYTHON), str(JIUWEN / "verify" / "connector-e2e.py"),
-        "--artifact", str(RELEASE / "deployfix-mcp-1.1.0.zip"),
+        "--artifact", str(RELEASE / "deployfix-mcp-1.1.1.zip"),
         "--project", str(ROOT / "examples" / "failing-compose"),
         "--out", str(connector_e2e_json),
     ], ROOT)
@@ -164,9 +164,9 @@ def generate(output: pathlib.Path, artifacts: dict[str, pathlib.Path]) -> dict:
         "openjiuwen_version": live["openjiuwen_version"],
         "python_version": platform.python_version(),
         "mcp_sha256": _sha(BINARY),
-        "skill_sha256": _sha(RELEASE / "deployfix-check-1.0.0.zip"),
-        "plugin_sha256": _sha(RELEASE / "deployfix-guard-1.1.0.zip"),
-        "connection_sha256": _sha(RELEASE / "deployfix-mcp-1.1.0.zip"),
+        "skill_sha256": _sha(RELEASE / "deployfix-check-1.0.1.zip"),
+        "plugin_sha256": _sha(RELEASE / "deployfix-guard-1.1.1.zip"),
+        "connection_sha256": _sha(RELEASE / "deployfix-mcp-1.1.1.zip"),
         "fresh_mcp_build": "PASS",
         "registry_tests": "PASS",
         "python_tests": "PASS",

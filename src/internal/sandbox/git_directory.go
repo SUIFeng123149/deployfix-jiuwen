@@ -12,6 +12,24 @@ var gitDirectoryReadOnlyCommands = []string{
 	"grep", "ls-tree", "cat-file",
 }
 
+func isDockerComposeBinary(argv []string) bool {
+	if len(argv) == 0 {
+		return false
+	}
+	base := strings.ToLower(filepath.Base(strings.ReplaceAll(argv[0], `\`, "/")))
+	return base == "docker-compose" || base == "docker-compose.exe"
+}
+
+func canonicalizeDockerCompose(argv []string) []string {
+	if !isDockerComposeBinary(argv) {
+		return argv
+	}
+	normalized := make([]string, 0, len(argv)+1)
+	normalized = append(normalized, "docker", "compose")
+	normalized = append(normalized, argv[1:]...)
+	return normalized
+}
+
 // gitDirectoryArgs returns only project-local -C targets for commands from
 // the existing T0 Git read-only rule. Mutating commands retain normal rules.
 func gitDirectoryArgs(argv []string) []string {
@@ -30,6 +48,9 @@ func gitDirectoryArgs(argv []string) []string {
 }
 
 func classifyGitDirectory(segment []string) (int, string, error) {
+	if isDockerComposeBinary(segment) {
+		return classifyRule(canonicalizeDockerCompose(segment))
+	}
 	if len(segment) < 4 || !strings.EqualFold(filepath.Base(segment[0]), "git") {
 		return classifyRule(segment)
 	}

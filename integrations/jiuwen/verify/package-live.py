@@ -110,18 +110,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     with tempfile.TemporaryDirectory(prefix="deployfix-cleanroom-") as tmp:
         root = pathlib.Path(tmp)
-        skill = _extract(args.release / "deployfix-check-1.0.0.zip", root)
-        plugin_root = _extract(args.release / "deployfix-guard-1.1.0.zip", root / "plugin")
+        skill = _extract(args.release / "deployfix-check-1.0.1.zip", root)
+        plugin_root = _extract(args.release / "deployfix-guard-1.1.1.zip", root / "plugin")
         standalone = _preflight(skill / "deployfix-check", args.binary)
         plugin_skill = plugin_root / "skills" / "deployfix-check"
         bundled = _preflight(plugin_skill, args.binary)
         live = live_mcp(plugin_skill, args.binary, args.project)
         connector = None
-        connector_zip = args.release / "deployfix-mcp-1.1.0.zip"
+        connector_zip = args.release / "deployfix-mcp-1.1.1.zip"
         if connector_zip.is_file():
             plugin_source = root / "plugin-source"
             with zipfile.ZipFile(
-                args.release / "deployfix-guard-1.1.0.zip"
+                args.release / "deployfix-guard-1.1.1.zip"
             ) as archive:
                 archive.extractall(plugin_source)
             connector_process = subprocess.run(

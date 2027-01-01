@@ -93,7 +93,7 @@ def _release_evidence(problems: list[str]) -> None:
 def validate(stage: str) -> dict:
     problems: list[str] = []
     if stage == "release":
-        generated = RELEASE / "deployfix-guard-1.1.0-plugin"
+        generated = RELEASE / "deployfix-guard-1.1.1-plugin"
         if generated.is_dir():
             problems.append(
                 "generated Plugin extraction remains in release; remove it before packaging"
@@ -133,8 +133,8 @@ def validate(stage: str) -> dict:
     if manifest:
         if manifest.get("package_type") != "plugin":
             problems.append("package_type must be plugin")
-        if manifest.get("version") != "1.1.0":
-            problems.append("plugin version must be 1.1.0")
+        if manifest.get("version") != "1.1.1":
+            problems.append("plugin version must be 1.1.1")
         skill_dirs = [item.get("dir") for item in manifest.get("skills", [])]
         if skill_dirs != ["./skills/deployfix-check"]:
             problems.append("manifest Skill path must be ./skills/deployfix-check")
@@ -150,8 +150,8 @@ def validate(stage: str) -> dict:
         except json.JSONDecodeError as exc:
             problems.append(f"connector manifest.json is invalid: {exc}")
     if connector_manifest:
-        if connector_manifest.get("version") != "1.1.0":
-            problems.append("connector version must be 1.1.0")
+        if connector_manifest.get("version") != "1.1.1":
+            problems.append("connector version must be 1.1.1")
         if connector_manifest.get("package_type") != "mcp":
             problems.append("connector package_type must be mcp")
         if not connector_manifest.get("display_name", {}).get("zh"):
@@ -219,11 +219,11 @@ def validate(stage: str) -> dict:
                     elif _sha(path) != _sha(nested / relative):
                         problems.append(f"nested plugin Skill is stale: {relative}")
         for name, roots in {
-            "deployfix-check-1.0.0.zip": {"deployfix-check/SKILL.md",
+            "deployfix-check-1.0.1.zip": {"deployfix-check/SKILL.md",
                                            "deployfix-check/icon.png"},
-            "deployfix-guard-1.1.0.zip": {"manifest.json",
+            "deployfix-guard-1.1.1.zip": {"manifest.json",
                                            "skills/deployfix-check/SKILL.md"},
-            "deployfix-mcp-1.1.0.zip": {
+            "deployfix-mcp-1.1.1.zip": {
                 "manifest.json", "mcp.json", "runtime/deployfix-mcp.exe",
             },
         }.items():
@@ -236,7 +236,7 @@ def validate(stage: str) -> dict:
             for root in roots:
                 if root not in names:
                     problems.append(f"{name} is missing root {root}")
-        connection = RELEASE / "deployfix-mcp-1.1.0.zip"
+        connection = RELEASE / "deployfix-mcp-1.1.1.zip"
         if connection.is_file():
             try:
                 connection_manifest = _read_json_from_zip(connection, "manifest.json")
@@ -245,8 +245,8 @@ def validate(stage: str) -> dict:
                     problems.append("connection package_type must be mcp")
                 if connection_manifest.get("id") != "deployfix-mcp":
                     problems.append("connection id must be deployfix-mcp")
-                if connection_manifest.get("version") != "1.1.0":
-                    problems.append("connection version must be 1.1.0")
+                if connection_manifest.get("version") != "1.1.1":
+                    problems.append("connection version must be 1.1.1")
                 integration = connection_manifest.get("integration")
                 if not isinstance(integration, dict):
                     problems.append("connection integration must be an object")
@@ -300,13 +300,13 @@ def validate(stage: str) -> dict:
         if metadata_path.is_file():
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
             versions = metadata.get("versions", {})
-            if versions.get("plugin") != "1.1.0":
+            if versions.get("plugin") != "1.1.1":
                 problems.append(
-                    "submission metadata must identify plugin version 1.1.0"
+                    "submission metadata must identify plugin version 1.1.1"
                 )
-            if versions.get("connection") != "1.1.0":
+            if versions.get("connection") != "1.1.1":
                 problems.append(
-                    "submission metadata must identify connector version 1.1.0"
+                    "submission metadata must identify connector version 1.1.1"
                 )
     return {"ok": not problems, "problems": problems, "stage": stage}
 

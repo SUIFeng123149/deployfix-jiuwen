@@ -1256,9 +1256,10 @@ def _diagnose_actions_succeeded(
 
 def _tool_ledger_violations(calls, agent_name: str) -> list[str]:
     allowed = set(ALLOWLISTS.get(agent_name, ()))
+    normalized = [allowlist.runtime_name(str(name)) for name in calls]
     return [
         f"{agent_name}: {name}"
-        for name in dict.fromkeys(calls)
+        for name in dict.fromkeys(normalized)
         if name and name not in allowed
     ]
 

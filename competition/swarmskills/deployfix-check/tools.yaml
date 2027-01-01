@@ -1,5 +1,5 @@
 name: deployfix-check
-version: 1.0.0
+version: 1.0.1
 requires:
   mcp_server: deployfix-mcp
   min_tools: 14

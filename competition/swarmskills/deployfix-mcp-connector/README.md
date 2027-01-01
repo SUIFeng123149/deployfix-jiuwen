@@ -3,7 +3,7 @@
 `deployfix-mcp` exposes DeployFix's deployment, diagnosis, and verification
 tools to openJiuwen over the stdio MCP transport.
 
-Version 1.1.0 bundles a Windows x64 executable. After installation, all
+Version 1.1.1 bundles a Windows x64 executable. After installation, all
 read-only tools can be used immediately; Go, Python, and a DeployFix source
 checkout are not needed to run the server.
 

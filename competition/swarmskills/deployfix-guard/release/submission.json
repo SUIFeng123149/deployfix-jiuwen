@@ -2,25 +2,25 @@
   "skill": "deployfix-check",
   "plugin": "deployfix-guard",
   "connection": "deployfix-mcp",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "versions": {
-    "skill": "1.0.0",
-    "plugin": "1.1.0",
-    "connection": "1.1.0"
+    "skill": "1.0.1",
+    "plugin": "1.1.1",
+    "connection": "1.1.1"
   },
-  "source_commit": "f45e397cd69dd5cf2565a9c176171e86ea19482a",
+  "source_commit": "9e35693b28786461a06af527dee8fe94467715a3",
   "artifacts": [
     {
-      "file": "deployfix-check-1.0.0.zip",
-      "sha256": "d17553e1646c8bc06c461fbd0e01fd6ea02ca3e3aaf6dd31393238c52c4325ae"
+      "file": "deployfix-check-1.0.1.zip",
+      "sha256": "2babd7d884312d77e6e900f3fdf9a80314dcf330a6f4389126be41fd08a014fe"
     },
     {
-      "file": "deployfix-guard-1.1.0.zip",
-      "sha256": "b3fbf02d9cde23d4e5d3c8c6bb3f42c29a9adc9368402e656c874ff0322b2134"
+      "file": "deployfix-guard-1.1.1.zip",
+      "sha256": "be63efcccc0f69efa557e6dcc3c52e88421db4cc0366ee231f1441ba44cc4823"
     },
     {
-      "file": "deployfix-mcp-1.1.0.zip",
-      "sha256": "45aa954689689cb901a5bc7d861c9d89d262b9d681b8fdec9baa58585f0b2422"
+      "file": "deployfix-mcp-1.1.1.zip",
+      "sha256": "a3ef77ff04b1a61d0e7823dc09f4b5e790add67d67ebfba710312694dcebb327"
     }
   ]
 }

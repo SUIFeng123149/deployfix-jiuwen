@@ -15,7 +15,7 @@ a source checkout are not required.
 
 ## Install the connector
 
-Install `deployfix-mcp-connector` 1.1.0 or later. Its packaged `mcp.json`
+Install `deployfix-mcp-connector` 1.1.1 or later. Its packaged `mcp.json`
 uses:
 
 ```json

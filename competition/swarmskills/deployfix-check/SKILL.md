@@ -53,6 +53,8 @@ non-interactive host, remain read-only and report `not_run(approval_unavailable)
 - Preserve raw failure text when truncating logs, and state what was omitted.
 - Distinguish a failed check from a check that could not run.
 - Do not claim HTTP health when only container state was observed.
+- For non-HTTP services, require a real protocol response (for example a
+  Redis RESP banner); an HTTP status alone is not valid health evidence.
 - Do not expose credentials, tokens, private keys, or secret-bearing logs.
 
 ## Safety boundaries
@@ -74,7 +76,7 @@ python scripts/preflight.py --package .
 ```
 
 Connect this Skill to the separately installed `deployfix-mcp-connector`,
-version 1.1.0 or later, for the 14 live MCP tools. The package root also
+version 1.1.1 or later, for the 14 live MCP tools. The package root also
 contains `icon.png`, the marketplace Skill icon.
 
 Installation, environment variables, and MCP connection details are in

@@ -27,7 +27,7 @@ is built from the canonical `competition/swarmskills/deployfix-check` source.
 ## Prerequisites
 
 The Plugin mounts the deployment workflow and safety policy. Install the
-separate `deployfix-mcp-connector` 1.1.0 marketplace package for live tools.
+separate `deployfix-mcp-connector` 1.1.1 marketplace package for live tools.
 On Windows x64, that package contains the MCP runtime and works for read-only
 diagnostics without Go or a source checkout.
 
@@ -78,7 +78,7 @@ recorded evidence. It does not submit the package or log into the marketplace.
 ## Known limits
 
 - This Plugin does not embed the operating-system-specific MCP runtime.
-- The separately installed connector 1.1.0 bundles a Windows x64 runtime.
+- The separately installed connector 1.1.1 bundles a Windows x64 runtime.
 - `submission.json` identifies the source snapshot used to build the candidate.
 - AIO sandbox and long-term memory are optional services and are disabled by
   default.

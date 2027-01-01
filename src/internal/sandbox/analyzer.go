@@ -216,7 +216,7 @@ func compoundSplit(command string) []string {
 	return out
 }
 
-func Classify(argv []string) (int, string, error) { return classifyRule(argv) }
+func Classify(argv []string) (int, string, error) { return classifyRule(canonicalizeDockerCompose(argv)) }
 
 func itoa(value int) string {
 	if value == 0 {

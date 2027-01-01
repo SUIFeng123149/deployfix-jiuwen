@@ -49,8 +49,8 @@ def inspect_package(package: pathlib.Path) -> list[str]:
             (package / "manifest.json").read_text(encoding="utf-8")
         )
         config = json.loads((package / "mcp.json").read_text(encoding="utf-8"))
-        if manifest.get("version") != "1.1.0":
-            problems.append("connector version must be 1.1.0")
+        if manifest.get("version") != "1.1.1":
+            problems.append("connector version must be 1.1.1")
         if manifest.get("package_type") != "mcp":
             problems.append("manifest package_type must be mcp")
         if manifest.get("id") != "deployfix-mcp":
