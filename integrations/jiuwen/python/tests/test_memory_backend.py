@@ -1,14 +1,3 @@
-"""真实记忆后端的判据（N4 的「真接」那一半）。
-
-## 这里测什么、不测什么
-
-**测**：开关口径、懒加载与缓存、不可用时**不抛**、召回失败不伪造、
-写入失败如实返回 False、以及 bridge 与 backend 装配起来之后
-「后端挂了 ⇒ 秒级降级」这条端到端纪律。
-
-**不测**：真模型的召回质量 —— 那要 embedding 服务与语料，属于 N4-a 的真机判据，
-没跑就写「未跑」（见 docs/jiuwen-demo/criteria.md）。
-"""
 from __future__ import annotations
 
 import asyncio
@@ -78,8 +67,8 @@ def test_memory_uses_the_active_deployfix_model(monkeypatch, tmp_path):
         "openjiuwen.core.foundation.store.base_embedding": {
             "EmbeddingConfig": Embedded,
         },
-        "openjiuwen.core.foundation.store.kv.in_memory_kv_store": {
-            "InMemoryKVStore": Embedded,
+        "openjiuwen.core.foundation.store.kv.db_based_kv_store": {
+            "DbBasedKVStore": DbStore,   # same shape as DefaultDbStore(engine)
         },
         "openjiuwen.core.foundation.store": {
             "create_vector_store": lambda *args, **kwargs: Vector(),
@@ -139,10 +128,12 @@ def test_memory_uses_the_active_deployfix_model(monkeypatch, tmp_path):
     assert client["api_base"] == "https://api.mistral.ai/v1"
     assert seen["store"]["embedding_model"].kwargs["config"].kwargs["base_url"] == (
         memory_backend.DEFAULT_EMBED_BASE)
+    assert isinstance(seen["store"]["kv_store"], DbStore), (
+        "memory backend must persist its KV index (DbBasedKVStore), got "
+        + type(seen["store"]["kv_store"]).__name__)
 
 
 def test_unavailable_backend_raises_so_degrade_is_visible(monkeypatch):
-    """不可用必须**抛**，不许返回空列表 —— 否则「没接上」会被统计成「没命中」。"""
     monkeypatch.setenv(memory_backend.GATE_ENV, "1")
     monkeypatch.setattr(memory_backend, "instance", lambda getenv=None: None)
     with pytest.raises(memory_backend.MemoryBackendUnavailable):
@@ -151,7 +142,6 @@ def test_unavailable_backend_raises_so_degrade_is_visible(monkeypatch):
 
 
 def test_instance_is_cached_and_reset(monkeypatch):
-    """构造很重 ⇒ 必须缓存；reset 后重新尝试（换配置重连的入口）。"""
     monkeypatch.setenv(memory_backend.GATE_ENV, "1")
     sentinel = object()
     calls: list[int] = []
@@ -171,7 +161,6 @@ def test_instance_is_cached_and_reset(monkeypatch):
 
 
 def test_recall_failure_returns_empty_not_fake(monkeypatch):
-    """召回抛错 ⇒ 空列表（**不伪造**命中，也不把异常往上甩）。"""
 
     class BrokenMemory:
         def search_user_mem(self, *a, **k):
@@ -204,6 +193,58 @@ def test_remember_returns_false_when_backend_missing(monkeypatch):
     assert memory_backend.remember({"signature": "s", "fix": "f"}) is False
 
 
+def test_recall_reads_openjiuwen_mem_info_content(monkeypatch):
+    class MemInfo:
+        mem_id = "mem-1"
+        content = "错误特征：ECONNREFUSED；根因：mysql 容器没起；修复：起 mysql 容器"
+        type = "episodic"
+        timestamp = None
+
+    class MemResult:
+        mem_info = MemInfo()
+        score = 0.91
+
+    class Memory:
+        def search_user_mem(self, query, num, user_id=None, scope_id=None):
+            return [MemResult()]
+
+    memory_backend.reset()
+    monkeypatch.setattr(memory_backend, "instance", lambda getenv=None: Memory())
+    hits = memory_backend.recall("ECONNREFUSED", k=3)
+
+    assert len(hits) == 1
+    assert hits[0]["source"] == "jiuwen"
+    assert "起 mysql 容器" in hits[0]["fix"]
+    assert hits[0]["fix"] != ""
+    assert hits[0]["score"] == pytest.approx(0.91)
+
+
+def test_fold_prefers_mem_info_content_over_outer_text(monkeypatch):
+    class MemInfo:
+        mem_id = "mem-2"
+        content = "正文在 mem_info 里"
+        query = ""
+
+    class MemResult:
+        mem_info = MemInfo()
+        content = "顶层旧字段"
+        score = 0.5
+
+    hit = memory_backend._fold(MemResult())
+    assert hit["fix"] == "正文在 mem_info 里"
+    assert hit["signature"] == "mem-2"
+
+
+def test_fold_still_supports_plain_hit_objects(monkeypatch):
+    class Hit:
+        content = "起容器"
+        score = 0.8
+
+    hit = memory_backend._fold(Hit())
+    assert hit["fix"] == "起容器"
+    assert hit["source"] == "jiuwen"
+
+
 def test_case_text_is_natural_language_not_json():
     text = memory_backend._case_text({"signature": "ECONNREFUSED", "root_cause": "端口没起来",
                                       "fix": "起容器"})
@@ -231,11 +272,7 @@ def test_bridge_degrades_when_backend_is_down(monkeypatch):
     assert memory_bridge.last_mode() == "sqlite"
     assert hits and hits[0]["fix"] == "本机案例"
 
-# ── 异步契约（2026-11-29 实测发现）：LongTermMemory 的两个入口都是 coroutine ──
-# 这一条是踩出来的：同步调用拿到 coroutine 对象，`list(hit or [])` 抛 TypeError
-# 被上层吞掉，于是「召回永远为空、remember 永远报 True」—— 假绿。
 def test_remember_never_lies_when_backend_is_async():
-    """后端是异步的：要么真的 await 了，要么如实返回 False，**不许**未 await 就报 True。"""
     import asyncio
 
     class AsyncMemory:

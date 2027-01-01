@@ -7,10 +7,14 @@ import (
 	"syscall"
 )
 
-// NativeWindows 表示"真的在 Windows 上跑"（不是 WSL 里的 Linux 进程）。
-// `creationflags` 是 Windows 专属参数 —— 在 WSL 里给 Linux Python/Go 传会直接报错，
-// 所以只有本文件（windows 构建）才会设置它。
 const NativeWindows = true
+
+// CreateBreakawayFromJob is Windows CREATE_BREAKAWAY_FROM_JOB. Background
+// services must not be killed by a parent MCP runtime Job Object closing.
+const CreateBreakawayFromJob = 0x01000000
+
+// CreateNewProcessGroup is Windows CREATE_NEW_PROCESS_GROUP.
+const CreateNewProcessGroup = 0x00000200
 
 // applyHiddenWindow 在原生 Windows 上给子进程加 `CREATE_NO_WINDOW`（别弹控制台窗口）。
 // `hide=false`（要用户看得见窗口，例如跑他们自己的交互式命令）时什么都不做。
@@ -24,6 +28,23 @@ func applyHiddenWindow(cmd *exec.Cmd, hide bool) {
 	cmd.SysProcAttr.CreationFlags |= CreateNoWindow
 }
 
-// applyNewSession 在原生 Windows 上是**空操作**：Python 的 `start_new_session=True`
-// 只在 POSIX 有意义（Windows 没有会话组，传了也被忽略）—— 保持同一语义，别自作主张加 Job Object。
-func applyNewSession(cmd *exec.Cmd) {}
+func applyNewSession(cmd *exec.Cmd) {
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.CreationFlags |= CreateNewProcessGroup | CreateBreakawayFromJob
+}
+
+// retryStartBreakaway retries a background launch with CREATE_BREAKAWAY_FROM_JOB.
+// It is used only after a failed Start and only on native Windows.
+func retryStartBreakaway(cmd *exec.Cmd) bool {
+	if cmd == nil || cmd.Process != nil || cmd.SysProcAttr == nil {
+		return false
+	}
+	cmd.SysProcAttr.CreationFlags |= CreateBreakawayFromJob
+	if err := cmd.Start(); err != nil {
+		cmd.SysProcAttr.CreationFlags &^= CreateBreakawayFromJob
+		return false
+	}
+	return true
+}

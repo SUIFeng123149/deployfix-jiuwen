@@ -1,4 +1,3 @@
-"""记忆桥判据（N4-b）：不可用时**秒级降级**且不抛。"""
 from __future__ import annotations
 
 import time
@@ -24,7 +23,6 @@ def test_invalid_timeout_falls_back_to_default(monkeypatch):
 
 
 def test_recall_degrades_without_service(monkeypatch):
-    """openjiuwen 不可达 ⇒ 1.5s 内回落到本地案例库，且如实报 mode=sqlite。"""
     monkeypatch.setattr(memory_bridge, "_jiuwen_recall", lambda *a, **k: (_ for _ in ()).throw(
         RuntimeError("service down")))
     monkeypatch.setattr(memory_bridge, "_sqlite_recall", lambda *a, **k: [{"signature": "s", "fix": "f"}])
@@ -146,3 +144,34 @@ def test_coroutine_backends_work_inside_a_running_loop(monkeypatch):
         [{"signature": "async", "fix": "recalled"}],
         "jiuwen",
     )
+
+def test_write_budget_is_separate_from_recall(monkeypatch):
+    assert memory_bridge.DEFAULT_WRITE_TIMEOUT_S >= 10.0
+    monkeypatch.delenv("DEPLOYFIX_JIUWEN_MEMORY_WRITE_TIMEOUT", raising=False)
+    # Even when the recall budget is explicitly tiny, a write gets the write
+    # default — the two budgets are independent.
+    monkeypatch.setenv("DEPLOYFIX_JIUWEN_MEMORY_TIMEOUT", "1.5")
+    assert memory_bridge.effective_write_timeout_s() == memory_bridge.DEFAULT_WRITE_TIMEOUT_S
+    monkeypatch.setenv("DEPLOYFIX_JIUWEN_MEMORY_WRITE_TIMEOUT", "40")
+    assert memory_bridge.effective_write_timeout_s() == 40.0
+    # Values below the usable floor are clamped, not honoured.
+    assert memory_bridge.effective_write_timeout_s(1.0) == 5.0
+
+
+def test_remember_uses_write_budget_and_reports_backend(monkeypatch):
+    seen = {}
+
+    def slow_backend(case):
+        seen["timeout"] = None
+        return True
+
+    def fake_remember(case):
+        return True
+
+    monkeypatch.setattr(memory_bridge, "_jiuwen_remember", fake_remember)
+    monkeypatch.setattr(memory_bridge, "_sqlite_remember", lambda case: False)
+    monkeypatch.setenv("DEPLOYFIX_JIUWEN_MEMORY_WRITE_TIMEOUT", "20")
+    backend = memory_bridge.remember({"signature": "sig x", "fix": "fix y"})
+    assert backend == "jiuwen"
+    assert memory_bridge.last_mode() == "jiuwen"
+

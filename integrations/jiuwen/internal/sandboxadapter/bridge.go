@@ -54,10 +54,12 @@ func (b *BridgeRunner) runSandboxForRound4(marker string) (tools.SandboxResult, 
 }
 
 type bridgeRequest struct {
-	Argv    []string `json:"argv"`
-	Tier    int      `json:"tier"`
-	Dir     string   `json:"dir"`
-	Timeout float64  `json:"timeout"`
+	Argv        []string `json:"argv"`
+	Tier        int      `json:"tier"`
+	Dir         string   `json:"dir"`
+	ProjectRoot string   `json:"project_root,omitempty"`
+	Timeout     float64  `json:"timeout"`
+	Background  bool     `json:"background,omitempty"`
 }
 
 type bridgeResponse struct {
@@ -68,6 +70,7 @@ type bridgeResponse struct {
 	Sandboxed bool   `json:"sandboxed"`
 	Reason    string `json:"reason"`
 	Detail    string `json:"detail"`
+	PID       int    `json:"pid"`
 }
 
 func envMap(getenv func(string) string) map[string]string {
@@ -244,7 +247,9 @@ func (b *BridgeRunner) RunSandbox(command tools.SandboxCommand,
 	}
 	payload, err := json.Marshal(bridgeRequest{
 		Argv: command.Argv, Tier: command.Tier, Dir: command.Dir,
-		Timeout: float64(command.TimeoutSeconds),
+		ProjectRoot: command.ProjectRoot,
+		Timeout:     float64(command.TimeoutSeconds),
+		Background:  command.Background,
 	})
 	if err != nil {
 		return tools.SandboxResult{}, err
@@ -253,7 +258,11 @@ func (b *BridgeRunner) RunSandbox(command tools.SandboxCommand,
 	defer cancel()
 	cmd := exec.CommandContext(ctx, python, "-m", "ojw.sandbox_bridge", "--call")
 	cmd.Stdin = bytes.NewReader(payload)
-	cmd.Dir = command.Dir
+	if command.ProjectRoot != "" {
+		cmd.Dir = command.ProjectRoot
+	} else {
+		cmd.Dir = command.Dir
+	}
 	cmd.Env = make([]string, 0, len(env))
 	for key, value := range env {
 		cmd.Env = append(cmd.Env, key+"="+value)
@@ -284,14 +293,18 @@ func (b *BridgeRunner) RunSandbox(command tools.SandboxCommand,
 	}
 	if !response.OK {
 		reason := strings.TrimSpace(response.Reason)
+		detail := strings.TrimSpace(response.Detail)
 		if reason == "" {
-			reason = strings.TrimSpace(response.Detail)
+			reason = detail
 		}
 		if reason == "" {
 			reason = "bridge refused"
 		}
 		if response.Reason == "TIER3_NEVER_AUTO" {
 			return tools.SandboxResult{}, ErrTier3NeverAuto
+		}
+		if detail != "" && detail != reason {
+			reason += ": " + detail
 		}
 		return tools.SandboxResult{}, fmt.Errorf("%w: %s", ErrSandboxUnavailable, reason)
 	}
@@ -307,6 +320,7 @@ func (b *BridgeRunner) RunSandbox(command tools.SandboxCommand,
 	return tools.SandboxResult{
 		ExitCode: response.ExitCode, Stdout: response.Stdout,
 		Stderr: response.Stderr, Sandboxed: response.Sandboxed,
+		PID: response.PID,
 	}, nil
 }
 
@@ -316,14 +330,20 @@ func (b *BridgeRunner) runSandboxProcess(command tools.SandboxCommand, python st
 	onLine func(string)) (tools.SandboxResult, error) {
 	payload, err := json.Marshal(bridgeRequest{
 		Argv: command.Argv, Tier: command.Tier, Dir: command.Dir,
-		Timeout: float64(command.TimeoutSeconds),
+		ProjectRoot: command.ProjectRoot,
+		Timeout:     float64(command.TimeoutSeconds),
+		Background:  command.Background,
 	})
 	if err != nil {
 		return tools.SandboxResult{}, err
 	}
 	cmd := exec.Command(python, "-m", "ojw.sandbox_bridge", "--call")
 	cmd.Stdin = bytes.NewReader(payload)
-	cmd.Dir = command.Dir
+	if command.ProjectRoot != "" {
+		cmd.Dir = command.ProjectRoot
+	} else {
+		cmd.Dir = command.Dir
+	}
 	cmd.Env = make([]string, 0, len(env))
 	for key, value := range env {
 		cmd.Env = append(cmd.Env, key+"="+value)
@@ -491,14 +511,18 @@ func (b *BridgeRunner) runSandboxProcess(command tools.SandboxCommand, python st
 	}
 	if !response.OK {
 		reason := strings.TrimSpace(response.Reason)
+		detail := strings.TrimSpace(response.Detail)
 		if reason == "" {
-			reason = strings.TrimSpace(response.Detail)
+			reason = detail
 		}
 		if reason == "" {
 			reason = "bridge refused"
 		}
 		if response.Reason == "TIER3_NEVER_AUTO" {
 			return tools.SandboxResult{}, ErrTier3NeverAuto
+		}
+		if detail != "" && detail != reason {
+			reason += ": " + detail
 		}
 		return tools.SandboxResult{}, fmt.Errorf("%w: %s", ErrSandboxUnavailable, reason)
 	}
@@ -513,6 +537,7 @@ func (b *BridgeRunner) runSandboxProcess(command tools.SandboxCommand, python st
 	return tools.SandboxResult{
 		ExitCode: response.ExitCode, Stdout: response.Stdout,
 		Stderr: response.Stderr, Sandboxed: response.Sandboxed,
+		PID: response.PID,
 	}, nil
 }
 

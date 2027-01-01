@@ -1,8 +1,3 @@
-// Package jiuwenbridge supervises the optional openJiuwen runtime.
-//
-// The bridge does not execute deployment tools itself. The Python runtime
-// connects to deployfix-mcp, whose tool calls share DeployFix's registry,
-// gates, audit trail, and approval mechanism.
 package jiuwenbridge
 
 import (
@@ -68,30 +63,76 @@ func (p commandProcess) Kill() error { return p.kill() }
 
 // Status is the stable payload consumed by the settings page and inspector.
 type Status struct {
-	Seq               int           `json:"seq,omitempty"`
-	RunID             string        `json:"run_id,omitempty"`
-	Status            string        `json:"status"`
-	Detail            string        `json:"detail"`
-	Project           string        `json:"project,omitempty"`
-	ExpectedRoot      string        `json:"expected_root,omitempty"`
-	Mission           string        `json:"mission,omitempty"`
-	Installed         bool          `json:"installed"`
-	ModelConfigured   bool          `json:"model_configured"`
-	Model             string        `json:"model"`
-	APIBase           string        `json:"api_base"`
-	ModelVerified     bool          `json:"model_verified"`
-	ModelVerifyDetail string        `json:"model_verify_detail,omitempty"`
-	MCPAvailable      bool          `json:"mcp_available"`
-	MCPPath           string        `json:"mcp_path"`
-	Agents            AgentStatus   `json:"agents"`
-	AgentProgress     []AgentStep   `json:"agent_progress,omitempty"`
-	Sandbox           FeatureStatus `json:"sandbox"`
-	Memory            FeatureStatus `json:"memory"`
-	WorkflowComplete  bool          `json:"workflow_completed"`
-	ProjectVerdict    string        `json:"project_verdict"`
-	StartedAt         string        `json:"started_at,omitempty"`
-	FinishedAt        string        `json:"finished_at,omitempty"`
-	Error             string        `json:"error,omitempty"`
+	Seq               int               `json:"seq,omitempty"`
+	RunID             string            `json:"run_id,omitempty"`
+	Status            string            `json:"status"`
+	Detail            string            `json:"detail"`
+	Project           string            `json:"project,omitempty"`
+	ExpectedRoot      string            `json:"expected_root,omitempty"`
+	Mission           string            `json:"mission,omitempty"`
+	Installed         bool              `json:"installed"`
+	ModelConfigured   bool              `json:"model_configured"`
+	Model             string            `json:"model"`
+	APIBase           string            `json:"api_base"`
+	ModelVerified     bool              `json:"model_verified"`
+	ModelVerifyDetail string            `json:"model_verify_detail,omitempty"`
+	MCPAvailable      bool              `json:"mcp_available"`
+	MCPPath           string            `json:"mcp_path"`
+	Agents            AgentStatus       `json:"agents"`
+	AgentProgress     []AgentStep       `json:"agent_progress,omitempty"`
+	Sandbox           FeatureStatus     `json:"sandbox"`
+	Memory            FeatureStatus     `json:"memory"`
+	WorkflowComplete  bool              `json:"workflow_completed"`
+	ProjectVerdict    string            `json:"project_verdict"`
+	StartedAt         string            `json:"started_at,omitempty"`
+	FinishedAt        string            `json:"finished_at,omitempty"`
+	Error             string            `json:"error,omitempty"`
+	Verification      map[string]any    `json:"verification,omitempty"`
+	Observations      []ToolObservation `json:"observations,omitempty"`
+	Flow              []FlowStep        `json:"flow,omitempty"`
+	Executions        []ExecutionRecord `json:"executions,omitempty"`
+	RunMemory         map[string]any    `json:"run_memory,omitempty"`
+}
+
+// ToolObservation is one machine-verifiable outcome reported by the runtime.
+// It is intentionally small: it records what a tool actually reported, not
+// secrets, full model responses or arbitrary host paths.
+type ToolObservation struct {
+	Agent          string `json:"agent,omitempty"`
+	Tool           string `json:"tool,omitempty"`
+	OK             bool   `json:"ok"`
+	Port           int    `json:"port,omitempty"`
+	PID            int    `json:"pid,omitempty"`
+	URL            string `json:"url,omitempty"`
+	PreviewURL     string `json:"preview_url,omitempty"`
+	HTTPStatus     int    `json:"http_status,omitempty"`
+	Sandboxed      bool   `json:"sandboxed,omitempty"`
+	ExecutionPlane string `json:"execution_plane,omitempty"`
+	Verified       bool   `json:"verified,omitempty"`
+	ExitCode       *int   `json:"exit_code,omitempty"`
+}
+
+// FlowStep is one authoritative graph step and its evidence summary.
+type FlowStep struct {
+	State  string `json:"state,omitempty"`
+	Status string `json:"status,omitempty"`
+	Reason string `json:"reason,omitempty"`
+}
+
+// ExecutionRecord is authoritative host-side evidence for one sandbox-gated
+// command. It is attached by deployfix-mcp, not by model prose.
+type ExecutionRecord struct {
+	Tool           string   `json:"tool"`
+	OK             bool     `json:"ok"`
+	Sandboxed      bool     `json:"sandboxed"`
+	ExecutionPlane string   `json:"execution_plane,omitempty"`
+	ExitCode       *int     `json:"exit_code,omitempty"`
+	Port           int      `json:"port,omitempty"`
+	PID            int      `json:"pid,omitempty"`
+	URL            string   `json:"url,omitempty"`
+	HTTPStatus     int      `json:"http_status,omitempty"`
+	Detail         string   `json:"detail,omitempty"`
+	Argv           []string `json:"argv,omitempty"`
 }
 
 type AgentStatus struct {
@@ -140,6 +181,13 @@ type Event struct {
 	Code             string   `json:"code,omitempty"`
 	WorkflowComplete bool     `json:"workflow_completed,omitempty"`
 	ProjectVerdict   string   `json:"project_verdict,omitempty"`
+	// Memory is the runtime's structured memory audit for this run
+	// (`jiuwen` = openJiuwen long-term memory, `sqlite` = local case fallback).
+	Memory       map[string]any    `json:"memory,omitempty"`
+	Verification map[string]any    `json:"verification,omitempty"`
+	Observations []ToolObservation `json:"observations,omitempty"`
+	Flow         []FlowStep        `json:"flow,omitempty"`
+	Executions   []ExecutionRecord `json:"executions,omitempty"`
 	// These are transport-only ownership fields. They are copied into
 	// Status above, while output frames keep their stable payload shape.
 	Project      string `json:"-"`
@@ -152,27 +200,13 @@ type RunRequest struct {
 	Project      string
 	Mission      string
 	DeployMethod string
-	// Goal is the user's delivery requirement (for example "front end and
-	// back end both running"). It is model input only; execution permissions
-	// still come from the MCP approval bridge.
-	Goal string
-	// SourceURL is the user-approved remote source. Project may be a safe
-	// staging directory while ExpectedRoot is the exact clone destination.
-	// Passing only Project would strand IntakeScout in an empty directory with
-	// no repository URL to clone.
-	SourceURL string
+	Goal         string
+	SourceURL    string
 	// RunID is the owning DeployFix deployment session. Status and events
 	// with a different RunID cannot be replayed into this session's panel.
-	RunID string
-	// ExpectedRoot is where the source must exist before IntakeScout can hand
-	// off. For a URL it is the approved deploy directory; Project stays the
-	// safe directory the runtime may inspect before that source or deploy
-	// directory exists.
+	RunID        string
 	ExpectedRoot string
-	// Session is the owning Web session. When set, MCP requests for a
-	// destructive command or a file patch are resolved by the same approval
-	// card as the deployment session instead of a second, invisible queue.
-	Session AuthorizeSession
+	Session      AuthorizeSession
 }
 
 // AuthorizeSession is the narrow host approval seam used for destructive
@@ -294,10 +328,6 @@ func (b *Bridge) setProbe(status Status) Status {
 		current.Detail = "工作流正在运行"
 		return current
 	}
-	// A readiness probe only refreshes environment fields (installed, model
-	// verification, MCP, sandbox, memory). It must not erase the last
-	// workflow snapshot: reopening a finished session after a re-check or a
-	// page reload still restores the four-Agent sidebar from /status.
 	previous := b.status
 	if previous.RunID != "" && previous.Agents.Invoked {
 		status.RunID = previous.RunID
@@ -313,6 +343,11 @@ func (b *Bridge) setProbe(status Status) Status {
 		status.StartedAt = previous.StartedAt
 		status.FinishedAt = previous.FinishedAt
 		status.Error = previous.Error
+		status.Verification = previous.Verification
+		status.Observations = previous.Observations
+		status.Flow = previous.Flow
+		status.Executions = previous.Executions
+		status.RunMemory = previous.RunMemory
 	}
 	b.nextSeq++
 	status.Seq = b.nextSeq
@@ -330,10 +365,6 @@ func (b *Bridge) Status() Status {
 	return b.status
 }
 
-// Wait blocks until the named workflow reaches a terminal status, the caller's
-// context is cancelled, or another run has replaced the snapshot. The web
-// runner uses this to keep a deployment session alive while the four-Agent
-// graph owns the work instead of running the legacy Go agent beside it.
 func (b *Bridge) Wait(ctx context.Context, runID string) Status {
 	if b == nil {
 		return Status{}
@@ -425,11 +456,8 @@ func (b *Bridge) Start(req RunRequest) (Status, error) {
 		Project: project, ExpectedRoot: expectedRoot, Mission: req.Mission,
 		Agents: AgentStatus{Enabled: true, Invoked: false, Mode: "live",
 			Status: StatusRunning},
-		AgentProgress: initialAgentProgress(),
-		StartedAt:     time.Now().UTC().Format(time.RFC3339),
-		// Readiness belongs to the local environment, not to this run: a
-		// workflow must not wipe the model verification that the settings
-		// card and the top-bar badge rely on.
+		AgentProgress:     initialAgentProgress(),
+		StartedAt:         time.Now().UTC().Format(time.RFC3339),
 		Installed:         previous.Installed,
 		ModelConfigured:   previous.ModelConfigured,
 		Model:             previous.Model,
@@ -573,6 +601,17 @@ func (b *Bridge) finish(err error) {
 	b.emit(Event{Event: "runtime_failed", Detail: err.Error()})
 }
 
+func cloneStatusMap(source map[string]any) map[string]any {
+	if source == nil {
+		return nil
+	}
+	out := make(map[string]any, len(source))
+	for key, value := range source {
+		out[key] = value
+	}
+	return out
+}
+
 func runtimeErrorDetail(stderr string, waitErr error) string {
 	candidates := make([]string, 0, 8)
 	capturingTraceback := false
@@ -702,15 +741,18 @@ func (b *Bridge) applyEvent(event Event) {
 			b.status.Detail = event.Agent + " · " + summary
 			b.updateAgentRunningSummary(event.Agent, summary)
 		}
+	case "warning":
+		// Surface retry/liveness warnings in the status line so the user can
+		// see "network hiccup, retrying" instead of a frozen spinner.
+		if event.Code != "" && event.Detail != "" {
+			b.status.Detail = briefStatusText(event.Detail, 160)
+		}
 	case "agent_completed":
 		ok := event.OK != nil && *event.OK
 		agentState := StatusFailed
 		if ok {
 			agentState = StatusCompleted
 		}
-		// A retried run can report a later completion before an older step
-		// event leaves the replay stream. Keep the first terminal outcome so
-		// a green Agent is never overwritten by stale failure traffic.
 		if !b.setAgentProgressTerminal(event.Agent, agentState, event.Summary) {
 			break
 		}
@@ -724,6 +766,11 @@ func (b *Bridge) applyEvent(event Event) {
 		b.status.Status = StatusCompleted
 		b.status.WorkflowComplete = event.WorkflowComplete
 		b.status.ProjectVerdict = event.ProjectVerdict
+		b.status.Verification = cloneStatusMap(event.Verification)
+		b.status.Observations = append([]ToolObservation(nil), event.Observations...)
+		b.status.Flow = append([]FlowStep(nil), event.Flow...)
+		b.status.Executions = append([]ExecutionRecord(nil), event.Executions...)
+		b.status.RunMemory = cloneStatusMap(event.Memory)
 		b.status.Agents.Status = StatusCompleted
 		b.status.FinishedAt = time.Now().UTC().Format(time.RFC3339)
 		for index := range b.status.AgentProgress {
@@ -735,9 +782,6 @@ func (b *Bridge) applyEvent(event Event) {
 				}
 			}
 		}
-		// Only roles with a real completion/skip are authoritative. A failed
-		// predecessor stops the conditional graph, so downstream roles must
-		// not remain "running" merely because a wrapper emitted a start.
 		blocked := false
 		for index := range b.status.AgentProgress {
 			row := &b.status.AgentProgress[index]
@@ -1024,9 +1068,6 @@ func (b *Bridge) paths() (python, runtimeDir, mcp string, err error) {
 	if mcp != "" && !withinRuntime(mcp, runtimeDir) {
 		mcp = ""
 	}
-	// Executables must belong to the selected runtime; a stale inherited
-	// DEPLOYFIX_JIUWEN_PYTHON may otherwise pair a new package with an old
-	// Python installation.
 	if python == "" {
 		for _, candidate := range []string{
 			filepath.Join(runtimeDir, "python", "python.exe"),
@@ -1069,6 +1110,19 @@ func withinRuntime(path, runtimeDir string) bool {
 		!strings.HasPrefix(relative, ".."+string(filepath.Separator))
 }
 
+func (b *Bridge) sessionDir() string {
+	if b == nil {
+		return ""
+	}
+	if b.opts.Home != "" {
+		runID := strings.TrimSpace(b.Status().RunID)
+		if runID != "" {
+			return filepath.Join(b.opts.Home, "sessions", runID)
+		}
+	}
+	return ""
+}
+
 func (b *Bridge) environment(runtimeDir string, projectRoot []string) []string {
 	env := make([]string, 0, len(b.opts.Environ())+16)
 	for _, entry := range b.opts.Environ() {
@@ -1095,31 +1149,31 @@ func (b *Bridge) environment(runtimeDir string, projectRoot []string) []string {
 	// user-site or system site-packages directory shadow the bundled packages.
 	set("PYTHONPATH", runtimeDir)
 	set("DEPLOYFIX_JIUWEN_RUNTIME_ROOT", runtimeDir)
+	set("DEPLOYFIX_JIUWEN_SANDBOX_PYTHON", runtimePythonPath(runtimeDir))
 	set("PYTHONUTF8", "1")
 	set("PYTHONUNBUFFERED", "1")
 	set("PYTHONNOUSERSITE", "1")
 	set("no_proxy", "127.0.0.1,localhost")
 	set("DEPLOYFIX_JIUWEN_AGENTS", "1")
 	set("DEPLOYFIX_JIUWEN_MCP", "1")
-	// Probe configuration is sent explicitly for each actual run. A startup
-	// probe must not inherit an old disabled value from the parent shell and
-	// report a healthy bundled runtime as unavailable.
-	// Preserve explicit feature choices. The workflow itself requires agents
-	// and MCP, but sandboxing and memory remain independently optional.
-	if value := strings.TrimSpace(os.Getenv("DEPLOYFIX_JIUWEN_SANDBOX")); value != "" {
-		set("DEPLOYFIX_JIUWEN_SANDBOX", value)
+	if sessionDir := strings.TrimSpace(b.sessionDir()); sessionDir != "" {
+		set("DEPLOYFIX_JIUWEN_MCP_SESSION_DIR", sessionDir)
 	}
-	if value := strings.TrimSpace(os.Getenv("DEPLOYFIX_JIUWEN_MEMORY")); value != "" {
-		set("DEPLOYFIX_JIUWEN_MEMORY", value)
+	// The runtime inherits this value and must pass it unchanged to every MCP
+	// tool call. A fresh random ID per MCP process breaks bg_pids continuity.
+	if runID := strings.TrimSpace(b.Status().RunID); runID != "" {
+		set("DEPLOYFIX_JIUWEN_MCP_SESSION", runID)
 	}
-	// The MCP stdio process has no browser UI. It may auto-confirm only when
-	// its own policy has already classified a project-local, non-dangerous
-	// command as T0/T1. T2/T3 and out-of-root actions are still refused.
+	explicitSandbox := strings.TrimSpace(os.Getenv("DEPLOYFIX_JIUWEN_SANDBOX"))
+	explicitMemory := strings.TrimSpace(os.Getenv("DEPLOYFIX_JIUWEN_MEMORY"))
+	if explicitSandbox != "" {
+		set("DEPLOYFIX_JIUWEN_SANDBOX", explicitSandbox)
+	}
+	if explicitMemory != "" {
+		set("DEPLOYFIX_JIUWEN_MEMORY", explicitMemory)
+	}
 	set("DEPLOYFIX_JIUWEN_MCP_WRITE", "1")
 	set("DEPLOYFIX_JIUWEN_MCP_UNATTENDED", "1")
-	// T2 requests are routed to this run's loopback approval bridge. A broad
-	// directory scan must remain a visible decision, while deployment scripts
-	// still pass the narrower project-local policy.
 	set("DEPLOYFIX_JIUWEN_MCP_TIER2_UNSAFE_OFF", "0")
 	// Bind headless script approval to the exact project being deployed.
 	// This is a path, never a credential.
@@ -1132,12 +1186,22 @@ func (b *Bridge) environment(runtimeDir string, projectRoot []string) []string {
 		set("DEPLOYFIX_HOME", home)
 	}
 	b.applyConfig(set)
+	if explicitSandbox != "" {
+		set("DEPLOYFIX_JIUWEN_SANDBOX", explicitSandbox)
+	}
+	if explicitMemory != "" {
+		set("DEPLOYFIX_JIUWEN_MEMORY", explicitMemory)
+	}
 	return env
 }
 
-// runtimeIdentity is the exact local source/module pair used for one process.
-// It is captured in stderr diagnostics so an installer or stale PYTHONPATH
-// cannot silently substitute a different ojw package.
+func runtimePythonPath(runtimeDir string) string {
+	if os.PathSeparator == '\\' {
+		return filepath.Join(runtimeDir, "python", "python.exe")
+	}
+	return filepath.Join(runtimeDir, "python", "bin", "python3")
+}
+
 func runtimeIdentity(runtimeDir string, python string) string {
 	paths := []string{
 		filepath.Join(runtimeDir, "ojw", "runtime.py"),
@@ -1169,10 +1233,6 @@ func normalizePythonPath(rows []string, runtimeDir string) []string {
 	return append(out, "PYTHONPATH="+runtimeDir)
 }
 
-// applyConfig turns user-facing [jiuwen.*] settings into the environment
-// consumed by the bundled Python runtime. Explicit process environment values
-// remain the final override so expert deployments can keep using the
-// DEPLOYFIX_JIUWEN_* contract.
 func (b *Bridge) applyConfig(set func(string, string)) {
 	cfg := b.loadUserConfig()
 	if len(cfg) == 0 {
@@ -1402,9 +1462,6 @@ func (b *Bridge) runtimeCommand(ctx context.Context, python string, args []strin
 func (b *Bridge) verifyPythonImport(python, runtimeDir string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	// Embed the selected root too. Windows can silently drop an environment
-	// entry while building the short Python argv, leaving Python unable to
-	// import the sibling package even though the workflow command starts.
 	check := []string{"-c",
 		"import sys; sys.path.insert(0, r" +
 			strconv.Quote(filepath.Clean(runtimeDir)) + "); import ojw.runtime"}

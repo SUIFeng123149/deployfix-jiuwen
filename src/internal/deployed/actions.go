@@ -22,17 +22,6 @@ import (
 	"deployfix/src/internal/winhost"
 )
 
-// 本文件是**状态与启停**这一层的注入点与派生（行为等价迁移自 `src/deployfix/deployed.py`
-// 的 `status` / `list_with_status` / `_compose_cmd` / `_run` 部分）。
-//
-// 三个用户报过的真机问题在这里落地：
-//   - **v0.56.43**「本地部署的项目启动/停止按钮完全失效」→ 本地形态真的起/停（见 lifecycle.go）；
-//   - **v0.56.46**「点启动只拉起前端，后端跑不起来，结果是未知状态」→ `Status` 的**全部端口**探测；
-//   - **v0.56.53**「端口冲突的两个项目启动/停止行为互相干扰」→ 起之前先做端口归属判定。
-//
-// 与 `deployed.go` 同一套纪律：**平台与命令执行全部经 `Env` 注入**，于是判据能在没有 Windows /
-// 没有 Docker 的机器上逐条对账（真机三场景留到 P1 出口验收）。
-
 // Runner 跑一个前台命令（compose 那些）：返回 `(退出码, 输出)`。
 //
 // 退出码与 Python `_run` 的约定一致：`-1` 找不到命令、`-2` 超时、`-3` 其它 OSError、其余是真实退出码。
@@ -41,7 +30,6 @@ type Runner func(argv []string, cwd string, timeout time.Duration) (int, string)
 // Spawner 后台起一个本地服务：返回 `(ok, message, pid)`（`ok=false` 时 pid 可为 0）。
 type Spawner func(argv []string, cwd string, item *registry.Item) (bool, string, int)
 
-// Opener 用系统文件管理器打开一个**已存在**的目录。
 type Opener func(path string) (bool, string)
 
 // Probe 是 compose 探测的执行器（默认走 `internal/proc`）。
@@ -63,84 +51,47 @@ type Commands func(sessionID string) ([]map[string]any, error)
 type Env struct {
 	Deps
 
-	// Run compose 命令的执行器；nil → `defaultRunner`（`internal/proc`）。
-	Run Runner
-	// RunWithEnv 是**可选**的"带环境变量"执行器（M2 · A5/A6）。
-	//
-	// **nil ⇒ 所有调用点走 `Run`，行为逐字节不变**（`deployed` 金标逐条冻着 `Run` 的入参
-	// 形状）。生产装配（`SystemEnv`）接上它（`proc.Options.Env` 是唯一能把环境传给子进程的
-	// 地方）；`EnvOf` + `ComposeDiscovery` 给它提供"这一次该带什么 environment"。
+	Run        Runner
 	RunWithEnv func(argv []string, cwd string, env map[string]string,
 		timeout time.Duration) (int, string)
-	// EnvOf **可空环境缝**：返回本项目子进程要带的**完整** base 环境
-	// （nil ⇒ 一个键都不加 = 今天的行为）。
-	//
-	// ⚠ 必须是**完整**环境而不是"要加的那几个键"：`proc.Options.Env` 的 nil 语义是
-	// "继承父进程"，一旦传表就**不再继承** —— 只给一个键会把 PATH / HOME / DOCKER_HOST
-	// 全抹掉，子进程直接起不来。
 	EnvOf func() map[string]string
 	// ComposeDiscovery / ComposeProfiles 见 composeprofile.go（M2 · A5/A6 的可空缝）。
 	ComposeDiscovery ComposeDiscovery
 	ComposeProfiles  ComposeProfiles
-	// Spawn 后台起服务；nil → `SpawnBackground`（真的起进程）。
-	Spawn Spawner
-	// Opener 打开目录；nil → 平台文件管理器。
-	Opener Opener
-	// Probe compose 探测执行器；nil → `defaultProbe`。
-	Probe Probe
-	// ComposeArgv 直接给"用哪个 compose 命令"（nil → 自己探，见 `ProbeCompose`）。
-	ComposeArgv func(entry string) []string
-	// ForRoot 某个项目名下的登记进程；nil → `procs.ForRoot`。
-	ForRootFn func(root string, aliveOnly bool) []*registry.Item
-	// StopProj 停掉某个项目名下的登记进程；nil → `procs.StopProject`。
-	StopProj func(root string) procs.StopResult
-	// HoldersFn 谁占着这个目录；nil → `procs.Holders`。
-	HoldersFn func(root string) []any
-	// Record 登记刚起的后台进程；nil → `procs.Record`。
-	RecordFn func(pid int, root, cwd string, argv []string, sessionID, sessionDir string,
+	Spawn            Spawner
+	Opener           Opener
+	Probe            Probe
+	ComposeArgv      func(entry string) []string
+	ForRootFn        func(root string, aliveOnly bool) []*registry.Item
+	StopProj         func(root string) procs.StopResult
+	HoldersFn        func(root string) []any
+	RecordFn         func(pid int, root, cwd string, argv []string, sessionID, sessionDir string,
 		port int, label, logPath string) *registry.Item
-	// RemoveTree 删目录；nil → 本包的 `RemoveTree`（fs_clean 的等价实现）。
-	RemoveTreeFn func(root string) (bool, string)
-	// CommandsFn 读会话命令；nil → 读不到（空）。
-	CommandsFn Commands
-	// SaveFn 写回登记表；nil → `registry.Deployed.Save`（金标要能数出"写了几次盘"）。
-	SaveFn func(items []*registry.Item) error
-	// Start 后台启动原语；nil → `proc.Start`。
-	StartFn Starter
+	RemoveTreeFn     func(root string) (bool, string)
+	CommandsFn       Commands
+	SaveFn           func(items []*registry.Item) error
+	PersistLifecycle bool
+	StartFn          Starter
 	// AppDir 数据目录（`deploy-logs`/`sessions` 都在它下面）。
-	AppDir string
-	// ProbeSeconds 起服务后的存活探测窗口（Python `_SPAWN_PROBE_S`）；nil → `SpawnProbeSeconds`。
-	// 用指针是为了让"0 秒窗口"（金标要求确定性）与"没设置"区分开。
+	AppDir       string
 	ProbeSeconds *float64
-	// Stamp/Suffix/Monotonic/Sleep 三个环境事实（金标里固定下来，日志文件名才可复现）。
-	Stamp     func() float64
-	Suffix    func() string
-	Monotonic func() float64
-	Sleep     func(seconds float64)
-	// PIDAlive 平台存活判据（Python `_pid_alive`）；nil → `platformPIDAlive`。
-	PIDAlive func(pid int) bool
-	// ProcCommand/ProcAlive/ProcKill 是**用户确认过的**占用进程那套原语（`stop_holders` 用）。
-	ProcCommand func(pid int) string
-	ProcAlive   func(pid int) bool
-	ProcKill    func(pid int, force, tree bool) bool
+	Stamp        func() float64
+	Suffix       func() string
+	Monotonic    func() float64
+	Sleep        func(seconds float64)
+	PIDAlive     func(pid int) bool
+	ProcCommand  func(pid int) string
+	ProcAlive    func(pid int) bool
+	ProcKill     func(pid int, force, tree bool) bool
 }
 
 // SystemEnv 生产用 Env。
 func SystemEnv(home string) Env {
-	env := Env{Deps: System(home), AppDir: home}
+	env := Env{Deps: System(home), AppDir: home, PersistLifecycle: true}
 	env.Stamp = func() float64 { return float64(time.Now().UnixNano()) / 1e9 }
 	env.Suffix = randomSuffix
 	env.Monotonic = func() float64 { return float64(time.Now().UnixNano()) / 1e9 }
 	env.Sleep = func(seconds float64) { time.Sleep(time.Duration(seconds * float64(time.Second))) }
-	// M2 · A5/A6：启停面接上三条可空缝（金标/单测不设它们 ⇒ 行为逐字节不变）。
-	//
-	//   - RunWithEnv：带 env 的执行器（`proc.Options.Env` 是唯一能把环境传下去的地方）
-	//   - EnvOf：**完整**真实环境（NULL 语义是"继承"，只给一个键会把 PATH 抹掉）
-	//   - ComposeDiscovery：compose 工程的只读发现（`compose.SystemDiscover`）
-	//
-	// `ComposeProfiles` **刻意留 nil**：本卡边界是"不自动选 profile"（默认全不选 = 今天的
-	// 行为），产品面的"用户选 profile"不在本卡写入范围。留 nil 而不是填一个恒空函数，
-	// 是为了让"这一档还没接"在装配上看得见。
 	env.RunWithEnv = func(argv []string, cwd string, values map[string]string,
 		timeout time.Duration) (int, string) {
 		return runWithEnvDefault(argv, cwd, values, timeout)
@@ -152,10 +103,6 @@ func SystemEnv(home string) Env {
 	return env
 }
 
-// runWithEnvDefault 是 `RunWithEnv` 的生产实现：与 `defaultRunner` 同一套退出码语义
-// （-1 找不到 / -2 超时 / -3 其它），唯一差别是 `proc.Options.Env` 多接了一格。
-//
-// env 为空 ⇒ `proc.Options.Env` 为 nil（"继承父进程"），与 `defaultRunner` **完全同义**。
 func runWithEnvDefault(argv []string, cwd string, values map[string]string,
 	timeout time.Duration) (int, string) {
 	if len(argv) == 0 {
@@ -179,10 +126,6 @@ func runWithEnvDefault(argv []string, cwd string, values map[string]string,
 	return res.ReturnCode, strings.TrimSpace(res.Stdout + res.Stderr)
 }
 
-// envPairsOf 把 env 表摊成 `KEY=VALUE` 列表（`proc.Options.Env` 的形状）。
-//
-// **空表 → nil 切片**（= "继承父进程"），不是空切片：空切片在 `exec.Cmd` 那里是
-// "一个环境变量都没有"（连 PATH 都没有），那是另一种行为。
 func envPairsOf(values map[string]string) []string {
 	if len(values) == 0 {
 		return nil
@@ -340,9 +283,6 @@ func (e Env) startChild(argv []string, cwd string, out io.Writer) (Child, error)
 	return proc.Start(argv, opts, out)
 }
 
-// ── compose 命令（`resolve_compose` + `_compose_cmd` 的等价实现）───────────────
-
-// ComposeCandidates 候选（顺序即优先级 —— 与 `services/compose.py` 的 `_candidates()` 一字不差）。
 var ComposeCandidates = [][]string{
 	{"docker", "compose"},
 	{"docker-compose"},
@@ -353,14 +293,8 @@ var ComposeCandidates = [][]string{
 // FallbackCompose 未探测到时回落的默认命令（Python `DEFAULT_COMPOSE`）。
 var FallbackCompose = []string{"docker", "compose"}
 
-// LegacyCompose `_compose_cmd` 的异常兜底（探测**自己出错**时宁可试一把独立命令）。
 var LegacyCompose = []string{"docker-compose"}
 
-// ProbeCompose 按候选顺序探测可用的 compose；都没探到 → 回落 `FallbackCompose`。
-//
-// 探法两种（`version --short` 不支持就试 `version`）；`nerdctl` 没有 `compose version`
-// 子命令，只探 `--help`。探测执行器返回 error = **探测本身出错**（不是"探不到"），
-// 由调用方决定怎么办（`_compose_cmd` 的做法是退回 `LegacyCompose`）。
 func ProbeCompose(probe Probe) ([]string, error) {
 	for _, base := range ComposeCandidates {
 		probes := [][]string{
@@ -383,8 +317,6 @@ func ProbeCompose(probe Probe) ([]string, error) {
 	return append([]string{}, FallbackCompose...), nil
 }
 
-// defaultProbe 走 `internal/proc`；**起不来/超时都算"探不到"**（返回 -1，不报错）——
-// 与 Python `services/compose.py` 的 `_run` 同口径（异常一律吞成 -1）。
 func defaultProbe(argv []string, timeout time.Duration) (int, string, error) {
 	if len(argv) == 0 {
 		return -1, "", nil
@@ -403,7 +335,6 @@ func (e Env) probe() Probe {
 	return defaultProbe
 }
 
-// ComposeCommand 决定"用哪个 compose 命令"（`_compose_cmd` 的等价实现）。
 func (e Env) ComposeCommand(entry string) []string {
 	if e.ComposeArgv != nil {
 		return append([]string{}, e.ComposeArgv(entry)...)
@@ -416,12 +347,9 @@ func (e Env) ComposeCommand(entry string) []string {
 }
 
 func (e Env) composeArgv(entry string) []string {
-	// M2 · A5/A6：**唯一**的拼 argv 出口（`-f` 的既有条件原样保留，`--profile` 只在
-	// 用户显式选择时追加，多文件清单只经 env 生效、不进 argv）。
 	return e.composeArgvOf(entry, entry != "" && fileExists(entry))
 }
 
-// defaultRunner 是 `_run` 的等价实现（**退出码语义就是契约**：-1 找不到 / -2 超时 / -3 其它）。
 func defaultRunner(argv []string, cwd string, timeout time.Duration) (int, string) {
 	if len(argv) == 0 {
 		return -1, "找不到命令："
@@ -452,7 +380,6 @@ func errorsIsTimeout(err error) bool {
 	return errors.Is(err, proc.ErrTimeout) || errors.Is(err, os.ErrDeadlineExceeded)
 }
 
-// errorTypeName 近似 Python 的 `type(exc).__name__`（Go 的 `*fs.PathError` → `PathError`）。
 func errorTypeName(err error) string {
 	var pathErr *fs.PathError
 	if errors.As(err, &pathErr) {
@@ -467,31 +394,13 @@ func errorTypeName(err error) string {
 
 // ── 状态（一律"现算"，不拿缓存当事实）────────────────────────────────────────
 
-// Status 现算状态：`running | partial | stopped | failed | unknown | conflict`，并带上证据。
-//
-// v0.56.53：本地形态先做**归属判定**（`PortAttribution`）—— 端口上的是本项目的服务才算
-// running；是别的项目/别的进程占着 → `conflict`（界面红字 + 只能「启动」，且会被明确拦下）。
-//
-// v0.56.105（用户报的第 1 条）：**混合形态（中间件容器 + 前后端本地进程）两面都要算**。
-// 之前 `form=="compose"` 只看容器 ⇒ mysql/redis 在跑、后端 java 早死了，卡片照样亮绿点；
-// 用户以为"服务好好的"，点「打开」看到的是前端的壳（`[vite] http proxy error: /captchaImage`）。
 func (e Env) Status(item *registry.Item, listeners []Listener, parents map[int]int) map[string]any {
-	// M3 · D1：k8s / helm / systemd 三档走**只读后端**（kubectl / helm / systemctl）。
-	// 分流必须在 unsupportedFace **之前**：M0 把它们标成 FaceNone 是"界面上没有 compose 面"，
-	// 不是"没有状态可看"——这一轮起它们真的有状态/日志结论了（见 backend.go）。
 	if payload, handled := e.backendStatus(item); handled {
 		return payload
 	}
-	// M3 · D3：**dockerfile 独立面** —— 不再折叠成 compose，也不再是「看不到状态」。
-	// 判据只有一条：这一档**绝不跑 compose ps**，而是 `docker ps --filter label=<项目标签>`。
-	// 标签用既有约定 `com.docker.compose.project`（与 internal/web 注入的是同一个键、同一个
-	// 取名函数）—— 详见 dockerfileface.go 的文件头。
 	if payload, handled := e.dockerfileFaceStatus(item); handled {
 		return payload
 	}
-	// M0 · P3：dockerfile 等其余几档在界面上没有可管理面 ——
-	// 明说不支持、**绝不跑 compose ps**（以前它们被登记成 form=compose，一按状态就
-	// 去 compose ps，必然失败，用户看到的是「compose ps 失败」）。
 	if message, unsupported := unsupportedFace(item, "看状态"); unsupported {
 		return map[string]any{"state": "unknown", "detail": message}
 	}
@@ -504,8 +413,6 @@ func (e Env) Status(item *registry.Item, listeners []Listener, parents map[int]i
 	return e.statusFace(item, listeners, parents, "")
 }
 
-// statusFace 是 `Status` 的正文。`want` 为空 ⇒ 按登记形态自己挑**一个**面（v0.56.104 的老行为，
-// 逐字节不变）；"containers" / "local" ⇒ **只算那一个面**（混合形态下两面各算一次再合成）。
 func (e Env) statusFace(item *registry.Item, listeners []Listener, parents map[int]int, want string) map[string]any {
 	root := item.Str("root")
 	form := item.Str("form")
@@ -552,7 +459,6 @@ func (e Env) statusFace(item *registry.Item, listeners []Listener, parents map[i
 			"detail": "没有可用的容器面（工程目录或在 compose 文件不在了？）"}
 	}
 	if want == "local" || (want == "" && form == "local") {
-		// v0.56.42：先看登记的后台进程 —— 这比端口探测更"贴身"（也可能是"目录删不掉"的原因）。
 		tracked := e.forRoot(root, true)
 		note := ""
 		if len(tracked) > 0 {
@@ -640,11 +546,6 @@ func (e Env) statusFace(item *registry.Item, listeners []Listener, parents map[i
 	return map[string]any{"state": "unknown", "detail": "工程目录不在了？"}
 }
 
-// mergeStatusFaces 把「容器面」与「本地面」的状态并成一个。
-//
-// 新增 `partial`：**一个面在跑、另一个面没在跑**。这是混合形态最常见的现场 ——
-// mysql/redis 起来了，后端没起来。`partial` 在界面上是**黄灯（block）不是绿灯**：
-// 报"在跑"会让用户去点「打开」，而他打开的是一个后端全死的壳。
 func mergeStatusFaces(container, local map[string]any) map[string]any {
 	cState := strOf(container["state"])
 	lState := strOf(local["state"])
@@ -668,10 +569,6 @@ func (e Env) declaredConflicts() map[int][]map[string]any {
 	return DeclaredConflicts(rows)
 }
 
-// ListWithStatus 给 UI 的列表：登记信息 + **现算状态** + **端口冲突**。
-//
-// v0.56.47：`start_cmd/start_cmds` 一律返回**归一化后**的命令（界面不必再实现一套去重）。
-// v0.56.52：`conflicts` 只做**登记重叠**（纯比较、零子进程）；"现在被谁占着"留给详情抽屉。
 func (e Env) ListWithStatus() []any {
 	rows, _ := registry.Deployed.Load(e.Home)
 	InvalidateTrackedCache() // 一次请求里 N 行共用同一份"谁的端口"映射
@@ -694,13 +591,6 @@ func (e Env) ListWithStatus() []any {
 	return out
 }
 
-// Detail 一条登记的详情（`GET /api/v1/deployed/{item_id}` 的载荷）。
-//
-// 与 `ListWithStatus` 的分工：列表只做**登记重叠**（`conflicts`，纯比较、零子进程），
-// 详情多给一条 `status`（现算）—— 两者都走同一份 `registry.Deployed.Load`。
-// 找不到 → `(nil, false)`（HTTP 层翻成 404「没有这个项目：…」）。
-//
-// `id` 与 `name` **都认**（参考实现的 `dp.get` 就是这么比的）。
 func (e Env) Detail(itemID string) (map[string]any, bool) {
 	rows, err := registry.Deployed.Load(e.Home)
 	if err != nil {
@@ -724,13 +614,6 @@ func (e Env) Detail(itemID string) (map[string]any, bool) {
 	}, true
 }
 
-// ── P3 第十三块：写/动作面（`DELETE {id}` 与 `POST {id}/{action}` 的判据层）────────
-
-// Get 按 `id` 或 `name` 找一条登记（`deployed.get(item_id)` 的对位）。
-//
-// 找不到 → `(nil, false)`（HTTP 层翻成 404「没有这个项目：…」）。
-// 与 `Detail` 共用同一套匹配口径（`id` 与 `name` **都认**），只是不现算状态/冲突 ——
-// 动作面要的是**行本身**（后续 `Start` / `Stop` / `Purge` 都拿它当入参）。
 func (e Env) Get(itemID string) (*registry.Item, bool) {
 	rows, err := registry.Deployed.Load(e.Home)
 	if err != nil {
@@ -745,22 +628,8 @@ func (e Env) Get(itemID string) (*registry.Item, bool) {
 	return nil, false
 }
 
-// Remove 摘掉一条登记（`deployed.remove(item_id)`）：**只动登记表，不碰容器/文件**。
-//
-// 找不到 → `false`（参考实现也是回 `{"ok": False}`，不报错）。
 func (e Env) Remove(id string) bool { return e.removeDeployed(id) }
 
-// Action 是 `POST /api/v1/deployed/{item_id}/{action}` 的**判据层**：复刻参考实现路由里
-// 那八条 `if action == …` 的**次序**（`start` / `stop` / `down` / `restart` / `logs` /
-// `status` / `blockers` / `open`）。
-//
-// 返回 `(payload, true)` = 认识这个动作；`(nil, false)` = **不认识**（HTTP 层翻成 400
-// 「不认识的动作：…」）。注意参考实现的**次序**是：先在路由里查项目（不在 → 404），
-// 再逐条认动作 —— 所以"项目不存在 + 动作是拼错的"回的是 **404**（有实测，见
-// `_scratch/round_p3_13/refprobe.out`）。
-//
-// `logs` 的 `tail` 是参考实现的默认值 **80**（`deployed.logs(row, tail=80)`）——
-// 路由没给这个参数，别"顺手"改成别的数。
 func (e Env) Action(item *registry.Item, action string) (map[string]any, bool) {
 	switch action {
 	case "start":
@@ -785,16 +654,8 @@ func (e Env) Action(item *registry.Item, action string) (map[string]any, bool) {
 	return nil, false
 }
 
-// ── 删目录（`fs_clean` 的等价实现）───────────────────────────────────────────
-
-// RemoveBackoff 退避重试：第一次立刻试，然后 0.2 / 0.5 / 1 / 2 秒（覆盖"瞬时占用"）。
 var RemoveBackoff = []float64{0.0, 0.2, 0.5, 1.0, 2.0}
 
-// RemoveTree 带退避重试地删掉一个目录，返回 `(是否删掉, 失败原因)`。
-//
-// 路径不存在 = 已经删掉了（幂等）；每次失败按退避睡一下再试；全部失败 → 把最后一次的错误带上。
-// 与 Python `fs_clean.remove_tree` 的**有意差异**：错误类型名是 Go 的（`PathError` 而不是
-// `PermissionError`），文案差异见文档 §10.4。
 func RemoveTree(root string) (bool, string) {
 	if _, err := os.Stat(root); err != nil {
 		return true, ""
@@ -817,7 +678,6 @@ func RemoveTree(root string) (bool, string) {
 	return false, last
 }
 
-// LockHint 把"谁占着这个目录"说成人话（没查到就如实说没查到，不编）—— `fs_clean.lock_hint` 等价。
 func LockHint(path string, holders []any) string {
 	if len(holders) == 0 {
 		return "没查到明显的占用者：可能是杀软/索引器正在扫描、某个容器还挂着这个目录，" +
@@ -879,7 +739,6 @@ func expandUser(path string) string {
 	return path
 }
 
-// LooksLikeURL 是不是"仓库/网址"（而不是本机目录）——登记表里只许放目录。
 func LooksLikeURL(text string) bool {
 	lower := strings.ToLower(strings.TrimLeft(text, " \t\n\r\v\f"))
 	for _, prefix := range []string{"http://", "https://", "git@", "ssh://", "git://", "file://"} {
@@ -890,7 +749,6 @@ func LooksLikeURL(text string) bool {
 	return false
 }
 
-// headChars 按**字符**取前 n 个（Python `s[:n]`）。
 func headChars(text string, limit int) string {
 	runes := []rune(text)
 	if limit < 0 || len(runes) <= limit {
@@ -899,7 +757,6 @@ func headChars(text string, limit int) string {
 	return string(runes[:limit])
 }
 
-// tailChars 按**字符**取后 n 个（Python `s[-n:]`）。
 func tailChars(text string, limit int) string {
 	runes := []rune(text)
 	if limit <= 0 {
@@ -911,7 +768,6 @@ func tailChars(text string, limit int) string {
 	return string(runes[len(runes)-limit:])
 }
 
-// decodeUTF8Replace 等价 Python `read_text(encoding="utf-8", errors="replace")`。
 func decodeUTF8Replace(raw []byte) string {
 	var builder strings.Builder
 	for len(raw) > 0 {
@@ -950,8 +806,6 @@ func intOfAny(value any) int {
 	return 0
 }
 
-// stopResultJSON 把 `procs.StopResult` 摊成与参考实现同形的普通对象（键名即 json tag，
-// 列表一定是数组而不是 null —— 界面上"0 个"与"没有这一项"不是一回事）。
 func stopResultJSON(result procs.StopResult) map[string]any {
 	return map[string]any{
 		"ok": result.OK, "stopped": emptyIfNil(result.Stopped), "exited": emptyIfNil(result.Exited),
@@ -967,8 +821,6 @@ func emptyIfNil(items []any) []any {
 	return items
 }
 
-// fieldOf 从"行对象"里取一个字段（`map[string]any` 与保序 `*pyjson.Object` 都认 ——
-// 金标把注入的 procs 结果原样当对象传进来，生产侧是 map）。
 func fieldOf(raw any, key string) any {
 	switch x := raw.(type) {
 	case map[string]any:

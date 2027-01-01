@@ -25,12 +25,7 @@ type Request struct {
 	ID      any
 	Method  string
 	Params  *pyjson.Object
-	// HasID 记录这一帧**有没有** id —— 这是「请求」与「通知」的唯一分界。
-	//
-	// JSON-RPC：没有 id 的就是**通知**，服务端不许回响应（回一帧空 id 的错误会让对端
-	// 判成连接损坏，真机踩到过，见 notify_test.go 的说明）。
-	// 不能用 `ID == nil` 判：显式写 `"id": null` 也是一个 id（虽然少见）。
-	HasID bool
+	HasID   bool
 }
 
 // Response 是一帧响应（result 与 error 二选一）。
@@ -41,7 +36,6 @@ type Response struct {
 	Error   *pyjson.Object
 }
 
-// ParseRequest 解析一帧请求；非对象 / 缺 method ⇒ 协议错误（-32600）。
 func ParseRequest(line []byte) (Request, *Response) {
 	obj, err := pyjson.DecodeObject(line)
 	if err != nil {
@@ -68,7 +62,6 @@ func ParseRequest(line []byte) (Request, *Response) {
 	return req, nil
 }
 
-// Handle 处理一帧请求。**这是纯函数**（除了只读的注册表），便于单测与回放。
 func Handle(reg *tools.ToolRegistry, req Request) Response {
 	if experimental := experimentalToolsCapability(reg); experimental != nil &&
 		req.Method == "tools/list" {
@@ -101,10 +94,6 @@ func Handle(reg *tools.ToolRegistry, req Request) Response {
 	}
 }
 
-// toolList 按**注册顺序**导出全部工具；schema 直接用注册表里的那一段（不重写）。
-// experimentalToolsCapability is an MCP 2025-06-18 compatibility extension
-// requested by the Python SDK used by openJiuwen 0.1.21. It removes only UI
-// metadata; tool names, schemas, and invocation are unchanged.
 func experimentalToolsCapability(reg *tools.ToolRegistry) *pyjson.Object {
 	payload, err := pyjson.SerializeCompact(pyjson.NewObjectFrom(
 		pyjson.F("tools", toolList(reg, nil))))
@@ -145,16 +134,8 @@ func ToolNames(reg *tools.ToolRegistry) []string { return reg.Names() }
 // ServerVersion 由 main 注入（`--version` 与 initialize 共用）。
 var ServerVersion = "0.0.0-dev"
 
-// IsNotification 判断这一帧是不是**通知**（JSON-RPC：没有 id 就是通知）。
 func (r Request) IsNotification() bool { return !r.HasID }
 
-// HandleWithCallMaybe 是 HandleWithCall 的**带"有没有响应"**版本。
-//
-// 为什么要有这一层：通知必须**静默丢弃**。改前 serve 对每一帧都写一帧响应，
-// 于是 `notifications/initialized` 换回 `{"id":null,"error":{...}}` ——
-// 对端 pydantic 直接 9 条校验错误、连接判死（真机复现，2026-11-29）。
-//
-// 返回 ok=false 表示「这一帧不该有响应，什么都别写」。
 func HandleWithCallMaybe(handler CallHandler, req Request) (Response, bool) {
 	if req.IsNotification() {
 		return Response{}, false
@@ -182,9 +163,6 @@ func (r Response) Encode() ([]byte, error) {
 	return []byte(text), nil
 }
 
-// CallHandler 是一次 `tools/call` 的执行上下文（判据脚本与 server 循环共用）。
-//
-// `Root` 是**项目根**（工具参数里的相对路径以它为准）；`WriteGate` 由开关决定，默认关。
 type CallHandler struct {
 	Registry   *tools.ToolRegistry
 	Context    *tools.ToolContext
@@ -199,12 +177,11 @@ type CallHandler struct {
 	ProjectRoot        string
 	ScriptReceiptRoot  string
 	ScriptReceiptNonce string
+	// OnExecution, when set, receives host-owned execution evidence after each
+	// tool call. It is used to persist sandbox/PID provenance across MCP calls.
+	OnExecution func(tools.ExecutionRecord)
 }
 
-// HandleWithCall 在 Handle 的基础上支持 `tools/call`。
-//
-// 单独一个函数而不是改 `Handle`：`Handle` 保持纯函数（无副作用、便于回放），
-// 需要真的执行工具时才走这一条。
 func HandleWithCall(handler CallHandler, req Request) Response {
 	if req.Method != "tools/call" {
 		return Handle(handler.Registry, req)
@@ -238,10 +215,6 @@ func HandleWithCall(handler CallHandler, req Request) Response {
 			)),
 		)}
 	}
-	// openJiuwen can issue several tools/call frames concurrently. The stdio
-	// server keeps a shared base context, but approvals, cancellation, and
-	// per-command state belong to one call. Without a copy, two exec_command
-	// calls race while deciding approval and the batch can stop responding.
 	handler.Context = isolatedCallContext(handler.Context)
 	if handler.Context != nil && strings.TrimSpace(handler.ProjectRoot) != "" {
 		root := strings.Trim(strings.TrimSpace(handler.ProjectRoot), `"`)
@@ -259,7 +232,9 @@ func HandleWithCall(handler CallHandler, req Request) Response {
 		result = callTool(handler.Registry, handler.WriteGate, toolCtx,
 			handler.Deps, handler.RuntimeEnv, name, args, handler.Confirm)
 		handler.Context = toolCtx
-		if name == "exec_command" {
+		// Execution evidence is recorded by callTool before this point and is
+		// forwarded below; do not infer it from tool prose.
+		if name == "exec_command" && strings.TrimSpace(handler.ScriptReceiptNonce) != "" {
 			if evidence := executedScriptEvidence(handler.Context); evidence != nil {
 				boundRoot := strings.TrimSpace(handler.ProjectRoot)
 				if boundRoot != "" &&
@@ -292,6 +267,23 @@ func HandleWithCall(handler CallHandler, req Request) Response {
 	} else {
 		result = CallToolWithEnv(handler.Registry, handler.WriteGate,
 			handler.Context, handler.Deps, handler.RuntimeEnv, name, args)
+	}
+	if handler.OnExecution != nil {
+		records := []tools.ExecutionRecord(nil)
+		if handler.Context != nil {
+			records = handler.Context.ExecutionRecords
+		}
+		for _, record := range records {
+			handler.OnExecution(record)
+		}
+		if name == "exec_command" && len(records) == 0 {
+			plane := "policy-refused"
+			if result.OK {
+				plane = "host"
+			}
+			handler.OnExecution(tools.ExecutionRecord{Tool: name, OK: result.OK,
+				ExecutionPlane: plane, Detail: result.Output})
+		}
 	}
 	content := pyjson.NewObjectFrom(pyjson.F("type", "text"), pyjson.F("text", result.Output))
 	legacy := pyjson.NewObjectFrom(
@@ -339,10 +331,6 @@ func isolatedCallContext(base *tools.ToolContext) *tools.ToolContext {
 	return &copied
 }
 
-// scriptVerificationProxy carries a one-call deployment receipt to the
-// dedicated verifier process. The receipt is selected only by the private
-// workflow nonce; its project, path, freshness, and actual exit data are
-// validated before VerifyProbe can claim success.
 func scriptVerificationProxy(base *tools.ToolContext, name string,
 	args *pyjson.Object, root, storage, workflowNonce string) *tools.ToolContext {
 	if base == nil || base.Project.DeployMethod != "script" || name != "verify_probe" {

@@ -1,4 +1,3 @@
-"""N4 production wiring through the real assembled workflow."""
 from __future__ import annotations
 
 import asyncio
@@ -420,3 +419,46 @@ def test_deploy_failure_routes_to_diagnoser_without_second_plan(monkeypatch):
         ("DIAGNOSE", "completed"),
         ("VERIFY", "completed"),
     ]
+
+
+def test_sqlite_memory_isolated_roundtrip_across_processes(tmp_path, monkeypatch):
+    """A write in one runtime process is recalled by a fresh process."""
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    monkeypatch.setenv("DEPLOYFIX_HOME", str(tmp_path))
+    monkeypatch.setenv("DEPLOYFIX_JIUWEN_MEMORY_ISOLATED", "1")
+    from ojw import memory_bridge
+
+    class NoLongTerm:
+        def recall(self, *_a, **_k):
+            raise RuntimeError("service down")
+
+        def remember(self, *_a, **_k):
+            raise RuntimeError("service down")
+
+    memory_bridge.install(
+        jiuwen_recall=lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("down")),
+        jiuwen_remember=lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("down")),
+    )
+    case = memory_bridge.case_from_evidence(
+        "ModuleNotFoundError: no module named flask in deploy",
+        "requirements.txt had no flask dependency",
+        "pip install flask and rerun deploy",
+        ["pytest failed", "requirements.txt missing entry"],
+    )
+    assert memory_bridge.remember(case, timeout_s=8) == "sqlite"
+    env = dict(os.environ)
+    env["DEPLOYFIX_HOME"] = str(tmp_path)
+    env["DEPLOYFIX_JIUWEN_MEMORY_ISOLATED"] = "1"
+    env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
+    code = "import json; from ojw import memory_bridge; print(json.dumps(memory_bridge.recall('ModuleNotFoundError flask deploy', timeout_s=8), ensure_ascii=False))"
+    proc = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 0, proc.stderr
+    hits = json.loads(proc.stdout.splitlines()[-1])
+    assert hits and hits[0]["fix"] == "pip install flask and rerun deploy"
+    assert hits[0]["root_cause"] == "requirements.txt had no flask dependency"
+    assert memory_bridge.recall("", timeout_s=2) == []

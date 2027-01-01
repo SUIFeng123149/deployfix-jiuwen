@@ -1,47 +1,3 @@
-"""四个专职 Agent 的 openJiuwen 装配（N1 的「真建」那一半）。
-
-## 这个模块存在的理由
-
-`orchestrator.py` 是**编排骨架**：它只负责「按固定顺序走、每步交棒带理由」，
-并且不 import 任何传输实现。真正把 ReActAgent 建出来、把 MCP 工具按白名单
-挂上去的，是这里。
-
-分成两个模块的好处：**编排正确**与**连得上 openJiuwen** 是两条独立判据 ——
-没有 openJiuwen 的机器照样能跑编排判据，装了之后跑装配判据。
-
-## 开关（`DEPLOYFIX_JIUWEN_AGENTS`）
-
-- 默认开；`0` / `false` / `no` / `off` 显式关闭：`build()` 返回 `None`，
-  调用方回落单体，**不 import openjiuwen**；
-- 开但 openJiuwen 或模型配置不可用：返回 `None` 并记录原因，
-  避免普通部署因可选依赖缺失而中断；
-- 开且可用：真的建四个 ReActAgent，把白名单用 `set_mcp_tool_allowlist` 钉上去。
-
-`build()` **不调用模型**：建 Agent 与跑 Agent 是两件事，建的成本应该在
-启动时一次付清，而不是每次排障都重新付。
-
-## 三个「不做就静默失效」的接线（2026-11-29 真机踩出来的）
-
-这三条都**不会报错**，只会让 Agent 拿着「0 个工具」去硬编 —— 最坏的一种失败：
-
-1. **`ability_manager.add(server)`** —— 只设白名单不登记服务器，
-   `_mcp_servers` 是空的，`list_tool_info()` 恒 0 条。白名单是**策略**，
-   服务器的**登记**另走 `add()`。
-2. **`params` 里必须有 `command`** —— stdio 客户端拿 `self._params.get('command')`
-   去建 `StdioServerParameters`；只给 `args` 会得到
-   `command=None` ⇒ pydantic 校验失败 ⇒ 连不上。
-3. **`configure_model_client(...)`** —— 只往 `ReActAgentConfig` 上赋
-   `api_key`/`model_name` 不会填 `model_client_config`，首次推理直接
-   `ValueError: model_client_config is required`。
-
-## 需要 LLM 凭据吗
-
-**建对象不需要、装配判据需要一个非空 Key**（2026-12-15 更正）。`build()` 只建对象，
-但 `configure_model_client` 会校验 `api_key`：空串当场抛
-`ValidationError: [181002] model service config error, reason: api_key is required for provider OpenAI.`
-所以装配判据（`verify/agents-e2e.py`）要么给真 Key、要么给任意非空假 Key；
-「装配判据」要的只是非空，「真模型对照」要的才是能推理的 Key —— 这正是它俩分成两条的原因。
-"""
 from __future__ import annotations
 
 import asyncio
@@ -74,11 +30,6 @@ from ojw.agents.orchestrator import (
 
 
 class WorkflowStep(Step):
-    """A Step that can also carry graph routing dependencies.
-
-    Older bundled runtimes define ``Step`` without ``depends_on``; the live
-    preflight on those installations must not fail during the first role.
-    """
 
     def __init__(self, *, depends_on=None, **values):
         super().__init__(**values)
@@ -89,7 +40,6 @@ class WorkflowStep(Step):
         row["depends_on"] = list(self.depends_on)
         return row
 
-#: 四个专职 Agent 的名字（顺序 = 编排顺序，与 spec §3 表逐字一致）。
 AGENT_NAMES: tuple[str, ...] = tuple(STATE_AGENT[state] for state in STATES)
 
 #: MCP Server 在 openJiuwen 侧的名字（与 `deployfix-mcp` 二进制同名，便于对账）。
@@ -114,7 +64,6 @@ def _mcp_args_with_project_root(args, project_root: str = "") -> list[str]:
 #: 开关名（与 Go 侧 `export.GatesFrom` 读的是同一个环境变量）。
 GATE_ENV = "DEPLOYFIX_JIUWEN_AGENTS"
 
-#: 与 Go 侧同口径：只认这几个显式假值，未设置或空值使用默认开。
 FALSEY = frozenset({"0", "false", "no", "off"})
 
 #: OpenJiuwen 使用 OpenAI 兼容协议；地址和模型从 DeployFix 配置读取。
@@ -130,12 +79,6 @@ WORKFLOW_MEMORY_CONTEXT_LIMIT = 4000
 MODEL_TIMEOUT_S = 300.0
 
 
-# ── 部署方式对齐（2026-12-30）────────────────────────────────────────────────
-# 接入快照里的 `deploy_method` 只是「接入那一刻磁盘上是什么」。PLAN 真正执行部署后，
-# 以**实际成功执行的命令**为准锁定本轮的有效部署方式，并写进项目内的
-# `.deployfix/deploy-method.json`：`verify_probe`（Go 侧 `RecheckDeployMethod`）
-# 每次验证前读这份记录，保证「怎么部署的，就怎么验证」，不再出现提示词说 script、
-# 探针却按 dockerfile 去 docker build 的错位。
 DEPLOY_METHOD_MARKER_DIR = ".deployfix"
 DEPLOY_METHOD_MARKER_NAME = "deploy-method.json"
 DEPLOY_METHODS = ("compose", "dockerfile", "script", "local",
@@ -229,14 +172,6 @@ def _deploy_method_of_row(row: Any) -> str:
 
 
 def infer_effective_deploy_method(rows: Any, declared: str = "") -> str:
-    """Infer the deploy method PLAN really used from its successful exec rows.
-
-    The last deployment action wins:
-      * ``docker compose up`` / ``docker-compose up`` → ``compose``
-      * ``docker build`` / ``docker run``             → ``dockerfile``
-      * a background start or project deploy script   → ``script``
-    Without deployment evidence the declared intake method is kept.
-    """
     method = ""
     for row in list(rows or []):
         method = _deploy_method_of_row(row) or method
@@ -290,10 +225,6 @@ def clear_deploy_method_marker(project_root: str) -> None:
         pass
 
 
-# ── 过程事件：每次工具调用都往外报一条 ────────────────────────────────────────
-# 主对话区要能像不使用 openJiuwen 时那样，逐条看到「哪个 Agent 调用了什么工具、
-# 参数是什么、结果如何」。事件只旁路观察，不改变工具执行路径：sink 由
-# runtime.run() 安装为本轮的事件发射器，未安装（单测 / 装配探针）时静默跳过。
 _TOOL_EVENT_SINK = None
 _TOOL_ARGS_LIMIT = 280
 _TOOL_OUTPUT_LIMIT = 520
@@ -419,7 +350,10 @@ WORKFLOW_PROMPTS = {
                "不要尝试 bash、WSL 或 Python 启动器。"),
     "PLAN": ("你是依赖和环境规划。安装必要依赖，确定启动方式，"
              "并用 exec_command 实际执行项目部署，拿到真实退出码与证据。"
-             "后台启动后必须用 wait_service_ready 或 http_probe 确认服务实际可用。"
+             "常驻服务（Flask/uvicorn/gunicorn/node/java 等）必须用 "
+             "exec_command 的 background=true 单独启动，并传 port=<服务端口>，"
+             "不要用前台 exec/重定向/nohup/& 把它包在会结束的命令里；"
+             "后台启动后必须用 wait_service_ready(port=...) 或 http_probe 确认服务实际可用。"
              "只交计划不算完成；不要找借口跳过实际部署。"),
     "DIAGNOSE": ("你是故障诊断。只有前置阶段失败时才处理，先复现关键失败，"
                  "取得证据后做最小修复并结束。修复目标已通过时不要制造无依据的补丁。"),
@@ -437,11 +371,7 @@ STAGE_DUTIES = {
 }
 
 class AssemblyUnavailable(RuntimeError):
-    """开关打开了但 openJiuwen 不可用 —— 明确的失败，而不是静默回落。
-
-    静默回落是危险的：运维以为多 Agent 生效了，实际跑的还是单体，于是对照数据
-    测的是同一件事的两遍。
-    """
+    pass
 
 
 _last_unavailable = ""
@@ -512,9 +442,6 @@ class Assembled:
         if kwargs:
             raise TypeError("Assembled.run does not accept extra invocation options")
         self._activate_project()
-        # Materialize all tools before inspecting the runtime. In the old SDK,
-        # a different event loop and an inherited assembly can otherwise leave
-        # a phase with zero registered tools even though its allowlist is set.
         for agent in self.agents.values():
             await agent.ability_manager.list_tool_info()
         self.workflow_agent._deployfix_runtime.reset()
@@ -688,23 +615,10 @@ def _recorded_steps(assembled):
 
 
 def agent_for(state: str) -> str:
-    """状态 → 专职 Agent 名（映射的唯一来源是 orchestrator 的 STATE_AGENT）。"""
     return STATE_AGENT[state]
 
 
 def resolve_binary(path: str) -> str:
-    """把 `bin/deployfix-mcp` 解析成**真实存在**的可执行文件。
-
-    `go build -o bin/deployfix-mcp` 在 Windows 上**不带 .exe**
-    （Go 只在`-o`没给后缀时才补，给了路径就照写），而 stdio 客户端拿到的路径
-    必须能 CreateProcess。找不到就原样返回 —— 让错误在连不上时暴露，
-    不在这里替它编一个路径。
-
-    ⚠ 找到之后**转成绝对路径**：子进程的 cwd 由 mcp 的 stdio 客户端决定，
-    相对路径会在「调用方以为能跑」的地方突然 `WinError 2`
-    （2026-11-30 真机踩到：Diagnoser 三个工具全报 Ability not found ——
-    根因不是白名单，是服务端根本没启动）。
-    """
     if not path:
         return path
     resolved = path
@@ -717,33 +631,10 @@ def resolve_binary(path: str) -> str:
 
 def server_config(binary_path: str, project_root: str = "",
                   getenv=os.environ.get) -> Any:
-    """造 MCP Server 配置（stdio，指向 `deployfix-mcp` 二进制）。
-
-    只有真的建 Agent 时才会被调用 —— 开关关着时不 import openjiuwen，
-    所以这个函数在降级档里根本不会被执行。
-
-    ⚠ `params` 里 **command 与 args 都要给**：stdio 客户端逐键取
-    （`command=self._params.get('command'), args=self._params.get('args')`），
-    缺 `args` 会得到 `None` ⇒ pydantic 校验失败 ⇒ 连不上。
-    `args` 给空列表就是「不带参数」，与「没给」在协议上是两件事。
-
-    `project_root` 非空时作为 `--project-root` 传给服务端 —— 不给的话工具里的
-    相对路径会以**服务端进程的 cwd** 为准，也就是调用方的工作目录（真机踩到：
-    IntakeScout 列出来的是 `ojw/`、`tests/`，而不是被部署的那个项目）。
-    """
     from openjiuwen.core.foundation.tool import McpServerConfig
 
     binary = resolve_binary(binary_path)
     args = ["--project-root", project_root] if project_root else []
-    # ⚠ `env` 必须显式给：mcp 的 stdio 客户端只传一份**白名单**环境变量
-    # （`get_default_environment()`），`DEPLOYFIX_JIUWEN_MCP_WRITE` 不在白名单里。
-    # 不给就会静默丢掉写闸门 —— 表现是工具能看不能改，而且**不报错**
-    # （2026-11-30 真机踩到：四个 Agent 全都只分析不修复）。
-    #
-    # 同理，工具自己的网络闸门也在白名单外：verify_probe 会回
-    # 「网络探测未执行（闸门未开：DEPLOYFIX_VERIFY_ALLOW_NETWORK=1）」，
-    # 于是 Verifier 永远拿不到证据、四个 Agent 一直打转（2026-11-30 真机踩到，
-    # 整批评测跑到一半被叫停就是因为这个）。
     return McpServerConfig(
         server_id=_server_id(project_root),
         server_name=MCP_SERVER_NAME,
@@ -754,7 +645,6 @@ def server_config(binary_path: str, project_root: str = "",
     )
 
 
-#: 装配层**必须**显式转交的闸门名（都是子进程要读的）。
 GATE_KEYS: tuple[str, ...] = (
     # The MCP server has no browser approval UI. These three values form the
     # bounded headless approval channel used by the four-agent workflow.
@@ -788,16 +678,6 @@ GATE_KEYS: tuple[str, ...] = (
 
 
 def child_env(getenv=os.environ.get) -> dict[str, str]:
-    """子进程该拿到的环境变量：本进程的 `DEPLOYFIX_*` 全透传，闸门以 `getenv` 为准。
-
-    为什么要「全透传 + 闸门可注入」两件事都做：
-
-    * 全透传：装配层不该替运维决定哪个闸门传、哪个不传 —— 漏一个，工具就静默降级
-      （写闸门漏 ⇒ 只能看不能改；网络闸门漏 ⇒ `verify_probe` 永远「未执行」）；
-    * 闸门可注入：调用方（评测驱动、单测）要能精确控制子进程看到什么，
-      `getenv` 给了非空值就以它为准，给了空串就**删掉**这个键 —— 「没给」与「给了空值」
-      在闸门语义上是同一件事（都不算开）。
-    """
     env = {key: value for key, value in os.environ.items()
            if (key.startswith("DEPLOYFIX_") or
                key in {"DEPLOYFIX_MCP_APPROVE_ACTION"}) and value and
@@ -808,16 +688,8 @@ def child_env(getenv=os.environ.get) -> dict[str, str]:
             env[key] = value
         else:
             env.pop(key, None)
-    # The MCP server has no UI channel. Let its own approval analysis
-    # auto-confirm only project-local T0/T1 commands; T2/T3, external paths,
-    # inline programs, and patches remain denied. The separate verification
-    # client forces read-only probing by removing this workflow-only flag.
     if (write_gate_open(getenv) and
             (getenv("DEPLOYFIX_JIUWEN_PROBE_ONLY") or "").strip() != "1"):
-        # The launcher may set its conservative default before the workflow
-        # knows that a Web approval bridge is available. Once this run owns a
-        # bridge, let the explicit one-action card decide; otherwise a stale
-        # "0" silently turns every actionable approval into a denial.
         if ((getenv("DEPLOYFIX_JIUWEN_APPROVAL_URL") or "").strip() and
               (getenv("DEPLOYFIX_JIUWEN_APPROVAL_TOKEN") or "").strip()):
             # A Web-owned workflow has a real one-action approval card. Do not
@@ -831,9 +703,6 @@ def child_env(getenv=os.environ.get) -> dict[str, str]:
         if value:
             env[key] = value
     env["PYTHONPATH"] = env.get("PYTHONPATH") or os.environ.get("PYTHONPATH", "")
-    # PyWin32's .pth removes entries already listed in site.PREFIXES. In the
-    # bundled Python, sys.prefix is python\, not the runtime root containing
-    # ojw\, so the package directory must lead for MCP's Windows stdio backend.
     bundled_packages = os.path.join(
         os.path.dirname(sys.executable), "Lib", "site-packages")
     if (os.name == "nt" and os.path.isdir(bundled_packages)):
@@ -861,18 +730,8 @@ def write_gate_open(getenv=os.environ.get) -> bool:
 
 
 def model_config(getenv=os.environ.get) -> Any:
-    """造一个**已填好 model_client_config** 的 ReActAgentConfig。
-
-    为什么单独一个函数：`configure_model_client` 是唯一会填
-    `model_client_config` 的入口，只赋属性不调它 ⇒ 首次推理直接 ValueError。
-    把它收在这里，四个 Agent 就不会漏掉任何一个。
-    """
     from openjiuwen.core.single_agent import ReActAgentConfig
 
-    # Do not impose a per-Agent ReAct iteration cap: real dependency installs,
-    # diagnosis and multi-step verification can take many more than six rounds.
-    # The desktop session can be cancelled by the user at any time; a hard
-    # per-Agent turn cap only truncates legitimate work with a partial answer.
     config = ReActAgentConfig(max_iterations=sys.maxsize)
     model = resolve_model_settings(None, getenv)
     config.configure_model_client(
@@ -928,7 +787,6 @@ def _primary_config_model(path: Path | None = None,
 
 def resolve_model_settings(path: Path | None = None,
                            getenv=os.environ.get) -> dict[str, str]:
-    """解析模型设置；环境变量逐项覆盖 DeployFix config.toml。"""
     configured = _primary_config_model(path, getenv)
     api_key = (getenv("DEPLOYFIX_API_KEY") or configured.get("api_key") or "").strip()
     model = {
@@ -950,16 +808,6 @@ def resolve_model_settings(path: Path | None = None,
 
 
 def attach_allowlist(agent: Any, server: Any, agent_name: str) -> None:
-    """把某个 Agent 的白名单钉到它的 AbilityManager 上。
-
-    四个刻意的选择：
-      1. **先 `add(server)` 再设白名单** —— 只设白名单会让 `_mcp_servers` 空着，
-         工具数恒 0（不报错，但 Agent 拿着空工具面硬编）；
-      2. **未知 Agent 立刻报错** —— 「没有白名单」绝不等于「全放行」；
-      3. 传的是 `sorted(...)` 的副本 —— 调用方之后改 `ALLOWLISTS` 也影响不到已挂上的；
-      4. 白名单挂在**每个 Agent 自己的** AbilityManager 上 —— 四个 Agent 各一份，
-         不是一张全局表（否则「上下文隔离」就只是口号）。
-    """
     if agent_name not in ALLOWLISTS:
         raise KeyError(f"没有 {agent_name} 的白名单：禁止默认为全放行")
     allowed = sorted(ALLOWLISTS[agent_name])
@@ -969,13 +817,6 @@ def attach_allowlist(agent: Any, server: Any, agent_name: str) -> None:
 
 def _register_tool_ledger(agent: Any, calls: list[str],
                           agent_name: str = "") -> None:
-    """Capture tools through openJiuwen's synchronous callback registry.
-
-    Besides the per-Agent ledger used for allowlist / deployment evidence,
-    the same callbacks mirror every tool call to the runtime as
-    ``agent_tool_started`` / ``agent_tool_finished`` events so the desktop
-    conversation can show what the Agent is doing while it runs.
-    """
     from openjiuwen.core.single_agent.rail.base import AgentCallbackEvent
     from openjiuwen.core.single_agent.rail.base import ToolCallInputs
 
@@ -1430,11 +1271,6 @@ def agent_callback_context(agent, inputs):
 
 def build(binary_path: str = "", project_root: str = "",
           getenv=os.environ.get) -> Assembled | None:
-    """按开关建四个 ReActAgent。
-
-    返回 `None` 表示显式关闭、openJiuwen 不可用或模型配置缺失
-    （调用方回落单体）。不可用原因经 `unavailable_reason()` 取得。
-    """
     global _last_unavailable
     if not enabled(getenv):
         _last_unavailable = ""
@@ -1534,8 +1370,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
         WorkflowComponent,
     )
 
-    # These two edges are owned by this graph instance, not process globals or
-    # AgentSession ancestry. Tests replace them while exercising the real graph.
     class WorkflowSeams:
         def __init__(self):
             self.run_agent = None
@@ -1563,11 +1397,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
 
         def activate(self, *, run_agent=None, verify=None,
                      verify_configured=False, preseeded_intake=None):
-            # Assembled.run is the explicit per-run seam boundary. Honor
-            # clearing a prior test injector; build-time configure retains
-            # injected seams so later runtime probes cannot erase them.
-            # Runtime installs progress callbacks immediately before run();
-            # activate() resets per-run test seams, so preserve those callbacks.
             on_step = self.on_step
             on_enter = self.on_enter
             self.run_agent = run_agent
@@ -1623,6 +1452,7 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
             self.memory_mode = "unknown"
             self.memory_written = False
             self.diagnosis_handoff = ""
+            self.diagnosis_text = ""
             self.steps = []
             self.steps_seq = 0
             self.steps_seen = -1
@@ -1637,9 +1467,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
             self._deployfix_completed_steps = set()
             self.steps_seq = 0
             self.steps_changed = asyncio.Event()
-            # A diagnosis is followed by an actual deployment and then a new
-            # Verifier graph run. Preserve completed role ownership between
-            # those two graph executions; never carry it across projects.
             self.steps_seen = getattr(self, "steps_seen", -1)
 
         def steps_mark_dirty(self):
@@ -1734,16 +1561,8 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                 # in-flight status or a prior run's vertical flow.
                 for name, agent in agents.items():
                     agent._deployfix_tool_calls.clear()
-                    # Keep the callback-captured tool-result ledger attached
-                    # and untouched: the callbacks registered at build time
-                    # append to that exact list, and tests / resumed runs seed
-                    # it with the evidence already gathered. Each production
-                    # run builds a fresh assembly, so stale rows cannot leak.
                 runtime.intent = normalize_intent(_mission_from_query(runtime.query))
                 runtime.git_url = _git_url_from_query(runtime.query)
-                # A query can carry the verified target for this run. It
-                # supplements, but never replaces, the isolated deployment
-                # port that the Planner proves later.
                 target_port = _requested_health_port(runtime.query)
                 if target_port:
                     runtime.received_port = target_port
@@ -1772,9 +1591,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                 env["DEPLOYFIX_MCP_CONFIRM_CONTEXT"] = os.path.abspath(
                     runtime.project_root).lower() if os.name == "nt" else os.path.abspath(
                         runtime.project_root)
-            # Verification runs through a separate MCP child. Keep the
-            # per-run health URL in the current process too, so that child's
-            # environment cannot retain a setup-time blank value.
             env = server.params.setdefault("env", {})
             verify_url = str(os.environ.get("DEPLOYFIX_VERIFY_URL") or "").strip()
             if verify_url:
@@ -1783,13 +1599,10 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                 configured_port = _observed_deploy_port(runtime)
                 if configured_port:
                     env["DEPLOYFIX_VERIFY_URL"] = (
-                        "http://127.0.0.1:" + str(configured_port) + "/"
+                        "http://127.0.0.1:" + str(configured_port) +
+                        _observed_health_path(runtime, configured_port)
                     )
             elif self.state == "PLAN":
-                # Later SDK component invocations may not receive the graph's
-                # start input. Rebuild the mission from the Intake snapshot,
-                # keeping the method the intake actually declared instead of
-                # forcing every project into script.
                 declared_method = (
                     runtime.declared_deploy_method or
                     _deploy_method_from_query(runtime.query) or "script")
@@ -1800,9 +1613,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                 )
                 if getattr(runtime, "goal", ""):
                     runtime.query += "\n任务目标：" + runtime.goal
-                # The runtime has already checked the remote source before
-                # starting the graph. PLAN is now the active entry boundary,
-                # so publish it without waiting for a resumed INTAKE model.
                 if runtime.resume_state == "PLAN":
                     runtime.active_started_ms = started_ms
             if (self.state == "INTAKE" and
@@ -1869,9 +1679,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                 f"当前 Agent：{self.agent_name}\n\n当前阶段职责："
                 f"{STAGE_DUTIES[self.agent_name]}")
             if self.state == "VERIFY":
-                # 提示词侧也要带上对齐后的部署方式：mission_target 非空时
-                # 上面的“任务：”只保留目标文本，不补这一行 Verifier 就看不到
-                # 本轮实际用的部署方式了。
                 verify_method = (
                     getattr(runtime, "effective_deploy_method", "")
                     or _deploy_method_from_query(runtime.query)
@@ -1882,10 +1689,12 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                 if not runtime.received_port:
                     runtime.received_port = _observed_deploy_port(runtime)
                 if runtime.received_port:
+                    health_path = _observed_health_path(
+                        runtime, runtime.received_port)
                     query += (
                         "\n\n部署端口：" + str(runtime.received_port) +
                         "\n健康检查：http://127.0.0.1:"
-                        + str(runtime.received_port) + "/health"
+                        + str(runtime.received_port) + health_path
                     )
             if self.state == "INTAKE" and runtime.git_url:
                 query += (
@@ -1975,10 +1784,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                             runtime.received_port = deploy_port
                             runtime.requested_port = deploy_port
                 if not raw_deploy_rows:
-                    # The Planner's callback ledger normally has the actual
-                    # command. Keep the stage boundary correct for SDK
-                    # wrappers that report results through a different
-                    # callback, but never use this fallback as success proof.
                     raw_deploy_rows = [
                         row for row in runtime.tool_results
                         if _row_tool_name(row, self.agent_name) ==
@@ -1999,9 +1804,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                             and arguments.get("background")):
                         runtime.deploy_attempted = True
                         runtime.deploy_succeeded = True
-                # An exiting script command with a freshly bound, successful
-                # receipt is execution evidence. It is not a health verdict;
-                # VERIFY still requires its independent HTTP probe.
                 receipt_env = dict(os.environ)
                 receipt_env.update(server.params.get("env") or {})
                 plan_receipt = _workflow_script_receipt(receipt_env)
@@ -2020,16 +1822,9 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                 self._deployfix_raw_plan_rows = list(raw_deploy_rows)
                 self._deployfix_successful_plan_rows = list(deploy_rows)
                 self.deploy_ok = bool(deploy_rows or plan_receipt)
-                # 部署方式对齐：以 PLAN 真正成功执行过的命令为准锁定本轮的有效部署
-                # 方式；Verifier 的 verify_probe 读同一份记录（deployfix-mcp 的
-                # RecheckDeployMethod），不再出现「提示词说 script、探针却按
-                # dockerfile 去 docker build」的错位。
                 declared_method = (
                     runtime.declared_deploy_method or
                     _deploy_method_from_query(runtime.query) or "")
-                # 只有 PLAN 成功执行过可辨认的部署动作，才把观察到的形态
-                # 锁成本轮的有效口径；没有证据时不写"声明值"——那只会把
-                # 接入快照固化进 marker，挡住后续对磁盘现读的纠正。
                 observed_method = infer_effective_deploy_method(
                     deploy_rows, "")
                 effective_method = observed_method or declared_method
@@ -2062,10 +1857,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                     if _row_tool_name(row, self.agent_name) in (
                         "exec_command", "fs_patch")
                 ]
-                # The Verifier remains the sole authoritative health judge.
-                # An attempted tool call is not a repair: require a real
-                # mutation or command, and the final probe still decides
-                # whether the deployed project is actually healthy.
                 self.diagnose_ok = _diagnose_actions_succeeded(
                     action_rows,
                     require_exec_after_patch=runtime.intent == "bringup",
@@ -2080,11 +1871,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                     seams.policy_violations.append(violation)
             evidence = ""
             passed = True
-            # ``source_ready`` belongs to INTAKE, but the guarded handoff check
-            # below runs after every role. Initialize it for PLAN, DIAGNOSE,
-            # and VERIFY as well; otherwise a preseeded remote run raises an
-            # UnboundLocalError at the INTAKE boundary before the graph can
-            # hand off to DependencyPlanner.
             source_ready = bool(getattr(runtime, "source_ready", False))
             if self.state == "INTAKE" and preseeded:
                 passed = True
@@ -2092,9 +1878,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
             elif self.state == "VERIFY":
                 model_result = result
                 repaired = runtime.phase_status.get("DIAGNOSE") == "completed"
-                # The injected seam is an external authoritative probe. Use
-                # it when configured, so runtime verification and the
-                # standalone CLI validation exercise the same contract.
                 if getattr(runtime, "_verified_probe", None) is not None:
                     probe = dict(runtime._verified_probe)
                 else:
@@ -2124,9 +1907,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                     # authority either. Execute a fresh independent probe.
                     probe = None
                 elif probe is None:
-                    # A read-only status probe is independent of the Verifier's
-                    # own tool narration. Every run performs at least one fresh
-                    # probe against the run's deployment port.
                     pass
 
                 async def run_probe():
@@ -2181,18 +1961,11 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                     result = await asyncio.to_thread(invoke_verify)
                     return await result if asyncio.iscoroutine(result) else result
 
-                # The Verifier's tool result is discovery, not the final
-                # health authority: always obtain one fresh run-bound probe.
-                # A probe that was just produced above must not be discarded
-                # and re-run (that burned a second verdict per VERIFY visit).
                 if probe is None or isinstance(probe, dict):
                     probe = await run_probe()
                 if (isinstance(probe, dict) and
                         probe.get("read_only_probe") == "READ_ONLY_PROBE_FAILED" and
                         not str(probe.get("text") or "").strip()):
-                    # A failed read-only probe with no evidence is not a health
-                    # verdict. The model may have called the tool first and the
-                    # deterministic seam still has to record its own attempt.
                     probe = await run_probe()
                 runtime.verification = dict(probe) if isinstance(
                     probe, dict) else {"ok": False, "text": str(probe)}
@@ -2202,7 +1975,10 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                     target_url = str(os.environ.get("DEPLOYFIX_VERIFY_URL") or "")
                     parsed_target = urllib.parse.urlsplit(target_url)
                     if parsed_target.port != target_port:
-                        target_url = "http://127.0.0.1:" + str(target_port) + "/"
+                        target_url = (
+                            "http://127.0.0.1:" + str(target_port) +
+                            _observed_health_path(runtime, target_port)
+                        )
                     verify = getattr(runtime, "verify_callback", None)
                     if verify is None or verify is _verify_evidence:
                         probe = await asyncio.to_thread(
@@ -2224,9 +2000,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                 passed = runtime.passed
                 runtime.attempts += 1
                 if runtime.passed:
-                    # The workflow state must mirror the authoritative MCP
-                    # probe. A failure keeps the Verifier's real response for
-                    # the audit and retry path.
                     result = {
                         "output": json.dumps({
                             "project_health": "healthy",
@@ -2244,15 +2017,41 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                     runtime.active_started_ms = 0
                 if (runtime.passed and remember is not None
                         and not runtime.memory_written):
-                    diagnosis = _agent_output(result)
-                    case = memory_bridge.case_from_evidence(
-                        health_target.strip(),
-                        diagnosis or runtime.memory_context,
-                        diagnosis or "VERIFY passed",
-                        [runtime.evidence],
+                    diagnosis = str(
+                        getattr(runtime, "diagnosis_text", "") or "").strip()
+                    goal = str(getattr(runtime, "goal", "") or "").strip()
+                    if not goal:
+                        goal = str(getattr(runtime, "query", "") or "").strip()
+                    goal = goal.splitlines()[0][:200] if goal else "deploy"
+                    failure = next(
+                        (str(item).strip() for item in reversed(
+                            getattr(runtime, "failures", []) or [])
+                         if str(item).strip()),
+                        "",
                     )
+                    if diagnosis:
+                        # A real Diagnoser conclusion: remember the repair.
+                        root_cause = failure[:400] if failure else diagnosis[:400]
+                        fix = diagnosis[:1200]
+                    else:
+                        plan_ev = " ".join(str(
+                            runtime.phase_evidence.get("PLAN", "") or ""
+                        ).split())
+                        root_cause = "无故障：首次部署即通过健康核验"
+                        fix = ("可复用的部署步骤：" + plan_ev[:600]) if plan_ev                             else "首次部署即通过健康核验"
+                    case = memory_bridge.case_from_evidence(
+                        goal,
+                        root_cause,
+                        fix[:1200],
+                        [str(runtime.evidence or "")[:800]],
+                    )
+                    runtime.memory_case_preview = {
+                        "signature": goal[:120],
+                        "root_cause": root_cause[:160],
+                        "fix": fix[:160],
+                    }
                     try:
-                        memory_timeout = memory_bridge.effective_timeout_s()
+                        memory_timeout = memory_bridge.effective_write_timeout_s()
                         written = await asyncio.wait_for(
                             asyncio.to_thread(
                                 memory_bridge.call_bounded,
@@ -2260,15 +2059,18 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                                 memory_timeout,
                                 case,
                             ),
-                            timeout=memory_timeout + 0.5,
+                            timeout=memory_timeout + 1.0,
                         )
                         runtime.memory_written = written in ("jiuwen", "sqlite")
+                        runtime.memory_backend_used = str(written or "")
+                        runtime.memory_mode = (
+                            "jiuwen" if written == "jiuwen" else
+                            ("sqlite" if written == "sqlite" else
+                             getattr(runtime, "memory_mode", "unknown"))
+                        )
                     except BaseException:
                         pass
             elif self.state == "PLAN":
-                # A plan without a real command is not a deployment. A
-                # background PID is not readiness either: hold the handoff
-                # until a real readiness probe succeeds.
                 passed = bool(getattr(self, "deploy_ok", False))
                 evidence = _execution_evidence(
                     phase_ledger, self.agent_name)
@@ -2301,6 +2103,9 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
             elif self.state == "DIAGNOSE":
                 passed = bool(getattr(self, "diagnose_ok", False))
                 runtime.diagnosis_handoff = "VERIFY" if passed else ""
+                _diag_text = _agent_output(result).strip()
+                if _diag_text:
+                    runtime.diagnosis_text = _diag_text[:4000]
                 if passed:
                     evidence = _execution_evidence([
                         row for row in list(phase_ledger)
@@ -2317,9 +2122,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                         )
                     }
                 if passed and self.session is not None:
-                    # The graph decides Diagnoser's handoff inside this invoke.
-                    # Let the runtime publish the real handoff as soon as its
-                    # evidence is known instead of waiting for FINAL.
                     try:
                         await self.session.write_stream({
                             "type": "workflow_component_stream",
@@ -2338,9 +2140,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                 # after the model has had a chance to fetch it.
                 source_ready = _has_source(runtime.project_root)
                 runtime.source_ready = source_ready
-                # A clone request always needs a real source directory. A
-                # bare project/repair may legitimately analyze a not-yet-built
-                # project, but it must still contain source files to pass.
                 passed = source_ready
                 evidence = (
                     f"source={runtime.project_root}; ready={str(source_ready).lower()}"
@@ -2413,9 +2212,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
             if (self.state == "DIAGNOSE" and passed and
                     runtime.intent == "bringup" and
                     runtime.phase_status.get("PLAN") == "failed"):
-                # A deployment already ran and Diagnoser repaired its failure.
-                # Verifier can inspect that repaired state without a second
-                # project deployment.
                 runtime.phase_status["PLAN"] = "failed_repaired"
                 runtime.phase_evidence.setdefault(
                     "PLAN", "diagnosis produced a usable repair")
@@ -2427,22 +2223,17 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
                     runtime.received_port = diagnosis_port
                     runtime.requested_port = diagnosis_port
                     server.params.setdefault("env", {})["DEPLOYFIX_VERIFY_URL"] = (
-                        "http://127.0.0.1:" + str(diagnosis_port) + "/health"
+                        "http://127.0.0.1:" + str(diagnosis_port) +
+                        _observed_health_path(runtime, diagnosis_port)
                     )
                     runtime._verified_probe = None
             if (self.state == "DIAGNOSE" and not passed and
                     runtime.intent == "bringup"):
-                # A failed deployment routes here so the graph can inspect a
-                # real failure, but a role that produced no verified repair
-                # must not be reported as a failed phase that was never needed.
                 runtime.phase_status[self.state] = "not_needed"
                 runtime.phase_evidence[self.state] = (
                     evidence or "diagnosis produced no verified repair")
             if (self.state == "VERIFY" and not passed and
                     runtime.active_state == self.state):
-                # Probe acquisition and model narration can finish on
-                # different loops. Retire this role only after both reach the
-                # same graph boundary.
                 runtime.active_state = ""
                 runtime.active_agent = ""
                 runtime.active_started_ms = 0
@@ -2500,9 +2291,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
     workflow.add_conditional_connection(
         "VERIFY", _verify_router(BranchRouter, runtime))
 
-    # Publish a role as live only when the graph actually enters it. The
-    # persisted agent rows are constructed up front, so their object creation
-    # is not a role start and must never light up all four rows at once.
     for state, node in nodes.items():
         original_invoke = node.invoke
         popen_original_invoke = getattr(
@@ -2537,9 +2325,6 @@ def _build_workflow_agent(agents, server, project_root, recall=None,
     workflow_agent._deployfix_test_seams = seams
     workflow_agent._deployfix_runtime = runtime
     runtime.verify_callback = seams.verify
-    # Graph components do not get the start query after INTAKE. Build the
-    # Verifier's exact HTTP target now, so it never has to guess from stale
-    # project targets or a previous session.
     verifier_prompt = (WORKFLOW_PROMPTS["VERIFY"] +
                        "\n\n当前阶段职责：" + STAGE_DUTIES["Verifier"])
     if project_root:
@@ -2856,6 +2641,41 @@ def _deploy_succeeded(runtime) -> bool:
     return runtime.phase_status.get("PLAN") == "completed"
 
 
+def _observed_health_path(runtime, port: int = 0) -> str:
+    wanted = int(port or 0)
+    for row in reversed(list(getattr(runtime, "tool_results", []) or [])):
+        if _row_tool_name(row) not in {
+            "wait_service_ready", "http_probe", "verify_probe",
+        }:
+            continue
+        if _result_failed(row.get("result")):
+            continue
+        arguments = row.get("arguments")
+        if isinstance(arguments, str):
+            try:
+                arguments = json.loads(arguments)
+            except (TypeError, ValueError):
+                arguments = None
+        url = ""
+        if isinstance(arguments, dict):
+            url = str(arguments.get("url") or "")
+            explicit_path = str(arguments.get("path") or "").strip()
+            if not url and explicit_path.startswith("/"):
+                return explicit_path
+        if not url:
+            continue
+        try:
+            parsed = urllib.parse.urlsplit(url)
+        except ValueError:
+            continue
+        if wanted and parsed.port and int(parsed.port) != wanted:
+            continue
+        path = parsed.path or "/"
+        if path.startswith("/"):
+            return path
+    return "/"
+
+
 def _observed_deploy_port(runtime) -> int:
     """Find a readiness port, preferring one explicitly proven open."""
     claimed = int(getattr(runtime, "received_port", 0) or 0)
@@ -2883,6 +2703,11 @@ def _observed_deploy_port(runtime) -> int:
                 r"https?://(?:localhost|127\.0\.0\.1):(\d+)",
                 str(arguments.get("url") or ""),
             )
+            if not match:
+                match = re.search(
+                    r"https?://(\d+)-app\.localhost(?::\d+)?",
+                    str(arguments.get("url") or ""),
+                )
             if match and 0 < int(match.group(1)) <= 65535:
                 return int(match.group(1))
         match = re.search(
@@ -2945,19 +2770,38 @@ def _verify_text_proves_http(text: str) -> bool:
     """Reject connect-only checks when the deployment claims an HTTP service."""
     import re
 
-    if "HTTP 探测通过" in str(text or ""):
+    raw = str(text or "")
+    if "HTTP 探测通过" in raw:
         return True
-    lowered = str(text or "").lower()
-    if "验证未执行" in str(text or ""):
+    lowered = raw.lower()
+    if "验证未执行" in raw:
         return False
-    if re.search(r"(?i)\bHTTP\b[^\r\n]*\bHTTP\s+(?:[1-5]\d\d)\b",
-                 str(text or "")):
+    if "健康核验未通过" in raw or "SANDBOX_HTTP_ERROR" in raw:
+        return False
+    status = re.search(r"SANDBOX_HTTP_STATUS\s*=\s*(\d{3})\b", raw)
+    if status:
+        return 200 <= int(status.group(1)) < 300
+    if re.search(r"SANDBOX_HTTP_STATUS\s*=\s*2\d\d\b", raw):
         return True
-    if re.search(r"(?m)^\s*HTTP\s+(?:[1-5]\d\d)\b", str(text or "")):
+    if "沙箱内端口" in raw and "健康核验通过" in raw:
+        return True
+    if re.search(r"(?i)\bHTTP\b[^\r\n]*\bHTTP\s+(?:[1-5]\d\d)\b",
+                 raw):
+        return True
+    if re.search(r"(?m)^\s*HTTP\s+(?:[1-5]\d\d)\b", raw):
         return True
     if re.search(r"\bhttp\s+(?:[1-5]\d\d)\b", lowered):
         return True
-    return "http 探测" in lowered and "符合预期" in text
+    return "http 探测" in lowered and "符合预期" in raw
+
+
+def _verify_structured_proves_http(structured: dict) -> bool:
+    if not isinstance(structured, dict):
+        return False
+    if structured.get("verified") is not True:
+        return False
+    return str(structured.get("execution_plane") or "") in (
+        "sandbox", "host-docker", "host")
 
 
 def _verify_evidence(server, probe_port=None, probe_url=""):
@@ -2989,13 +2833,7 @@ def _verify_evidence(server, probe_port=None, probe_url=""):
                 project_root = str(args[index + 1])
     if project_root:
         env["DEPLOYFIX_MCP_CONFIRM_CONTEXT"] = project_root
-    # Keep the Agent's MCP session read-only. The dedicated verification client
-    # may inspect running services, but it still uses the engine's deny-by-
-    # default approval context, so it can never auto-start a deployment.
     env.pop("DEPLOYFIX_JIUWEN_PROBE_ONLY", None)
-    # The execution child and Verifier child share only this workflow nonce.
-    # MCP reads the private receipt from disk; model text and inherited env
-    # cannot supply the success data that makes a script probe pass.
     raw_args = list(server.params.get("args") or [])
     for flag in ("--probe-only-port", "--probe-only-url"):
         while flag in raw_args:
@@ -3026,9 +2864,6 @@ def _verify_evidence(server, probe_port=None, probe_url=""):
             })
             probe_args = {"port": int(probe_port)} if probe_port else {}
             if probe_url:
-                # The URL contains both the port and the project's actual
-                # health path. Passing it alone let older MCP builds keep the
-                # default "/" path even though the verifier had /health.
                 probe_args["url"] = probe_url
             trace[-1]["final_args"] = dict(probe_args)
             trace[-1]["command_args"] = list(command_args)
@@ -3054,15 +2889,26 @@ def _verify_evidence(server, probe_port=None, probe_url=""):
                 break
             if not isinstance(result.get("data"), dict):
                 result["data"] = {}
-            # The SDK's failure flag is informational here. The authoritative
-            # pass condition is the native text proving an actual HTTP 2xx/3xx
-            # from the isolated deployment target. This handles both older
-            # servers that mark a successful probe as isError and current ones.
             native_ok = bool(result.get("ok"))
             if isinstance(result["data"], dict):
                 result["data"]["agent_tool_calls"] = ["verify_probe"]
             text = str(result.get("text") or "").strip()
+            structured = result.get("data")
+            structured = structured if isinstance(structured, dict) else {}
             verified = _verify_text_proves_http(text)
+            connect_only = (
+                "OPEN" in text
+                and not re.search(r"(?i)\bHTTP\b", text)
+            )
+            if not verified and not connect_only and _verify_structured_proves_http(structured):
+                rejected = any(token in text for token in (
+                    "健康核验未通过", "SANDBOX_HTTP_ERROR",
+                    "验证未执行", "连接被拒绝", "connection refused",
+                    "Connection refused",
+                ))
+                non_http_protocol = (
+                    "非 HTTP 协议" in text and "对端以自有协议应答" in text)
+                verified = not rejected or non_http_protocol
             if isinstance(result["data"], dict):
                 result["data"].update({
                     "project_health": (
@@ -3070,9 +2916,6 @@ def _verify_evidence(server, probe_port=None, probe_url=""):
                     "passed": verified,
                     "evidence": [text] if text else [],
                 })
-            # MCPClient.call() decodes both the standard MCP error bit and the
-            # Go server's success envelope. Do not look for isError on the raw
-            # result: the Go MCP frame intentionally has no such field.
             result.pop("_mcp_result", None)
             evidence = (result.get("data") or {}).get("evidence") or []
             pass_marker = (
@@ -3125,9 +2968,6 @@ def _workflow_script_receipt(env):
     root = str(env.get("DEPLOYFIX_MCP_CONFIRM_CONTEXT") or "").strip()
     storage = str(env.get("DEPLOYFIX_JIUWEN_SCRIPT_RECEIPT_ROOT") or "").strip()
     nonce = str(env.get("DEPLOYFIX_JIUWEN_SCRIPT_RECEIPT_NONCE") or "").strip()
-    # The MCP SDK creates its own random session id for the execution child.
-    # That id cannot identify the owning UI session. The private nonce, root,
-    # and exact deploy.sh path bind this receipt to the current workflow.
     if not all((root, storage, nonce)):
         return None
     try:
@@ -3174,15 +3014,6 @@ def _description_for(agent_name: str) -> str:
 
 
 def _server_id(project_root: str) -> str:
-    """`server_id` 必须随项目变 —— 否则第二次注册会**静默复用第一份配置**。
-
-    实测（2026-11-30）：`Runner.resource_mgr` 按 `server_id` 存资源，
-    同一批里连注册两个不同 `--project-root`，第二个返回 `Ok` 但
-    `get_mcp_server_config("deployfix").params["args"]` 仍是**第一个**项目。
-    表现：整批评测所有场景的 Agent 都在改第一个场景的目录 —— 18 个场景只写了 1 个。
-    这不是能靠「用完删掉」绕过去的：注册是全局的，删与加之间还有竞态。
-    让 id 跟着项目走，每个场景天然各接各的。
-    """
     if not project_root:
         return MCP_SERVER_NAME
     digest = hashlib.sha1(os.path.abspath(project_root).encode("utf-8")).hexdigest()[:10]

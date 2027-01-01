@@ -9,13 +9,6 @@ import (
 	"deployfix/src/internal/tools"
 )
 
-// readOnlyTools 是**默认放行**的只读工具集。
-//
-// 为什么要有这份清单：MCP 这一层是新开的一个入口，而妙手既有的执行类工具背后是
-// 审批链 + 沙箱 + 审计（`internal/sandbox` / `internal/agent`）。MCP 侧若默认全放行，
-// 等于**绕过审批**从另一条路执行命令 —— 那是把安全等级往下调，本任务明确不允许。
-// 所以默认只开只读面；写/执行类必须显式设 `DEPLOYFIX_JIUWEN_MCP_WRITE=1`，
-// 且**仍然**受引擎那一侧的审批与沙箱约束（本层从不自己执行命令）。
 var readOnlyTools = map[string]bool{
 	"read_file":          true,
 	"list_dir":           true,
@@ -35,13 +28,6 @@ func AllowedByDefault(name string) bool {
 	return !isAgentControlTool(name) && readOnlyTools[name]
 }
 
-// CallTool 执行一次工具调用，返回既有的 `tools.ToolResult`（**不改语义**）。
-//
-// 三层拦截都在调用 `Execute` **之前**，顺序是判据：
-//  1. **未知工具**先报（否则空上下文会把「名字打错」误报成「上下文缺失」）；
-//  2. 写/执行类工具在闸门关着时直接拒绝（理由里点名闸门）；
-//  3. 闸门开着也**不自己执行** —— 转给同一个 `ToolRegistry.Execute`，
-//     审批、沙箱、审计、截断、`tool_result` 指纹全部照旧。
 func CallTool(reg *tools.ToolRegistry, writeGateOpen bool, ctx *tools.ToolContext, deps tools.Deps, name string,
 	args *pyjson.Object) tools.ToolResult {
 	return CallToolWithEnv(reg, writeGateOpen, ctx, deps, nil, name, args)
@@ -96,6 +82,10 @@ func callTool(reg *tools.ToolRegistry, writeGateOpen bool, ctx *tools.ToolContex
 	if ctx == nil {
 		return tools.ToolResult{OK: false, Output: "缺少工具上下文（ToolContext 为空）"}
 	}
+	originalContext := ctx
+	// One call owns exactly one execution-evidence batch. The stdio handler
+	// reuses its context across calls, so stale evidence must never be replayed.
+	originalContext.ExecutionRecords = nil
 	if runtimeEnv != nil && ctx.SandboxRunner != nil {
 		copied := *ctx
 		if bridged, ok := ctx.SandboxRunner.(envSandboxRunner); ok {
@@ -112,6 +102,13 @@ func callTool(reg *tools.ToolRegistry, writeGateOpen bool, ctx *tools.ToolContex
 		}
 		ctx = &copied
 	}
+	// Ownership bounds and callbacks are part of the base process context,
+	// not the temporary apply-once copy used by the approval runner.
+	if ctx != originalContext {
+		ctx.SandboxGateOpen = originalContext.SandboxGateOpen
+		ctx.ExcludedPorts = originalContext.ExcludedPorts
+		ctx.OwnedProbe = originalContext.OwnedProbe
+	}
 	if name == "verify_probe" && readOnlyProbeEnv(runtimeEnv) {
 		probeCtx := *ctx
 		probeCtx.Config = map[string]any{"approval": map[string]any{
@@ -121,7 +118,17 @@ func callTool(reg *tools.ToolRegistry, writeGateOpen bool, ctx *tools.ToolContex
 		probeCtx.ApprovedFamilies = map[string]bool{}
 		ctx = &probeCtx
 	}
-	return reg.Execute(overlaySystemDeps(deps), name, args, ctx)
+	if ctx != originalContext {
+		ctx.ExecutionRecords = nil
+	}
+	result := reg.Execute(overlaySystemDeps(deps), name, args, ctx)
+	if ctx != nil && len(ctx.ExecutionRecords) > 0 {
+		// The caller owns the original context. Merge only the newly produced
+		// host evidence so a copied context cannot hide a sandbox refusal.
+		originalContext.ExecutionRecords = append(originalContext.ExecutionRecords,
+			ctx.ExecutionRecords...)
+	}
+	return result
 }
 
 // CallToolConfirmed runs a gated tool only after Confirm accepts its exact

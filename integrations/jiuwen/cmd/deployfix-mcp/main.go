@@ -1,21 +1,3 @@
-// Command deployfix-mcp 把妙手的工具注册表导出成 MCP Server（stdio）。
-//
-// # 它为什么不是 internal/httpapi 的一部分
-//
-// 妙手自己的 HTTP 面有 59 条路由、每条都钉在文档守卫上；MCP 的消费者是 openJiuwen 侧的 Agent，
-// 不是界面。独立二进制 = 独立 mux = 不碰那条守卫。
-//
-// # 用法
-//
-//	deployfix-mcp                   # stdio 服务（MCP 默认传输）
-//	deployfix-mcp --dump-schemas    # 把 tools/list 的结果打到 stdout（判据脚本用）
-//	deployfix-mcp --list-names      # 只打工具名，一行一个
-//	deployfix-mcp --version
-//
-// # 安全
-//
-// **只读工具面**：本进程只导 schema 与转发 tools/call，审批/沙箱/审计仍由引擎那一侧负责；
-// 它不会自己执行任何命令，也不会自己去连网。
 package main
 
 import (
@@ -24,16 +6,22 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 
 	"deployfix/src/integrations/jiuwen/internal/export"
 	"deployfix/src/integrations/jiuwen/internal/mcp"
 	"deployfix/src/integrations/jiuwen/internal/sandboxadapter"
+	"deployfix/src/internal/deployed"
+	"deployfix/src/internal/envfingerprint"
 	"deployfix/src/internal/intake"
 	"deployfix/src/internal/models"
+	"deployfix/src/internal/procs"
 	"deployfix/src/internal/pyjson"
 	"deployfix/src/internal/tools"
 )
@@ -93,7 +81,19 @@ func main() {
 		}
 	}
 	ctx.SessionID = os.Getenv("DEPLOYFIX_JIUWEN_MCP_SESSION")
+	ctx.RequireOwnedProbe = true
+	ctx.OwnedProbe = deployedPortOwnership(deploymentHome(os.Getenv), *projectRoot)
+	ctx.ExcludedPorts = controlPlanePorts(os.Getenv)
+	sessionDir := strings.TrimSpace(os.Getenv("DEPLOYFIX_JIUWEN_MCP_SESSION_DIR"))
+	if sessionDir != "" {
+		ctx.SessionDir = sessionDir
+	}
+	_ = os.MkdirAll(ctx.SessionDir, 0o755)
 	approvalContext := mcp.ConfirmationContext(*projectRoot)
+	ctx.OwnedProbe = deployedPortOwnership(deploymentHome(os.Getenv), approvalContext)
+	if raw := strings.TrimSpace(os.Getenv("DEPLOYFIX_JIUWEN_REDACT_SCRIPT_EVIDENCE")); raw == "1" || strings.EqualFold(raw, "true") {
+		ctx.RedactScriptEvidence = true
+	}
 	handlerContext := ctx
 	normalizedApprovalContext := mcp.AutomaticT1PatchContext(os.Getenv)
 	if ctx != nil && mcp.AutomaticT1PatchApproval(os.Getenv) {
@@ -105,13 +105,10 @@ func main() {
 		} else {
 			approvalContext = configured
 		}
-		// Tool paths and approval context must name the same project. The
-		// workflow sets this env when the stdio child's project-root argument
-		// alone differs in lexical form (for example, an absolute Windows path
-		// versus the caller's canonical path).
 		if handlerContext != nil {
 			handlerContext.Project.Root = configured
 			handlerContext.RootSet = tools.NewRootSet(configured)
+			ctx.OwnedProbe = deployedPortOwnership(deploymentHome(os.Getenv), configured)
 		}
 	}
 	configureSandbox(ctx, os.Getenv)
@@ -120,6 +117,9 @@ func main() {
 	// Interactive stdin belongs to JSON-RPC, so the server never reads a
 	// human answer from it. A write gate alone is not approval.
 	handler := mcp.CallHandler{Registry: reg, Context: handlerContext,
+		Deps: tools.Deps{Pids: backgroundProcessRecorder{
+			home: deploymentHome(os.Getenv), sessionID: ctx.SessionID, sessionDir: ctx.SessionDir,
+		}},
 		WriteGate: mcp.WriteGateOpen(os.Getenv),
 		Confirm: func() func(tools.ApprovalRequest) bool {
 			if mcp.AgentCanRunMultiStep(os.Getenv) {
@@ -132,28 +132,220 @@ func main() {
 		ScriptReceiptNonce: os.Getenv("DEPLOYFIX_JIUWEN_SCRIPT_RECEIPT_NONCE"),
 		Introspection:      true,
 		RuntimeEnv:         runtimeEnv,
-		SandboxEnv:         runtimeEnv}
+		SandboxEnv:         runtimeEnv,
+		OnExecution: func(record tools.ExecutionRecord) {
+			persistExecutionEvidence(ctx, record)
+		}}
 	if err := serve(reg, handler, stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "deployfix-mcp: "+err.Error())
 		os.Exit(1)
 	}
 }
 
-// configureSandbox installs the execution sink only when the N3 gate is open.
-func configureSandbox(ctx *tools.ToolContext, getenv func(string) string) {
-	if ctx == nil || !export.GatesFrom(getenv).Sandbox {
-		return
+func sandboxPreviewURL(port int) string {
+	if port <= 0 || port > 65535 {
+		return ""
 	}
-	ctx.SandboxRunner = &sandboxadapter.BridgeRunner{Env: getenv}
+	base := strings.TrimSpace(os.Getenv("DEPLOYFIX_JIUWEN_SANDBOX_BASE_URL"))
+	if base == "" {
+		base = "http://127.0.0.1:8080"
+	}
+	parsed, err := url.Parse(base)
+	if err != nil || parsed.Host == "" {
+		return ""
+	}
+	host := strings.ToLower(parsed.Hostname())
+	if host != "127.0.0.1" && host != "localhost" && host != "::1" {
+		return ""
+	}
+	published := parsed.Port()
+	if published == "" {
+		if parsed.Scheme == "https" {
+			published = "443"
+		} else {
+			published = "80"
+		}
+	}
+	return "http://" + strconv.Itoa(port) + "-app.localhost:" + published + "/"
 }
 
-// serve 是 stdio 主循环：读一帧 → 处理 → 写一帧。**EOF 是正常结束（退出码 0）**。
-//
-// `tools/call` 走 `HandleWithCall`：它与进程内路径共用同一个 `ToolRegistry.Execute`，
-// 所以两条路径的输出逐字节一致（判据见 `internal/mcp/parity_test.go`）。
+func sandboxRuntimeRoot(getenv func(string) string) string {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	for _, key := range []string{"DEPLOYFIX_JIUWEN_RUNTIME", "DEPLOYFIX_JIUWEN_RUNTIME_ROOT"} {
+		if value := strings.TrimSpace(getenv(key)); value != "" {
+			return value
+		}
+	}
+	if executable, err := os.Executable(); err == nil {
+		dir := filepath.Dir(executable)
+		for _, root := range []string{filepath.Join(dir, "jiuwen"), dir} {
+			if info, statErr := os.Stat(filepath.Join(root, "ojw", "__init__.py")); statErr == nil && !info.IsDir() {
+				return root
+			}
+		}
+	}
+	return ""
+}
+
+func discoverSandboxBaseURL(getenv func(string) string) string {
+	names := strings.TrimSpace(getenv("DEPLOYFIX_JIUWEN_SANDBOX_CONTAINER"))
+	if names == "" {
+		names = "deployfix-aio"
+	}
+	cmd := exec.Command("docker", "port", names, "8080/tcp")
+	cmd.Env = os.Environ()
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		// docker port prints "127.0.0.1:18080" (or "[::]:18080").
+		index := strings.LastIndex(line, ":")
+		if index < 0 || index == len(line)-1 {
+			continue
+		}
+		port, conv := strconv.Atoi(line[index+1:])
+		if conv != nil || port <= 0 || port > 65535 {
+			continue
+		}
+		return "http://127.0.0.1:" + strconv.Itoa(port)
+	}
+	return ""
+}
+
+// configureSandbox installs the execution sink only when the N3 gate is open.
+func configureSandbox(ctx *tools.ToolContext, getenv func(string) string) {
+	if ctx == nil {
+		return
+	}
+	open := export.GatesFrom(getenv).Sandbox
+	ctx.SandboxGateOpen = open
+	if !open {
+		ctx.SandboxRunner = nil
+		return
+	}
+	if getenv != nil && strings.TrimSpace(getenv("DEPLOYFIX_JIUWEN_SANDBOX_BASE_URL")) == "" {
+		if discovered := discoverSandboxBaseURL(getenv); discovered != "" {
+			_ = os.Setenv("DEPLOYFIX_JIUWEN_SANDBOX_BASE_URL", discovered)
+		}
+	}
+	if getenv != nil && strings.TrimSpace(getenv("PYTHONPATH")) == "" {
+		if root := sandboxRuntimeRoot(getenv); root != "" {
+			_ = os.Setenv("PYTHONPATH", root)
+		}
+	}
+	python := strings.TrimSpace(getenv("DEPLOYFIX_JIUWEN_SANDBOX_PYTHON"))
+	if python == "" {
+		python = sandboxPythonFromRuntime(getenv)
+	}
+	ctx.SandboxRunner = &sandboxadapter.BridgeRunner{Env: getenv, Python: python}
+	ctx.SandboxRunner = &sandboxadapter.BridgeRunner{
+		Env: getenv, Python: python,
+		Overrides: map[string]string{"DEPLOYFIX_JIUWEN_SANDBOX_TIMEOUT": sandboxCommandTimeout(getenv)},
+	}
+	ctx.SandboxHTTPProbe = func(port int, path string) (bool, string) {
+		if ctx.SandboxRunner == nil || port <= 0 || port > 65535 {
+			return false, "沙箱执行器不可用"
+		}
+		if path == "" {
+			path = "/"
+		}
+		script := "import sys,socket,urllib.request;u='http://127.0.0.1:" +
+			strconv.Itoa(port) + path + "';" +
+			"\ntry:\n r=urllib.request.urlopen(u,timeout=3);print('SANDBOX_HTTP_STATUS='+str(r.status));sys.exit(0)" +
+			"\nexcept Exception as e:\n print('SANDBOX_HTTP_ERROR='+str(e))" +
+			"\ntry:\n s=socket.create_connection(('127.0.0.1'," + strconv.Itoa(port) + "),3);s.settimeout(1.0);" +
+			"s.sendall(b'GET / HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\n\\r\\n');" +
+			"data=s.recv(64);s.close();" +
+			"print('SANDBOX_TCP_REACHABLE=1');print('SANDBOX_TCP_BANNER='+repr(data[:32]));sys.exit(2)" +
+			"\nexcept Exception as e2:\n print('SANDBOX_TCP_ERROR='+str(e2));sys.exit(1)"
+		res, err := ctx.SandboxRunner.RunSandbox(tools.SandboxCommand{
+			Argv: []string{"python3", "-c", script}, Tier: 2,
+			ProjectRoot: ctx.Project.Root, TimeoutSeconds: 15,
+		}, nil)
+		if err != nil || !res.Sandboxed {
+			detail := "沙箱内探测失败"
+			if err != nil {
+				detail += "：" + err.Error()
+			}
+			return false, detail
+		}
+		text := strings.TrimSpace(res.Stdout + "\n" + res.Stderr)
+		if res.ExitCode == 0 && strings.Contains(text, "SANDBOX_HTTP_STATUS=2") {
+			return true, "沙箱内 HTTP 可达（" + text + "）"
+		}
+		if res.ExitCode == 2 && strings.Contains(text, "SANDBOX_TCP_REACHABLE=1") {
+			banner := ""
+			for _, line := range strings.Split(text, "\n") {
+				if strings.HasPrefix(strings.TrimSpace(line), "SANDBOX_TCP_BANNER=") {
+					banner = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "SANDBOX_TCP_BANNER="))
+				}
+			}
+			return true, "沙箱内 TCP 可达（非 HTTP 协议，服务有应答 " + banner + "）"
+		}
+		return false, "沙箱内 HTTP 不可达（exit=" + strconv.Itoa(res.ExitCode) + "）：" + text
+	}
+}
+
+// sandboxCommandTimeout bounds one host-side sandbox bridge call. The value
+// is an execution bound, not the agent's total command timeout: sandbox
+// services are reachable locally and a refused bridge must surface quickly.
+func sandboxCommandTimeout(getenv func(string) string) string {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	seconds := int64(60)
+	if raw := strings.TrimSpace(getenv("DEPLOYFIX_JIUWEN_SANDBOX_TIMEOUT")); raw != "" {
+		if parsed, err := strconv.ParseInt(raw, 10, 64); err == nil && parsed > 0 {
+			seconds = parsed
+		}
+	}
+	if seconds > 90 {
+		seconds = 90
+	}
+	return strconv.FormatInt(seconds, 10)
+}
+
+func sandboxPythonFromRuntime(getenv func(string) string) string {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	if explicit := strings.TrimSpace(getenv("DEPLOYFIX_JIUWEN_SANDBOX_PYTHON")); explicit != "" {
+		return explicit
+	}
+	var roots []string
+	for _, key := range []string{"DEPLOYFIX_JIUWEN_RUNTIME", "DEPLOYFIX_JIUWEN_RUNTIME_ROOT"} {
+		if value := strings.TrimSpace(getenv(key)); value != "" {
+			roots = append(roots, value)
+		}
+	}
+	if executable, err := os.Executable(); err == nil {
+		dir := filepath.Dir(executable)
+		roots = append(roots, filepath.Join(dir, "jiuwen"), dir)
+	}
+	candidates := []string{
+		filepath.Join("python", "python.exe"),
+		filepath.Join("python", "bin", "python3"),
+		filepath.Join("python", "python"),
+	}
+	for _, root := range roots {
+		for _, relative := range candidates {
+			name := filepath.Join(root, relative)
+			if info, err := os.Stat(name); err == nil && !info.IsDir() {
+				return name
+			}
+		}
+	}
+	return ""
+}
+
 func serve(reg *tools.ToolRegistry, handler mcp.CallHandler, in io.Reader, out io.Writer) error {
-	// ⚠ **只包一次**：`bufio.Reader` 会预读，每帧新建一个实例会把多读进来的后续帧丢掉
-	// （表现为「只回第一帧，后面全部静默消失」）。`ReadFrame` 对 `*bufio.Reader` 直接复用。
 	reader, ok := in.(*bufio.Reader)
 	if !ok {
 		reader = bufio.NewReader(in)
@@ -187,7 +379,6 @@ func serve(reg *tools.ToolRegistry, handler mcp.CallHandler, in io.Reader, out i
 		}
 		req, protoErr := mcp.ParseRequest(line)
 		if protoErr != nil {
-			// 解析失败的帧没有可信 id：仍回一帧错误（协议允许），但**不带 id**。
 			resp := *protoErr
 			if !req.HasID {
 				resp.ID = nil
@@ -197,7 +388,6 @@ func serve(reg *tools.ToolRegistry, handler mcp.CallHandler, in io.Reader, out i
 			}
 		} else if req.HasID {
 			if resp, ok := mcp.HandleWithCallMaybe(handler, req); !ok {
-				// 通知：静默丢弃。**什么都不写** —— 写一帧空 id 的响应会让对端判成连接损坏。
 			} else if err := emit(resp); err != nil {
 				return err
 			}
@@ -227,8 +417,63 @@ func dump(reg *tools.ToolRegistry, out io.Writer) error {
 
 var _ = export.GatesFrom // 开关在本包的下一任务（tools/call 与降级接线）里消费
 
-// buildContext 造一份工具上下文。**只读面**用它即可：`Project.Root` 决定相对路径的解析基准，
-// 其余字段（审批、预算、审计）留空 —— 这一层不执行命令、不写文件、不问预算。
+// envFingerprintModels maps the envfingerprint package's ordered pyjson
+// objects into the public models.EnvFingerprint consumed by tools.
+func envFingerprintModels(facts *envfingerprint.Fingerprint) models.EnvFingerprint {
+	out := models.NewEnvFingerprint()
+	if facts == nil {
+		return out
+	}
+	out.System = facts.System
+	out.Machine = facts.Machine
+	out.Platform = facts.Platform
+	out.Kernel = facts.Kernel
+	out.DockerVersion = facts.DockerVersion
+	out.ComposeVersion = facts.ComposeVersion
+	out.KubectlVersion = facts.KubectlVersion
+	out.HelmVersion = facts.HelmVersion
+	out.Runtimes = objectStringPtrMap(facts.Runtimes)
+	out.RuntimeExec = objectStringMap(facts.RuntimeExec)
+	out.Tools = objectStringPtrMap(facts.Tools)
+	out.EnvKind = facts.EnvKind
+	out.DiskFreeGB = facts.DiskFreeGB
+	out.ProxyEnv = facts.ProxyEnv
+	out.PortsInUse = append([]int{}, facts.PortsInUse...)
+	out.FreeMemMB = facts.FreeMemMB
+	out.CPUCount = facts.CPUCount
+	return out
+}
+
+func objectStringPtrMap(source *pyjson.Object) map[string]*string {
+	if source == nil {
+		return map[string]*string{}
+	}
+	out := map[string]*string{}
+	for _, field := range source.Fields() {
+		text := ""
+		if field.Value != nil {
+			text = fmt.Sprint(field.Value)
+		}
+		value := text
+		out[field.Key] = &value
+	}
+	return out
+}
+
+func objectStringMap(source *pyjson.Object) map[string]string {
+	if source == nil {
+		return map[string]string{}
+	}
+	out := map[string]string{}
+	for _, field := range source.Fields() {
+		if field.Value == nil {
+			continue
+		}
+		out[field.Key] = fmt.Sprint(field.Value)
+	}
+	return out
+}
+
 func buildContext(root string) *tools.ToolContext {
 	if root == "" {
 		root, _ = os.Getwd()
@@ -240,24 +485,17 @@ func buildContext(root string) *tools.ToolContext {
 	if err != nil {
 		sessionDir = root
 	}
-	// ⚠ 必须走**真的画像推导**：只填 `Root` 的 `ProjectProfile{}` 会让每个工具都以为
-	// 「这个项目没有形态、没有技术栈、没有健康目标」。表现（2026-11-30 真机踩到）：
-	// 一个明明有 `docker-compose.yml` 的项目，`verify_probe` 一直回
-	// 「script 部署方式：无 compose 服务模型 … 无端口观测目标」—— 因为 DeployMethod 是空的。
-	// 四个 Agent 就在这条死路上打转：改对了也判不过。
-	//
-	// 推导失败（YAML 坏了之类）不假装成功：如实带 warnings 走空的画像，
-	// 让工具按「认不出形态」重跑识别，而不是在这里编一个。
 	profile := models.ProjectProfile{Root: root}
 	intakeDeps := intake.System(intake.SystemOptions{GateEnv: os.Getenv})
 	if built, err := intakeDeps.BuildProfile(root, nil, nil); err == nil && built != nil {
 		profile = *built
 	}
-	ctx := tools.NewToolContext(profile, models.EnvFingerprint{}, sessionDir)
-	// 部署方式对齐：PLAN 真正部署完之后，工作流会把「实际用的部署方式」写进
-	// <root>/.deployfix/deploy-method.json（见 ojw/agents/assembly.py）。
-	// verify_probe 每次调用都现读这份记录，保证「怎么部署的，就怎么验证」；
-	// 没有记录时回退到现读磁盘形态（与 classic Web 流程 web/run.go 同一个接缝）。
+	envDeps := envfingerprint.System(envfingerprint.SystemOptions{
+		GateEnv: os.Getenv,
+		Environ: os.Getenv,
+	})
+	facts := envfingerprint.CollectEnv(envDeps)
+	ctx := tools.NewToolContext(profile, envFingerprintModels(facts), sessionDir)
 	ctx.RecheckDeployMethod = func(target string) string {
 		if recorded := recordedDeployMethod(target); recorded != "" {
 			return recorded
@@ -268,11 +506,243 @@ func buildContext(root string) *tools.ToolContext {
 	return ctx
 }
 
-// recordedDeployMethod 读取工作流在 PLAN 结束后锁定的有效部署方式。
-//
-// 只有白名单里的形态才算数；文件缺失 / 损坏 / 值不认识一律回 ""（交回磁盘现读）。
-// 这是「对齐」的读端：写端在 integrations/jiuwen/python/ojw/agents/assembly.py 的
-// record_effective_deploy_method()，每次新运行开始时清掉上一轮的记录。
+// controlPlanePorts returns local control-plane endpoints that must never be
+// accepted as evidence that a project's own service is healthy.
+func controlPlanePorts(getenv func(string) string) []int {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	var out []int
+	add := func(raw string) {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			return
+		}
+		if !strings.Contains(raw, "://") {
+			raw = "http://" + raw
+		}
+		if parsed, err := url.Parse(raw); err == nil && parsed.Port() != "" {
+			if value, conv := strconv.Atoi(parsed.Port()); conv == nil && value > 0 {
+				for _, existing := range out {
+					if existing == value {
+						return
+					}
+				}
+				out = append(out, value)
+			}
+		}
+	}
+	add(getenv("DEPLOYFIX_JIUWEN_SANDBOX_BASE_URL"))
+	if len(out) == 0 {
+		out = append(out, 8080)
+	}
+	return out
+}
+
+// deployedPortOwnership checks the durable project/process registries plus
+// the actual listening socket owner. It intentionally does not trust the
+// current MCP call's BgPids because deployfix-mcp may be a fresh process.
+func deployedPortOwnership(home, root string) func(port int) (bool, string) {
+	return func(port int) (bool, string) {
+		if port <= 0 || port > 65535 {
+			return false, "非法端口"
+		}
+		if home == "" {
+			return false, "DeployFix 状态目录不可用"
+		}
+		deps := deployed.System(home)
+		listeners := deployed.ListenRows(deps)
+		parents := procs.ParentMapInt(deps.ProcDeps)
+		owners := deployed.PortOwners(port, deps, listeners, parents)
+		if len(owners) == 0 {
+			return false, "没有监听到该端口或无法识别占用者"
+		}
+		for _, owner := range owners {
+			if truthyOwner(owner["registered"]) && sameOwnedRoot(fmt.Sprint(owner["root"]), root) {
+				return true, ""
+			}
+			cmdline := strings.ToLower(fmt.Sprint(owner["cmdline"]))
+			if root != "" && strings.Contains(strings.ReplaceAll(cmdline, "\\", "/"),
+				strings.ToLower(strings.ReplaceAll(filepath.Clean(root), "\\", "/"))) {
+				return true, ""
+			}
+		}
+		first := owners[0]
+		return false, fmt.Sprintf("监听进程 pid=%v 属于 %v", first["pid"],
+			firstName(first))
+	}
+}
+
+func truthyOwner(value any) bool {
+	switch v := value.(type) {
+	case bool:
+		return v
+	case string:
+		return strings.EqualFold(v, "true") || v == "1"
+	default:
+		return false
+	}
+}
+
+func firstName(owner map[string]any) string {
+	if owner["registered"] == true {
+		if name := strings.TrimSpace(fmt.Sprint(owner["project"])); name != "" && name != "<nil>" {
+			return "项目「" + name + "」"
+		}
+	}
+	return "其它服务"
+}
+
+func sameOwnedRoot(candidate, root string) bool {
+	if strings.TrimSpace(candidate) == "" || strings.TrimSpace(root) == "" {
+		return false
+	}
+	left := filepath.Clean(candidate)
+	right := filepath.Clean(root)
+	if os.PathSeparator == '\\' {
+		return strings.EqualFold(left, right)
+	}
+	return left == right
+}
+
+// deploymentHome is the durable DeployFix state directory used by the
+// desktop app and the standalone CLI.
+func deploymentHome(getenv func(string) string) string {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	if value := strings.TrimSpace(getenv("DEPLOYFIX_HOME")); value != "" {
+		return value
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".deployfix")
+}
+
+// backgroundProcessRecorder persists background services through procs.Record
+// so the deployed page can stop them after the MCP process has exited.
+type backgroundProcessRecorder struct {
+	home       string
+	sessionID  string
+	sessionDir string
+}
+
+func (r backgroundProcessRecorder) Record(pid int, root, cwd string, argv []string,
+	sessionID, sessionDir string, port int, logPath, label string) {
+	if r.home == "" || pid <= 0 {
+		return
+	}
+	if sessionID == "" {
+		sessionID = r.sessionID
+	}
+	if sessionDir == "" {
+		sessionDir = r.sessionDir
+	}
+	procs.Record(r.home, procs.System(), pid, root, cwd, argv,
+		sessionID, sessionDir, port, label, logPath)
+}
+
+// persistExecutionEvidence records sandbox and background-process provenance
+// in the durable session directory so it survives MCP calls and process exit.
+func persistExecutionEvidence(ctx *tools.ToolContext, record tools.ExecutionRecord) {
+	if ctx == nil {
+		return
+	}
+	dir := strings.TrimSpace(ctx.SessionDir)
+	if dir == "" {
+		return
+	}
+	path := filepath.Join(dir, "execution_evidence.jsonl")
+	entry := map[string]any{
+		"tool": record.Tool, "ok": record.OK, "sandboxed": record.Sandboxed,
+		"execution_plane": record.ExecutionPlane, "exit_code": record.ExitCode,
+		"port": record.Port, "pid": record.PID, "url": record.URL,
+		"http_status": record.HTTPStatus, "detail": record.Detail,
+		"argv": record.Argv,
+	}
+	if payload, err := json.Marshal(entry); err == nil {
+		if file, openErr := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); openErr == nil {
+			_, _ = file.Write(append(payload, '\n'))
+			_ = file.Close()
+		}
+	}
+	if record.PID > 0 {
+		hostOwned := record.ExecutionPlane == "host" || record.ExecutionPlane == "host-docker"
+		if hostOwned {
+			writeBackgroundPID(dir, record.PID)
+			home := deploymentHome(os.Getenv)
+			if home != "" {
+				argv := record.Argv
+				label := ""
+				if len(argv) > 0 {
+					label = filepath.Base(argv[0])
+				}
+				procs.Record(home, procs.System(), record.PID, record.Root,
+					record.Cwd, argv, ctx.SessionID, dir, record.Port, label, "")
+			}
+		} else if record.ExecutionPlane == "sandbox" {
+			writeSandboxBackgroundPID(dir, record.PID, record.Port)
+		}
+	}
+}
+
+func writeBackgroundPID(dir string, pid int) {
+	if pid <= 0 {
+		return
+	}
+	path := filepath.Join(dir, "bg_pids.json")
+	rows := []int{}
+	if raw, err := os.ReadFile(path); err == nil {
+		var parsed struct {
+			PIDs []any `json:"pids"`
+		}
+		if json.Unmarshal(raw, &parsed) == nil {
+			for _, value := range parsed.PIDs {
+				if n, ok := value.(float64); ok && int(n) > 0 {
+					rows = append(rows, int(n))
+				}
+			}
+		}
+	}
+	for _, existing := range rows {
+		if existing == pid {
+			return
+		}
+	}
+	rows = append(rows, pid)
+	if payload, err := json.Marshal(map[string]any{"pids": rows}); err == nil {
+		_ = os.WriteFile(path, payload, 0o644)
+	}
+}
+
+// writeSandboxBackgroundPID stores a container-local PID separately so it is
+// visible for diagnostics but never handed to host process cleanup.
+func writeSandboxBackgroundPID(dir string, pid, port int) {
+	if pid <= 0 {
+		return
+	}
+	path := filepath.Join(dir, "sandbox_bg_pids.json")
+	type row struct {
+		PID  int `json:"pid"`
+		Port int `json:"port,omitempty"`
+	}
+	rows := []row{}
+	if raw, err := os.ReadFile(path); err == nil {
+		_ = json.Unmarshal(raw, &rows)
+	}
+	for _, existing := range rows {
+		if existing.PID == pid && existing.Port == port {
+			return
+		}
+	}
+	rows = append(rows, row{PID: pid, Port: port})
+	if payload, err := json.Marshal(map[string]any{"pids": rows}); err == nil {
+		_ = os.WriteFile(path, payload, 0o644)
+	}
+}
+
 func recordedDeployMethod(root string) string {
 	if strings.TrimSpace(root) == "" {
 		return ""

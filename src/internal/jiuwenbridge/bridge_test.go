@@ -318,6 +318,9 @@ func TestBridgeEnvironmentIsolatesBundledPython(t *testing.T) {
 	if got := env["PYTHONNOUSERSITE"]; got != "1" {
 		t.Errorf("PYTHONNOUSERSITE = %q，应当是 1", got)
 	}
+	if got := env["DEPLOYFIX_JIUWEN_SANDBOX_PYTHON"]; got != runtimePythonPath(filepath.Join(root, "runtime")) {
+		t.Errorf("sandbox interpreter = %q, want bundled runtime python", got)
+	}
 	if _, ok := env["PYTHONHOME"]; ok {
 		t.Errorf("PYTHONHOME must not leak into the bundled runtime: %q",
 			env["PYTHONHOME"])
@@ -1202,4 +1205,40 @@ func waitForStatus(t *testing.T, bridge *Bridge, want string) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatalf("等不到状态 %q，当前 %+v", want, bridge.Status())
+}
+
+func TestWorkflowCompletedExposesRunMemoryAudit(t *testing.T) {
+	bridge := New(Options{})
+	// A completed run always has a RunID + invoked agents; seed that state so
+	// the probe-refresh preservation branch applies.
+	bridge.status.RunID = "run-memory-audit" // production sets this in Start()
+	bridge.applyEvent(Event{Event: "agent_started", Agent: "Verifier"})
+	bridge.applyEvent(Event{Event: "workflow_completed", WorkflowComplete: true,
+		ProjectVerdict: "healthy",
+		Memory: map[string]any{
+			"enabled": true, "last_mode": "jiuwen", "runtime_mode": "jiuwen",
+			"written": true, "write_diagnostic": "written to openJiuwen long-term memory",
+		}})
+	status := bridge.Status()
+	if status.RunMemory == nil {
+		t.Fatal("workflow_completed must retain the memory audit")
+	}
+	if status.RunMemory["last_mode"] != "jiuwen" || status.RunMemory["written"] != true {
+		t.Fatalf("run memory audit lost: %+v", status.RunMemory)
+	}
+	// A readiness probe refresh must not erase the last run's audit.
+	before := bridge.Status()
+	if before.RunID == "" || !before.Agents.Invoked {
+		t.Fatalf("precondition missing: run_id=%q invoked=%v", before.RunID, before.Agents.Invoked)
+	}
+	bridge.setProbe(Status{Status: StatusReady, Memory: MemoryFeatureForTest()})
+	after := bridge.Status()
+	if after.RunMemory == nil || after.RunMemory["last_mode"] != "jiuwen" {
+		t.Fatalf("probe refresh erased run memory audit: %+v", after.RunMemory)
+	}
+}
+
+// MemoryFeatureForTest keeps the probe payload shaped like the real runtime's.
+func MemoryFeatureForTest() FeatureStatus {
+	return FeatureStatus{Enabled: true, Available: true, Detail: "记忆后端可用"}
 }

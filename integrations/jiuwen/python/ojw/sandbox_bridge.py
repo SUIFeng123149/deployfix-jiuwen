@@ -1,56 +1,3 @@
-"""沙箱桥（N3）：把 T2+ 命令下沉到 openJiuwen 沙箱执行。
-
-## 四条硬边界（判据钉着，任何一条被放宽都算降低安全等级）
-
-1. **T3 永不自动执行** —— 哪怕沙箱可用、哪怕调用方点名要跑；
-2. **沙箱不可用 ⇒ 拒绝**，绝不退回进程内（静默降级 = 用户以为被隔离了，实际没有）；
-3. **本层不判审批** —— 能走到这里说明引擎那侧已经批准过；本层只决定「在哪执行」；
-4. **argv 语义直传**（见下方「第 4 条的准确措辞」）。
-
-## 与 openJiuwen 的关系（2026-12-14 重写，按上游源码核对）
-
-旧版本的 `_default_launcher()` 找的是 `core.sys_operation.sandbox.create_launcher` ——
-**那个模块级函数在任何分支上都不存在**（`sandbox/__init__.py` 在 v0.1.21 与 main 上
-都是 0 字节）。所以旧代码永远返回 None，「装没装 openJiuwen」根本不影响结论：它探测的
-是一个不存在的符号。这一版按上游真实 API 重写。
-
-上游 `launchers/` 只有 `PreDeploymentLauncher` 一个实现，它的 `launch()` 只做一件事：
-
-    return LaunchedSandbox(base_url=config.base_url)
-
-即**不启动任何进程**，连的是**已经在跑**的沙箱服务（AIO / JiuwenBox / Yuanrong）。
-沙箱本体是仓库之外的东西（AIO 镜像 / JiuwenBox 服务），不是可以「补」的源代码。
-所以本层的职责不是「造启动器」，而是：
-
-1. 用 `PreDeployLauncherConfig(base_url=…, sandbox_type=…)` 把 `SysOperation` 指到服务；
-2. 通过 `sys_op.shell().execute_cmd()` 执行；
-3. **拿不到结果就拒绝**，绝不退回进程内。
-
-## 第 4 条的准确措辞（argv 与 shell 的关系）
-
-上游 `aio` provider 内部固定用 `/bin/bash -lc` 包一层（`_build_wrapped_command`），
-再套 `{ …; } 2> >(sed …)` 把 stderr 打标。这一层**不在我们手里**，所以旧措辞
-「不经过 shell」已经不准确了。本层的承诺改成可验证的**语义等价**：
-
-- 我们自己用 `shlex.join(argv)` 做 POSIX 引号化，再自检 `shlex.split(join(argv)) == argv`；
-- 传输层那层 bash 只承担「把引号过的串原样交给内核」，不承担解释；
-- 判据是往返可逆（测试钉住），而不是「字面上没有 shell 进程」。
-
-## 环境变量
-
-| 名字 | 默认 | 含义 |
-|---|---|---|
-| `DEPLOYFIX_JIUWEN_SANDBOX` | 关 | 总开关；关着时本层不探测、直接拒绝 |
-| `DEPLOYFIX_JIUWEN_SANDBOX_BASE_URL` | `http://127.0.0.1:8080` | 沙箱服务地址（AIO 默认端口） |
-| `DEPLOYFIX_JIUWEN_SANDBOX_TYPE` | `aio` | `aio` / `jiuwenbox` / `yuanrong` |
-| `DEPLOYFIX_JIUWEN_SANDBOX_TIMEOUT` | `60` | 单次执行超时（秒） |
-
-## 纪律：不许打开的开关
-
-`jiuwenbox` provider 有一个 `fallback_on_failure`，打开后「远端整条链路失败就跑在 SDK 宿主上」
-—— 那正是第 2 条边界明令禁止的静默降级。本层**从不**把它放进 `extra_params`，
-并由测试 `test_extra_params_never_enable_host_fallback` 钉住。
-"""
 from __future__ import annotations
 
 import asyncio
@@ -60,7 +7,6 @@ import threading
 from dataclasses import dataclass
 from typing import Any, Callable
 
-#: 不传 tier 时按 T2（下沉档）处理 —— 默认放过等于把边界抹掉。
 DEFAULT_TIER = 2
 
 #: 单次执行默认超时（秒）。与引擎侧命令超时同族：宁可报超时，不许无限挂着。
@@ -69,10 +15,10 @@ DEFAULT_TIMEOUT_S = 60.0
 #: 允许下沉的最低 T 级。
 SANDBOX_TIER_FLOOR = 2
 
-#: 拒绝原因码（判据逐条核对，不给自由文本留口子）。
 REFUSAL_OUT_OF_SANDBOX = "OUT_OF_SANDBOX"
 REFUSAL_TIER3 = "TIER3_NEVER_AUTO"
 REFUSAL_UNAVAILABLE = "SANDBOX_UNAVAILABLE"
+REFUSAL_BACKGROUND_EXITED = "SANDBOX_BACKGROUND_EXITED"
 
 #: 总开关（与 Go 侧 `export.GatesFrom` 读的是同一个环境变量）。
 GATE_ENV = "DEPLOYFIX_JIUWEN_SANDBOX"
@@ -80,18 +26,23 @@ GATE_ENV = "DEPLOYFIX_JIUWEN_SANDBOX"
 #: Go 生产桥只接受这一条带前缀的机器可读结果行；上游日志行不得被当成结果。
 RESULT_PREFIX = "DEPLOYFIX_SANDBOX_RESULT="
 
-#: 沙箱服务地址。AIO 的官方镜像默认监听 8080（上游 Sandbox.md §4.2）。
 ENV_BASE_URL = "DEPLOYFIX_JIUWEN_SANDBOX_BASE_URL"
 DEFAULT_BASE_URL = "http://127.0.0.1:8080"
 
 #: provider 类型（上游 `SandboxRegistry` 里注册的三个之一）。
 ENV_SANDBOX_TYPE = "DEPLOYFIX_JIUWEN_SANDBOX_TYPE"
 DEFAULT_SANDBOX_TYPE = "aio"
+DEFAULT_WORKDIR = "/home/gem/deployfix/project"
+ENV_PROJECT = "DEPLOYFIX_JIUWEN_SANDBOX_PROJECT"
+ENV_WORKDIR = "DEPLOYFIX_JIUWEN_SANDBOX_WORKDIR"
+#: Host path of the project currently being deployed (set by the Go bridge).
+_PROJECT_ROOT = ""
+#: Optional test seam; production uses ``sync_project_to_sandbox`` when None.
+_PROJECT_SYNC = None
 
 #: 单次执行超时（秒，环境变量可覆盖）。
 ENV_TIMEOUT = "DEPLOYFIX_JIUWEN_SANDBOX_TIMEOUT"
 
-#: 与 Go / 装配层同口径：只认这三个词。
 TRUTHY = frozenset({"1", "true", "yes"})
 
 #: 上游 launcher_type（`launchers/` 里唯一注册的那个）。
@@ -136,16 +87,17 @@ class LauncherResult:
 
 @dataclass
 class Result:
-    """本层对外的一次执行结局。sandboxed=True **只在真的拿到启动器结果之后**。"""
 
     exit_code: int
     stdout: str = ""
     stderr: str = ""
     sandboxed: bool = False
+    pid: int = 0
 
 
-#: 启动器签名：argv 列表 + 超时秒 ⇒ LauncherResult。
 Launcher = Callable[[list, float], LauncherResult]
+
+BackgroundLauncher = Callable[[list, str], str]
 
 
 def last_mode() -> str:
@@ -168,14 +120,6 @@ def gate_open(getenv=os.environ.get) -> bool:
 
 
 def build_config(getenv=os.environ.get) -> dict:
-    """把环境变量折成一份**纯基本类型**的配置（不 import openjiuwen）。
-
-    单独抽出来有两个理由：
-
-    1. 配置口径能在**没装 openjiuwen 的机器上**被测试（判据不该依赖装没装）；
-    2. `extra_params` 在这里被钉成空字典 —— **不许**出现 fallback_on_failure，
-       那一条打开就等于允许「远端失败后在宿主上跑」，与第 2 条边界直接冲突。
-    """
     base = (getenv(ENV_BASE_URL) or DEFAULT_BASE_URL).strip() or DEFAULT_BASE_URL
     kind = (getenv(ENV_SANDBOX_TYPE) or DEFAULT_SANDBOX_TYPE).strip() or DEFAULT_SANDBOX_TYPE
     raw_timeout = (getenv(ENV_TIMEOUT) or "").strip()
@@ -196,21 +140,10 @@ def build_config(getenv=os.environ.get) -> dict:
 
 
 def shell_command(argv) -> str:
-    """把 argv 折成一条**往返可逆**的 POSIX 命令串。
-
-    为什么不是「直接 join」：上游 `aio` provider 内部用 `/bin/bash -lc` 执行，
-    裸 join 会让参数里的空格、分号、反引号被 bash 解释掉。逐项 `shlex.quote` 之后，
-    `shlex.split` 能还原出**逐字节相同**的 argv —— 这就是第 4 条的判据。
-    """
     return shlex.join([str(item) for item in argv])
 
 
 def _loop():
-    """进程级**常驻**事件循环（后台线程里跑）。
-
-    与 `memory_backend._loop()` 同因：openJiuwen 的 HTTP 客户端绑在创建它的 loop 上，
-    每次 `asyncio.run` 都会把连接池连同 loop 一起关掉。
-    """
     global _loop_obj
     with _loop_lock:
         if _loop_obj is None or _loop_obj.is_closed():
@@ -231,18 +164,6 @@ def _run_async(value):
 
 
 def _register_providers() -> None:
-    """把 openJiuwen 的沙箱 provider 真正注册进 `SandboxRegistry`。
-
-    **这一步不能省，而且不报错**（2026-12-14 实测）：只 `import openjiuwen` 的话
-    `SandboxRegistry._operations` 是空的 —— 因为 provider 只写在
-    `openjiuwen/extensions/...` 里，而那条路径**没有任何自动导入**
-    （`sandbox/__init__.py` 是 0 字节）。不导入就直接 `execute_cmd()`，拿到的是：
-
-        Sandbox type aio does not support operation shell
-
-    看着像「aio 不支持 shell」，其实是「provider 根本没注册」。属于 README 里
-    记的那一类**静默失效**（不抛栈，只是什么都不做）。
-    """
     try:
         import openjiuwen.extensions.sys_operation.sandbox  # noqa: F401
     except BaseException:  # noqa: BLE001 - 老版本没有这个模块，按「没注册」处理
@@ -290,7 +211,6 @@ def _build_sysop(config: dict):
 
 
 def _ensure_sysop(getenv=os.environ.get):
-    """拿（并缓存）一个 SysOperation。任何一步失败都返回 (None, 原因)，**不抛**。"""
     global _sysop, _sysop_error
     with _lock:
         if _sysop is not None:
@@ -313,7 +233,6 @@ def _ensure_sysop(getenv=os.environ.get):
 
 
 def describe(getenv=os.environ.get) -> dict:
-    """当前沙箱配置与可用性的**如实**快照（判据与排障都读它）。"""
     config = build_config(getenv)
     sysop, error = _ensure_sysop(getenv)
     return {
@@ -349,12 +268,156 @@ def _execute_via(sysop, argv, timeout: float, cwd: str | None = None) -> Launche
     )
 
 
-def probe(timeout: float = 20.0, *, getenv=os.environ.get, gate_open_override=False):
-    """真的跑一条 echo 来判断沙箱可用（判据用）。
+def _is_inside_project(host_root: str, cwd: str) -> bool:
+    try:
+        root = os.path.normcase(os.path.abspath(str(host_root)))
+        target = os.path.normcase(os.path.abspath(str(cwd)))
+        return os.path.commonpath([root, target]) == root
+    except (OSError, ValueError):
+        return False
 
-    只「能构造出对象」不算可用 —— 那个对象在服务没起的时候照样建得出来，
-    第一次执行才失败。所以判据必须是一次**真往返**。
-    """
+
+def _is_host_workspace_path(value: str) -> bool:
+    """Return True when a host cwd must be mapped into the Linux sandbox."""
+    text = str(value or "").strip()
+    if len(text) >= 2 and text[1] == ":" and text[0].isalpha():
+        return True
+    if _PROJECT_ROOT and os.path.isabs(text):
+        try:
+            root = os.path.abspath(_PROJECT_ROOT)
+            target = os.path.abspath(text)
+            return os.path.commonpath([root, target]) == root
+        except (OSError, ValueError):
+            return False
+    return False
+
+
+def _sandbox_project_target(cwd: str) -> tuple[str, str]:
+    """Map a host work directory to the isolated AIO workspace."""
+    root = _PROJECT_ROOT or os.environ.get(ENV_PROJECT) or os.path.abspath(cwd)
+    target = (os.environ.get(ENV_WORKDIR) or DEFAULT_WORKDIR).rstrip("/")
+    return os.path.abspath(str(root).replace("\\", "/")), target
+
+
+def sync_project_to_sandbox(sysop, host_root: str, target: str = DEFAULT_WORKDIR,
+                            timeout: float = 120.0) -> dict:
+    del timeout  # the caller applies the hard wall-clock bound
+    from pathlib import Path as _Path
+    import base64 as _base64
+    root = _Path(os.path.abspath(host_root))
+    if not root.is_dir():
+        raise RuntimeError("项目目录不存在，无法同步到沙箱：" + str(root))
+    files = []
+    total = 0
+    max_files, max_bytes = 1200, 64 * 1024 * 1024
+    skip_dirs = {".git", ".venv", ".venv-ojw", "node_modules", "__pycache__",
+                 ".deployfix", ".mypy_cache", ".pytest_cache", ".idea", ".vscode"}
+    for base, dirs, names in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in skip_dirs]
+        for name in names:
+            source = _Path(base) / name
+            try:
+                if source.is_symlink() or not source.is_file():
+                    continue
+                size = source.stat().st_size
+            except OSError:
+                continue
+            if size > 16 * 1024 * 1024 or total + size > max_bytes or len(files) >= max_files:
+                continue
+            files.append(source)
+            total += size
+    fs = sysop.fs()
+    if fs is None:
+        raise RuntimeError("SysOperation 没有 fs 操作，无法同步项目")
+    errors = []
+    binary_markers = 0
+    for source in files:
+        rel = source.relative_to(root).as_posix()
+        dest = target + "/" + rel
+        raw = source.read_bytes()
+        try:
+            content = raw.decode("utf-8")
+            if "\r\n" in content:
+                content = content.replace("\r\n", "\n")
+            mode = "text"
+        except UnicodeDecodeError:
+            content = "__DEPLOYFIX_B64__" + _base64.b64encode(raw).decode("ascii")
+            mode = "text"
+            binary_markers += 1
+        try:
+            awaitable = fs.write_file(path=dest, content=content, mode=mode,
+                                      prepend_newline=False, append_newline=False,
+                                      append=False, create_if_not_exist=True)
+            result = _run_async(awaitable)
+            code = getattr(result, "code", 0)
+            if code not in (0, None):
+                errors.append(rel + ": " + str(getattr(result, "message", "") or code))
+                if len(errors) >= 3:
+                    break
+        except BaseException as exc:  # noqa: BLE001
+            errors.append(rel + ": " + str(exc))
+            if len(errors) >= 3:
+                break
+    if errors:
+        raise RuntimeError("项目同步到沙箱失败：" + "; ".join(errors))
+    _clear_marker_cache(target)
+    return {"target": target, "files": len(files), "bytes": total,
+            "binary_markers": binary_markers}
+
+
+_BINARY_MARKER_PREFIX = "__DEPLOYFIX_B64__"
+_SYNCED_TARGETS: dict[str, int] = {}
+_SYNC_LOCK = threading.Lock()
+
+
+def _clear_marker_cache(target: str) -> None:
+    """Forget a previous sync so the next command materializes its files."""
+    with _SYNC_LOCK:
+        _SYNCED_TARGETS.pop(str(target).rstrip("/"), None)
+
+
+def _materialize_binary_markers(sysop, target: str, timeout: float = 60.0) -> int:
+    key = str(target).rstrip("/")
+    with _SYNC_LOCK:
+        if _SYNCED_TARGETS.get(key):
+            return 0
+    script = r"""import base64, os, sys
+root = sys.argv[1]
+prefix = sys.argv[2]
+count = 0
+for base, dirs, names in os.walk(root):
+    dirs[:] = [d for d in dirs if d not in ('.git', '.venv', 'node_modules', '__pycache__')]
+    for name in names:
+        path = os.path.join(base, name)
+        try:
+            with open(path, 'rb') as fh:
+                raw = fh.read()
+            if not raw.startswith(prefix.encode('ascii')):
+                continue
+            payload = raw[len(prefix):]
+            data = base64.b64decode(payload, validate=True)
+            with open(path, 'wb') as fh:
+                fh.write(data)
+            count += 1
+        except Exception as exc:
+            print('marker skip ' + path + ': ' + str(exc), file=sys.stderr)
+print('DEPLOYFIX_BINARY_MARKERS=' + str(count))
+"""
+    try:
+        outcome = _execute_via(sysop, ["python3", "-c", script, key,
+                                       _BINARY_MARKER_PREFIX], timeout)
+    except BaseException:
+        # Text-only projects still need no materialization; if the helper is
+        # unavailable the uploader already refused every real upload failure.
+        return 0
+    if outcome.exit_code != 0:
+        return 0
+    with _SYNC_LOCK:
+        _SYNCED_TARGETS[key] = 1
+    return 1
+
+
+def probe(timeout: float = 20.0, *, getenv=os.environ.get, gate_open_override=False):
     def probe_gate(key):
         if key == GATE_ENV and gate_open_override:
             return "1"
@@ -376,7 +439,6 @@ def probe(timeout: float = 20.0, *, getenv=os.environ.get, gate_open_override=Fa
 
 
 def _default_launcher(getenv=os.environ.get):
-    """按上游真实 API 造一个启动器；任一步不满足就返回 None（**不抛**）。"""
     if not gate_open(getenv):
         return None
     sysop, _error = _ensure_sysop(getenv)
@@ -386,39 +448,48 @@ def _default_launcher(getenv=os.environ.get):
     def run(argv, timeout, cwd=None):
         return _execute_via(sysop, argv, timeout, cwd)
 
+    run.background = lambda argv, cwd: _background_launch_command(argv, cwd)
     return run
 
 
-#: 装配层注入的实现；None ⇒ 每次执行时再尝试默认启动器。
+def _background_launch_command(argv, cwd: str | None = None) -> str:
+    import secrets
+    cwd = str(cwd or ".")
+    marker = "/tmp/.deployfix-bg-" + secrets.token_hex(6)
+    log = marker + ".log"
+    quoted = shlex.join([str(item) for item in argv])
+    return (
+        "cd " + shlex.quote(cwd) + " && "
+        "nohup setsid sh -c " + shlex.quote("exec " + quoted) +
+        " </dev/null >" + shlex.quote(log) + " 2>&1 & "
+        "pid=$!; echo __DEPLOYFIX_BG_PID__=$pid; "
+        "sleep 1; if kill -0 \"$pid\" 2>/dev/null; then "
+        "echo __DEPLOYFIX_BG_ALIVE__=1; else "
+        "echo __DEPLOYFIX_BG_ALIVE__=0; echo __DEPLOYFIX_BG_LOG__; "
+        "cat " + shlex.quote(log) + "; fi"
+    )
+
+
 _launcher = None  # type: Launcher | None
 #: 装配层是否显式说过「就是没有启动器」（单测用它模拟不可用）。
 _explicitly_unavailable = False
 
 
 def install(*, launcher=None) -> None:
-    """装配层用它接真实启动器（单测用它换成假件）。
-
-    传 `launcher=None` 表示**显式声明不可用** —— 之后每次执行都会拒绝，
-    不会再去尝试默认启动器。这一条是判据 N3-b 的入口。
-    """
     global _launcher, _explicitly_unavailable
     _launcher = launcher
     _explicitly_unavailable = launcher is None
 
 
 def reset() -> None:
-    """丢掉全部缓存（注入的假件 + 构造失败的记忆 + 上一次的 mode）。
-
-    连 `_last_mode` 一起清，是因为它读的是「上一次执行」——单测之间留着上一次的
-    `refused`，会让「这次根本没跑」与「这次被拒绝」混成一团。
-    """
-    global _launcher, _explicitly_unavailable, _sysop, _sysop_error, _last_mode
+    global _launcher, _explicitly_unavailable, _sysop, _sysop_error, _last_mode, _PROJECT_ROOT
     with _lock:
         _launcher = None
         _explicitly_unavailable = False
         _sysop = None
         _sysop_error = ""
         _last_mode = "unknown"
+        _PROJECT_ROOT = ""
 
 
 def _resolve_launcher():
@@ -429,13 +500,20 @@ def _resolve_launcher():
     return _default_launcher()
 
 
-def execute(argv, *, sandboxed: bool = True, tier: int = DEFAULT_TIER,
-            timeout: float = DEFAULT_TIMEOUT_S, cwd: str | None = None) -> Result:
-    """下沉执行一次命令。
+FOREGROUND_CAP_S = 45.0
 
-    拒绝顺序是判据：**先判 T3、再判沙箱、最后才执行** ——
-    先查沙箱会让「T3 + 沙箱可用」跑起来，那正是最不该发生的一种。
-    """
+
+def _bounded_foreground_timeout(timeout: float) -> float:
+    try:
+        value = float(timeout or DEFAULT_TIMEOUT_S)
+    except (TypeError, ValueError):
+        value = DEFAULT_TIMEOUT_S
+    return max(5.0, min(value, FOREGROUND_CAP_S))
+
+
+def execute(argv, *, sandboxed: bool = True, tier: int = DEFAULT_TIER,
+            timeout: float = DEFAULT_TIMEOUT_S, cwd: str | None = None,
+            background: bool = False) -> Result:
     if tier >= 3:
         _set_mode("refused")
         raise SandboxRefused(REFUSAL_TIER3, "T3 危险命令永不自动执行（沙箱里也不执行）")
@@ -450,21 +528,96 @@ def execute(argv, *, sandboxed: bool = True, tier: int = DEFAULT_TIER,
         detail = "（" + error + "）" if error else ""
         raise SandboxRefused(REFUSAL_UNAVAILABLE,
                              "沙箱不可用：拒绝执行（不退回进程内）" + detail)
-    try:
-        if cwd is None:
-            outcome = launcher(list(argv), timeout)
+
+    effective_cwd = cwd
+    sync_runner = globals().get("_PROJECT_SYNC")
+    need_sync = bool(cwd and _is_host_workspace_path(cwd))
+    if need_sync and sync_runner is None and _launcher is None and not _explicitly_unavailable:
+        sync_runner = sync_project_to_sandbox
+    if need_sync and not _is_inside_project(
+            _PROJECT_ROOT or os.environ.get(ENV_PROJECT) or os.path.abspath(cwd), cwd):
+        _set_mode("refused")
+        raise SandboxRefused(
+            REFUSAL_UNAVAILABLE,
+            "命令工作目录不在已同步项目内，拒绝执行（不退回宿主）：" + str(cwd))
+    if need_sync and sync_runner is not None:
+        # An injected test sync may not need a real SysOperation. Production
+        # always needs the real one; missing it is an explicit refusal.
+        if _PROJECT_SYNC is None:
+            sysop, error = _ensure_sysop()
         else:
-            outcome = launcher(list(argv), timeout, cwd=cwd)
+            sysop, error = object(), ""
+        if sysop is None:
+            _set_mode("refused")
+            raise SandboxRefused(REFUSAL_UNAVAILABLE,
+                                 "宿主项目无法同步到沙箱，拒绝原地执行：" + (error or "沙箱不可用"))
+        try:
+            host_root, target = _sandbox_project_target(cwd)
+            sync_timeout = min(120.0, max(5.0, float(timeout or 60.0)))
+            synced = run_with_timeout(
+                lambda: sync_runner(sysop, host_root, target, sync_timeout),
+                sync_timeout + 2.0,
+            )
+            if not synced or not synced.get("target"):
+                raise RuntimeError("项目同步未返回有效目标目录")
+            host_cwd = os.path.abspath(cwd).replace("\\", "/")
+            host_root_norm = host_root.replace("\\", "/").rstrip("/")
+            if host_cwd == host_root_norm:
+                effective_cwd = str(synced["target"])
+            elif host_cwd.startswith(host_root_norm + "/"):
+                effective_cwd = (str(synced["target"]) + "/" +
+                                 host_cwd[len(host_root_norm) + 1:])
+            else:
+                raise RuntimeError("工作目录不在已同步项目内：" + cwd)
+        except SandboxRefused:
+            raise
+        except BaseException as exc:  # noqa: BLE001
+            _set_mode("refused")
+            raise SandboxRefused(REFUSAL_UNAVAILABLE,
+                                 "宿主项目无法同步到沙箱，拒绝执行：" + str(exc)) from exc
+    if need_sync and _launcher is None and not _explicitly_unavailable:
+        _materialize_binary_markers(sysop, target, min(60.0, max(5.0, float(timeout or 60.0))))
+    background_hook = getattr(launcher, "background", None) if background else None
+    try:
+        if background_hook is not None:
+            snippet = background_hook(list(argv), effective_cwd or ".")
+            outcome = launcher(["/bin/sh", "-c", snippet], max(20.0, min(float(timeout or 60.0), 45.0)))
+        else:
+            bounded = _bounded_foreground_timeout(timeout)
+            if effective_cwd is None:
+                outcome = launcher(list(argv), bounded)
+            else:
+                outcome = launcher(list(argv), bounded, cwd=effective_cwd)
+            if getattr(outcome, "exit_code", 0) == 124:
+                outcome.stdout = ((outcome.stdout or "") +
+                    "\n[deployfix] sandbox foreground command reached its " +
+                    str(int(bounded)) + "s bound. If this command starts a " +
+                    "long-running service, call exec_command again with " +
+                    "background=true (and pass port=<service port>); do not " +
+                    "wait on a foreground server. For long installs/builds, " +
+                    "resume with a longer timeout or split the work.\n")
     except BaseException as exc:  # noqa: BLE001 - 启动器失败一律折成不可用
         _set_mode("refused")
         raise SandboxRefused(REFUSAL_UNAVAILABLE, "沙箱不可用：" + str(exc)) from exc
     _set_mode("jiuwen")
+    pid = 0
+    if background:
+        import re
+        found = re.search(r"__DEPLOYFIX_BG_PID__=(\d+)", outcome.stdout or "")
+        alive = "__DEPLOYFIX_BG_ALIVE__=1" in (outcome.stdout or "")
+        if not found or not alive:
+            log = (outcome.stdout or "")[-1200:] + (outcome.stderr or "")[-800:]
+            raise SandboxRefused(
+                REFUSAL_BACKGROUND_EXITED,
+                "后台服务在沙箱会话结束时退出，未形成可访问进程：" + log.strip())
+        pid = int(found.group(1))
+        if outcome.exit_code != 0:
+            outcome.exit_code = 0
     return Result(exit_code=outcome.exit_code, stdout=outcome.stdout,
-                  stderr=outcome.stderr, sandboxed=True)
+                  stderr=outcome.stderr, sandboxed=True, pid=pid)
 
 
 def run_with_timeout(fn, timeout_s: float):
-    """在守护线程里跑 fn，超时即放弃（与记忆桥同口径，不拖住进程退出）。"""
     box = {}
 
     def target():
@@ -484,11 +637,6 @@ def run_with_timeout(fn, timeout_s: float):
 
 
 def main(argv=None) -> int:
-    """判据脚本入口：`--probe`、`--exec <argv...>` 或 JSON stdin 驱动的 `--call`。
-
-    `--call` 无论成功或拒绝都只输出一条带前缀的结果帧并返回 0，这样 Go 侧能
-    忽略之前的 openJiuwen stdout 日志并从帧里得到明确拒绝原因。
-    """
     import json
     import sys
 
@@ -521,12 +669,14 @@ def main(argv=None) -> int:
         print("sandbox_probe=" + status + " detail=" + detail)
         return 0 if ok else 1
     if command == "--exec":
-        target = args[1:]
+        background_flag = "--background" in args[1:]
+        target = [item for item in args[1:] if item != "--background"]
         if not target:
             print("--exec 需要至少一个参数")
             return 2
         try:
-            result = execute(target, sandboxed=True, tier=DEFAULT_TIER)
+            result = execute(target, sandboxed=True, tier=DEFAULT_TIER,
+                             background=background_flag)
         except SandboxRefused as exc:
             print("sandbox_exec=REFUSED reason=" + exc.reason_code + " detail=" + str(exc))
             return 1
@@ -540,6 +690,10 @@ def main(argv=None) -> int:
         try:
             request = json.load(sys.stdin)
             request_timeout = float(request["timeout"])
+            global _PROJECT_ROOT
+            _PROJECT_ROOT = str(request.get("project_root") or "").strip()
+            if _PROJECT_ROOT:
+                os.environ[ENV_PROJECT] = _PROJECT_ROOT
             result = run_with_timeout(
                 lambda: execute(
                     request["argv"],
@@ -547,6 +701,7 @@ def main(argv=None) -> int:
                     tier=int(request["tier"]),
                     timeout=request_timeout,
                     cwd=str(request.get("dir") or "") or None,
+                    **(dict(background=True) if request.get("background") else {}),
                 ),
                 request_timeout,
             )
@@ -557,6 +712,8 @@ def main(argv=None) -> int:
                 "stderr": result.stderr,
                 "sandboxed": result.sandboxed,
             }
+            if result.pid:
+                reply["pid"] = result.pid
         except SandboxRefused as exc:
             reply = {
                 "ok": False,

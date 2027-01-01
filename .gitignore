@@ -81,3 +81,7 @@ coverage.txt
 # Inno 的默认输出目录（构建产物不进版本控制）
 /src/packaging/inno/Output/
 /.deployfix-quick/
+
+# .NET 构建产物（runtime-zip 打包小工具）
+/src/scripts/runtime-zip/bin/
+/src/scripts/runtime-zip/obj/

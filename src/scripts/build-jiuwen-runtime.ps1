@@ -1,8 +1,4 @@
-# Native Windows staging for the bundled openJiuwen runtime.
-#
-# WSL cp over /mnt is much slower than a same-volume copy for this dependency
-# tree. The shell builder remains the canonical validation/packaging entry;
-# this script performs its equivalent staging and archive phases.
+﻿# Native Windows staging for the bundled openJiuwen runtime.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -153,10 +149,93 @@ foreach ($pattern in @(
         ForEach-Object { Remove-SafeTree $_.FullName }
 }
 
+Write-Host '-- normalizing duplicate distributions against the integration venv'
+$baseSite = Join-Path $base 'Lib\site-packages'
+function Get-DistributionName([string]$DistInfoName) {
+    $stem = $DistInfoName -replace '\.dist-info$', ''
+    $idx = $stem.LastIndexOf('-')
+    if ($idx -le 0) { return $stem.ToLowerInvariant() }
+    return $stem.Substring(0, $idx).ToLowerInvariant()
+}
+foreach ($devDist in @(Get-ChildItem -LiteralPath $siteRoot -Filter '*.dist-info' -Directory -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '\.dev\d*\.dist-info$' })) {
+    $devBase = Get-DistributionName $devDist.Name
+    Remove-SafeTree $devDist.FullName
+    Get-ChildItem -LiteralPath $siteRoot -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -ieq ($devBase + '.pth') } |
+        ForEach-Object { Remove-SafeTree $_.FullName }
+}
+$runtimeDistMap = @{}
+foreach ($d in Get-ChildItem -LiteralPath $siteRoot -Filter '*.dist-info' -Directory -Force -ErrorAction SilentlyContinue) {
+    $n = Get-DistributionName $d.Name
+    if (-not $runtimeDistMap.ContainsKey($n)) { $runtimeDistMap[$n] = @() }
+    $runtimeDistMap[$n] += $d
+}
+$restoredDistributions = @()
+foreach ($vd in Get-ChildItem -LiteralPath $site -Filter '*.dist-info' -Directory -Force -ErrorAction SilentlyContinue) {
+    $n = Get-DistributionName $vd.Name
+    if (-not $runtimeDistMap.ContainsKey($n)) { continue }
+    $present = @($runtimeDistMap[$n] | ForEach-Object Name)
+    if ($present.Count -eq 1 -and $present[0] -eq $vd.Name) { continue }
+    $payloadRoot = $site
+    $hasVenvPayload = @(
+        Get-ChildItem -LiteralPath $site -Force -ErrorAction SilentlyContinue | Where-Object {
+            $_.Name -ne $vd.Name -and (
+                $_.Name -ieq $n -or
+                $_.Name -ieq ($n + '.libs') -or
+                $_.Name -ieq ($n -replace '_', '-') -or
+                $_.Name -ieq (($n -replace '_', '-') + '.libs') -or
+                ($_.Name -like ($n + '.*') -and $_.Name -notlike '*.dist-info')
+            )
+        }
+    ).Count -gt 0
+    if (-not $hasVenvPayload) { $payloadRoot = $baseSite }
+    foreach ($old in $runtimeDistMap[$n]) { Remove-SafeTree $old.FullName }
+    foreach ($pkg in Get-ChildItem -LiteralPath $payloadRoot -Force -ErrorAction SilentlyContinue | Where-Object {
+        $_.Name -ne $vd.Name -and (
+            $_.Name -ieq $n -or
+            $_.Name -ieq ($n + '.libs') -or
+            $_.Name -ieq ($n -replace '_', '-') -or
+            $_.Name -ieq (($n -replace '_', '-') + '.libs') -or
+            ($_.Name -like ($n + '.*') -and $_.Name -notlike '*.dist-info')
+        )
+    }) {
+        $target = Join-Path $siteRoot $pkg.Name
+        if (Test-Path -LiteralPath $target) { Remove-SafeTree $target }
+        Copy-Item -LiteralPath $pkg.FullName -Destination $siteRoot -Recurse -Force -ErrorAction Stop
+    }
+    Copy-Item -LiteralPath $vd.FullName -Destination $siteRoot -Recurse -Force -ErrorAction Stop
+    $restoredDistributions += $vd.BaseName
+}
+if ($restoredDistributions.Count -gt 0) {
+    Write-Host ("   restored venv versions: " + (($restoredDistributions | Sort-Object) -join ', '))
+}
+$duplicateDists = @(
+    Get-ChildItem -LiteralPath $siteRoot -Filter '*.dist-info' -Directory -Force -ErrorAction SilentlyContinue |
+        Group-Object { Get-DistributionName $_.Name } |
+        Where-Object Count -gt 1
+)
+if ($duplicateDists.Count -gt 0) {
+    throw "runtime still contains duplicate distributions: $(($duplicateDists | ForEach-Object { $_.Name + '=' + (($_.Group | ForEach-Object Name) -join '/') }) -join '; ')"
+}
+Write-Host '-- duplicate distribution normalization passed'
+
+$staleNumPyOneExtras = @('pyarrow', 'apache_beam', 'apache_flink', 'apache_flink_libraries')
+foreach ($extra in $staleNumPyOneExtras) {
+    $extraPatterns = @($extra, ($extra + '-*.dist-info'), ($extra + '.libs'))
+    foreach ($pattern in $extraPatterns) {
+        Get-ChildItem -LiteralPath $siteRoot -Filter $pattern -Force -ErrorAction SilentlyContinue |
+            ForEach-Object { Remove-SafeTree $_.FullName }
+    }
+}
+$runtimeNumpyProbe = Join-Path $runtime 'python\python.exe'
+$probe = & $runtimeNumpyProbe -c "import numpy, pandas, chromadb, openjiuwen; print('numpy=' + numpy.__version__)" 2>&1
+if ($LASTEXITCODE -ne 0 -or -not ($probe -match 'numpy=2\.')) {
+    throw "runtime dependency probe failed: $probe"
+}
+Write-Host "   runtime dependency probe passed: $(($probe | Select-Object -Last 1))"
+
 Write-Host '-- copying ojw, MCP binary, and build metadata'
-# Resume mode may reuse the large dependency tree, but source-owned files must
-# always mirror the current workspace. Skipping this copy silently ships an
-# older Python runtime while reporting a freshly built installer.
 if (Test-Path -LiteralPath (Join-Path $runtime 'ojw')) {
     Remove-SafeTree (Join-Path $runtime 'ojw')
 }
@@ -220,6 +299,7 @@ Get-ChildItem -LiteralPath $siteRoot -Recurse -Force -File |
     Select-Object -First 1 |
     ForEach-Object { throw "runtime contains editable-install residue: $($_.FullName)" }
 Write-Host '-- runtime source-isolation check passed'
+
 Write-Host '-- normalizing duplicate filelock distributions'
 $filelockDists = @(
     Get-ChildItem -LiteralPath $siteRoot -Filter 'filelock-*.dist-info' `

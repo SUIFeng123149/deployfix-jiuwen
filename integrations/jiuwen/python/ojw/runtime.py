@@ -1,10 +1,3 @@
-"""Product runtime bridge for the openJiuwen integration.
-
-The runtime is deliberately small.  It owns no approval policy and no
-DeployFix tool implementation: those remain in ``deployfix-mcp`` and the Go
-engine.  Its only job is to construct the four agents and emit one JSON
-object per line so the desktop process can supervise it safely.
-"""
 from __future__ import annotations
 
 import argparse
@@ -15,6 +8,7 @@ import json
 import logging
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -30,8 +24,39 @@ from typing import Any, Callable
 
 _PROTOCOL_STDOUT = None
 RUN_EXIT_GRACE_S = 8.0
+_WINDOWS_BREAKAWAY_PATCHED = False
 
 
+def _patch_windows_mcp_job_limits() -> None:
+    global _WINDOWS_BREAKAWAY_PATCHED
+    if _WINDOWS_BREAKAWAY_PATCHED or os.name != "nt":
+        return
+    try:
+        from mcp.os.win32 import utilities as win32_utils
+        original = getattr(win32_utils, "_create_job_object", None)
+        if not callable(original) or getattr(original, "_deployfix_breakaway", False):
+            return
+        breakaway = 0x00000800  # JOB_OBJECT_LIMIT_BREAKAWAY_OK
+
+        def _create_job_object_with_breakaway():
+            import win32job
+            try:
+                job = win32job.CreateJobObject(None, "")
+                info = win32job.QueryInformationJobObject(
+                    job, win32job.JobObjectExtendedLimitInformation)
+                info["BasicLimitInformation"]["LimitFlags"] |= (
+                    win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | breakaway)
+                win32job.SetInformationJobObject(
+                    job, win32job.JobObjectExtendedLimitInformation, info)
+                return job
+            except Exception:
+                return None
+
+        _create_job_object_with_breakaway._deployfix_breakaway = True
+        win32_utils._create_job_object = _create_job_object_with_breakaway
+        _WINDOWS_BREAKAWAY_PATCHED = True
+    except Exception:
+        return
 
 
 def _verify_evidence(server, probe_port=None, probe_url=""):
@@ -47,9 +72,6 @@ def _verify_evidence(server, probe_port=None, probe_url=""):
 
     return await_result() if inspect.isawaitable(result) else result
 
-# Each role is bounded so an unresponsive model or MCP server cannot leave the
-# desktop workflow stuck in "running" forever. The budget is per role, not for
-# the whole workflow, because diagnosis may legitimately take longer.
 AGENT_TIMEOUT_S = 330.0
 DEPLOY_TIMEOUT_S = 300.0
 SCRIPT_ENTRY_HINT = (
@@ -105,7 +127,6 @@ def _error_text(exc: BaseException) -> str:
     """Return a useful, bounded error without exposing process environment."""
     text = f"{type(exc).__name__}: {exc}".strip()
     return text[:1200]
-
 
 
 def _hard_exit(detail: str) -> None:
@@ -186,17 +207,11 @@ def probe(binary: str) -> dict[str, Any]:
         "model_configured": model["configured"],
         "model": model["model"],
         "api_base": model["api_base"],
-        # Configuration is not proof that the provider accepts the key. The Go
-        # bridge performs one real minimal request and overwrites this with the
-        # result before exposing readiness to the UI.
         "model_verified": False,
         "mcp_available": binary_ok,
         "mcp_path": resolved,
         "agents": {
             "enabled": agents_enabled,
-            # A probe only establishes availability. Invocation is recorded when
-            # runtime.run() actually starts the workflow; conflating the two made
-            # a ready-but-not-run engine look as if all four agents had executed.
             "invoked": False,
             "mode": "live" if runnable else "degraded",
             "status": "ready" if runnable else "degraded",
@@ -225,14 +240,39 @@ def _memory_status(enabled: bool) -> dict[str, Any]:
     if not enabled:
         return {"enabled": False, "available": False,
                 "detail": "未启用（DEPLOYFIX_JIUWEN_MEMORY）"}
-    from ojw import memory_backend
+    try:
+        from ojw import memory_backend
+    except ImportError as exc:
+        return {"enabled": enabled, "available": False,
+                "detail": "记忆后端未安装：" + str(exc)}
+    try:
+        from ojw import memory_bridge
+    except ImportError:
+        memory_bridge = None
 
     available = memory_backend.available()
     if available:
-        return {"enabled": enabled, "available": True, "detail": "记忆后端可用"}
+        return {"enabled": enabled, "available": True,
+                "detail": "记忆后端可用",
+                "storage": "openJiuwen+SQLite",
+                "case_db": memory_bridge._sqlite_path() if memory_bridge is not None else ""}
     detail = (memory_backend.last_error() if enabled else "")
-    return {"enabled": enabled, "available": False,
-            "detail": (detail or "记忆后端不可用")[:1200]}
+    case_db = ""
+    try:
+        case_db = memory_bridge._sqlite_path() if memory_bridge is not None else ""
+    except Exception:
+        pass
+    if detail and any(token in detail.lower() for token in
+                      ("未填写", "未配置", "embedding", "credential")):
+        return {"enabled": enabled, "available": True,
+                "detail": "语义记忆未配置，已启用 SQLite 案例记忆：" + detail[:1100],
+                "storage": "sqlite", "semantic_available": False,
+                "case_db": case_db}
+    result = {"enabled": enabled, "available": False,
+              "detail": (detail or "记忆后端不可用")[:1200]}
+    if case_db:
+        result["case_db"] = case_db
+    return result
 
 
 def _truthy(value: str | None) -> bool:
@@ -372,24 +412,51 @@ def _ensure_remote_source(options: RuntimeOptions) -> tuple[bool, str]:
     except OSError as exc:
         return False, f"无法读取源码目标目录：{exc}"
     git = _git_executable()
-    try:
-        completed = subprocess.run(
-            [git, "clone", "--", url, str(root_path)],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=180,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return False, f"git clone 未能执行：{_error_text(exc)}"
-    output = str(completed.stdout or "").strip()[-2000:]
-    if completed.returncode != 0:
-        return False, (
-            f"git clone 失败（exit={completed.returncode}）：{output or '无输出'}")
+    # 网络瞬断（比如国内访问 Gitee 时的一次超时）不应该让整次任务直接失败；
+    # 先清掉上一次失败留下的半成品目录再重试，不改用户目标下的其他东西。
+    clone_error = ""
+    output = ""
+    for attempt in range(1, 4):
+        try:
+            completed = subprocess.run(
+                [git, "clone", "--", url, str(root_path)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=180,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            clone_error = f"git clone 超时（180s）：{_error_text(exc)}"
+        except OSError as exc:
+            return False, f"git clone 未能执行：{_error_text(exc)}"
+        else:
+            output = str(completed.stdout or "").strip()[-2000:]
+            clone_error = "" if completed.returncode == 0 else (
+                f"git clone 失败（exit={completed.returncode}）：{output or '无输出'}")
+            if completed.returncode == 0:
+                break
+        if attempt >= 3:
+            break
+        # Remove only the directory we just created (half-cloned leftovers),
+        # never a pre-existing user project.
+        try:
+            shutil.rmtree(root_path, ignore_errors=True)
+            root_path.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+        delay = _retry_backoff_s(attempt)
+        if delay < 0:
+            break
+        _emit("warning", code="source_clone_retrying", attempt=attempt,
+              delay_s=delay, detail=clone_error[:300])
+        time.sleep(delay)
+    if clone_error:
+        _emit("warning", code="source_clone_failed", detail=clone_error[:400])
+        return False, clone_error
     try:
         if not any(entry.name.lower() not in {
                 ".git", ".gitignore", ".gitattributes",
@@ -473,13 +540,6 @@ def _workflow_requirement(
     mission: str,
     state_status: dict[str, dict[str, Any]],
 ) -> tuple[str, ...]:
-    """Return only phases that must succeed for this observed workflow.
-
-    A complete deployment is Intake -> Planner -> Verifier. A deployment that
-    failed gets a real Diagnoser handoff and then verification. A healthy
-    deployment never makes Diagnoser mandatory, and a Diagnoser that never
-    started remains skipped instead of being invented as a failed result.
-    """
     if str(mission or "").strip().lower() in {
             "bringup", "deploy", "deployment", "up"}:
         if state_status.get("DIAGNOSE", {}).get("status") == "completed":
@@ -488,22 +548,12 @@ def _workflow_requirement(
     return ("INTAKE", "DIAGNOSE", "VERIFY")
 
 
-async def _run_project_deploy(
-    *,
-    project: str,
-    emit: Callable[..., None],
-    timeout_s: float,
-) -> dict[str, Any]:
-    """Run the reviewed project deployment after an approved repair."""
-    deploy_script = Path(project) / "deploy.sh"
-    if not deploy_script.is_file():
-        evidence = "修复后仍没有项目部署入口 deploy.sh"
-        return {
-            "ok": False,
-            "argv": [],
-            "evidence": evidence,
-            "data": {"exit_code": None},
-        }
+def _project_deploy_argv(project: str) -> list[str]:
+    sandbox_on = str(os.environ.get("DEPLOYFIX_JIUWEN_SANDBOX", "")).strip().lower() in {
+        "1", "true", "yes", "on",
+    }
+    if sandbox_on:
+        return ["sh", "deploy.sh"]
     shell = ""
     if os.name == "nt":
         usr_bin = str(os.environ.get("DEPLOYFIX_GIT_USR_BIN") or "").strip()
@@ -514,39 +564,151 @@ async def _run_project_deploy(
             shell = shutil.which("sh") or ""
     else:
         shell = shutil.which("sh") or ""
-    argv = [shell, "deploy.sh"] if shell else ["sh", "deploy.sh"]
-    emit("agent_waiting", agent="ProjectDeployer",
-         phase="command", elapsed_s=0)
+    return [shell, "deploy.sh"] if shell else ["sh", "deploy.sh"]
+
+
+def _deploy_mcp_call(server: Any, project: str, *, timeout_s: float) -> dict[str, Any]:
+    from ojw.mcp_client import MCPClient
+    from ojw.agents import allowlist as ojw_allowlist
+
+    params = getattr(server, "params", None)
+    command = ""
+    raw_args: list[str] = []
+    env: dict[str, str] = {}
+    if isinstance(params, dict):
+        command = str(params.get("command") or "").strip()
+        raw_args = [str(item) for item in (params.get("args") or [])]
+        raw_env = params.get("env")
+        if isinstance(raw_env, dict):
+            env = {str(k): str(v) for k, v in raw_env.items() if v is not None}
+    if not command:
+        return {
+            "ok": False, "argv": [], "evidence": "deployfix-mcp 配置缺少 command",
+            "data": {"exit_code": None, "execution_plane": "refused"},
+        }
+    argv = _project_deploy_argv(project)
+    if not argv:
+        return {
+            "ok": False, "argv": [], "evidence": "找不到可用的 sh 解释器",
+            "data": {"exit_code": None, "execution_plane": "refused"},
+        }
+    call_args = [item for item in raw_args if item not in {"--probe-only-port", "--probe-only-url"}]
+    # Drop values that belonged to removed probe flags.
+    cleaned: list[str] = []
+    skip_next = False
+    for index, item in enumerate(raw_args):
+        if skip_next:
+            skip_next = False
+            continue
+        if item in {"--probe-only-port", "--probe-only-url"}:
+            skip_next = index + 1 < len(raw_args)
+            continue
+        cleaned.append(item)
+    call_args = cleaned
+    if "--project-root" not in call_args and project:
+        call_args.extend(["--project-root", project])
+    for key in (
+        "DEPLOYFIX_JIUWEN_MCP_SESSION",
+        "DEPLOYFIX_JIUWEN_MCP_SESSION_DIR",
+        "DEPLOYFIX_JIUWEN_SCRIPT_RECEIPT_ROOT",
+        "DEPLOYFIX_JIUWEN_SCRIPT_RECEIPT_NONCE",
+        "DEPLOYFIX_JIUWEN_MCP_WRITE",
+        "DEPLOYFIX_JIUWEN_MCP_CONFIRM_EXEC",
+        "DEPLOYFIX_JIUWEN_MCP_UNATTENDED",
+        "DEPLOYFIX_JIUWEN_MCP_TIER2_UNSAFE_OFF",
+        "DEPLOYFIX_JIUWEN_MCP_MULTI_STEP_SERVER",
+        "DEPLOYFIX_MCP_CONFIRM_KEY",
+        "DEPLOYFIX_MCP_CONFIRM_TOKEN",
+        "DEPLOYFIX_MCP_APPROVE_ACTION",
+        "DEPLOYFIX_MCP_CONFIRM_CONTEXT",
+        "DEPLOYFIX_JIUWEN_MCP_CONFIRM_PATCH",
+        "DEPLOYFIX_JIUWEN_APPROVAL_URL",
+        "DEPLOYFIX_JIUWEN_APPROVAL_TOKEN",
+        "DEPLOYFIX_GIT_USR_BIN",
+        "DEPLOYFIX_JIUWEN_SANDBOX",
+        "DEPLOYFIX_JIUWEN_SANDBOX_BASE_URL",
+        "DEPLOYFIX_JIUWEN_SANDBOX_TYPE",
+        "DEPLOYFIX_JIUWEN_SANDBOX_TIMEOUT",
+    ):
+        value = (os.environ.get(key) or env.get(key) or "").strip()
+        if value:
+            env[key] = value
+    env["DEPLOYFIX_MCP_CONFIRM_CONTEXT"] = str(
+        env.get("DEPLOYFIX_MCP_CONFIRM_CONTEXT") or project).strip()
+    env["DEPLOYFIX_JIUWEN_MCP_SESSION"] = (
+        os.environ.get("DEPLOYFIX_JIUWEN_MCP_SESSION") or "").strip()
+    env["DEPLOYFIX_JIUWEN_REDACT_SCRIPT_EVIDENCE"] = "1"
+    client = MCPClient([command, *call_args], env=env)
     try:
-        completed = await asyncio.to_thread(
-            subprocess.run,
-            argv,
-            cwd=project,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=max(1.0, float(timeout_s)),
-            check=False,
-        )
-        output = str(completed.stdout or "").strip()[-4000:]
-        code = int(completed.returncode)
-        evidence = f"deploy.sh exit={code}" + (
-            "\n" + output if output else ""
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        code = -1
-        evidence = (
-            "project deploy script failed: " + _error_text(exc)
-        )[:4000]
+        client.open()
+        result = client.call("exec_command", {
+            "argv": argv,
+            "justification": "修复完成后经审批执行项目部署脚本 deploy.sh",
+            "timeout_s": max(1, int(timeout_s)),
+        })
+    except BaseException as exc:  # MCP failure is a failed deployment, never success text
+        detail = str(exc) or exc.__class__.__name__
+        return {
+            "ok": False, "argv": argv, "evidence": "MCP 部署调用失败：" + detail,
+            "data": {"exit_code": None, "execution_plane": "refused"},
+        }
+    finally:
+        try:
+            client.close()
+        except Exception:
+            pass
+    data = result.get("data") if isinstance(result.get("data"), dict) else {}
+    text = str(result.get("text") or "").strip()
+    exit_code = data.get("exit_code")
+    if exit_code is None:
+        match = re.search(r"\[exit=(-?\d+)\]", text)
+        if match:
+            exit_code = _safe_int(match.group(1))
+    plane = str(data.get("execution_plane") or "")
+    sandboxed = bool(data.get("sandboxed"))
+    ok = bool(result.get("ok")) and (exit_code in (None, 0))
+    evidence = text[-4000:] if text else (
+        str(data.get("output") or "")[-4000:] or "deployfix-mcp 未返回部署输出")
     return {
-        "ok": code == 0,
+        "ok": ok,
         "argv": argv,
         "evidence": evidence,
-        "data": {"exit_code": code},
+        "data": {
+            "exit_code": exit_code,
+            "execution_plane": plane,
+            "sandboxed": sandboxed,
+            "tier": data.get("tier"),
+            "log_index": data.get("log_index"),
+        },
     }
+
+
+async def _run_project_deploy(
+    *,
+    project: str,
+    emit: Callable[..., None],
+    timeout_s: float,
+    server: Any = None,
+) -> dict[str, Any]:
+    """Run reviewed deploy.sh through the approval-gated MCP execution chain."""
+    del emit
+    deploy_script = Path(project) / "deploy.sh"
+    if not deploy_script.is_file():
+        evidence = "修复后仍没有项目部署入口 deploy.sh"
+        return {
+            "ok": False,
+            "argv": [],
+            "evidence": evidence,
+            "data": {"exit_code": None},
+        }
+    if server is None:
+        return {
+            "ok": False, "argv": _project_deploy_argv(project),
+            "evidence": "deployfix-mcp 配置不可用，修复后部署未执行",
+            "data": {"exit_code": None, "execution_plane": "refused"},
+        }
+    return await asyncio.to_thread(
+        _deploy_mcp_call, server, project, timeout_s=timeout_s)
 
 
 async def _emit_live_progress(
@@ -609,10 +771,6 @@ def workflow_role(state: str) -> str:
 
 async def run(options: RuntimeOptions,
               emit: Callable[..., None] = _emit) -> dict[str, Any]:
-    # openJiuwen ships a 60-second workflow execution timeout by default.
-    # That is shorter than one real npm install or container build, so leave
-    # the workflow uncapped unless the operator explicitly sets a positive
-    # timeout. The desktop Stop button still cancels the run.
     if not str(os.environ.get("WORKFLOW_EXECUTE_TIMEOUT", "")).strip():
         os.environ["WORKFLOW_EXECUTE_TIMEOUT"] = "0"
     from openjiuwen.core.runner import Runner
@@ -620,10 +778,6 @@ async def run(options: RuntimeOptions,
     from ojw.agents import assembly
 
     if os.name == "nt" and sys.version_info[:2] >= (3, 9):
-        # On Windows the SDK builds graph nodes in multiple threads. Workflow
-        # copies the registry to a fresh loop; restoring it against the
-        # caller's loop yields "Future attached to a different loop" before
-        # the model ever sees the MCP tools.
         try:
             asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
         except AttributeError:
@@ -686,6 +840,10 @@ async def run(options: RuntimeOptions,
 
     receipt_root = ""
     receipt_nonce = ""
+    mcp_session = (os.environ.get("DEPLOYFIX_JIUWEN_MCP_SESSION") or "").strip()
+    if not mcp_session:
+        mcp_session = uuid.uuid4().hex
+        os.environ["DEPLOYFIX_JIUWEN_MCP_SESSION"] = mcp_session
     if os.name == "nt" and deploy_script.is_file():
         receipt_root = os.environ.get(
             "DEPLOYFIX_JIUWEN_SCRIPT_RECEIPT_ROOT",
@@ -697,8 +855,9 @@ async def run(options: RuntimeOptions,
         receipt_nonce = existing_nonce or uuid.uuid4().hex
         os.environ["DEPLOYFIX_JIUWEN_SCRIPT_RECEIPT_ROOT"] = receipt_root
         os.environ["DEPLOYFIX_JIUWEN_SCRIPT_RECEIPT_NONCE"] = receipt_nonce
-        os.environ["DEPLOYFIX_JIUWEN_MCP_SESSION"] = uuid.uuid4().hex
+        os.environ["DEPLOYFIX_JIUWEN_MCP_SESSION"] = mcp_session
 
+    _patch_windows_mcp_job_limits()
     assembled = assembly.build(options.binary, project_root)
     if assembled is None:
         raise RuntimeError(assembly.unavailable_reason() or "openJiuwen 装配失败")
@@ -717,10 +876,6 @@ async def run(options: RuntimeOptions,
             raise RuntimeError(
                 "无法清理上一次的部署脚本验证回执") from exc
 
-    # The workflow emits detailed step completion through this seam. Runtime
-    # already emits one agent_started/completion pair per role; publish the
-    # detailed step as soon as it finishes instead of waiting for the whole
-    # workflow to return and leaving the inspector at "pending" throughout.
     published_steps = set()
     entered_roles = set()
     ended_states = set()
@@ -750,11 +905,6 @@ async def run(options: RuntimeOptions,
             runtime_for_state, "deploy_succeeded", False))
         if state == "DIAGNOSE" and not bool(getattr(step, "ok", False)) \
                 and deploy_succeeded:
-            # Diagnoser was entered because Plan failed, then a successful
-            # retry inside the same phase made deployment healthy. The graph
-            # still has to route through DIAGNOSE, but it is not a failed
-            # Agent. Plan carries the actual command receipt on the next
-            # resumed node, so this provisional failed row is discarded.
             finished_without_repair.add(state)
             return
         if key not in entered_roles:
@@ -943,11 +1093,9 @@ async def run(options: RuntimeOptions,
             project=deploy_root,
             emit=emit,
             timeout_s=DEPLOY_TIMEOUT_S,
+            server=assembled.server,
         )
         evidence = str(deployment.get("evidence") or "")
-        # 部署方式对齐：修复后部署走的是项目 deploy.sh（script）。把这一事实
-        # 写进同一份 marker，后续 verify_probe / EnvPlan 才不会还按接入时的
-        # dockerfile/compose 去验证已经由脚本跑起来的服务。
         record_method = getattr(
             assembly, "record_effective_deploy_method", None)
         clear_method = getattr(
@@ -1089,9 +1237,6 @@ async def run(options: RuntimeOptions,
         if source_prepare is not None and not source_prepare[0]:
             graph_output = None
         else:
-            # A diagnosis graph may add its deployment boundary after the
-            # workflow has built. Resolve the method on every run; tests and
-            # the product runner can each install a distinct run seam.
             if getattr(run_method, "__self__", None) is assembled:
                 graph_output = await assembled.run(graph_inputs)
             else:
@@ -1112,6 +1257,11 @@ async def run(options: RuntimeOptions,
                 "reason": "deployment retry completed before a repair was needed",
             }
             state_status[state] = dict(graph_flow_by_state[state])
+            if state not in ended_states:
+                emit("agent_skipped", seq=len(state_status),
+                     state=state, agent=assembly.agent_for(state),
+                     reason=graph_flow_by_state[state]["reason"])
+                ended_states.add(state)
         if finished_without_repair:
             runtime_state = getattr(
                 getattr(assembled, "workflow_agent", None),
@@ -1175,9 +1325,6 @@ async def run(options: RuntimeOptions,
             str(row.get("state") or ""): row
             for row in graph_flow if isinstance(row, dict)
         }
-        # The final snapshot may arrive even if the live stream misses a
-        # role boundary. Reconcile it once, using the same dedupe key as live
-        # progress, so reconnects and tests see every real transition.
         final_steps = graph_state.get("steps")
         if isinstance(final_steps, list):
             for row in final_steps:
@@ -1257,9 +1404,10 @@ async def run(options: RuntimeOptions,
                     "state": state, "status": "skipped",
                     "reason": reason or "phase is not part of this mission",
                 }
-                emit("agent_skipped", seq=index, state=state, agent=name,
-                     reason=reason)
-                ended_states.add(state)
+                if state not in ended_states:
+                    emit("agent_skipped", seq=index, state=state, agent=name,
+                         reason=reason)
+                    ended_states.add(state)
                 continue
             live_key = (int(step_started.get(state, 0)), state)
             if (state not in partial_states and
@@ -1372,9 +1520,6 @@ async def run(options: RuntimeOptions,
         if row is None:
             continue
         if str(step.get("state") or "") == "VERIFY":
-            # AgentNode records the deterministic probe result separately
-            # from the Verifier model response. Do not let a model's health
-            # prose override that probe verdict.
             row["ok"] = bool(step.get("ok", False)) and row.get("ok", False)
             verify_step = dict(step)
         evidence = str(step.get("evidence") or "").strip()
@@ -1431,7 +1576,26 @@ async def run(options: RuntimeOptions,
         "verification": verification,
         "agents": results,
         "flow": flow,
+        "observations": _tool_observations(
+            list(getattr(runtime_state_for_run, "tool_results", []) or [])),
     }
+    try:
+        from ojw import memory_bridge
+        runtime_memory_mode = str(
+            getattr(runtime_state_for_run, "memory_mode", "") or "").strip()
+        verdict["memory"] = {
+            "enabled": _truthy(os.environ.get("DEPLOYFIX_JIUWEN_MEMORY")),
+            "last_mode": memory_bridge.last_mode(),
+            "runtime_mode": runtime_memory_mode or memory_bridge.last_mode(),
+            "written": bool(getattr(runtime_state_for_run, "memory_written", False)),
+            "backend": str(getattr(
+                runtime_state_for_run, "memory_backend_used", "") or ""),
+            "case_preview": getattr(
+                runtime_state_for_run, "memory_case_preview", None),
+            "write_diagnostic": memory_bridge.last_write_diagnostic(),
+        }
+    except Exception:
+        pass
     emit("workflow_completed", **verdict)
     return verdict
 
@@ -1440,13 +1604,6 @@ _STREAM_DRAIN_MAX_CHUNKS = 4096
 
 
 async def _drain_agent_stream(stream) -> None:
-    """Keep the SDK invocation stream flowing without buffering unbounded output.
-
-    openJiuwen can emit context-usage telemetry after a model response. If a
-    standalone AgentSession's stream is not consumed, that write waits behind
-    the unconsumed chunks and the model call appears to hang after HTTP 200.
-    Runtime status is emitted separately, so these chunks can be discarded.
-    """
     iterator = stream.__aiter__()
     try:
         for _ in range(_STREAM_DRAIN_MAX_CHUNKS):
@@ -1503,13 +1660,13 @@ async def _run_agent_in_session(Runner, agent, inputs: dict[str, Any]):
             _drain_agent_stream(stream_iterator()),
             name=f"{session_id}-stream",
         )
-        # Let stream_output enter its receive before the model can return.
-        # Otherwise a bounded queue can suspend the producer when telemetry
-        # arrives before the consumer task has started.
         await asyncio.sleep(0)
     try:
-        invocation = asyncio.create_task(agent.invoke(
-            {**inputs, "conversation_id": session_id}, agent_session
+        invocation = asyncio.create_task(_invoke_with_retry(
+            agent,
+            {**inputs, "conversation_id": session_id},
+            agent_session,
+            agent_name=str(getattr(card, "name", "") or "Agent"),
         ))
         progress_task = asyncio.create_task(
             report_waiting(), name=f"{session_id}-progress")
@@ -1546,6 +1703,141 @@ async def _run_agent_in_session(Runner, agent, inputs: dict[str, Any]):
                       detail=_error_text(exc))
 
 
+# ── 中断重试：网络 / 限流 / 余额类错误的分类与退避 ────────────────────────────────
+#: 这些标志出现在异常文本里时，重试没有意义（帐户余额不足 / key 无效）。
+_TERMINAL_BILLING = (
+    "insufficient_quota", "insufficient quota", "exceeded your current quota",
+    "billing", "arrears", "balance", "402", "payment required",
+    "欠费", "余额不足", "余额不够", "账户余额",
+)
+#: 可重试的瞬态类型（网络断开、超时、限流、上游 5xx）。
+_RETRYABLE_MARKERS = (
+    "timeout", "timed out", "connection", "connectionerror", "remotedisconnected",
+    "apiconnectionerror", "apiconnectionerror", "broken pipe", "reset by peer",
+    "econnrefused", "econnreset", "eai_again", "temporarily unavailable",
+    "rate limit", "rate_limit", "too many requests", "429", "502", "503", "504",
+    "overloaded", "service unavailable", "bad gateway", "gateway timeout",
+)
+#: 退避策略：第 1/2/3 次失败后分别等待 n 秒。环境变量可单独调整上限。
+_RETRY_BACKOFF_S = (2.0, 5.0, 10.0)
+
+
+def _classify_retryable(exc: BaseException) -> tuple[bool, str]:
+    text = ""
+    try:
+        text = (" ".join(str(x) for x in exc.args) or str(exc)).lower()
+    except BaseException:
+        text = ""
+    name = type(exc).__name__.lower()
+    haystack = (text + " " + name).strip()
+    for marker in _TERMINAL_BILLING:
+        if marker in haystack:
+            return False, "账户/计费类错误（不重试）：" + str(exc)[:200]
+    for marker in _RETRYABLE_MARKERS:
+        if marker in haystack:
+            return True, str(exc)[:200]
+    if name in {"timeouterror", "connectionerror", "remotedisconnected", "omerror"}:
+        return True, str(exc)[:200]
+    return False, str(exc)[:200]
+
+
+def _retry_backoff_s(attempt: int) -> float:
+    """第 *attempt* 次重试前的等待时间（秒）；超出表长就不再重试。"""
+    index = max(0, int(attempt) - 1)
+    if index >= len(_RETRY_BACKOFF_S):
+        return -1.0
+    raw = str(os.environ.get("DEPLOYFIX_JIUWEN_RETRY_MAX_S", "") or "").strip()
+    cap = 60.0
+    try:
+        if raw:
+            cap = max(1.0, float(raw))
+    except ValueError:
+        cap = 60.0
+    return min(_RETRY_BACKOFF_S[index], cap)
+
+
+def _emit_retry(agent: str, attempt: int, delay: float, detail: str) -> None:
+    _emit("warning", code="agent_retrying", agent=agent,
+          attempt=attempt, delay_s=delay,
+          detail=("模型调用中断，%.0fs 后重试（第 %d 次）：" % (delay, attempt)) + detail[:300])
+
+
+def _exception_chain_text(exc: BaseException) -> str:
+    """Flatten the exception + __cause__/__context__/SDK wrapper chain into text."""
+    parts: list[str] = []
+    seen: set[int] = set()
+    current: Any = exc
+    for _ in range(12):
+        if current is None or id(current) in seen:
+            break
+        seen.add(id(current))
+        parts.append(type(current).__name__)
+        try:
+            text = str(current)
+        except BaseException:
+            text = ""
+        if text:
+            parts.append(text)
+        current = getattr(current, "__cause__", None) or getattr(current, "__context__", None)
+    return " | ".join(parts)
+
+
+def _agent_failure_text(agent: Any) -> str:
+    """Look for the provider error the SDK swallowed behind a generic failure."""
+    for name in ("error", "last_error", "exception", "exception_info"):
+        value = getattr(agent, name, None)
+        if isinstance(value, BaseException):
+            return _exception_chain_text(value)
+        if value:
+            return str(value)
+    return ""
+
+
+async def _retry_sleep(delay: float) -> None:
+    """Backoff sleep (patchable in tests)."""
+    await asyncio.sleep(delay)
+
+
+async def _invoke_with_retry(agent, inputs: dict[str, Any], agent_session: Any,
+                             *, agent_name: str) -> Any:
+    attempt = 0
+    while True:
+        try:
+            return await agent.invoke(
+                {**inputs, "conversation_id": agent_session}, agent_session
+            )
+        except asyncio.CancelledError:
+            raise
+        except BaseException as exc:
+            candidates = _exception_chain_text(exc)
+            context = _agent_failure_text(agent)
+            if context and context not in candidates:
+                candidates = candidates + " | " + context
+            decision = None
+            for source in (exc, RuntimeError(candidates)):
+                decision = _classify_retryable(source)
+                if decision[1]:
+                    break
+            # A terminal billing/auth error found anywhere in the chain wins.
+            for marker in _TERMINAL_BILLING:
+                if marker in candidates.lower():
+                    decision = (False, "账户/计费类错误（不重试）：" + candidates[:300])
+                    break
+            retryable, detail = decision if decision else (False, candidates[:300])
+            if not retryable:
+                _emit("warning", code="agent_failed_terminal",
+                      agent=agent_name, detail=detail[:400])
+                raise
+            attempt += 1
+            delay = _retry_backoff_s(attempt)
+            if delay < 0:
+                _emit("warning", code="agent_retry_exhausted",
+                      agent=agent_name, attempts=attempt - 1, detail=detail[:400])
+                raise
+            _emit_retry(agent_name, attempt, delay, detail)
+            await _retry_sleep(delay)
+
+
 async def _runner_lifecycle(Runner, operation: str, **kwargs: Any):
     """Isolate SDK lifecycle calls so tests do not open the global event loop."""
     method = getattr(Runner, operation)
@@ -1553,6 +1845,133 @@ async def _runner_lifecycle(Runner, operation: str, **kwargs: Any):
         raise RuntimeError(
             f"openJiuwen Runner.{operation} 不是异步生命周期接口")
     return await method(**kwargs)
+
+
+def _safe_int(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _observation_data(result: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+    if not isinstance(result, dict):
+        return {}, {}
+    outer = result
+    data = result.get("data") if isinstance(result.get("data"), dict) else {}
+    for _ in range(6):
+        if not isinstance(outer, dict):
+            break
+        # 1. peel transport wrappers: {"result": ...}, {"data": ...}, {"text": ...}
+        wrapped = None
+        if "result" in outer and set(outer) <= {"result", "_mcp_result", "ok", "isError"}:
+            wrapped = outer.get("result")
+        elif not outer.get("data") and not outer.get("ok"):
+            for key in ("structuredContent", "structured_content", "data", "text"):
+                value = outer.get(key)
+                if isinstance(value, (dict, str)):
+                    wrapped = value
+                    break
+        if wrapped is not None and wrapped is not outer:
+            if isinstance(wrapped, str):
+                text = wrapped.strip()
+                if not text.startswith(("{", "[")):
+                    break
+                try:
+                    parsed = json.loads(text)
+                except (TypeError, ValueError):
+                    break
+                if not isinstance(parsed, dict):
+                    break
+                outer = parsed
+            elif isinstance(wrapped, dict):
+                outer = wrapped
+            else:
+                break
+            if isinstance(outer.get("data"), dict):
+                data = outer["data"]
+            continue
+        # 2. a text field carrying the legacy JSON envelope
+        text = str(outer.get("text") or outer.get("output") or "").strip()
+        if not text.startswith("{"):
+            break
+        try:
+            parsed = json.loads(text)
+        except (TypeError, ValueError):
+            break
+        if not isinstance(parsed, dict):
+            break
+        if isinstance(parsed.get("data"), dict):
+            data = parsed["data"]
+        if "ok" in parsed:
+            outer = parsed
+            continue
+        break
+    return outer, data
+
+
+def _tool_observations(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Project executed tools into bounded, auditable execution evidence."""
+    out: list[dict[str, Any]] = []
+    for row in results:
+        if not isinstance(row, dict):
+            continue
+        raw_tool = str(row.get("tool") or "").strip()
+        try:
+            from ojw.agents.allowlist import runtime_name as _runtime_name
+            tool = _runtime_name(raw_tool)
+        except Exception:
+            tool = raw_tool.removeprefix("mcp_deployfix_")
+            if tool.startswith("mcp_"):
+                tool = tool.split("mcp_")[-1]
+        if tool not in {"exec_command", "wait_service_ready", "http_probe", "verify_probe"}:
+            continue
+        result = row.get("result")
+        outer, data = _observation_data(result)
+        ok = outer.get("ok") is not False and result.get("ok") is not False if isinstance(result, dict) else False
+        # SDK wrappers may keep the native flag only in text/data.
+        if isinstance(data.get("ok"), bool):
+            ok = data["ok"] and ok
+        args = row.get("arguments")
+        if isinstance(args, str):
+            try: args = json.loads(args)
+            except (TypeError, ValueError): args = {}
+        if not isinstance(args, dict): args = {}
+        port = _safe_int(data.get("port") or args.get("port"))
+        if not port:
+            url = str(data.get("url") or args.get("url") or outer.get("url") or "")
+            match = re.search(r"https?://(\d+)-app\.localhost(?::\d+)?", url)
+            if match:
+                port = _safe_int(match.group(1))
+            if not port:
+                match = re.search(r"(?:localhost|127\.0\.0\.1|\[::1\]):(\d+)", url)
+                if match: port = _safe_int(match.group(1))
+        url = str(data.get("url") or args.get("url") or outer.get("url") or "")
+        preview_url = str(data.get("preview_url") or outer.get("preview_url") or "")
+        status = _safe_int(data.get("status") or data.get("http_status"))
+        pid = _safe_int(data.get("pid"))
+        sandboxed = bool(data.get("sandboxed") or outer.get("sandboxed"))
+        plane = str(data.get("execution_plane") or outer.get("execution_plane") or "")
+        exit_code = data.get("exit_code")
+        exit_value = _safe_int(exit_code) if exit_code is not None else None
+        if exit_value is not None and exit_value != 0:
+            ok = False
+        observation = {
+            "agent": str(row.get("agent") or ""),
+            "tool": tool,
+            "ok": bool(ok),
+        }
+        if port > 0 and port <= 65535: observation["port"] = port
+        if pid > 0: observation["pid"] = pid
+        if url: observation["url"] = url[:500]
+        if preview_url: observation["preview_url"] = preview_url[:500]
+        if status: observation["http_status"] = status
+        if sandboxed: observation["sandboxed"] = True
+        if plane: observation["execution_plane"] = plane[:80]
+        if tool == "verify_probe": observation["verified"] = bool(ok)
+        if exit_value is not None: observation["exit_code"] = exit_value
+        out.append(observation)
+    return out[-100:]
 
 
 def _project_verification(results: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -1593,9 +2012,6 @@ def _project_verification(results: list[dict[str, Any]]) -> dict[str, Any] | Non
         if health == "healthy" and summary.strip() == "":
             health = "not_verified"
         return {"project_health": health, "evidence": rows}
-    # The Verifier Node's evidence is the deterministic probe result after its
-    # structured answer has already been checked. It is the only fallback;
-    # arbitrary model prose must still not become a health verdict.
     return None
 
 
@@ -1650,9 +2066,6 @@ def main(argv: list[str] | None = None) -> int:
         if current != selected:
             reexec = [script, "--module-path", package_root, *args_list]
             if os.name == "nt":
-                # os.execv joins argv without Windows quoting on some Python
-                # versions; quote each argument ourselves so spaces in --goal
-                # and project paths survive the one-time runtime switch.
                 reexec = [subprocess.list2cmdline([item]) for item in reexec]
             os.execv(sys.executable, [sys.executable, *reexec])
             raise RuntimeError("运行时根切换失败：仍加载了旧的 ojw.runtime")

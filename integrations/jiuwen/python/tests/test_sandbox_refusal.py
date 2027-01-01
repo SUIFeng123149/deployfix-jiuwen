@@ -1,23 +1,3 @@
-"""判据 N3-b：沙箱外的命令**必须被拒绝**，且拒绝要说清原因码（Task 5 步骤 5）。
-
-## 为什么拒绝比「照跑」安全
-
-沙箱适配层的存在意义是「换个地方执行」，不是「多一层可选包装」。一旦允许
-「沙箱不可用就退回进程内」，调用方会以为自己在隔离环境里，实际却在宿主上
-执行 —— 那比直接失败更危险（用户不知道自己没有被隔离）。
-
-## 2026-12-14 重写说明
-
-旧版这里有一批用例把 `install(launcher=fake)` 当成「沙箱可用」的代表，却没有
-任何一条钉住**默认探测路径本身**。于是探测代码找了一个不存在的符号
-（`sandbox.create_launcher`）也没人发现 —— 假件把整条路都替掉了。
-
-这一版补三条**不需要沙箱服务**也能跑的判据：
-
-1. 开关关着 ⇒ 默认探测返回 None（不 import openjiuwen、不抛）；
-2. 配置口径是纯基本类型，且 `extra_params` **空**（不许 fallback_on_failure）；
-3. `shell_command(argv)` 往返可逆（第 4 条边界的真判据）。
-"""
 from __future__ import annotations
 
 import json
@@ -27,6 +7,15 @@ import pytest
 
 from ojw import sandbox_bridge
 from ojw.sandbox_bridge import SandboxRefused
+
+
+@pytest.fixture(autouse=True)
+def _isolate_existing_host_dirs(monkeypatch):
+    """Keep fake-launcher tests independent of the host filesystem."""
+    monkeypatch.setenv("DEPLOYFIX_JIUWEN_SANDBOX_ENFORCE", "0")
+    monkeypatch.delenv("DEPLOYFIX_JIUWEN_SANDBOX_HOST_ROOT", raising=False)
+    monkeypatch.setattr(sandbox_bridge, "_PROJECT_ROOT", "", raising=False)
+    monkeypatch.setattr(sandbox_bridge, "_PROJECT_SYNC", None, raising=False)
 
 
 @pytest.fixture(autouse=True)
@@ -52,14 +41,12 @@ def test_disabled_gate_keeps_legacy_path_and_never_claims_sandboxed():
 
 
 def test_tier3_is_refused_even_inside_sandbox():
-    """T3（危险）命令**任何情况下**都不自动执行 —— 进了沙箱也不执行。"""
     with pytest.raises(SandboxRefused) as exc:
         sandbox_bridge.execute(["docker", "system", "prune", "-af"], sandboxed=True, tier=3)
     assert exc.value.reason_code == "TIER3_NEVER_AUTO"
 
 
 def test_unavailable_launcher_refuses_instead_of_falling_back():
-    """拿不到沙箱启动器时拒绝，**不许**偷偷退回进程内执行。"""
     sandbox_bridge.install(launcher=None)
     with pytest.raises(SandboxRefused) as exc:
         sandbox_bridge.execute(["docker", "ps"], sandboxed=True, tier=2)
@@ -77,7 +64,7 @@ def test_executed_result_is_marked_sandboxed_only_with_evidence():
 
     sandbox_bridge.install(launcher=fake_launcher)
     result = sandbox_bridge.execute(["echo", "hi"], sandboxed=True, tier=2, timeout=1.5)
-    assert calls == [(["echo", "hi"], 1.5)]
+    assert calls == [(["echo", "hi"], 5.0)]
     assert result.sandboxed is True
     assert result.exit_code == 0
     assert result.stdout == "hi"
@@ -85,7 +72,6 @@ def test_executed_result_is_marked_sandboxed_only_with_evidence():
 
 
 def test_argv_is_never_shell_interpreted():
-    """argv 逐项原样传给启动器（不由本层拼成字符串）。"""
     seen = []
 
     def fake_launcher(argv, timeout):
@@ -116,14 +102,7 @@ def test_default_tier_is_the_sandbox_tier():
     assert sandbox_bridge.DEFAULT_TIER == 2
 
 
-# ── 以下三条是 2026-12-14 新增：钉住**默认探测路径**本身 ──────────────────────
-
-
 def test_gate_off_makes_default_launcher_none(monkeypatch):
-    """开关关着 ⇒ 默认探测直接返回 None，且**不 import openjiuwen**。
-
-    旧版就是因为没有这条，才让「探测一个不存在的符号」活了那么久。
-    """
     import sys
 
     monkeypatch.setenv(sandbox_bridge.GATE_ENV, "0")
@@ -135,11 +114,6 @@ def test_gate_off_makes_default_launcher_none(monkeypatch):
 
 
 def test_build_config_is_plain_data_and_never_enables_host_fallback():
-    """配置是纯基本类型，且 `extra_params` 必须是空字典。
-
-    上游 jiuwenbox provider 的 `fallback_on_failure=True` 会在「远端整条链路失败」时
-    把命令跑在**宿主**上 —— 那是第 2 条边界明令禁止的静默降级。这里钉死它不出现。
-    """
     config = sandbox_bridge.build_config(lambda name: None)
     assert config["launcher_type"] == "pre_deploy"
     assert config["base_url"] == sandbox_bridge.DEFAULT_BASE_URL
@@ -151,11 +125,6 @@ def test_build_config_is_plain_data_and_never_enables_host_fallback():
 
 
 def test_shell_command_round_trips():
-    """第 4 条边界的真判据：引号化之后的串能被 shlex.split 还原成**同一个** argv。
-
-    上游 aio provider 内部固定套 `/bin/bash -lc`，所以「字面上没有 shell」已不成立；
-    能钉住的是语义等价 —— 每个参数都原样回到 argv，不被 shell 解释。
-    """
     tricky = ["echo", "a; rm -rf /", "`id`", "|", "sh", "it's", "a b", "$HOME", "*"]
     command = sandbox_bridge.shell_command(tricky)
     assert shlex.split(command) == tricky
@@ -180,13 +149,6 @@ def test_bad_timeout_falls_back_instead_of_crashing():
 
 
 def test_providers_are_actually_registered():
-    """不给沙箱服务也能验的一条：provider 必须真的进了 `SandboxRegistry`。
-
-    2026-12-14 实测踩到的静默失效：只 `import openjiuwen` 的话 `_operations` 是空的，
-    因为 provider 只写在 `openjiuwen/extensions/...` 里，那条路径**没有任何自动导入**；
-    忘了导入去 `execute_cmd()`，报的是「Sandbox type aio does not support operation shell」
-    —— 看着像 provider 不支持，实则根本没注册。这条用例把它钉死。
-    """
     pytest.importorskip("openjiuwen")
     from openjiuwen.core.sys_operation.sandbox.sandbox_registry import SandboxRegistry
 
@@ -198,12 +160,6 @@ def test_providers_are_actually_registered():
 
 
 def test_launcher_type_is_registered_once_gateway_starts():
-    """`_launchers` 空是**观测时机**问题，不是「未随包提供启动器」。
-
-    这条用例模拟真实链路的第一步（`SandboxGateway.get_instance()`），
-    断言 `pre_deploy` 就在那时注册进去 —— 于是「`_launchers` 是空的」这个说法，
-    只能描述「还没人建过 gateway」，不能描述 openJiuwen 缺东西。
-    """
     pytest.importorskip("openjiuwen")
     from openjiuwen.core.sys_operation.sandbox.gateway.gateway import SandboxGateway
     from openjiuwen.core.sys_operation.sandbox.sandbox_registry import SandboxRegistry
@@ -406,3 +362,152 @@ def test_call_timeout_bounds_hung_gateway(capsys, monkeypatch):
     finally:
         release.set()
 
+
+# ── Product bridge: host project sync + remote cwd mapping ────────────────
+
+def test_host_path_is_recognized_for_sandbox_mapping(monkeypatch):
+    assert sandbox_bridge._is_host_workspace_path(r"C:\Users\demo\proj")
+    monkeypatch.setattr(sandbox_bridge, "_PROJECT_ROOT", r"C:\Users\demo\proj")
+    assert sandbox_bridge._is_host_workspace_path(r"C:\Users\demo\proj\sub")
+    assert not sandbox_bridge._is_host_workspace_path("/home/gem/deployfix/project")
+
+
+def test_sync_uploads_once_and_preserves_binary_as_text_envelope(monkeypatch, tmp_path):
+    import base64
+    root = tmp_path / "project"
+    (root / "docs").mkdir(parents=True)
+    (root / "deploy.sh").write_bytes(b"#!/bin/sh\r\necho hi\r\n")
+    (root / "docs" / "logo.png").write_bytes(b"\x89PNG\x0d\x0a\x1a\x0a")
+    writes = []
+
+    class FakeFs:
+        async def write_file(self, **kwargs):
+            writes.append(kwargs)
+            assert kwargs["mode"] == "text"
+            return type("R", (), {"code": 0})()
+
+    class FakeSysOp:
+        def fs(self):
+            return FakeFs()
+
+    seen = {}
+    original_clear = sandbox_bridge._clear_marker_cache
+    monkeypatch.setattr(sandbox_bridge, "_clear_marker_cache", lambda target: seen.setdefault("cleared", target))
+    result = sandbox_bridge.sync_project_to_sandbox(FakeSysOp(), str(root), "/home/gem/deployfix/project")
+    assert result["files"] == 2
+    assert result["binary_markers"] == 1
+    by_leaf = {w["path"].rsplit("/", 1)[-1]: w["content"] for w in writes}
+    assert by_leaf["deploy.sh"] == "#!/bin/sh\necho hi\n"
+    assert by_leaf["logo.png"].startswith(sandbox_bridge._BINARY_MARKER_PREFIX)
+    assert base64.b64decode(by_leaf["logo.png"][len(sandbox_bridge._BINARY_MARKER_PREFIX):]) == b"\x89PNG\x0d\x0a\x1a\x0a"
+    assert seen["cleared"] == "/home/gem/deployfix/project"
+
+
+def test_windows_project_is_synced_and_cwd_mapped(monkeypatch):
+    import pathlib
+    import tempfile
+
+    seen = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        (root / "deploy.sh").write_bytes(b"#!/bin/sh\r\necho hi\r\n")
+
+        class FakeFs:
+            async def write_file(self, **kwargs):
+                seen.setdefault("writes", []).append(kwargs)
+                if kwargs.get("mode") == "bytes":
+                    raise TypeError("string argument without an encoding")
+                return type("R", (), {"code": 0})()
+
+        class FakeSysOp:
+            def fs(self):
+                return FakeFs()
+
+            def shell(self):
+                raise AssertionError("shell should not be used by sync test")
+
+        def fake_sync(sysop, host_root, target, timeout):
+            return {"target": target, "files": 1, "bytes": 20}
+
+        monkeypatch.setattr(sandbox_bridge, "_PROJECT_ROOT", str(root))
+        monkeypatch.setattr(sandbox_bridge, "_PROJECT_SYNC", fake_sync)
+
+        calls = []
+        def fake_launcher(argv, timeout, cwd=None):
+            calls.append((list(argv), timeout, cwd))
+            return sandbox_bridge.LauncherResult(exit_code=0, stdout="ok")
+
+        sandbox_bridge.install(launcher=fake_launcher)
+        # With injected launcher, sync is a test seam and still runs when set.
+        result = sandbox_bridge.execute(["pwd"], sandboxed=True, tier=2,
+                                        cwd=str(root))
+        assert result.sandboxed is True
+        assert calls == [(["pwd"], sandbox_bridge.FOREGROUND_CAP_S,
+                          sandbox_bridge.DEFAULT_WORKDIR)]
+
+
+def test_failed_project_sync_refuses_without_host_fallback(monkeypatch):
+    monkeypatch.setattr(sandbox_bridge, "_PROJECT_ROOT", r"C:\Users\demo\proj")
+
+    def fail_sync(*args, **kwargs):
+        raise RuntimeError("upload failed")
+
+    monkeypatch.setattr(sandbox_bridge, "_PROJECT_SYNC", fail_sync)
+    calls = []
+    def fake_launcher(argv, timeout, cwd=None):
+        calls.append((argv, cwd))
+        return sandbox_bridge.LauncherResult(exit_code=0, stdout="host")
+
+    sandbox_bridge.install(launcher=fake_launcher)
+    with pytest.raises(SandboxRefused) as exc:
+        sandbox_bridge.execute(["pwd"], sandboxed=True, tier=2,
+                               cwd=r"C:\Users\demo\proj")
+    assert exc.value.reason_code == sandbox_bridge.REFUSAL_UNAVAILABLE
+    assert calls == []
+    assert sandbox_bridge.last_mode() == "refused"
+
+
+def test_call_protocol_forwards_project_root(monkeypatch, capsys):
+    import io
+    import json
+
+    seen = {}
+    # execute is monkeypatched for this protocol-only test
+
+    def fake_execute(argv, *, sandboxed, tier, timeout, cwd):
+        seen.update(project_root=sandbox_bridge._PROJECT_ROOT, cwd=cwd)
+        return sandbox_bridge.Result(exit_code=0, stdout="ok", stderr="", sandboxed=True)
+
+    monkeypatch.setattr(sandbox_bridge, "execute", fake_execute)
+    payload = json.dumps({
+        "argv": ["pwd"], "tier": 2, "timeout": 3,
+        "dir": r"C:\Users\demo\proj",
+        "project_root": r"C:\Users\demo\proj",
+    })
+    monkeypatch.setattr("sys.stdin", io.StringIO(payload))
+    assert sandbox_bridge.main(["--call"]) == 0
+    assert json.loads(capsys.readouterr().out.split(sandbox_bridge.RESULT_PREFIX, 1)[1])["ok"] is True
+    assert seen["project_root"] == r"C:\Users\demo\proj"
+    assert seen["cwd"] == r"C:\Users\demo\proj"
+
+
+def test_memory_subprocess_worker_isolated_when_called_from_stdin():
+    """Isolated SQLite worker must not re-import the caller's __main__."""
+    import os
+    import subprocess
+    import sys
+    import tempfile
+
+    env = dict(os.environ)
+    with tempfile.TemporaryDirectory() as home:
+        env["DEPLOYFIX_HOME"] = home
+        code = (
+            "from ojw import memory_bridge as m;"
+            "print(m.remember(m.case_from_evidence('stdin worker probe','r','f',[])));"
+            "print(len(m.recall('stdin worker probe')))"
+        )
+        proc = subprocess.run([sys.executable, "-c", code], capture_output=True,
+                              text=True, env=env, timeout=30)
+        assert proc.returncode == 0, proc.stderr
+        lines = proc.stdout.strip().splitlines()
+        assert lines[-2:] == ["sqlite", "1"]

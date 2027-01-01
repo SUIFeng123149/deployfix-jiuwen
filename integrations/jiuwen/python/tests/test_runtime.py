@@ -1,4 +1,3 @@
-"""Contract tests for the product runtime adapter."""
 from __future__ import annotations
 
 import asyncio
@@ -8,6 +7,8 @@ import pathlib
 import subprocess
 import sys
 import threading
+
+import pytest
 
 from ojw import runtime
 
@@ -2366,3 +2367,310 @@ def test_sequential_agent_sessions_drain_events_emitted_after_invoke_return(
         {"output": "role-1"},
     ]
     assert len(release) == 2
+
+
+def test_project_deploy_uses_fresh_mcp_client_and_propagates_refusal(monkeypatch, tmp_path):
+    import json
+    import ojw.mcp_client as mcp_client
+
+    project = tmp_path / "repo"
+    project.mkdir()
+    (project / "deploy.sh").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    calls = []
+
+    class FakeClient:
+        def __init__(self, argv, env=None):
+            calls.append(("init", list(argv), dict(env or {})))
+        def open(self):
+            calls.append(("open",))
+            return self
+        def close(self):
+            calls.append(("close",))
+        def call(self, name, arguments):
+            calls.append(("call", name, dict(arguments)))
+            return {"ok": False, "text": "T2 命令未执行：沙箱闸门已开启但沙箱执行器不可用（拒绝回落宿主）",
+                    "data": {"execution_plane": "sandbox-refused", "exit_code": None}}
+
+    monkeypatch.setattr(mcp_client, "MCPClient", FakeClient)
+    server = type("Server", (), {"params": {"command": "deployfix-mcp.exe",
+                                             "args": ["--project-root", str(project)],
+                                             "env": {"DEPLOYFIX_JIUWEN_MCP_WRITE": "1"}}})()
+    result = asyncio.run(runtime._run_project_deploy(
+        project=str(project), emit=lambda *_a, **_k: None, timeout_s=30, server=server))
+
+    assert result["ok"] is False
+    assert "沙箱" in result["evidence"]
+    assert result["data"]["execution_plane"] == "sandbox-refused"
+    init = calls[0]
+    assert init[0] == "init"
+    assert init[1][0] == "deployfix-mcp.exe"
+    assert init[2]["DEPLOYFIX_JIUWEN_REDACT_SCRIPT_EVIDENCE"] == "1"
+    assert init[2]["DEPLOYFIX_JIUWEN_MCP_WRITE"] == "1"
+    called = [row for row in calls if row[0] == "call"]
+    assert len(called) == 1 and called[0][1] == "exec_command"
+    argv = called[0][2]["argv"]
+    assert argv[-1] == "deploy.sh"
+    assert called[0][2]["justification"]
+
+
+def test_project_deploy_reports_approval_mcp_failure(monkeypatch, tmp_path):
+    import ojw.mcp_client as mcp_client
+
+    project = tmp_path / "repo"
+    project.mkdir()
+    (project / "deploy.sh").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+
+    class BrokenClient:
+        def __init__(self, *_a, **_k):
+            pass
+        def open(self):
+            raise RuntimeError("approval bridge unavailable")
+        def close(self):
+            pass
+
+    monkeypatch.setattr(mcp_client, "MCPClient", BrokenClient)
+    server = type("Server", (), {"params": {"command": "deployfix-mcp.exe", "args": [], "env": {}}})()
+    result = asyncio.run(runtime._run_project_deploy(
+        project=str(project), emit=lambda *_a, **_k: None, timeout_s=30, server=server))
+    assert result["ok"] is False
+    assert "approval bridge unavailable" in result["evidence"]
+    assert result["data"]["execution_plane"] == "refused"
+
+
+def test_project_deploy_success_keeps_exit_and_plane(monkeypatch, tmp_path):
+    import ojw.mcp_client as mcp_client
+
+    project = tmp_path / "repo"
+    project.mkdir()
+    (project / "deploy.sh").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+
+    class GoodClient:
+        def __init__(self, *_a, **_k):
+            pass
+        def open(self):
+            return self
+        def close(self):
+            pass
+        def call(self, name, arguments):
+            return {"ok": True, "text": "[exit=0] deployed", "data": {"execution_plane": "sandbox", "sandboxed": True}}
+
+    monkeypatch.setattr(mcp_client, "MCPClient", GoodClient)
+    server = type("Server", (), {"params": {"command": "deployfix-mcp.exe", "args": [], "env": {}}})()
+    result = asyncio.run(runtime._run_project_deploy(
+        project=str(project), emit=lambda *_a, **_k: None, timeout_s=30, server=server))
+    assert result["ok"] is True
+    assert result["data"]["execution_plane"] == "sandbox"
+    assert result["data"]["sandboxed"] is True
+    assert result["evidence"] == "[exit=0] deployed"
+
+def test_project_deploy_uses_linux_argv_when_sandbox_is_on(monkeypatch):
+    monkeypatch.setenv("DEPLOYFIX_JIUWEN_SANDBOX", "1")
+    assert runtime._project_deploy_argv("D:/tmp/repo") == ["sh", "deploy.sh"]
+    monkeypatch.setenv("DEPLOYFIX_JIUWEN_SANDBOX", "0")
+    monkeypatch.setattr(runtime.os, "name", "nt")
+    monkeypatch.setattr(runtime.shutil, "which", lambda name: r"C:\Program Files\Git\usr\bin\sh.exe")
+    assert runtime._project_deploy_argv("D:/tmp/repo")[-1] == "deploy.sh"
+
+
+_LEGACY_PROBE_TEXT = json.dumps({
+    "ok": True,
+    "output": "沙箱内端口 5000 健康核验通过：沙箱内 HTTP 可达（SANDBOX_HTTP_STATUS=200）",
+    "data": {
+        "execution_plane": "sandbox",
+        "sandboxed": True,
+        "port": 5000,
+        "preview_url": "http://5000-app.localhost:8080/",
+        "verified": True,
+    },
+}, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("wrapped", [
+    {"result": _LEGACY_PROBE_TEXT},
+    {"result": json.loads(_LEGACY_PROBE_TEXT)},
+    {"text": _LEGACY_PROBE_TEXT},
+])
+def test_observation_data_peels_openjiuwen_result_wrapper(wrapped):
+    outer, data = runtime._observation_data(wrapped)
+    assert data.get("sandboxed") is True
+    assert data.get("execution_plane") == "sandbox"
+    assert data.get("preview_url") == "http://5000-app.localhost:8080/"
+    assert data.get("verified") is True
+    assert outer.get("ok") is True
+
+
+def test_tool_observations_keep_preview_url_through_sdk_wrapper():
+    results = [{
+        "agent": "Verifier",
+        "tool": "mcp_deployfix_verify_probe",
+        "arguments": {"port": 5000},
+        "result": {"result": _LEGACY_PROBE_TEXT},
+    }]
+    rows = runtime._tool_observations(results)
+    assert rows, "verify_probe row must survive projection"
+    row = rows[0]
+    assert row["tool"] == "verify_probe"
+    assert row["ok"] is True
+    assert row["port"] == 5000
+    assert row["sandboxed"] is True
+    assert row["execution_plane"] == "sandbox"
+    assert row["preview_url"] == "http://5000-app.localhost:8080/"
+    assert row["verified"] is True
+
+
+def test_tool_observations_native_structured_result_still_works():
+    results = [{
+        "agent": "Verifier",
+        "tool": "verify_probe",
+        "arguments": {"port": 5000},
+        "result": {
+            "ok": True,
+            "text": "沙箱内端口 5000 健康核验通过",
+            "data": {
+                "sandboxed": True,
+                "execution_plane": "sandbox",
+                "preview_url": "http://5000-app.localhost:8080/",
+                "verified": True,
+            },
+        },
+    }]
+    row = runtime._tool_observations(results)[0]
+    assert row["preview_url"] == "http://5000-app.localhost:8080/"
+    assert row["sandboxed"] is True
+
+
+def test_tool_observations_carry_sandbox_preview_url():
+    results = [{
+        "agent": "verifier",
+        "tool": "mcp_deployfix_verify_probe",
+        "arguments": {"port": 5000},
+        "result": {
+            "ok": True,
+            "data": {
+                "port": 5000,
+                "sandboxed": True,
+                "execution_plane": "sandbox",
+                "preview_url": "http://5000-app.localhost:8080/",
+                "verified": True,
+            },
+        },
+    }]
+    rows = runtime._tool_observations(results)
+    assert rows and rows[0]["preview_url"] == "http://5000-app.localhost:8080/"
+    assert rows[0]["execution_plane"] == "sandbox"
+
+
+def test_finished_without_repair_diagnoser_gets_one_terminal_event(monkeypatch):
+    events = []
+
+    class FakeSeams:
+        on_step = None
+        on_enter = None
+
+    class FakeRuntimeState:
+        deploy_succeeded = True
+        phase_status = {}
+        preview_steps = []
+        steps = []
+
+    class FakeWorkflowAgent:
+        _deployfix_test_seams = FakeSeams()
+        _deployfix_runtime = FakeRuntimeState()
+
+    class FakeAgent:
+        _deployfix_tool_calls = []
+        card = _test_card(monkeypatch)
+
+    class FakeAssembly:
+        server = object()
+        workflow_agent = FakeWorkflowAgent()
+        agents = {name: FakeAgent() for name in (
+            "IntakeScout", "DependencyPlanner", "Diagnoser", "Verifier")}
+        last_state = {"steps": [], "flow": []}
+
+        async def run(self, inputs, **kwargs):
+            FakeWorkflowAgent._deployfix_test_seams.on_enter(
+                "DIAGNOSE", "Diagnoser")
+            step = type("Step", (), {
+                "started_ms": 7,
+                "state": "DIAGNOSE",
+                "agent": "Diagnoser",
+                "action": "诊断部署失败原因",
+                "handoff_to": "ProjectDeployer",
+                "reason": "部署重试已在诊断阶段内成功",
+                "ok": False,
+                "evidence": "",
+            })()
+            FakeWorkflowAgent._deployfix_test_seams.on_step(step)
+            self.last_state = {
+                "steps": [
+                    {"state": "INTAKE", "agent": "IntakeScout", "ok": True,
+                     "evidence": "source ready", "started_ms": 1},
+                    {"state": "PLAN", "agent": "DependencyPlanner", "ok": True,
+                     "evidence": "deploy exited 0", "started_ms": 2},
+                    {"state": "VERIFY", "agent": "Verifier", "ok": True,
+                     "evidence": "probe passed", "started_ms": 3},
+                ],
+                "flow": [
+                    {"state": "INTAKE", "status": "completed",
+                     "reason": "source ready"},
+                    {"state": "PLAN", "status": "completed",
+                     "reason": "deploy exited 0"},
+                    {"state": "DIAGNOSE", "status": "skipped",
+                     "reason": "deployment retry completed before a repair "
+                               "was needed"},
+                    {"state": "VERIFY", "status": "completed",
+                     "reason": "probe passed"},
+                ],
+            }
+            return {"output": "done"}
+
+    class FakeResourceManager:
+        async def add_mcp_server(self, server):
+            return server
+
+        async def remove_mcp_server(self, **kwargs):
+            return True
+
+    from openjiuwen.core.runner import Runner as RealRunner
+
+    assembly = type("AssemblyModule", (), {
+        "build": staticmethod(lambda binary, project: FakeAssembly()),
+        "agent_for": staticmethod(lambda state: {
+            "INTAKE": "IntakeScout", "PLAN": "DependencyPlanner",
+            "DIAGNOSE": "Diagnoser", "VERIFY": "Verifier",
+        }[state]),
+    })
+    allowlist = type("AllowlistModule", (), {
+        "ALLOWLISTS": {name: frozenset() for name in (
+            "IntakeScout", "DependencyPlanner", "Diagnoser", "Verifier")},
+    })
+    _patch_runtime_agents(monkeypatch, assembly, allowlist)
+    _patch_runner_lifecycle(monkeypatch)
+    monkeypatch.setattr(RealRunner, "resource_mgr", FakeResourceManager())
+
+    verdict = asyncio.run(runtime.run(runtime.RuntimeOptions(
+        binary="deployfix-mcp.exe", project=str(pathlib.Path.cwd()),
+        mission="bringup", deploy_method="auto",
+    ), emit=lambda event, **kwargs: events.append(
+        {"event": event, **kwargs})))
+
+    started = [row for row in events if row["event"] == "agent_started"
+               and row.get("state") == "DIAGNOSE"]
+    skipped = [row for row in events if row["event"] == "agent_skipped"
+               and row.get("state") == "DIAGNOSE"]
+    completed = [row for row in events if row["event"] == "agent_completed"
+                 and row.get("state") == "DIAGNOSE"]
+    assert len(started) == 1
+    assert len(skipped) == 1
+    assert skipped[0]["agent"] == "Diagnoser"
+    assert skipped[0]["reason"] == (
+        "deployment retry completed before a repair was needed")
+    assert completed == []
+    assert events[-1]["event"] == "workflow_completed"
+    assert events.index(skipped[0]) < len(events) - 1
+    diagnose = next(row for row in verdict["flow"]
+                    if row["state"] == "DIAGNOSE")
+    assert diagnose["status"] == "skipped"
+    assert diagnose["reason"] == (
+        "deployment retry completed before a repair was needed")
