@@ -8,7 +8,7 @@
     "plugin": "1.1.1",
     "connection": "1.1.1"
   },
-  "source_commit": "9e35693b28786461a06af527dee8fe94467715a3",
+  "source_commit": "a70dce69d4a5f1077525287a60d529919bfdfb4d",
   "artifacts": [
     {
       "file": "deployfix-check-1.0.1.zip",
