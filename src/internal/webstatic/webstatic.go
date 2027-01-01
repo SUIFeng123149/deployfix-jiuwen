@@ -25,6 +25,9 @@ type SystemOptions struct {
 	Index   func() ([]byte, error)
 	Favicon func() ([]byte, error)
 	Stat    func() (bool, bool)
+	// Version 是服务端 /api/meta 暴露的同一份构建版本。首页里的
+	// UIVersionPlaceholder 占位符会被替换成它，保证页面版本守卫永远与服务端一致。
+	Version string
 }
 
 type Deps struct {
@@ -57,7 +60,14 @@ func (d Deps) Require() Deps {
 func System(opts SystemOptions) Deps {
 	index := opts.Index
 	if index == nil {
-		index = embeddedIndex
+		version := opts.Version
+		index = func() ([]byte, error) {
+			data, err := embeddedIndex()
+			if err != nil || version == "" {
+				return data, err
+			}
+			return bytes.ReplaceAll(data, []byte(UIVersionPlaceholder), []byte(version)), nil
+		}
 	}
 	favicon := opts.Favicon
 	if favicon == nil {

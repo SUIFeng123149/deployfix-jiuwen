@@ -477,7 +477,7 @@ func Build(opts SystemOptions) *System {
 
 	sessions := opts.Sessions
 	deployedEnv.CommandsFn = sessionCommandsReader(sessions)
-	static := webstatic.System(webstatic.SystemOptions{GateEnv: getenv})
+	static := webstatic.System(webstatic.SystemOptions{GateEnv: getenv, Version: opts.Version})
 	system := &System{Options: opts, Workers: workers, Sessions: sessions, Static: static,
 		Backfill: backfillDeps, RunnerOptions: runnerOptions}
 	system.Deps = httpapi.Deps{

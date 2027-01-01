@@ -24,12 +24,16 @@ const (
 	FaviconContentType = "image/x-icon"
 
 	TextLimit = 400
+
+	// UIVersionPlaceholder 首页里等待构建版本注入的占位符。
+	// 构建不会改写它：服务端在 / 返回首页时用 main.version 替换。
+	UIVersionPlaceholder = "__UI_VERSION_PLACEHOLDER__"
 )
 
 const (
 	// IndexBytes 首页字节数（`internal/webstatic/static/index.html`）。
-	IndexBytes  = 452875
-	IndexSHA256 = "1de1e09019370c3459cb47fc6b3a582e276eeb80e531d10deedb01d1ee068d53"
+	IndexBytes  = 452896
+	IndexSHA256 = "2aebbc9f75364e52451182ef03753fbf91ac0437df089745012e5accf58f0285"
 )
 
 func Constants() *pyjson.Object {

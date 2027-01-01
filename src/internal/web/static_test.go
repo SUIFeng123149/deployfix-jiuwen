@@ -1,19 +1,18 @@
 package web_test
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"deployfix/src/internal/web"
 	"deployfix/src/internal/webstatic"
 )
 
-// TestRootServesTheEmbeddedIndex `/` == `go:embed` 的那份首页（逐字节 + 四个头）。
+// TestRootServesTheEmbeddedIndex `/` 必须返回带当前服务端版本的首页。
 func TestRootServesTheEmbeddedIndex(t *testing.T) {
 	system := buildTestSystem(t, nil)
 	handler := system.Handler()
@@ -24,12 +23,8 @@ func TestRootServesTheEmbeddedIndex(t *testing.T) {
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("`GET /` 应当是 200（引擎起来之后 `/` 不能是 404 白屏），实际 %d", recorder.Code)
 	}
-	digest := sha256.Sum256(body)
-	if got := hex.EncodeToString(digest[:]); got != webstatic.IndexSHA256 {
-		t.Errorf("`GET /` 的体 sha256 应当是 %s，实际 %s", webstatic.IndexSHA256, got)
-	}
-	if len(body) != webstatic.IndexBytes {
-		t.Errorf("`GET /` 的体应当是 %d 字节，实际 %d", webstatic.IndexBytes, len(body))
+	if len(body) == 0 || !strings.Contains(string(body), `const UI_VERSION = "0.0.0-test";`) {
+		t.Fatalf("`GET /` 的页面没有注入当前服务端版本")
 	}
 	if got := recorder.Header().Get("Content-Type"); got != webstatic.IndexContentType {
 		t.Errorf("`GET /` 的 Content-Type 应当是 %q，实际 %q", webstatic.IndexContentType, got)

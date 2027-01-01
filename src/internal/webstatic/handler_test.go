@@ -5,12 +5,36 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 
 	"deployfix/src/internal/golden"
 	"deployfix/src/internal/httpapi"
 	"deployfix/src/internal/webstatic"
 )
+
+func TestEmbeddedIndexVersionIsInjected(t *testing.T) {
+	raw, err := webstatic.System(systemOptions(nil)).Index()
+	if err != nil {
+		t.Fatalf("读嵌入首页失败：%v", err)
+	}
+	if !bytes.Contains(raw, []byte(webstatic.UIVersionPlaceholder)) {
+		t.Fatalf("原始 index.html 里没有版本占位符；构建产物会缺少注入点")
+	}
+	deps := webstatic.System(webstatic.SystemOptions{
+		GateEnv: func(string) string { return "" },
+		Version: "9.8.7",
+	})
+	recorder := httptest.NewRecorder()
+	deps.ServeIndex(recorder, httptest.NewRequest(http.MethodGet, "/", nil))
+	body := recorder.Body.String()
+	if !strings.Contains(body, `const UI_VERSION = "9.8.7";`) {
+		t.Fatalf("首页没有把占位符替换成 Version")
+	}
+	if strings.Contains(body, webstatic.UIVersionPlaceholder) {
+		t.Fatalf("首页仍残留版本占位符")
+	}
+}
 
 // composedHandler 是生产组合：`webstatic` 在外、真 `internal/httpapi` 在里面。
 func composedHandler() http.Handler {

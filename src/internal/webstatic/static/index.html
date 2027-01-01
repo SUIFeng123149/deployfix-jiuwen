@@ -2662,7 +2662,7 @@ function markQuestionAnswered(el, answer) {
 
 /* ── 入口 / 欢迎卡片 / 模式（v0.11.3 收敛，v0.11.4 白名单 + 回首页） ── */
 /* 必须与 deployfix.__version__ 一致（tests/test_web.py::test_ui_version_matches_package 守卫） */
-const UI_VERSION = "1.0.0";
+const UI_VERSION = "__UI_VERSION_PLACEHOLDER__";
 /* 页面认识的入口（白名单）：服务端若是旧版进程多返回入口，一律不渲染——
    否则会出现"点了没反应的死按钮"（v0.11.4 实测踩到） */
 const KNOWN_ENTRIES = new Set(["ask", "templates", "remotes", "settings"]);
